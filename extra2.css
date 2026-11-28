@@ -3376,3 +3376,23 @@ html[data-theme="light"] .f9-tag.t{color:#1f8f80}
 .gx-qo button[disabled]{opacity:.55;cursor:progress}
 .gx-mt5h{display:none;margin:0;padding:6px 12px 2px;font-size:12px}
 @media (max-width:860px){.gx-mt5h{display:block}.gx-qo .gx-qtog{display:inline-block}.gx-qo .gx-qwarn{display:inline-block;max-width:200px}}
+
+/* Barra de arriba como TradingView (28 nov) */
+.gx-indg{display:inline-flex;align-items:center}
+.gx-indg .gx-indtpl{width:22px;padding:0;margin-left:-4px}
+.gx-rpbtn[aria-pressed="true"]{background:#e9b949;color:#1b1503}
+.gx-operar{border:1px solid var(--borde);border-radius:999px;padding:0 14px;font-weight:600;margin-left:4px}
+.gx-operar[aria-pressed="true"]{background:var(--btn);color:var(--onAccent);border-color:var(--btn)}
+.gx-layslot{display:inline-flex}
+.gx-layslot .rail-lay{position:relative}
+.gx-layslot #layBtn{display:inline-flex;align-items:center;gap:6px;width:auto;max-width:220px}
+.gx-layname{font-size:13px;font-weight:600;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-layslot .laymenu{right:0;left:auto;top:calc(100% + 6px)}
+.gx-qlist{max-height:min(60vh,460px)}
+.gx-qrow{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;padding:9px 12px;border:0;border-radius:8px;background:transparent;color:var(--tinta);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}
+.gx-qrow small{color:var(--suave);font-size:11.5px}
+.gx-qrow[aria-selected="true"],.gx-qrow:hover{background:var(--sub)}
+.gx-tplform{display:flex;gap:6px;padding:6px 8px}
+.gx-tplform .gx-in{flex:1;min-width:0}
+@media (max-width:860px){.gx-top [data-act="qsearch"],.gx-operar,.gx-rpbtn span{display:none}}
+.gx-fullslot{display:inline-flex}.gx-fullslot #fullBtn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border:0;border-radius:8px;background:transparent;color:var(--tinta);cursor:pointer}.gx-fullslot #fullBtn:hover{background:var(--sub)}

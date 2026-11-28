@@ -761,6 +761,7 @@
 
   /* ---------- iconos propios ---------- */
   const IC = {
+    qsearch: '<circle cx="8.5" cy="8.5" r="5"/><path d="M12.2 12.2L17 17"/><path d="M9.3 5.6L7.4 8.8h2.4l-1.9 3.2"/>', trade: '<path d="M3 14l4-4 3 3 7-7"/><path d="M13 6h4v4"/>',
     clock: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 2"/>',
     cursor: '<path d="M5.5 2.8v12.6l3.1-2.9 2.2 4.8 2.1-1-2.2-4.7h4.3z"/>',
     segment: '<path d="M5 15L15 5"/><circle cx="4" cy="16" r="1.7" fill="var(--card,#fff)"/><circle cx="16" cy="4" r="1.7" fill="var(--card,#fff)"/>',
@@ -1064,8 +1065,6 @@
     const groupBtn = g => { const cur = st.last[g[0]] && TOOL_NAME[st.last[g[0]]] ? st.last[g[0]] : g[2].find(x => x[0] !== "#")[0]; return `<div class="gx-grp" data-grp="${g[0]}"><button type="button" class="gx-tool" data-tool="${cur}" aria-pressed="${cur === "cursor"}" aria-label="${esc(TOOL_NAME[cur])}" title="${esc(TOOL_NAME[cur])}">${icon(cur)}</button>${g[2].length > 1 ? `<button type="button" class="gx-more" data-more="${g[0]}" aria-label="Más herramientas: ${esc(g[1])}" title="${esc(g[1])}"><svg width="6" height="6" viewBox="0 0 6 6" aria-hidden="true"><path d="M0 6L6 6 6 0z" fill="currentColor"/></svg></button>` : ""}</div>`; };
     el.innerHTML = `<div class="gx">
       <div class="gx-top" role="toolbar" aria-label="Barra del gráfico">
-        <div class="gx-mode" role="group" aria-label="Modo del gráfico"><button type="button" data-mode="live" aria-pressed="true" title="Gráfico en vivo para analizar">${icon("candles", 16)}<span>Analizar</span></button><button type="button" data-mode="bt" aria-pressed="false" title="Vuelve atrás en el tiempo y practica vela a vela">${icon("replay", 15)}<span>Backtesting</span></button></div>
-        <span class="gx-vs"></span>
         <button type="button" class="gx-tb gx-sym" data-act="symbol" title="Buscar mercado">${icon("search", 16)}<b class="gx-symname">${esc(st.sym)}</b></button>
         <span class="gx-vs"></span>
         <div class="gx-tfq" role="group" aria-label="Marcos de tiempo favoritos"></div>
@@ -1073,15 +1072,22 @@
         <span class="gx-vs"></span>
         <button type="button" class="gx-tb" data-menu="type" title="Tipo de gráfico"><span class="gx-typeic">${icon(typeIcon(CFG.type), 18)}</span>${icon("chev", 14)}</button>
         <span class="gx-vs"></span>
-        <button type="button" class="gx-tb" data-act="ind" title="Indicadores">${icon("fx", 18)}<span>Indicadores</span></button>
+        <span class="gx-indg"><button type="button" class="gx-tb" data-act="ind" title="Indicadores (/)">${icon("fx", 18)}<span>Indicadores</span></button><button type="button" class="gx-tb gx-ic gx-indtpl" data-menu="indtpl" title="Plantillas de indicadores" aria-label="Plantillas de indicadores">${icon("chev", 14)}</button></span>
+        <span class="gx-vs"></span>
+        <span class="gx-alslot"></span>
+        <button type="button" class="gx-tb gx-rpbtn" data-mode="bt" aria-pressed="false" title="Reproducción: vuelve atrás en el tiempo y practica vela a vela">${icon("replay", 16)}<span>Reproducción</span></button>
         <span class="gx-vs"></span>
         <button type="button" class="gx-tb gx-ic" data-act="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">${icon("undo", 18)}</button>
         <button type="button" class="gx-tb gx-ic" data-act="redo" title="Rehacer" aria-label="Rehacer">${icon("redo", 18)}</button>
         <span class="gx-sp"></span>
         <span class="gx-src" aria-live="polite"></span>
+        <span class="gx-layslot"></span>
+        <button type="button" class="gx-tb gx-ic" data-act="qsearch" title="Búsqueda rápida (Ctrl + K)" aria-label="Búsqueda rápida">${icon("qsearch", 18)}</button>
         <button type="button" class="gx-tb gx-ic" data-act="settings" title="Ajustes del gráfico" aria-label="Ajustes del gráfico">${icon("gear", 18)}</button>
-        <button type="button" class="gx-tb gx-ic" data-act="shot" title="Guardar imagen del gráfico" aria-label="Guardar imagen del gráfico">${icon("camera", 18)}</button>
-        <button type="button" class="gx-tb gx-ic" data-act="full" title="Pantalla completa" aria-label="Pantalla completa">${icon("full", 18)}</button>
+        <button type="button" class="gx-tb gx-ic" data-act="full" title="Pantalla completa (Mayús + F)" aria-label="Pantalla completa">${icon("full", 18)}</button>
+        <span class="gx-fullslot"></span>
+        <button type="button" class="gx-tb gx-ic" data-act="shot" title="Captura del gráfico" aria-label="Captura del gráfico">${icon("camera", 18)}</button>
+        <button type="button" class="gx-tb gx-operar" data-act="operar" aria-pressed="false" title="Operar: posiciones, órdenes y cuenta (práctica o tu MT5)">Operar</button>
       </div>
       <div class="gx-body">
         <div class="gx-tools" role="toolbar" aria-label="Herramientas de dibujo">
@@ -1581,6 +1587,8 @@
     function modalKeys() {
       const K = (k, t) => `<div class="gx-krow"><span>${t}</span><span>${k.split(" ").map(x => `<kbd>${esc(x)}</kbd>`).join(" ")}</span></div>`, mac = /Mac|iPhone|iPad/.test(navigator.platform), M = mac ? "⌘" : "Ctrl", A = mac ? "⌥" : "Alt";
       openModal(`<div class="gx-dh"><h3>Atajos de teclado</h3><button type="button" class="gx-tb gx-ic" data-close aria-label="Cerrar">${icon("x", 18)}</button></div><div class="gx-keys">
+        <div class="gx-msub">General</div>
+        ${K(M + " K", "Búsqueda rápida: mercados, marcos, dibujos, indicadores y acciones")}
         <div class="gx-msub">Dibujos</div>
         ${K("Mayús", "Mantener al dibujar o mover un punto: línea recta (0°, 45°, 90°) o forma cuadrada")}
         ${K("← → ↑ ↓", "Mover el dibujo seleccionado (con Mayús, 10 veces más)")}
@@ -1621,7 +1629,7 @@
     function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
     function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; }
     function typeIcon(t) { return t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "renko" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"; }
-    st.tfFav = ls.get("tk-tffav", ["1m", "5m", "15m", "1h", "4h", "1d"]);
+    st.tfFav = ls.get("tk-tffav", []); // como TradingView: solo el marco actual; los que marques con la estrella salen al lado
     /* en backtesting con el precio público, los marcos pequeños solo existen para fechas recientes */
     const PUB_DAYS = { "1m": 29, "3m": 29, "5m": 59, "15m": 59, "30m": 59, "45m": 59, "1h": 729, "2h": 729, "4h": 729 };
     const PUB_TXT = { 29: "el último mes", 59: "los dos últimos meses", 729: "los dos últimos años" };
@@ -1741,6 +1749,40 @@
         const i = DLG.querySelector("input"), L = DLG.querySelector(".gx-list");
         i.oninput = () => { L.innerHTML = list(i.value.trim().toLowerCase().replace("oro", "xau").replace("nasdaq", "nas")); };
         i.onkeydown = e => { if (e.key === "Enter") { const b = L.querySelector("[data-sym]"); if (b) b.click(); } };
+      });
+    }
+    /* Plantillas de indicadores (como el ⌄ de «Indicadores» en TradingView): guardar los de ahora con un nombre y cargarlos con un clic */
+    function menuIndTpl(btn) {
+      const T = ls.get("tk-indtpl", {}), names = Object.keys(T).sort((a, b) => a.localeCompare(b, "es")), act = activeInd();
+      openPop(btn, `<div class="gx-mh">Plantillas de indicadores</div>${names.length ? names.map(n => `<div class="gx-mrow"><button type="button" class="gx-mi" data-pick="use:${esc(n)}"><span>${esc(n)}</span><small>${esc(T[n].map(x => IND_BY[x.n] ? IND_BY[x.n][1] : x.n).join(", "))}</small></button><button type="button" class="gx-fav" data-tpldel="${esc(n)}" aria-label="Borrar ${esc(n)}" title="Borrar">${icon("x", 14)}</button></div>`).join("") : `<div class="gx-msub">Aún no tienes plantillas.</div>`}
+        <div class="gx-msep"></div>${act.length ? `<form class="gx-tplform"><input class="gx-in" maxlength="40" placeholder="Nombre de la plantilla" aria-label="Nombre de la plantilla"><button type="submit" class="gx-btn gx-pri">Guardar los ${act.length} de ahora</button></form>` : `<div class="gx-msub">Pon indicadores en el gráfico para guardarlos como plantilla.</div>`}`, k => {
+        const n = k.slice(4), t = ls.get("tk-indtpl", {})[n]; if (!t) return; saveInd(t.map(x => Object.assign({}, x, { p: (x.p || []).slice() }))); hint("Plantilla «" + n + "» cargada"); setTimeout(() => hint(""), 2000); });
+      const f = POP.querySelector(".gx-tplform"); if (f) f.onsubmit = e => { e.preventDefault(); const n = f.querySelector("input").value.trim(); if (!n) return; const T2 = ls.get("tk-indtpl", {}); T2[n] = activeInd(); ls.set("tk-indtpl", T2); closePop(); hint("Plantilla «" + n + "» guardada"); setTimeout(() => hint(""), 2000); };
+      POP.addEventListener("click", e => { const d = e.target.closest("[data-tpldel]"); if (!d) return; e.stopPropagation(); const T2 = ls.get("tk-indtpl", {}); delete T2[d.dataset.tpldel]; ls.set("tk-indtpl", T2); menuIndTpl(btn); });
+    }
+    /* Búsqueda rápida (Ctrl + K): mercados, marcos, herramientas, indicadores y acciones del gráfico */
+    function modalQuick() {
+      const click = q => () => { const b = el.querySelector(q); if (b) b.click(); };
+      const items = [].concat(
+        [["Buscar un mercado", "Mercado", () => openSearch()], ["Comparar con otro mercado", "Acción", click(".g3-cmpb")], ["Crear una alerta", "Acción", click("[data-alr]")],
+         [R.on ? "Salir de la reproducción" : "Reproducción (backtesting)", "Acción", () => { if (R.on) exitReplay(); else enterReplay(); }], ["Ajustes del gráfico", "Acción", () => modalSettings()],
+         ["Pantalla completa", "Acción", () => toggleFull()], ["Captura del gráfico", "Acción", () => shot()], ["Deshacer", "Acción", () => undo()], ["Rehacer", "Acción", () => redo()],
+         ["Operar: posiciones y órdenes", "Acción", () => me.X && me.X.bpToggle && me.X.bpToggle(true)], ["Lista de dibujos", "Acción", () => modalTree()], ["Atajos de teclado", "Acción", () => modalKeys()],
+         ["Ir a una fecha", "Acción", click('[data-g3="goto"]')], ["Ventana de datos", "Acción", click('[data-g3="dw"]')]],
+        TFS.map(([k, l]) => [l, "Marco", () => setTf(k)]),
+        Object.entries(TOOL_NAME).filter(([k]) => !/^cursor/.test(k)).map(([k, n]) => [n, "Dibujo", () => setTool(k)]),
+        IND.map(m => [m[2] + " (" + m[1] + ")", "Indicador", () => { const a = activeInd(); if (!a.some(x => x.n === m[0])) saveInd(a.concat([{ n: m[0], p: m[5].slice(), c: null }])); }]));
+      const norm = x => x.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      let sel = 0, list = [];
+      const paint = q => { const w = norm(q).split(/\s+/).filter(Boolean); list = items.filter(it => w.every(x => norm(it[0] + " " + it[1]).includes(x))).slice(0, 40); sel = 0;
+        DLG.querySelector(".gx-list").innerHTML = list.map((it, i) => `<button type="button" class="gx-qrow" data-qi="${i}" aria-selected="${i === 0}"><span>${esc(it[0])}</span><small>${esc(it[1])}</small></button>`).join("") || `<div class="gx-empty">Nada con ese nombre.</div>`; };
+      const run = i => { const it = list[i]; if (!it) return; closeModal(); setTimeout(it[2], 0); };
+      openModal(`<div class="gx-dh"><h3>Búsqueda rápida</h3><button type="button" class="gx-tb gx-ic" data-close aria-label="Cerrar">${icon("x", 18)}</button></div>
+        <label class="gx-search">${icon("search", 16)}<input type="search" placeholder="Escribe: rsi, fibonacci, 15 minutos, pantalla completa…" aria-label="Buscar en el gráfico" autocomplete="off"></label><div class="gx-list gx-qlist"></div>`, () => {
+        const i = DLG.querySelector('input[type="search"]'); paint(""); setTimeout(() => i.focus(), 30);
+        i.oninput = () => paint(i.value.trim());
+        i.onkeydown = e => { const n = list.length; if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); sel = (sel + (e.key === "ArrowDown" ? 1 : n - 1)) % Math.max(1, n); DLG.querySelectorAll("[data-qi]").forEach(b => b.setAttribute("aria-selected", String(+b.dataset.qi === sel))); const b = DLG.querySelector(`[data-qi="${sel}"]`); if (b) b.scrollIntoView({ block: "nearest" }); } if (e.key === "Enter") { e.preventDefault(); run(sel); } };
+        DLG.onclick = e => { if (e.target.closest("[data-close]")) { closeModal(); return; } const b = e.target.closest("[data-qi]"); if (b) run(+b.dataset.qi); };
       });
     }
     function modalInd(tab) {
@@ -2150,6 +2192,7 @@
       }
       if (t.closest(".gx-dlg") || t.closest(".gx-pop")) { if (t.dataset.sym) { closeModal(); opts.onSymbol ? opts.onSymbol(t.dataset.sym) : inst.setSymbol(t.dataset.sym); } else if (t.hasAttribute("data-close")) closeModal(); return; }
       if (t.dataset.menu === "tf") { POP.hidden ? menuTf(t) : closePop(); return; }
+      if (t.dataset.menu === "indtpl") { POP.hidden ? menuIndTpl(t) : closePop(); return; }
       if (t.dataset.tfq) { setTf(t.dataset.tfq); return; }
       if (t.dataset.menu === "type") { POP.hidden ? menuType(t) : closePop(); return; }
       if (t.dataset.more) { menuGroup(t, t.dataset.more); return; }
@@ -2174,7 +2217,9 @@
       if (a === "shot") { shot(); return; }
       if (a === "undo") { undo(); return; }
       if (a === "redo") { redo(); return; }
-      if (t.dataset.mode) { if (t.dataset.mode === "bt") enterReplay(); else if (R.on) exitReplay(); return; }
+      if (t.dataset.mode) { if (R.on) exitReplay(); else enterReplay(); return; }
+      if (a === "operar") { if (me.X && me.X.bpToggle) me.X.bpToggle(); return; }
+      if (a === "qsearch") { modalQuick(); return; }
       if (a === "full") { toggleFull(); return; }
       if (a === "magnet") { st.magnet = !st.magnet ? "weak" : st.magnet === "weak" || st.magnet === true ? "strong" : false; ls.set("tk-magnet", st.magnet); t.setAttribute("aria-pressed", String(!!st.magnet)); t.dataset.strong = String(st.magnet === "strong"); t.title = magTitle(); hint(magTitle()); setTimeout(() => hint(""), 1800); ch.getOverlays({ groupId: "draw" }).forEach(o => ch.overrideOverlay({ id: o.id, mode: magMode() })); return; }
       if (a === "stay") { st.stay = !st.stay; ls.set("tk-stay", st.stay); t.setAttribute("aria-pressed", String(st.stay)); hint(st.stay ? "Seguir dibujando: activado" : "Seguir dibujando: desactivado"); setTimeout(() => hint(""), 1500); return; }
@@ -2252,6 +2297,7 @@
         if (c === "KeyR") { e.preventDefault(); try { ch.scrollToRealTime(200); } catch (x) { /* nada */ } return; }
       }
       if (e.key === "?" && MOD.hidden) { e.preventDefault(); modalKeys(); return; }
+      if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K") && MOD.hidden) { e.preventDefault(); modalQuick(); return; }
       if (R.on && !R.picking && MOD.hidden) {
         if (e.key === "ArrowRight") { e.preventDefault(); e.shiftKey ? jumpTo(R.idx + 10) : (pause(), step()); return; }
         if (e.key === "ArrowLeft") { e.preventDefault(); e.shiftKey ? jumpTo(R.idx - 10) : back(); return; }

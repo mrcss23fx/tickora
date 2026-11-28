@@ -950,8 +950,8 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=37"></script>
-<script src="grafico2.js?v=15"></script>
+<script src="grafico.js?v=38"></script>
+<script src="grafico2.js?v=16"></script>
 <script src="grafico3.js?v=7"></script>
 <script src="grafico4.js?v=2"></script>
 <script src="mercados.js?v=4"></script>
@@ -1821,8 +1821,8 @@ function bindLayout(){
   lb.onclick=e=>{e.stopPropagation();lm.hidden=!lm.hidden;lb.setAttribute("aria-expanded",String(!lm.hidden))};
   document.addEventListener("click",function close(e){if(!lm.isConnected){document.removeEventListener("click",close);return}if(!e.target.closest(".rail-lay")){lm.hidden=true;lb.setAttribute("aria-expanded","false")}});
   lm.querySelectorAll("[data-sync]").forEach(c=>c.onchange=()=>{const L=layState();L.sync[c.dataset.sync]=c.checked?1:0;saveLay();if(c.checked&&c.dataset.sync==="sym"&&TkChart.current)setPaneSym(TkChart.current,TkChart.current.sym);if(c.checked&&c.dataset.sync==="tf"&&TkChart.current&&TkChart.current.X)TkChart.all.forEach(x=>{if(x!==TkChart.current&&x.X&&x.tf!==TkChart.current.tf)x.X.setTf(TkChart.current.tf)})});
-  const ls2=document.getElementById("laySave");if(ls2)ls2.onclick=()=>{const n=(prompt("Nombre del diseño (por ejemplo: «Oro en 3 marcos»)")||"").trim().slice(0,40);if(!n)return;const d=layNamed();d[n]=layCapture();lsSet("tk-layouts",d);layPush();document.getElementById("layNamed").innerHTML=layNamedRows();bindLayNamed();toast("Diseño guardado")};
-  bindLayNamed();layPull();
+  const ls2=document.getElementById("laySave");if(ls2)ls2.onclick=()=>{const n=(prompt("Nombre del diseño (por ejemplo: «Oro en 3 marcos»)")||"").trim().slice(0,40);if(!n)return;const d=layNamed();d[n]=layCapture();lsSet("tk-layouts",d);lsSet("tk-laycur",n);layName();layPush();document.getElementById("layNamed").innerHTML=layNamedRows();bindLayNamed();toast("Diseño guardado")};
+  bindLayNamed();layPull();setTimeout(layToTop,0);
   lm.querySelectorAll("[data-lay]").forEach(b=>b.onclick=()=>{const L=layState();L.k=b.dataset.lay;saveLay();if(window.TkChart)TkChart.destroy();S.lastView=null;render();if(isNarrow()&&L.k!=="1")toast("En el móvil se ve un gráfico; los demás aparecen en el ordenador")});
   const card=document.getElementById("tvcard"),fb=document.getElementById("fullBtn");
   /* pantalla completa de verdad (como Mayús + F en TradingView): solo el gráfico y sus opciones, sin el menú de Tickora ni las barras del navegador */
@@ -1836,12 +1836,18 @@ function bindLayout(){
   clearInterval(S.qTimer);S.qTimer=setInterval(()=>{if(location.hash.startsWith("#analizar"))refreshQuotes()},90000);
 }
 function layNamed(){return lsGet("tk-layouts",{})}
+/* como TradingView: la distribución de gráficos y el nombre del diseño van arriba a la derecha de la barra del gráfico */
+function layName(){const b=document.getElementById("layName");if(!b)return;const n=lsGet("tk-laycur","");b.textContent=n&&layNamed()[n]?n:"Sin guardar"}
+function layToTop(n){if(isNarrow())return;const rl=document.querySelector(".rail .rail-lay"),slot=document.querySelector("#tvcard .gx-layslot");if(!rl)return;if(!slot){if((n||0)<40)setTimeout(()=>layToTop((n||0)+1),150);return}
+  if(!document.getElementById("layName")){const lb=document.getElementById("layBtn");lb.classList.add("gx-tb");lb.insertAdjacentHTML("beforeend",'<span id="layName" class="gx-layname"></span>'+SVG('<path d="M6 8l4 4 4-4"/>',14))}
+  slot.appendChild(rl);rl.classList.add("in-top");layName();
+  const fb=document.getElementById("fullBtn"),fs=document.querySelector("#tvcard .gx-fullslot");if(fb&&fs)fs.appendChild(fb)}
 function layNamedRows(){const d=layNamed(),k=Object.keys(d).sort();return k.length?k.map(n=>`<div class="lay-n"><button type="button" data-layuse="${esc(n)}">${esc(n)}<small>${d[n].k} · ${esc((d[n].syms||[]).slice(0,PANES[d[n].k]||1).join(", "))}</small></button><button type="button" class="lay-x" data-laydel="${esc(n)}" aria-label="Borrar ${esc(n)}">${SVG('<path d="M5 5l10 10M15 5L5 15"/>',13,2)}</button></div>`).join(""):`<div class="small muted" style="padding:4px 10px 6px">Guarda tus combinaciones: gráficos, mercados, marcos, indicadores y tipo de vela.</div>`}
 function layCapture(){const L=layState(),n=PANES[L.k]||1,tfs={};for(let i=0;i<n;i++)tfs[i]=lsGet(i?"tk-tf-p"+i:"tk-tf","5m");return {k:L.k,syms:L.syms.slice(),sync:Object.assign({},L.sync),tfs,ind:lsGet("tk-ind2",[]),cfg:lsGet("tk-cfg",{}),t:Date.now()}}
 async function layPush(){const d=layNamed();try{await sb.from("docs").upsert({user_id:S.user.id,col:"layouts",id:"mine",data:{list:d,t:Date.now()},updated_at:new Date().toISOString()})}catch(e){}}
 async function layPull(){if(S.layPulled)return;S.layPulled=1;try{const {data}=await sb.from("docs").select("data").eq("col","layouts").eq("id","mine").maybeSingle();if(data&&data.data&&data.data.list){const loc=layNamed();lsSet("tk-layouts",Object.assign({},data.data.list,loc));const el=document.getElementById("layNamed");if(el){el.innerHTML=layNamedRows();bindLayNamed()}}}catch(e){}}
 function bindLayNamed(){
-  document.querySelectorAll("[data-layuse]").forEach(b=>b.onclick=()=>{const x=layNamed()[b.dataset.layuse];if(!x)return;const L=layState();L.k=x.k;L.syms=(x.syms||L.syms).slice();L.sync=Object.assign({},x.sync||{});saveLay();Object.entries(x.tfs||{}).forEach(([i,tf])=>lsSet(+i?"tk-tf-p"+i:"tk-tf",tf));if(x.ind)lsSet("tk-ind2",x.ind);if(x.cfg)lsSet("tk-cfg",x.cfg);S.an.sym=L.syms[0]||S.an.sym;toast("Diseño «"+b.dataset.layuse+"» cargado");setTimeout(()=>location.reload(),300)});
+  document.querySelectorAll("[data-layuse]").forEach(b=>b.onclick=()=>{const x=layNamed()[b.dataset.layuse];if(!x)return;const L=layState();L.k=x.k;L.syms=(x.syms||L.syms).slice();L.sync=Object.assign({},x.sync||{});saveLay();Object.entries(x.tfs||{}).forEach(([i,tf])=>lsSet(+i?"tk-tf-p"+i:"tk-tf",tf));if(x.ind)lsSet("tk-ind2",x.ind);if(x.cfg)lsSet("tk-cfg",x.cfg);lsSet("tk-laycur",b.dataset.layuse);S.an.sym=L.syms[0]||S.an.sym;toast("Diseño «"+b.dataset.layuse+"» cargado");setTimeout(()=>location.reload(),300)});
   document.querySelectorAll("[data-laydel]").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=layNamed();delete d[b.dataset.laydel];lsSet("tk-layouts",d);layPush();document.getElementById("layNamed").innerHTML=layNamedRows();bindLayNamed()});
 }
 /* mercados que operas (últimos 90 días, de tu diario) y añadir a la lista de seguimiento desde el buscador */
@@ -2478,9 +2484,9 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1119">
+<link rel="stylesheet" href="extra2.css?v=1120">
 <script src="extra.js?v=23"></script>
-<script src="extra2.js?v=76"></script>
+<script src="extra2.js?v=77"></script>
 <script src="extra3.js?v=8"></script>
 <script src="extra4.js?v=1"></script>
 <script src="extra5.js?v=2"></script>

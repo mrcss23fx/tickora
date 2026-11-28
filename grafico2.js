@@ -179,7 +179,7 @@
   window.TkChartExt2 = (window.TkChartExt2 || []).concat([(me, X, HK) => {
     const { st, ch, $ } = X, A = APP(); if (!A) return;
     const top = $(".gx-top"), sp = top && top.querySelector(".gx-sp");
-    if (sp) { const b = document.createElement("button"); b.type = "button"; b.className = "gx-tb"; b.dataset.alr = "1"; b.title = "Crear una alerta (Alt + A)"; b.innerHTML = I(IC.bell, 17) + "<span>Alerta</span>"; top.insertBefore(b, sp); b.addEventListener("click", e => { e.stopPropagation(); dialog(); }); }
+    if (sp) { const b = document.createElement("button"); b.type = "button"; b.className = "gx-tb"; b.dataset.alr = "1"; b.title = "Crear una alerta (Alt + A)"; b.innerHTML = I(IC.bell, 17) + "<span>Alerta</span>"; top.insertBefore(b, top.querySelector(".gx-alslot") || sp); b.addEventListener("click", e => { e.stopPropagation(); dialog(); }); }
     const F = $(".gx-float"); if (F) { const b = document.createElement("button"); b.type = "button"; b.className = "gx-tb gx-ic"; b.title = "Alerta en este dibujo"; b.setAttribute("aria-label", "Alerta en este dibujo"); b.innerHTML = I(IC.bell, 17); const del = F.querySelector('[data-fa="del"]'); F.insertBefore(b, del); b.addEventListener("click", e => { e.stopPropagation(); dialog({ fromSel: true }); }); }
     const fmtP = v => v == null || !isFinite(v) ? "—" : nf(v, X.digits());
     function paintLines() {
@@ -513,7 +513,7 @@
     if (main) {
       bp = document.createElement("div"); bp.className = "gx-bp"; if (ls.get("tk-bpopen", false)) bp.classList.add("open"); gx.appendChild(bp);
       /* plegado no ocupa nada (ni la barra de pestañas): se abre desde el botón «Posiciones y órdenes» de la barra de la derecha */
-      X.bpToggle = on => { const o = on == null ? !bp.classList.contains("open") : !!on; bp.classList.toggle("open", o); ls.set("tk-bpopen", o); paintPanel(); setTimeout(() => ch.resize(), 50); };
+      X.bpToggle = on => { const o = on == null ? !bp.classList.contains("open") : !!on; bp.classList.toggle("open", o); { const ob = X.$(".gx-operar"); if (ob) ob.setAttribute("aria-pressed", String(o)); } ls.set("tk-bpopen", o); paintPanel(); setTimeout(() => ch.resize(), 50); };
       bp.addEventListener("click", e => {
         const t = e.target.closest("button,[data-bpt]"); if (!t) return;
         if (t.dataset.bpt) { tab = t.dataset.bpt; ls.set("tk-bptab", tab); bp.classList.add("open"); ls.set("tk-bpopen", true); paintPanel(); setTimeout(() => ch.resize(), 50); return; }

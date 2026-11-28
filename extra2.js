@@ -1168,7 +1168,8 @@
   if (!window.__tkKeys) {
     window.__tkKeys = true;
     document.addEventListener("keydown", e => {
-      if ((e.metaKey || e.ctrlKey) && String(e.key || "").toLowerCase() === "k" && S.user && S.loaded) { e.preventDefault(); palette(); }
+      // en el gráfico, Ctrl + K es la búsqueda rápida del gráfico (como en TradingView)
+      if ((e.metaKey || e.ctrlKey) && String(e.key || "").toLowerCase() === "k" && S.user && S.loaded && !(window.TkChart && TkChart.current && document.querySelector(".gx-top"))) { e.preventDefault(); palette(); }
     });
   }
 
