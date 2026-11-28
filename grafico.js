@@ -529,6 +529,122 @@
     const last = pts[pts.length - 1];
     return [LN(pts, s, { size: Math.max(1.5, s.width) }), { type: "circle", ignoreEvent: true, attrs: { x: c[0].x, y: c[0].y, r: 3.5 }, styles: { style: "fill", color: s.color } }, TX(last.x + 6, last.y, "VWAP anclado", s, { color: s.color, weight: 600 })];
   }, { needDefaultXAxisFigure: true });
+  /* ---------- herramientas nuevas (28 nov): las que tiene TradingView y faltaban ---------- */
+  const PHI = (1 + Math.sqrt(5)) / 2;
+  // Espiral de Fibonacci: centro y un punto del radio; la espiral áurea crece φ cada cuarto de vuelta
+  reg("tkFibSpiral", 3, ({ coordinates: c, overlay: o }) => {
+    const s = sty(o); if (c.length < 2) return [];
+    const r0 = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y), a0 = Math.atan2(c[1].y - c[0].y, c[1].x - c[0].x); if (r0 < 2) return [];
+    const pts = [];
+    for (let t = -6 * Math.PI; t <= 2.5 * Math.PI; t += 0.05) { const r = r0 * Math.pow(PHI, t * 2 / Math.PI); if (r > 4000) break; if (r < 0.5) continue; pts.push({ x: c[0].x + r * Math.cos(a0 + t), y: c[0].y + r * Math.sin(a0 + t) }); }
+    return [LN(pts, s), LNi([c[0], c[1]], s, DASH)];
+  });
+  // Cuadrado de Gann (libre): rejilla en octavos, diagonales y los ángulos 1×2 y 2×1 desde cada esquina de abajo
+  reg("tkGannSquare", 3, ({ coordinates: c, overlay: o }) => {
+    const s = sty(o); if (c.length < 2) return [];
+    const x = Math.min(c[0].x, c[1].x), y = Math.min(c[0].y, c[1].y), w = Math.abs(c[1].x - c[0].x), h = Math.abs(c[1].y - c[0].y);
+    const f = [{ type: "rect", attrs: { x, y, width: w, height: h }, styles: { style: "stroke_fill", color: alpha(s.color, .05), borderColor: s.color, borderSize: 1 } }];
+    for (let k = 1; k < 8; k++) { const a = k === 4 ? .7 : .35; f.push(LNi([{ x: x + w * k / 8, y }, { x: x + w * k / 8, y: y + h }], s, { color: alpha(s.color, a), size: 1 }), LNi([{ x, y: y + h * k / 8 }, { x: x + w, y: y + h * k / 8 }], s, { color: alpha(s.color, a), size: 1 })); }
+    f.push(LNi([{ x, y: y + h }, { x: x + w, y }], s), LNi([{ x, y }, { x: x + w, y: y + h }], s));
+    [[.5, 1], [1, .5]].forEach(([kx, ky]) => { f.push(LNi([{ x, y: y + h }, { x: x + w * kx, y: y + h - h * ky }], s, Object.assign({ color: alpha(s.color, .6) }, DASH)), LNi([{ x: x + w, y: y + h }, { x: x + w - w * kx, y: y + h - h * ky }], s, Object.assign({ color: alpha(s.color, .6) }, DASH))); });
+    return f;
+  });
+  // Sector: centro, inicio del arco y final
+  reg("tkSector", 4, ({ coordinates: c, overlay: o }) => {
+    const s = sty(o); if (c.length < 2) return [];
+    const r = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y), a1 = Math.atan2(c[1].y - c[0].y, c[1].x - c[0].x);
+    if (c.length < 3) return [LN([c[0], c[1]], s)];
+    let a2 = Math.atan2(c[2].y - c[0].y, c[2].x - c[0].x); let d = a2 - a1; while (d <= -Math.PI) d += 2 * Math.PI; while (d > Math.PI) d -= 2 * Math.PI;
+    const pts = [c[0]]; for (let i = 0; i <= 40; i++) { const a = a1 + d * i / 40; pts.push({ x: c[0].x + r * Math.cos(a), y: c[0].y + r * Math.sin(a) }); }
+    const deg = Math.abs(d * 180 / Math.PI);
+    return [{ type: "polygon", attrs: { coordinates: pts }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: alpha(s.color, .14), borderColor: s.color, borderSize: s.width } }, TX(c[0].x + 6, c[0].y - 10, nf(deg, 1) + "°", s, { color: s.color, weight: 600 })];
+  });
+  // velas de la serie que caen entre dos tiempos
+  const barsIn = (chart, t0, t1) => { const L = chart.getDataList(), a = Math.min(t0, t1), b = Math.max(t0, t1); return L.filter(k => k.timestamp >= a && k.timestamp <= b); };
+  const candleFigs = (list, xAt, yAt, bw, s, a) => {
+    const f = [], up = alpha(upC(), a), dn = alpha(downC(), a);
+    list.forEach((k, i) => { const x = xAt(i), yo = yAt(k.open), yc = yAt(k.close), col = k.close >= k.open ? up : dn;
+      f.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x, y: yAt(k.high) }, { x, y: yAt(k.low) }] }, styles: { color: col, size: 1 } },
+        { type: "rect", ignoreEvent: true, attrs: { x: x - bw / 2, y: Math.min(yo, yc), width: Math.max(1, bw), height: Math.max(1, Math.abs(yc - yo)) }, styles: { style: "fill", color: col } }); });
+    return f;
+  };
+  // Patrón de barras: eliges un tramo de velas (2 puntos) y dónde copiarlo (3.er punto)
+  reg("tkBarPattern", 4, ({ coordinates: c, overlay: o, chart, yAxis }) => {
+    const s = sty(o); if (c.length < 2 || !chart || !yAxis) return [];
+    const p = o.points, src = barsIn(chart, p[0].timestamp, p[1].timestamp), bs = (chart.getBarSpace() || {}).bar || 6, bw = Math.max(1, bs * .7);
+    const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), hi = Math.max(...src.map(k => k.high), -Infinity), lo = Math.min(...src.map(k => k.low), Infinity);
+    const f = src.length ? [{ type: "rect", attrs: { x: x0 - bs / 2, y: yAxis.convertToPixel(hi), width: x1 - x0 + bs, height: yAxis.convertToPixel(lo) - yAxis.convertToPixel(hi) }, styles: { style: "stroke_fill", color: alpha(s.color, .06), borderColor: alpha(s.color, .6), borderSize: 1, borderStyle: "dashed", borderDashedValue: [4, 4] } }] : [LN([c[0], c[1]], s)];
+    if (c.length >= 3 && src.length) { const off = p[2].value - src[0].open; f.push(...candleFigs(src, i => c[2].x + i * bs, v => yAxis.convertToPixel(v + off), bw, s, .55)); f.push(TX(c[2].x, c[2].y - 14, "Patrón de barras · " + src.length + " velas", s, { color: s.color, weight: 600 })); }
+    return f;
+  }, { needDefaultXAxisFigure: true });
+  // Ghost feed: marcas el camino que crees que hará el precio y lo dibuja como velas (hasta 6 puntos)
+  reg("tkGhost", 7, ({ coordinates: c, overlay: o, chart, yAxis }) => {
+    const s = sty(o); if (c.length < 2 || !chart || !yAxis) return c.length ? [] : [];
+    const bs = (chart.getBarSpace() || {}).bar || 6, bw = Math.max(1, bs * .7), list = [], xs = [];
+    for (let i = 1; i < c.length; i++) {
+      const a = c[i - 1], b = c[i], n = Math.max(1, Math.round(Math.abs(b.x - a.x) / bs)), va = yAxis.convertFromPixel(a.y), vb = yAxis.convertFromPixel(b.y);
+      for (let j = 1; j <= n; j++) { const op = va + (vb - va) * (j - 1) / n, cl = va + (vb - va) * j / n, sp = Math.abs(cl - op) * .45 + Math.abs(vb - va) * .02;
+        list.push({ open: op, close: cl, high: Math.max(op, cl) + sp * (j % 2 ? .6 : 1), low: Math.min(op, cl) - sp * (j % 3 ? .8 : .4) }); xs.push(a.x + (b.x - a.x) * j / n); }
+    }
+    return [LNi(c, s, Object.assign({ color: alpha(s.color, .35) }, DASH))].concat(candleFigs(list, i => xs[i], v => yAxis.convertToPixel(v), bw, s, .5));
+  }, { needDefaultXAxisFigure: false });
+  // Perfil de volumen: de rango fijo (2 puntos) o anclado (desde un punto hasta la última vela)
+  function vpFigs(c, o, chart, yAxis, xAxis, anchored) {
+    const s = sty(o); if (!c.length || !chart || !yAxis || !xAxis) return [];
+    const L = chart.getDataList(), p = o.points; if (!L.length) return [];
+    const t1 = anchored ? L[L.length - 1].timestamp : (p[1] ? p[1].timestamp : p[0].timestamp), src = barsIn(chart, p[0].timestamp, t1);
+    if (src.length < 2) return anchored ? [{ type: "circle", ignoreEvent: true, attrs: { x: c[0].x, y: c[0].y, r: 4 }, styles: { style: "fill", color: s.color } }] : [];
+    const N = 24, hi = Math.max(...src.map(k => k.high)), lo = Math.min(...src.map(k => k.low)), st = (hi - lo) / N || 1, up = new Array(N).fill(0), dn = new Array(N).fill(0);
+    src.forEach(k => { const v = k.volume || 1, a = Math.max(0, Math.min(N - 1, Math.floor((k.low - lo) / st))), b = Math.max(0, Math.min(N - 1, Math.floor((k.high - lo) / st))), each = v / (b - a + 1); for (let i = a; i <= b; i++) (k.close >= k.open ? up : dn)[i] += each; });
+    const tot = up.map((u, i) => u + dn[i]), mx = Math.max(...tot) || 1, poc = tot.indexOf(mx);
+    // zona de valor: 70 % del volumen alrededor del POC
+    let va0 = poc, va1 = poc, acc = tot[poc]; const all = tot.reduce((a, b) => a + b, 0);
+    while (acc < all * .7 && (va0 > 0 || va1 < N - 1)) { const dnv = va0 > 0 ? tot[va0 - 1] : -1, upv = va1 < N - 1 ? tot[va1 + 1] : -1; if (upv >= dnv) acc += tot[++va1]; else acc += tot[--va0]; }
+    const xa = xAxis.convertTimestampToPixel(src[0].timestamp), xb = xAxis.convertTimestampToPixel(src[src.length - 1].timestamp), W = Math.max(40, Math.min(220, (xb - xa) * (anchored ? .35 : .6)));
+    const f = [], cu = upC(), cd = downC(), y = v => yAxis.convertToPixel(v), right = anchored;
+    if (!anchored) f.push({ type: "rect", attrs: { x: xa, y: y(hi), width: Math.max(2, xb - xa), height: y(lo) - y(hi) }, styles: { style: "stroke_fill", color: alpha(s.color, .04), borderColor: alpha(s.color, .4), borderSize: 1 } });
+    for (let i = 0; i < N; i++) {
+      const yt = y(lo + st * (i + 1)), yb = y(lo + st * i), hgt = Math.max(1, yb - yt - 1), inVa = i >= va0 && i <= va1, wu = W * up[i] / mx, wd = W * dn[i] / mx;
+      const x0 = right ? xb - wu - wd : xa;
+      f.push({ type: "rect", ignoreEvent: true, attrs: { x: x0, y: yt, width: wu, height: hgt }, styles: { style: "fill", color: alpha(cu, inVa ? .55 : .25) } },
+        { type: "rect", ignoreEvent: true, attrs: { x: x0 + wu, y: yt, width: wd, height: hgt }, styles: { style: "fill", color: alpha(cd, inVa ? .55 : .25) } });
+    }
+    const yp = y(lo + st * (poc + .5));
+    f.push(LNi([{ x: xa, y: yp }, { x: xb, y: yp }], s, { size: 1.5 }), TX(right ? xb + 4 : xa + W + 4, yp, "POC " + fmtP(lo + st * (poc + .5)), s, { color: s.color, weight: 600 }));
+    if (anchored) f.push({ type: "circle", ignoreEvent: true, attrs: { x: c[0].x, y: c[0].y, r: 4 }, styles: { style: "fill", color: s.color } }, LNi([{ x: xa, y: 0 }, { x: xa, y: 4000 }], s, Object.assign({ color: alpha(s.color, .35) }, DASH)));
+    return f;
+  }
+  reg("tkVPFixed", 3, ({ coordinates: c, overlay: o, chart, yAxis, xAxis }) => c.length < 2 ? [LN(c.concat(c), sty(o))] : vpFigs(c, o, chart, yAxis, xAxis, false), { needDefaultXAxisFigure: true });
+  reg("tkVPAnchor", 2, ({ coordinates: c, overlay: o, chart, yAxis, xAxis }) => vpFigs(c, o, chart, yAxis, xAxis, true), { needDefaultXAxisFigure: true });
+  // Fijar: una chincheta con su nota encima
+  reg("tkPin", 2, ({ coordinates: c, overlay: o }) => {
+    const s = sty(o), x = c[0].x, y = c[0].y, f = [{ type: "polygon", attrs: { coordinates: [{ x, y }, { x: x - 6, y: y - 14 }, { x: x + 6, y: y - 14 }] }, styles: { style: "fill", color: s.color } }, { type: "circle", attrs: { x, y: y - 17, r: 7 }, styles: { style: "fill", color: s.color } }, { type: "circle", ignoreEvent: true, attrs: { x, y: y - 17, r: 2.6 }, styles: { style: "fill", color: "#fff" } }];
+    if (s.text) f.push({ type: "text", attrs: { x, y: y - 30, text: s.text, align: "center", baseline: "bottom" }, styles: boxSt(s) });
+    return f;
+  }, { needDefaultXAxisFigure: false });
+  // Tabla: filas separadas con «;» y columnas con «,» (en el texto del dibujo)
+  reg("tkTable", 2, ({ coordinates: c, overlay: o }) => {
+    const s = sty(o), rows = (s.text || "Mercado,Entrada,Stop;—,—,—").split(";").map(r => r.split(",").map(x => x.trim())).slice(0, 12), nc = Math.max(...rows.map(r => r.length)), fs = Math.max(10, Math.min(18, s.size || 12)), ch0 = fs * .62, rh = fs + 10;
+    const cw = []; for (let j = 0; j < nc; j++) cw[j] = Math.max(36, ...rows.map(r => ((r[j] || "").length * ch0) + 16));
+    const W = cw.reduce((a, b) => a + b, 0), H = rh * rows.length, x0 = c[0].x, y0 = c[0].y, p = pal(), f = [{ type: "rect", attrs: { x: x0, y: y0, width: W, height: H }, styles: { style: "stroke_fill", color: alpha(s.color, .08), borderColor: s.color, borderSize: 1 } }];
+    f.push({ type: "rect", ignoreEvent: true, attrs: { x: x0, y: y0, width: W, height: rh }, styles: { style: "fill", color: alpha(s.color, .22) } });
+    rows.forEach((r, i) => { if (i) f.push(LNi([{ x: x0, y: y0 + rh * i }, { x: x0 + W, y: y0 + rh * i }], s, { color: alpha(s.color, .4), size: 1 })); let x = x0; for (let j = 0; j < nc; j++) { f.push(TX(x + 8, y0 + rh * i + rh / 2, r[j] || "", s, { color: p.tinta, size: fs, family: "Inter, sans-serif", weight: i ? 500 : 700 })); x += cw[j]; if (j < nc - 1 && i === 0) f.push(LNi([{ x, y: y0 }, { x, y: y0 + H }], s, { color: alpha(s.color, .4), size: 1 })); } });
+    return f;
+  }, { needDefaultXAxisFigure: false });
+  // Imagen: tu imagen (se reduce a 800 px) dentro de un rectángulo
+  const IMGS = {};
+  KC.registerFigure({
+    name: "tkImg", checkEventOn: (c, a) => c.x >= a.x && c.x <= a.x + a.width && c.y >= a.y && c.y <= a.y + a.height,
+    draw: (ctx, a) => {
+      let im = IMGS[a.src]; if (!im) { im = IMGS[a.src] = new Image(); im.onload = () => { try { (window.TkChart && TkChart.all || []).forEach(i => i.X && i.X.ch && i.X.ch.resize()); } catch (e) { /* nada */ } }; im.src = a.src; }
+      if (im.complete && im.naturalWidth) ctx.drawImage(im, a.x, a.y, a.width, a.height); else { ctx.strokeStyle = "rgba(128,128,128,.6)"; ctx.strokeRect(a.x, a.y, a.width, a.height); }
+    }
+  });
+  reg("tkImage", 3, ({ coordinates: c, overlay: o }) => {
+    if (c.length < 2) return [];
+    const s = sty(o), ed = o.extendData || {}, x = Math.min(c[0].x, c[1].x), y = Math.min(c[0].y, c[1].y), w = Math.abs(c[1].x - c[0].x), h = Math.abs(c[1].y - c[0].y);
+    return ed.img ? [{ type: "tkImg", attrs: { x, y, width: w, height: h, src: ed.img } }] : [{ type: "rect", attrs: { x, y, width: w, height: h }, styles: { style: "stroke", borderColor: s.color, borderSize: 1, borderStyle: "dashed", borderDashedValue: [4, 4] } }];
+  });
   // formas
   reg("tkArrowMarker", 3, ({ coordinates: c, overlay: o }) => {
     const s = sty(o); if (c.length < 2) return [];
@@ -761,6 +877,18 @@
 
   /* ---------- iconos propios ---------- */
   const IC = {
+    cursorDemo: '<circle cx="9" cy="9" r="6.5"/><path d="M7 5.8v6.4l1.8-1.6 1.2 2.6 1.1-.5-1.2-2.5h2.4z"/>',
+    tkFibSpiral: '<path d="M10 10.5a1.5 1.5 0 0 1 1.5-1.5 3 3 0 0 1 3 3 4.5 4.5 0 0 1-4.5 4.5A6 6 0 0 1 4 10.5 7.5 7.5 0 0 1 11.5 3"/><circle cx="17" cy="3" r="1.4"/>',
+    tkGannSquare: '<rect x="3" y="3" width="14" height="14"/><path d="M3 17L17 3M3 3l14 14M10 3v14M3 10h14"/>',
+    tkBarPattern: '<path d="M4 4v9M8 6v8M12 3v8M16 7v9"/><rect x="2.8" y="6" width="2.4" height="4"/><rect x="10.8" y="5" width="2.4" height="4"/>',
+    tkGhost: '<path d="M3 15l4-4 3 2 6-7" stroke-dasharray="2 2"/><path d="M7 8v6M13 5v6M16 3v5"/><circle cx="3" cy="15" r="1.4"/><circle cx="16" cy="6" r="1.4"/>',
+    tkSector: '<path d="M4 16V4a12 12 0 0 1 12 12z"/><circle cx="4" cy="16" r="1.4"/><circle cx="4" cy="4" r="1.4"/><circle cx="16" cy="16" r="1.4"/>',
+    tkVPFixed: '<path d="M3 3v14M17 3v14"/><path d="M3 5h5M3 8h9M3 11h7M3 14h4"/>',
+    tkVPAnchor: '<circle cx="3.5" cy="16" r="1.5"/><path d="M17 4H11M17 7H8M17 10h-5M17 13h-3"/><path d="M17 3v13"/>',
+    tkPin: '<path d="M10 18v-6"/><circle cx="10" cy="7" r="4.5"/><circle cx="10" cy="7" r="1.3"/>',
+    tkTable: '<rect x="3" y="4" width="14" height="12" rx="1"/><path d="M3 8h14M3 12h14M8 4v12M12.5 4v12"/>',
+    tkImage: '<rect x="3" y="4" width="14" height="12" rx="1.5"/><circle cx="7.5" cy="8" r="1.4"/><path d="M3.5 14.5l4-3.5 3 2.5 2.5-2 3.5 3"/>',
+    ruler: '<path d="M3.5 13.5l10-10 3 3-10 10z"/><path d="M6.5 10.5l1.5 1.5M8.8 8.2l1 1M11 6l1.5 1.5"/>',
     qsearch: '<circle cx="8.5" cy="8.5" r="5"/><path d="M12.2 12.2L17 17"/><path d="M9.3 5.6L7.4 8.8h2.4l-1.9 3.2"/>', trade: '<path d="M3 14l4-4 3 3 7-7"/><path d="M13 6h4v4"/>',
     clock: '<circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 2"/>',
     cursor: '<path d="M5.5 2.8v12.6l3.1-2.9 2.2 4.8 2.1-1-2.2-4.7h4.3z"/>',
@@ -869,26 +997,29 @@
   };
   const icon = (n, s) => `<svg width="${s || 20}" height="${s || 20}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ""}</svg>`;
   const GROUPS = [
-    ["cursor", "Cursores", [["cursor", "Cruz"], ["cursorDot", "Punto"], ["cursorArrow", "Flecha"], ["eraser", "Borrador"]]],
-    ["lines", "Líneas de tendencia", [["#", "Líneas"], ["segment", "Línea de tendencia"], ["rayLine", "Rayo"], ["tkInfoLine", "Línea de información"], ["straightLine", "Línea extendida"], ["tkAngle", "Ángulo de tendencia"], ["horizontalStraightLine", "Línea horizontal"], ["horizontalRayLine", "Rayo horizontal"], ["verticalStraightLine", "Línea vertical"], ["tkCross", "Línea cruzada"], ["priceLine", "Línea de precio"],
-      ["#", "Canales"], ["parallelStraightLine", "Canal paralelo"], ["tkRegression", "Tendencia de regresión"], ["tkFlatTB", "Techo o suelo plano"], ["tkDisjoint", "Canal disjunto"], ["priceChannelLine", "Canal de precio"],
-      ["#", "Horquillas"], ["tkPitchfork", "Horquilla"], ["tkSchiff", "Horquilla de Schiff"], ["tkSchiffMod", "Horquilla de Schiff modificada"], ["tkInsidePf", "Horquilla interior"]]],
-    ["fib", "Fibonacci y Gann", [["#", "Fibonacci"], ["fibonacciLine", "Retroceso de Fibonacci"], ["tkFibExt", "Extensión de Fibonacci basada en tendencia"], ["tkFibChannel", "Canal de Fibonacci"], ["tkFibTime", "Zonas de tiempo de Fibonacci"], ["tkFibFan", "Abanico de velocidad y resistencia"], ["tkFibTrendTime", "Tiempo de Fibonacci basado en tendencia"], ["tkFibCircles", "Círculos de Fibonacci"], ["tkFibArcs", "Arcos de velocidad y resistencia"], ["tkFibWedge", "Cuña de Fibonacci"], ["tkPitchfan", "Abanico de horquilla"],
-      ["#", "Gann"], ["tkGannBox", "Caja de Gann"], ["tkGannSq", "Cuadrado de Gann fijo"], ["tkGannFan", "Abanico de Gann"]]],
-    ["patterns", "Patrones", [["#", "Patrones"], ["tkXABCD", "Patrón XABCD"], ["tkCypher", "Patrón Cypher"], ["tkHS", "Hombro-cabeza-hombro"], ["tkABCD", "Patrón ABCD"], ["tkTriPat", "Patrón de triángulo"], ["tkThreeDrives", "Patrón de tres impulsos"],
-      ["#", "Ondas de Elliott"], ["tkEw5", "Onda de impulso (12345)"], ["tkEwABC", "Onda de corrección (ABC)"], ["tkEwTri", "Triángulo (ABCDE)"], ["tkEwWXY", "Combinación doble (WXY)"], ["tkEwWXYXZ", "Combinación triple (WXYXZ)"],
-      ["#", "Ciclos"], ["tkCyclic", "Líneas cíclicas"], ["tkTimeCycles", "Ciclos de tiempo"], ["tkSine", "Línea sinusoidal"]]],
-    ["measure", "Previsión y medición", [["#", "Previsión"], ["tkLong", "Posición larga"], ["tkShort", "Posición corta"], ["tkForecast", "Previsión"], ["#", "Volumen"], ["tkAvwap", "VWAP anclado"], ["#", "Medición"], ["tkPriceRange", "Rango de precios"], ["tkDateRange", "Rango de fechas"], ["tkMeasure", "Rango de fecha y precio"]]],
-    ["shapes", "Formas geométricas", [["#", "Pinceles"], ["tkBrush", "Pincel"], ["tkHighlighter", "Rotulador"], ["#", "Flechas"], ["tkArrowMarker", "Marcador de flecha"], ["tkArrow", "Flecha"], ["tkArrowUp", "Flecha hacia arriba"], ["tkArrowDown", "Flecha hacia abajo"],
-      ["#", "Formas"], ["tkRect", "Rectángulo"], ["tkRotRect", "Rectángulo girado"], ["tkPath", "Trayecto"], ["tkCircle", "Círculo"], ["tkEllipse", "Elipse"], ["tkPolyline", "Polilínea"], ["tkTriangle", "Triángulo"], ["tkArc", "Arco"], ["tkCurve", "Curva"], ["tkDoubleCurve", "Curva doble"]]],
-    ["text", "Anotaciones", [["tkText", "Texto"], ["tkNote", "Nota"], ["tkPriceNote", "Nota de precio"], ["tkSignpost", "Señal"], ["tkCallout", "Globo con flecha"], ["tkComment", "Comentario"], ["tkPriceLabel", "Etiqueta de precio"], ["tkFlag", "Bandera"]]],
-    ["emoji", "Emojis", [["tkEmoji", "Emojis y pegatinas"]]]
+    ["cursor", "Cursores", [["cursor", "Cruce"], ["cursorDot", "Punto"], ["cursorArrow", "Flecha"], ["cursorDemo", "Demostración"], ["eraser", "Borrador"]]],
+    ["lines", "Herramientas de tendencia", [["#", "Líneas"], ["segment", "Línea de tendencia"], ["rayLine", "Rayo"], ["tkInfoLine", "Línea de información"], ["straightLine", "Línea extendida"], ["tkAngle", "Ángulo de tendencia"], ["horizontalStraightLine", "Línea horizontal"], ["horizontalRayLine", "Rayo horizontal"], ["verticalStraightLine", "Línea vertical"], ["tkCross", "Cruce de líneas"], ["priceLine", "Línea de precio"],
+      ["#", "Canales"], ["parallelStraightLine", "Canal paralelo"], ["tkRegression", "Tendencia de regresión"], ["tkFlatTB", "Plano superior/inferior"], ["tkDisjoint", "Canal desconectado"], ["priceChannelLine", "Canal de precio"],
+      ["#", "Tridentes"], ["tkPitchfork", "Herramienta tridente"], ["tkSchiff", "Tridente de Schiff"], ["tkSchiffMod", "Tridente de Schiff modificado"], ["tkInsidePf", "Tridente interno"]]],
+    ["fib", "Herramientas de Gann y Fibonacci", [["#", "Fibonacci"], ["fibonacciLine", "Retroceso de Fibonacci"], ["tkFibExt", "Extensión de Fibonacci en función de las tendencias"], ["tkFibChannel", "Canal de Fibonacci"], ["tkFibTime", "Zona horaria de Fibonacci"], ["tkFibFan", "Abanico de Fibonacci de resistencia de velocidad"], ["tkFibTrendTime", "Proyección temporal de Fibonacci en función de las tendencias"], ["tkFibCircles", "Círculos de Fibonacci"], ["tkFibSpiral", "Espiral de Fibonacci"], ["tkFibArcs", "Arcos de Fibonacci de resistencia de velocidad"], ["tkFibWedge", "Cuña de Fibonacci"], ["tkPitchfan", "Herramienta abanico"],
+      ["#", "Gann"], ["tkGannBox", "Cuadrícula de Gann"], ["tkGannSq", "Cuadrado de Gann fijo"], ["tkGannSquare", "Cuadrado de Gann"], ["tkGannFan", "Abanico de Gann"]]],
+    ["patterns", "Patrones", [["#", "Patrones de gráficos"], ["tkXABCD", "Patrón XABCD"], ["tkCypher", "Patrón de cifrado"], ["tkHS", "Cabeza y hombros"], ["tkABCD", "Patrón ABCD"], ["tkTriPat", "Patrón de triángulo"], ["tkThreeDrives", "Patrón de tres impulsos"],
+      ["#", "Ondas de Elliott"], ["tkEw5", "Onda de impulso de Elliott (1·2·3·4·5)"], ["tkEwABC", "Onda de corrección de Elliott (A·B·C)"], ["tkEwTri", "Onda triangular de Elliott (A·B·C·D·E)"], ["tkEwWXY", "Onda doble combinada de Elliott (W·X·Y)"], ["tkEwWXYXZ", "Onda triple combinada de Elliott (W·X·Y·X·Z)"],
+      ["#", "Ciclos"], ["tkCyclic", "Líneas cíclicas"], ["tkTimeCycles", "Ciclos de tiempo"], ["tkSine", "Línea del seno"]]],
+    ["measure", "Herramientas de previsión y medición", [["#", "Previsión"], ["tkLong", "Posición larga"], ["tkShort", "Posición corta"], ["tkForecast", "Previsión de la posición"], ["tkBarPattern", "Patrón de barras"], ["tkGhost", "Ghost feed"], ["tkSector", "Sector"],
+      ["#", "En función del volumen"], ["tkAvwap", "VWAP anclado"], ["tkVPFixed", "Perfil de volumen de rango fijo"], ["tkVPAnchor", "Perfil de volumen anclado"],
+      ["#", "Medidores"], ["tkPriceRange", "Rango de precios"], ["tkDateRange", "Rango de fechas"], ["tkMeasure", "Rango de fecha y precio"]]],
+    ["shapes", "Formas geométricas", [["#", "Pinceles"], ["tkBrush", "Pincel"], ["tkHighlighter", "Resaltador"], ["#", "Flechas"], ["tkArrowMarker", "Marcador de flecha"], ["tkArrow", "Flecha"], ["tkArrowUp", "Marca de flecha hacia arriba"], ["tkArrowDown", "Marca de flecha hacia abajo"],
+      ["#", "Figuras"], ["tkRect", "Rectángulo"], ["tkRotRect", "Rectángulo rotado"], ["tkPath", "Ruta"], ["tkCircle", "Círculo"], ["tkEllipse", "Elipse"], ["tkPolyline", "Polilínea"], ["tkTriangle", "Triángulo"], ["tkArc", "Arco"], ["tkCurve", "Curva"], ["tkDoubleCurve", "Doble curva"]]],
+    ["text", "Herramientas de anotación", [["#", "Texto y notas"], ["tkText", "Texto"], ["tkNote", "Nota"], ["tkPriceNote", "Nota de precio"], ["tkPin", "Fijar"], ["tkTable", "Tabla"], ["tkCallout", "Leyenda"], ["tkComment", "Comentarios"], ["tkPriceLabel", "Etiqueta de precio"], ["tkSignpost", "Señal"], ["tkFlag", "Marca con bandera"],
+      ["#", "Contenido"], ["tkImage", "Imagen"]]],
+    ["emoji", "Iconos", [["tkEmoji", "Emojis y pegatinas"]]]
   ];
   const TOOL_NAME = Object.fromEntries(GROUPS.flatMap(g => g[2]).filter(x => x[0] !== "#"));
-  const CURSORS = ["cursor", "cursorDot", "cursorArrow", "eraser"], FREE = ["tkBrush", "tkHighlighter", "tkPath", "tkPolyline"];
+  const CURSORS = ["cursor", "cursorDot", "cursorArrow", "cursorDemo", "eraser"], FREE = ["tkBrush", "tkHighlighter", "tkPath", "tkPolyline"];
   const EMOJIS = "😀 😂 😍 🤔 😎 😴 😡 😱 🥳 🤑 👍 👎 👀 🙏 💪 🔥 🚀 💰 💸 📈 📉 ⚠️ ✅ ❌ ⭐ 🎯 ⏰ 🧠 💡 🔔 🏁 🛑 ⬆️ ⬇️ ➡️ ⬅️ 🐂 🐻 💎 🌙".split(" ");
-  const TEXTABLE = ["tkRect", "tkCircle", "tkText", "tkCallout", "tkPriceLabel", "tkNote", "tkPriceNote", "tkSignpost", "tkComment", "tkFlag", "tkArrowUp", "tkArrowDown", "tkEmoji"];
-  const FILLABLE = ["tkRect", "tkCircle", "tkTriangle", "tkRotRect", "tkEllipse", "tkPolyline"];
+  const TEXTABLE = ["tkRect", "tkCircle", "tkText", "tkCallout", "tkPriceLabel", "tkNote", "tkPriceNote", "tkSignpost", "tkComment", "tkFlag", "tkArrowUp", "tkArrowDown", "tkEmoji", "tkPin", "tkTable"];
+  const FILLABLE = ["tkRect", "tkCircle", "tkTriangle", "tkRotRect", "tkEllipse", "tkPolyline", "tkSector"];
   const BUILTIN = ["segment", "rayLine", "straightLine", "horizontalStraightLine", "horizontalRayLine", "verticalStraightLine", "priceLine", "parallelStraightLine", "priceChannelLine", "fibonacciLine"];
 
   /* ---------- fuentes de precios ---------- */
@@ -1093,11 +1224,14 @@
         <div class="gx-tools" role="toolbar" aria-label="Herramientas de dibujo">
           ${GROUPS.map(groupBtn).join("")}
           <span class="gx-tsep"></span>
+          <button type="button" class="gx-tool" data-act="ruler" aria-label="Medir" title="Medir (Mayús + clic en el gráfico)">${icon("ruler")}</button>
           <button type="button" class="gx-tool" data-act="zoom" aria-label="Acercar" title="Acercar (Mayús + clic para alejar)">${icon("zoom")}</button>
+          <span class="gx-tsep"></span>
           <button type="button" class="gx-tool gx-mag" data-act="magnet" aria-pressed="${!!st.magnet}" data-strong="${st.magnet === "strong"}" aria-label="Imán" title="${magTitle()}">${icon("magnet")}</button>
           <button type="button" class="gx-tool" data-act="stay" aria-pressed="${st.stay}" aria-label="Seguir dibujando" title="Seguir en modo dibujo: la herramienta no se suelta al terminar">${icon("stay")}</button>
           <button type="button" class="gx-tool" data-act="lockall" aria-pressed="false" aria-label="Bloquear todos los dibujos" title="Bloquear todos los dibujos">${icon("lock")}</button>
           <button type="button" class="gx-tool" data-act="hide" aria-pressed="false" aria-label="Ocultar todos los dibujos" title="Ocultar todos los dibujos">${icon("eye")}</button>
+          <span class="gx-tsep"></span>
           <button type="button" class="gx-tool" data-act="clear" aria-label="Borrar todos los dibujos de este mercado" title="Borrar todos los dibujos de este mercado">${icon("trash")}</button>
           <span class="gx-tsep"></span>
           <button type="button" class="gx-tool" data-act="tree" aria-label="Lista de dibujos" title="Lista de dibujos">${icon("tree")}</button>
@@ -1111,7 +1245,7 @@
             <span class="gx-vs"></span>
             <label class="gx-fl"><span class="sr">Grosor</span><select data-f="width">${[1, 1.5, 2, 3, 4].map(w => `<option value="${w}">${String(w).replace(".", ",")} px</option>`).join("")}</select></label>
             <label class="gx-fl"><span class="sr">Estilo de línea</span><select data-f="dash"><option value="solid">Continua</option><option value="dashed">Discontinua</option><option value="dotted">Punteada</option></select></label>
-            <span class="gx-ftext"><span class="gx-vs"></span><input type="text" data-f="text" placeholder="Escribe un texto…" aria-label="Texto del dibujo" maxlength="120">
+            <span class="gx-ftext"><span class="gx-vs"></span><input type="text" data-f="text" placeholder="Escribe un texto…" aria-label="Texto del dibujo" maxlength="300">
               <label class="gx-fl"><span class="sr">Tamaño del texto</span><select data-f="size">${[11, 12, 14, 16, 20, 24, 32].map(s => `<option value="${s}">${s}</option>`).join("")}</select></label></span>
             <label class="gx-fill"><input type="checkbox" data-f="fill"> Relleno</label>
             <button type="button" class="gx-tb gx-ic" data-fa="txt" title="Opciones de texto: tamaño, negrita, cursiva, color y posición" aria-label="Opciones de texto">${icon("textOpt", 17)}</button>
@@ -1354,6 +1488,9 @@
       if (name === "tkText") { ed.text = "Texto"; ed.size = 16; }
       if (name === "tkCallout") { ed.text = "Nota"; ed.size = 13; }
       if (name === "tkNote") { ed.text = "Nota"; ed.size = 13; }
+      if (name === "tkPin") { ed.text = ""; ed.size = 13; }
+      if (name === "tkTable") { ed.text = "Mercado,Entrada,Stop;" + st.sym + ",—,—"; ed.size = 12; }
+      if (name === "tkImage" && st.pendingImg) { ed.img = st.pendingImg; }
       if (name === "tkSignpost") { ed.text = "Señal"; ed.size = 12; }
       if (name === "tkComment") { ed.text = "Comentario"; ed.size = 13; }
       if (name === "tkPriceNote" || name === "tkFlag" || name === "tkArrowUp" || name === "tkArrowDown") { ed.text = ""; ed.size = 12; }
@@ -1361,13 +1498,38 @@
       const def = (tplAll()[name] || {}).def; if (def) Object.assign(ed, def); // estilo por defecto que eligió el usuario
       return ed;
     }
+    /* Cursor de demostración (como en TradingView): deja un rastro que se desvanece, para enseñar el gráfico a otros */
+    let DEMO = null;
+    function demoTrail(on) {
+      const cv0 = el.querySelector(".gx-canvas"); if (!cv0) return;
+      if (!on) { if (DEMO) { cv0.removeEventListener("pointermove", DEMO.mv); cancelAnimationFrame(DEMO.raf); DEMO.cv.remove(); DEMO = null; } return; }
+      if (DEMO) return;
+      const cv = document.createElement("canvas"); cv.className = "gx-demo"; cv.setAttribute("aria-hidden", "true"); cv0.appendChild(cv);
+      DEMO = { cv, pts: [], raf: 0 };
+      DEMO.mv = e => { const r = cv0.getBoundingClientRect(); DEMO.pts.push({ x: e.clientX - r.left, y: e.clientY - r.top, t: performance.now() }); if (!DEMO.raf) DEMO.raf = requestAnimationFrame(paint); };
+      const paint = () => { if (!DEMO) return; const r = cv0.getBoundingClientRect(), dpr = devicePixelRatio || 1; if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+        const x = cv.getContext("2d"), now = performance.now(); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, r.width, r.height); DEMO.pts = DEMO.pts.filter(p => now - p.t < 900);
+        x.lineCap = "round"; x.lineJoin = "round"; for (let i = 1; i < DEMO.pts.length; i++) { const a = DEMO.pts[i - 1], b = DEMO.pts[i], k = 1 - (now - b.t) / 900; x.strokeStyle = alpha(pal().cob, (k * .85).toFixed(3)); x.lineWidth = 2 + 4 * k; x.beginPath(); x.moveTo(a.x, a.y); x.lineTo(b.x, b.y); x.stroke(); }
+        DEMO.raf = DEMO.pts.length ? requestAnimationFrame(paint) : 0; };
+      cv0.addEventListener("pointermove", DEMO.mv);
+    }
     function applyCursor() {
-      const c = st.tool === "eraser" ? "eraser" : st.baseCur, g = el.querySelector(".gx"); g.dataset.cur = c === "cursorDot" ? "dot" : c === "cursorArrow" ? "arrow" : c === "eraser" ? "eraser" : "";
+      const c = st.tool === "eraser" ? "eraser" : st.baseCur, g = el.querySelector(".gx"); g.dataset.cur = c === "cursorDot" ? "dot" : c === "cursorArrow" || c === "cursorDemo" ? "arrow" : c === "eraser" ? "eraser" : "";
+      demoTrail(c === "cursorDemo");
       try { const show = c === "cursor" || c === "eraser"; ch.setStyles({ crosshair: { horizontal: { line: { show } }, vertical: { line: { show } } } }); } catch (e) { /* estilo no disponible */ }
     }
     /* quita el dibujo que se estaba empezando (para que al cambiar de herramienta no se quede «enganchado») */
     function cancelDrawing() {
       try { ch.getOverlays({ groupId: "draw" }).filter(o => o.currentStep != null && o.currentStep !== -1).forEach(o => { st.quiet = true; ch.removeOverlay({ id: o.id }); st.quiet = false; }); } catch (e) { st.quiet = false; }
+    }
+    /* Imagen: se elige un archivo, se reduce a 800 px (JPEG) y luego se dibuja el rectángulo donde va */
+    function pickImage() {
+      const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*";
+      inp.onchange = () => { const f = inp.files && inp.files[0]; if (!f) { setTool("__base"); return; }
+        const rd = new FileReader(); rd.onload = () => { const im = new Image(); im.onload = () => { const k = Math.min(1, 800 / Math.max(im.width, im.height)), cv = document.createElement("canvas"); cv.width = Math.round(im.width * k); cv.height = Math.round(im.height * k); cv.getContext("2d").drawImage(im, 0, 0, cv.width, cv.height);
+          st.pendingImg = cv.toDataURL(/png|gif|svg/.test(f.type) ? "image/png" : "image/jpeg", .82); if (st.pendingImg.length > 900000) st.pendingImg = cv.toDataURL("image/jpeg", .7);
+          setTool("tkImage"); st.pendingImg = null; hint("Dibuja el rectángulo donde va la imagen."); setTimeout(() => hint(""), 2500); }; im.onerror = () => { hint("No se pudo abrir esa imagen."); setTool("__base"); }; im.src = rd.result; }; rd.readAsDataURL(f); };
+      inp.click();
     }
     function setTool(k) {
       if (FR && FR.k !== k) endFree(false);
@@ -1385,6 +1547,7 @@
       applyCursor();
       hideFloat();
       if (FREE.includes(k)) { startFree(k); return; }
+      if (k === "tkImage" && !st.pendingImg) { pickImage(); return; } // primero eliges la imagen, luego dibujas dónde va
       const name = k === "tkLong" || k === "tkShort" ? "tkPos" : k;
       const ed = k === "tkLong" ? { side: "buy" } : k === "tkShort" ? { side: "sell" } : newStyle(name);
       const o = { name, groupId: "draw", extendData: ed, mode: magMode() };
@@ -1503,7 +1666,7 @@
       if (!sizes.includes(s.size)) sizes.push(s.size); sizes.sort((a, b) => a - b);
       const seg = (attr, cur, list) => `<div class="gx-seg" role="group">${list.map(([k, l]) => `<button type="button" data-${attr}="${k}" aria-pressed="${cur === k}">${l}</button>`).join("")}</div>`;
       openPop(btn, `<div class="gx-mh">Texto</div><div class="gx-tpo">
-        <input type="text" data-f="text" value="${esc(s.text)}" placeholder="${isLine ? "Texto en la línea…" : "Escribe un texto…"}" maxlength="120" aria-label="Texto">
+        <input type="text" data-f="text" value="${esc(s.text)}" placeholder="${isLine ? "Texto en la línea…" : "Escribe un texto…"}" maxlength="300" aria-label="Texto">
         <div class="gx-tpr"><label class="gx-cc" title="Color del texto"><input type="color" data-f="tcolor" value="${hex6(s.tcolor || (box ? pal().tinta : s.color))}" aria-label="Color del texto"></label>
           <select data-f="size" aria-label="Tamaño del texto">${sizes.map(z => `<option value="${z}" ${z === s.size ? "selected" : ""}>${z}</option>`).join("")}</select>
           <button type="button" class="gx-tbb" data-tb="bold" aria-pressed="${s.bold}" aria-label="Negrita" title="Negrita"><b>N</b></button>
@@ -2223,6 +2386,7 @@
       if (a === "full") { toggleFull(); return; }
       if (a === "magnet") { st.magnet = !st.magnet ? "weak" : st.magnet === "weak" || st.magnet === true ? "strong" : false; ls.set("tk-magnet", st.magnet); t.setAttribute("aria-pressed", String(!!st.magnet)); t.dataset.strong = String(st.magnet === "strong"); t.title = magTitle(); hint(magTitle()); setTimeout(() => hint(""), 1800); ch.getOverlays({ groupId: "draw" }).forEach(o => ch.overrideOverlay({ id: o.id, mode: magMode() })); return; }
       if (a === "stay") { st.stay = !st.stay; ls.set("tk-stay", st.stay); t.setAttribute("aria-pressed", String(st.stay)); hint(st.stay ? "Seguir dibujando: activado" : "Seguir dibujando: desactivado"); setTimeout(() => hint(""), 1500); return; }
+      if (a === "ruler") { setTool(st.tool === "tkMeasure" ? "__base" : "tkMeasure"); return; }
       if (a === "zoom") { try { ch.zoomAtCoordinate(e.shiftKey ? 0.75 : 1.35, undefined, 160); } catch (x) { /* sin zoom */ } return; }
       if (a === "tree") { modalTree(); return; }
       if (a === "keys") { modalKeys(); return; }
