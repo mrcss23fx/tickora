@@ -16,7 +16,7 @@
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* lleno */ } }
   };
-  const SV = (d, s) => `<svg width="${s || 16}" height="${s || 16}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const SV = (d, s) => `<svg width="${s || 16}" height="${s || 16}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = { ticket: '<rect x="3" y="4.5" width="14" height="11" rx="2"/><path d="M7 8h6M7 11.5h4"/>', x: '<path d="M5 5l10 10M15 5L5 15"/>' };
   const ORD_TYPE = { 2: ["buy", "lim"], 3: ["sell", "lim"], 4: ["buy", "stp"], 5: ["sell", "stp"] };
 
