@@ -11,7 +11,7 @@
   const { S, sb, esc, toast, lsGet, lsSet, todayKey, dayKey } = A;
   const md = () => (S.user && S.user.user_metadata) || {};
   const RULES = [
-    ["horario", "Fuera de tu horario", p => `Antes de las ${p.start || "—"} y después de las ${p.end || "—"}`],
+    ["horario", "Fuera de tu horario", p => A.planWins && A.planWins(p).length > 1 ? `Fuera de ${A.winsTxt(p)}` : `Antes de las ${p.start || "—"} y después de las ${p.end || "—"}`],
     ["maxops", "Al hacer tus operaciones del día", p => `Tu máximo es ${p.maxTrades || 3}: la siguiente se cierra`],
     ["limite", "Al llegar a tu límite del día", p => `−${p.dayLimitR || 2} R · hasta mañana`],
     ["dos", "Tras dos pérdidas seguidas", (p, c) => `Durante ${c.dosMin} minutos`],
@@ -78,8 +78,10 @@
     const red = done && ((X2.mScore && X2.mScore(m) < 45) || m.intent === "recuperar");
     let horizon = 0, ses = [];
     const mi = s => { const x = /^(\d{1,2}):(\d{2})$/.exec(s || ""); return x ? +x[1] * 60 + +x[2] : null; };
-    if (r.horario && mi(p.start) != null && mi(p.end) != null) {
-      for (let i = 0; i < 14; i++) { const d = new Date(); d.setDate(d.getDate() + i); d.setHours(0, 0, 0, 0); const b = d.getTime(); ses.push(`${b + mi(p.start) * 6e4}:${b + mi(p.end) * 6e4}`); if (i === 13) horizon = b + 864e5; }
+    // un intervalo por tramo y día (varios tramos: 09:00–11:00 y 15:30–18:00 → dos por día)
+    const W = A.planWins ? A.planWins(p) : (mi(p.start) != null && mi(p.end) != null ? [[mi(p.start), mi(p.end)]] : []);
+    if (r.horario && W.length) {
+      for (let i = 0; i < 14; i++) { const d = new Date(); d.setDate(d.getDate() + i); d.setHours(0, 0, 0, 0); const b = d.getTime(); W.forEach(([s0, e0]) => ses.push(`${b + s0 * 6e4}:${b + e0 * 6e4}`)); if (i === 13) horizon = b + 864e5; }
     }
     const syms = mySyms(), nm = (c.newsMin || 15) * 6e4;
     const news = r.noticia ? ((S.news && S.news.events) || []).filter(e => e.impact === "High" && e.ts > now - nm && (!syms.length || syms.some(s => moves(s, e.country)))).map(e => `${e.ts - nm}:${e.ts + nm}`).slice(0, 80) : [];

@@ -1034,6 +1034,13 @@ const MESES_L=["enero","febrero","marzo","abril","mayo","junio","julio","agosto"
 const fechaCorta=t=>{const d=new Date(t);return DIAS[d.getDay()]+" "+d.getDate()+" "+MESES[d.getMonth()]};
 const minOf=s=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s||"");return m?(+m[1])*60+(+m[2]):null};
 const minOfDate=t=>{const d=new Date(t);return d.getHours()*60+d.getMinutes()};
+/* horario con varios tramos (30-nov-2026): plan.wins=[{start,end},…] y start/end = primer inicio y último final (lo que leían las versiones de antes) */
+function planWins(p){p=p||{};return (Array.isArray(p.wins)&&p.wins.length?p.wins:[{start:p.start,end:p.end}]).map(w=>[minOf(w&&w.start),minOf(w&&w.end)]).filter(w=>w[0]!=null&&w[1]!=null&&w[1]>w[0]).sort((a,b)=>a[0]-b[0])}
+const hhmmM=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+function inPlanWin(p,m,pad){pad=pad||0;const L=planWins(p);return !L.length||L.some(([a,b])=>m>=a-pad&&m<=b+pad)}
+function winsTxt(p,sep){const L=planWins(p);return L.length?L.map(([a,b])=>hhmmM(a)+"–"+hhmmM(b)).join(sep||" y "):"—"}
+function winNow(p,m){const L=planWins(p);if(!L.length)return null;const i=L.findIndex(w=>m<w[1]),k=i<0?L.length-1:i;return {a:L[k][0],b:L[k][1],i:k,n:L.length,inside:m>=L[k][0]&&m<L[k][1],after:i<0,wins:L}}
+function winsOf(p){return planWins(p).map(([a,b])=>({start:hhmmM(a),end:hhmmM(b)}))}
 const ago=t=>{const s=(Date.now()-new Date(t).getTime())/1000;if(!isFinite(s))return "";if(s<90)return "ahora mismo";if(s<3600)return "hace "+Math.round(s/60)+" min";if(s<86400)return "hace "+Math.round(s/3600)+" h";return "hace "+Math.round(s/86400)+" d"};
 function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,3200)}
 const ICON={
@@ -1113,6 +1120,7 @@ const NAV_SIDE=NAV_GROUPS.flatMap(g=>g[1]).concat(NAV_HIDDEN.map(k=>[k,k]));
 const FEELS=["Tranquilo","Confiado","Paciente","Con prisa","Con miedo","Ansioso","Eufórico","Frustrado","Con ganas de recuperar","FOMO","Cansado","Aburrido"];
 
 /* ---------- plan (los cambios valen desde mañana) ---------- */
+const winRow=(w,i,n)=>`<div class="row winrow" style="gap:8px;align-items:center;flex-wrap:wrap"><span class="small muted" style="min-width:64px">Tramo ${i+1}</span><input class="input mono" style="width:130px" type="time" data-win="start" value="${esc(w.start||"")}" aria-label="Tramo ${i+1}: empiezo a las" required><span class="small muted">a</span><input class="input mono" style="width:130px" type="time" data-win="end" value="${esc(w.end||"")}" aria-label="Tramo ${i+1}: termino a las" required><button type="button" class="link" data-winx ${n>1?"":'style="display:none"'} aria-label="Quitar el tramo ${i+1}">Quitar</button></div>`;
 function effectivePlan(){
   const d=S.planDoc||{};
   let p=Object.assign({},DEFAULT_PLAN,d.current||{});
@@ -1141,8 +1149,8 @@ function evaluate(t){
   c.push({ok:t.sl!=null,good:"Stop puesto desde la entrada",bad:"Entraste sin stop",fix:"Pon el stop al entrar, antes de nada más."});
   if(t.sl!=null)c.push({ok:!t.sl_moved,good:"No moviste el stop en contra",bad:"Moviste el stop en contra",fix:"Deja el stop donde lo pusiste: si el precio llega, la operación ya estaba pensada así."});
   if(t.risk_pct!=null)c.push({ok:t.risk_pct<=p.riskPct*1.15,good:"Riesgo el previsto: "+fmtPct(t.risk_pct),bad:"Arriesgaste "+fmtPct(t.risk_pct)+", más que tu "+fmtPct(p.riskPct),fix:"Calcula el tamaño con tu riesgo antes de entrar."});
-  const s=minOf(p.start),e=minOf(p.end),m=minOfDate(t.open_time);
-  if(s!=null&&e!=null)c.push({ok:m>=s&&m<=e,good:"Dentro de tu horario",bad:"Fuera de tu horario ("+p.start+"–"+p.end+")",fix:"Opera solo en tu horario; fuera de él, gráfico cerrado."});
+  const m=minOfDate(t.open_time);
+  if(planWins(p).length)c.push({ok:inPlanWin(p,m),good:"Dentro de tu horario",bad:"Fuera de tu horario ("+winsTxt(p)+")",fix:"Opera solo en tu horario; fuera de él, gráfico cerrado."});
   if(idx>=0)c.push({ok:idx<p.maxTrades,good:"Dentro de tus "+p.maxTrades+" operaciones",bad:"Operación número "+(idx+1)+": tu máximo es "+p.maxTrades,fix:"Cuando llegues a tu máximo, cierra el día."});
   if(idx>0)c.push({ok:before>-p.dayLimitR,good:"Antes de tu límite del día",bad:"Ya habías llegado a tu límite del día",fix:"Al llegar a tu límite, se acabó el día."});
   const fail=c.filter(x=>!x.ok), good=fail.length===0;
@@ -1225,10 +1233,10 @@ function regla(trades,dayR,limit){
 function franja(trades,plan){
   const X=m=>Math.max(0,Math.min(100,(m-480)/(15*60)*100));
   const now=minOfDate(Date.now()), s=minOf(plan.start)||930, e=minOf(plan.end)||1050;
-  let h=`<div class="franja" role="img" aria-label="Franja del día de 8 a 23 h con Londres, Nueva York, tu horario de ${esc(plan.start)} a ${esc(plan.end)} y tus operaciones">`;
+  let h=`<div class="franja" role="img" aria-label="Franja del día de 8 a 23 h con Londres, Nueva York, tu horario (${esc(winsTxt(plan))}) y tus operaciones">`;
   h+=`<div style="position:absolute;left:${X(540)}%;width:${X(1050)-X(540)}%;top:4px;height:13px;border-radius:4px;background:var(--bar)"></div><div style="position:absolute;left:calc(${X(540)}% + 5px);top:4px;font-size:9px;line-height:13px;color:var(--suave)">Londres</div>`;
   h+=`<div style="position:absolute;left:${X(930)}%;width:${X(1320)-X(930)}%;top:22px;height:13px;border-radius:4px;background:var(--bar)"></div><div style="position:absolute;left:calc(${X(1060)}% + 5px);top:22px;font-size:9px;line-height:13px;color:var(--suave)">Nueva York</div>`;
-  h+=`<div style="position:absolute;left:${X(s)}%;width:${Math.max(1,X(e)-X(s))}%;top:0;height:39px;border-radius:7px;background:var(--cobaltoA);border:1.5px solid var(--cobalto)"></div>`;
+  (planWins(plan).length?planWins(plan):[[s,e]]).forEach(([s,e])=>{h+=`<div style="position:absolute;left:${X(s)}%;width:${Math.max(1,X(e)-X(s))}%;top:0;height:39px;border-radius:7px;background:var(--cobaltoA);border:1.5px solid var(--cobalto)"></div>`});
   trades.forEach(t=>{h+=`<div style="position:absolute;left:${X(minOfDate(t.open_time))}%;top:39px;width:2px;height:7px;background:var(--cobalto)"></div>`});
   if(now>=480&&now<=1380)h+=`<div style="position:absolute;left:${X(now)}%;top:-4px;width:2px;height:47px;background:var(--tinta)"></div>`;
   h+=`</div><div style="position:relative;height:14px">`;
@@ -1265,7 +1273,7 @@ function ticketDia(today,dayR,p){
   </div><div class="zig"></div></div>`;
 }
 function ticketSesion(today,p,now){
-  const s=minOf(p.start)??930, e0=minOf(p.end)??1050, e=e0>s?e0:s+120, N=e-s, nm=minOfDate(now);
+  const nm=minOfDate(now), W=winNow(p,nm), s=W?W.a:930, e0=W?W.b:1050, e=e0>s?e0:s+120, N=e-s;
   const st=nm<s?"antes":nm<e?"dentro":"fin";
   const leftLbl={antes:"Empieza en",dentro:"Quedan",fin:"Terminado"}[st];
   const leftVal=st==="antes"?dur(s-nm):st==="dentro"?dur(e-nm):dur(0);
@@ -1276,11 +1284,11 @@ function ticketSesion(today,p,now){
   const labels=[...tm].map(m=>`<span class="tl" style="left:${((m-s+0.5)/N*100).toFixed(2)}%">${dur(m)}</span>`).join("");
   const mk=(a,b,name,openTxt)=>nm<a?`${name} abre ${dur(a)}`:nm<b?openTxt:`${name} cerrada`;
   return `<div class="stub">
-    <div class="a"><span class="lbl">Tu horario</span><span class="big">${esc(p.start)} → ${esc(p.end)}</span></div>
+    <div class="a"><span class="lbl">Tu horario${W&&W.n>1?` · tramo ${W.i+1} de ${W.n}`:""}</span><span class="big">${hhmmM(s)} → ${hhmmM(e)}</span></div>
     <div class="b"><span class="lbl">${leftLbl}</span><span class="left">${leftVal}</span></div>
     <div class="c">
-      <div class="bc"><svg viewBox="0 0 ${N*3} 46" preserveAspectRatio="none" role="img" aria-label="Una raya por minuto de tu horario de ${esc(p.start)} a ${esc(p.end)}: oscuras las que ya pasaron, en azul tus entradas">${bars}</svg>${labels}</div>
-      <div class="tkends"><span>${esc(p.start)}</span><span class="hide-m">una raya = un minuto · azul = tu entrada</span><span class="show-m">1 raya = 1 min</span><span>${esc(p.end)}</span></div>
+      <div class="bc"><svg viewBox="0 0 ${N*3} 46" preserveAspectRatio="none" role="img" aria-label="Una raya por minuto de tu horario de ${hhmmM(s)} a ${hhmmM(e)}: oscuras las que ya pasaron, en azul tus entradas">${bars}</svg>${labels}</div>
+      <div class="tkends"><span>${hhmmM(s)}</span><span class="hide-m">una raya = un minuto · azul = tu entrada${W&&W.n>1?` · tu horario: ${esc(winsTxt(p))}`:""}</span><span class="show-m">1 raya = 1 min</span><span>${hhmmM(e)}</span></div>
       <div class="row" style="flex-wrap:wrap;gap:6px"><span class="tkchip">${mk(930,1320,"Nueva York","Nueva York abierta")}</span><span class="tkchip">${mk(540,1050,"Londres","Londres cierra 17:30")}</span></div>
     </div>
   </div>`;
@@ -1335,7 +1343,7 @@ function shell(view,content){
 const SVG=(p,sz=18,w=1.8)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const IC2={chart:'<path d="M6 3v14M14 5v12"/><rect x="4" y="6" width="4" height="7"/><rect x="12" y="8" width="4" height="6"/>',cal:'<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/>',info:'<circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.5v.01"/>',dots:'<circle cx="10" cy="4.5" r="1.3" fill="currentColor"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/><circle cx="10" cy="15.5" r="1.3" fill="currentColor"/>',arrow:'<path d="M4 10h12M11 5l5 5-5 5"/>',check:'<path d="M4.5 10.5l3.5 3.5 7.5-8"/>',flame:'<path d="M10 2c2 3 5 4.5 5 9a5 5 0 01-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3 0-5 1-7.5z"/>',trophy:'<path d="M6 3h8v4a4 4 0 01-8 0zM6 5H3a3 3 0 003 3M14 5h3a3 3 0 01-3 3M10 11v3M7 17h6"/>',lock:'<rect x="4" y="9" width="12" height="9" rx="2"/><path d="M7 9V6a3 3 0 016 0v3"/>'};
 function greet(){const h=new Date().getHours();return h<14?"Buenos días":h<21?"Buenas tardes":"Buenas noches"}
-function inSession(p){const m=minOfDate(Date.now());return m>=minOf(p.start)&&m<minOf(p.end)}
+function inSession(p){const m=minOfDate(Date.now());return planWins(p).some(([a,b])=>m>=a&&m<b)}
 function money(v,cur){try{return Number(v).toLocaleString("es-ES",{style:"currency",currency:cur||"EUR",maximumFractionDigits:2})}catch(e){return num(v,2)+" "+(cur||"")}}
 function dayInfo(){
   const byDay={};S.trades.filter(t=>t.status==="closed"&&t.open_time).forEach(t=>{const k=dayKey(t.open_time);(byDay[k]=byDay[k]||[]).push(t)});
@@ -1347,7 +1355,7 @@ function dayInfo(){
 function scoreOf(list){
   const L=list.filter(t=>t.status==="closed");if(L.length<1)return null;
   const p=S.plan,pc=f=>Math.round(L.filter(f).length/L.length*100),s0=minOf(p.start),e0=minOf(p.end);
-  const ax=[["Stop",pc(t=>t.sl!=null&&!t.sl_moved)],["Riesgo",pc(t=>t.risk_pct==null||t.risk_pct<=p.riskPct*1.15)],["Horario",pc(t=>{const m=minOfDate(t.open_time);return m>=s0&&m<=e0})],
+  const ax=[["Stop",pc(t=>t.sl!=null&&!t.sl_moved)],["Riesgo",pc(t=>t.risk_pct==null||t.risk_pct<=p.riskPct*1.15)],["Horario",pc(t=>inPlanWin(p,minOfDate(t.open_time)))],
     ["Paciencia",pc(t=>!evaluate(t).fail.some(c=>/máximo|límite/.test(c.bad)))],["Objetivo",pc(t=>t.tp!=null)],["Constancia",(()=>{const d={};L.forEach(t=>{const k=dayKey(t.open_time);d[k]=(d[k]!==false)&&evaluate(t).good});const v=Object.values(d);return Math.round(v.filter(Boolean).length/v.length*100)})()]];
   return {ax,score:Math.round(ax.reduce((a,x)=>a+x[1],0)/ax.length),n:L.length};
 }
@@ -1396,14 +1404,14 @@ function ticketMini(today,dayR,p){
   </div></div>`;
 }
 function horarioCard(p){
-  const s0=minOf(p.start)??930,e0=minOf(p.end)??1050,nm=minOfDate(Date.now()),st=nm<s0?"antes":nm<e0?"dentro":"fin";
+  const nm=minOfDate(Date.now()),W=winNow(p,nm),s0=W?W.a:930,e0=W?W.b:1050,st=nm<s0?"antes":nm<e0?"dentro":"fin";
   const d=x=>Math.floor(x/60)+":"+String(x%60).padStart(2,"0"),frac=st==="antes"?0:st==="fin"?1:(nm-s0)/(e0-s0);
   const mk=(a,b,n,o)=>nm<a?`${n} abre a las ${d(a)}`:nm<b?o:`${n} cerrada`;
   return `<div class="card hcard"><div class="row" style="gap:10px">${SVG(IC2.cal,18)}<b style="font-size:15px">Tu horario</b></div>
     <div class="hq">${st==="antes"?`Empieza en <span>${d(s0-nm)}</span>`:st==="dentro"?`Quedan <span>${d(e0-nm)}</span>`:`Hoy <span>cerrado</span>`}</div>
     <div class="small" style="text-align:center;color:var(--tinta2);line-height:1.6">${mk(930,1320,"Nueva York","Nueva York abierta")}<br>${mk(540,1050,"Londres","Londres cierra 17:30")}</div>
     <div class="hbar" role="img" aria-label="Llevas el ${Math.round(frac*100)} % de tu horario"><i style="width:${(frac*100).toFixed(1)}%"></i><b style="left:${(frac*100).toFixed(1)}%"></b></div>
-    <div class="between small" style="color:var(--suave)"><span>${esc(p.start)}</span><span>${esc(p.end)}</span></div></div>`;
+    <div class="between small" style="color:var(--suave)"><span>${d(s0)}</span>${W&&W.n>1?`<span>Tramo ${W.i+1} de ${W.n}</span>`:""}<span>${d(e0)}</span></div></div>`;
 }
 /* ---------- cuentas: demo, fondeo, capital propio ---------- */
 const ATIPO={fondeo:"Fondeo",propia:"Capital propio",demo:"Demo",otra:"Otra"}, AFASE={f1:"Fase 1",f2:"Fase 2",fin:"Financiada"}, AEST={activa:"Activa",superada:"Superada",perdida:"Perdida",archivada:"Archivada"};
@@ -1601,11 +1609,11 @@ function viewHoy(){
   let c=0;const cumToday=[0].concat(closedToday.map(t=>c+=t.r||0));
   const k3=(t,body,vis,cls)=>`<div class="k3 ${cls||""}"><div class="k3t">${t}</div><div class="k3m"><div class="k3x">${body}</div><div class="k3v">${vis}</div></div></div>`;
   const seg=(n,mx)=>`<div class="hseg" role="img" aria-label="${n} de ${mx}">${Array.from({length:Math.max(1,mx)},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</div>`;
-  const s0=minOf(p.start),e0=minOf(p.end), outH=today.some(t=>{const m=minOfDate(t.open_time);return m<s0||m>e0}), noStop=today.some(t=>t.sl==null||t.sl_moved);
+  const outH=today.some(t=>!inPlanWin(p,minOfDate(t.open_time))), noStop=today.some(t=>t.sl==null||t.sl_moved);
   const chk=[
     [`Máximo ${p.maxTrades} operaciones`,today.length<=p.maxTrades,`${today.length} de ${p.maxTrades}`],
     [`No pasar del límite del día (${num(p.dayLimitR,1)} R)`,dayR>-p.dayLimitR,closedToday.length?`te quedan ${num(margin,1)} R`:"sin pérdidas"],
-    [`Operar solo de ${esc(p.start)} a ${esc(p.end)}`,!outH,outH?"alguna fuera de horario":"bien"],
+    [`Operar solo ${planWins(p).length>1?"en tu horario ("+esc(winsTxt(p))+")":"de "+esc(p.start)+" a "+esc(p.end)}`,!outH,outH?"alguna fuera de horario":"bien"],
     ["Stop puesto y sin moverlo en contra",!noStop,noStop?"revisa tus operaciones":"bien"]
   ];
   const normas=`<div class="card stack" style="gap:10px"><div class="between"><h2>Tus normas de hoy</h2><a class="small" href="#plan">Ver mi plan</a></div>
@@ -1925,13 +1933,13 @@ function paintAnalizar(){
   const box=document.getElementById("anResult"); if(!box)return;
   box.innerHTML=r.ok?`<div class="ores"><b>${num(r.lots,2)} lotes</b> · riesgo ${fmtPct(r.riskPct)} · ${r.rr!=null?"objetivo +"+num(r.rr,1)+" R":"sin objetivo"}</div><button type="button" class="btn" id="anCopy" style="height:40px;font-size:13.5px;${a.side==="sell"?"background:var(--tinta);color:var(--card)":""}">Copiar orden para MT5</button>`:`<div class="ores">${esc(r.msg)}</div><button type="button" class="btn" disabled style="height:40px;font-size:13.5px">Copiar orden para MT5</button>`;
   const tk=todayKey(), today=S.trades.filter(t=>t.open_time&&dayKey(t.open_time)===tk), dayR=today.reduce((x,t)=>x+(t.r||0),0);
-  const m=minOfDate(Date.now()), inHours=m>=minOf(p.start)&&m<=minOf(p.end);
+  const m=minOfDate(Date.now()), inHours=inPlanWin(p,m), Wn=winNow(p,m);
   const checks=[
     {ok:!!a.strategy,t:`<label class="row" style="gap:8px;cursor:pointer"><input type="checkbox" id="anStrat" ${a.strategy?"checked":""} style="width:16px;height:16px;margin:0"> Esta entrada está en mi estrategia</label>`,raw:true},
     {ok:!!r.ok||(!r.msg.startsWith("Escribe")&&!r.msg.startsWith("En una")),t:"Stop puesto"},
     {ok:r.rr!=null,t:r.rr!=null?"Objetivo puesto: +"+num(r.rr,1)+" R":"Pon un objetivo"},
     {ok:!!r.ok,t:r.ok?"Tamaño según tu riesgo: "+fmtPct(p.riskPct):"Tamaño según tu riesgo"},
-    {ok:inHours,t:inHours?"Dentro de tu horario: hasta las "+esc(p.end):"Fuera de tu horario ("+esc(p.start)+"–"+esc(p.end)+")"},
+    {ok:inHours,t:inHours?"Dentro de tu horario: hasta las "+(Wn?hhmmM(Wn.b):esc(p.end)):"Fuera de tu horario ("+esc(winsTxt(p))+")"},
     {ok:today.length<p.maxTrades,t:today.length<p.maxTrades?`Te quedan ${p.maxTrades-today.length} de ${p.maxTrades} operaciones hoy`:"Ya hiciste tus "+p.maxTrades+" operaciones de hoy"},
     {ok:dayR>-p.dayLimitR,t:dayR>-p.dayLimitR?"Margen del día: "+num(p.dayLimitR+dayR,1)+" R":"Llegaste a tu límite del día"}
   ];
@@ -2040,8 +2048,7 @@ function tradeCheck(c){
   if(!(+c.sl>0))return "Sin stop no se abre: es tu plan.";
   const P=S.basePlan||S.plan||{},md=(S.user&&S.user.user_metadata)||{},lk=Math.max(+lsGet("tk-lock","0")||0,+md.lockUntil||0);
   if(lk>Date.now())return "Pediste no operar hasta las "+new Date(lk).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+".";
-  const mi=x=>{const m=/^(\d{1,2}):(\d{2})$/.exec(x||"");return m?+m[1]*60+ +m[2]:null},a=mi(P.start),b=mi(P.end);
-  if(a!=null&&b!=null&&a!==b){const d=new Date(),m=d.getHours()*60+d.getMinutes(),out=a<b?(m<a||m>=b):(m>=b&&m<a);if(out)return `Estás fuera de tu horario (${P.start}–${P.end}).`}
+  if(planWins(P).length){const d=new Date(),m=d.getHours()*60+d.getMinutes();if(!planWins(P).some(([a,b])=>m>=a&&m<b))return `Estás fuera de tu horario (${winsTxt(P)}).`}
   const n=(S.trades||[]).filter(t=>t.open_time&&dayKey(t.open_time)===todayKey()).length;if(P.maxTrades&&n>=P.maxTrades)return `Ya hiciste tus ${P.maxTrades} operaciones de hoy.`;
   if(TRADE.acct&&TRADE.acct.lock)return "Tu plan lo bloquea: "+TRADE.acct.lock+".";
   return "";
@@ -2133,7 +2140,7 @@ function viewPlan(mode){
       <div class="pkc"><span>Riesgo</span><b>${fmtPct(ep.riskPct)}</b><span>${ep.acct&&ep.acct.risk?"de la cuenta "+esc(ep.acct.name):"= 1 R por operación"}</span></div>
       <div class="pkc"><span>Máx. operaciones</span><b>${ep.maxTrades}</b>${ep.acct&&ep.acct.trades?`<span>de la cuenta ${esc(ep.acct.name)}</span>`:""}</div>
       <div class="pkc"><span>Límite del día</span><b>${num(ep.dayLimitR,1)} R</b>${ep.acct&&ep.acct.day?`<span>lo marca ${esc(ep.acct.name)}</span>`:""}</div>
-      <div class="pkc"><span>Horario</span><b>${esc(p.start)} – ${esc(p.end)}</b></div>
+      <div class="pkc"><span>Horario</span><b>${winsOf(p).map(w=>esc(w.start)+" – "+esc(w.end)).join("<br>")}</b></div>
       <div class="pkc wide"><span>Si pasa esto → hago esto:</span>${(p.rules||[]).length?(p.rules||[]).map(r=>`<div style="font-size:14.5px;margin-top:6px">Si ${esc(r.si.replace(/,$/,""))} → ${esc(r.entonces)}</div>`).join(""):`<div class="small muted" style="margin-top:6px">Aún sin normas. Añádelas con Editar.</div>`}</div>
     </div>
     <div class="banner">${SVG(IC2.trophy,24,1.8)}Disciplina antes que dinero.</div>
@@ -2146,9 +2153,8 @@ function viewPlan(mode){
         <label class="field"><span>Operaciones como máximo</span><input class="input mono" name="maxTrades" type="number" min="1" max="20" step="1" value="${p.maxTrades}" required></label>
         <label class="field"><span>Límite del día (R)</span><input class="input mono" name="dayLimitR" type="number" min="0.5" max="10" step="0.5" value="${p.dayLimitR}" required></label>
         <div></div>
-        <label class="field"><span>Empiezo a las</span><input class="input mono" name="start" type="time" value="${esc(p.start)}" required></label>
-        <label class="field"><span>Termino a las</span><input class="input mono" name="end" type="time" value="${esc(p.end)}" required></label>
       </div>
+      <div class="field"><span>Tu horario</span><div class="stack" id="winList" style="gap:8px">${(winsOf(p).length?winsOf(p):[{start:p.start||"",end:p.end||""}]).map((w,i,L)=>winRow(w,i,L.length)).join("")}</div><button type="button" class="link" id="addWin" style="align-self:flex-start;margin-top:4px">+ Añadir otro horario</button><p class="small muted" style="margin:2px 0 0;font-weight:400">Por ejemplo, de 09:00 a 11:00 y de 15:30 a 18:00. Fuera de estos tramos, Tickora lo cuenta como fuera de tu horario.</p></div>
       <label class="field"><span>Mi estrategia, en una frase</span><input class="input" name="strategy" value="${esc(p.strategy||"")}" placeholder="Ej.: retroceso tras ruptura en la sesión de Nueva York" maxlength="140"></label>
       <div class="field"><span>Mis normas</span><div class="stack" style="gap:8px">${rules}</div><button type="button" class="link" id="addRule" style="align-self:flex-start;margin-top:4px">+ Añadir norma</button></div>
       <button class="btn" type="submit">Guardar</button>
@@ -2413,10 +2419,23 @@ function bindView(r){
     const pe=document.getElementById("planEdit");if(pe)pe.onclick=e=>{e.preventDefault();f.scrollIntoView({behavior:"smooth",block:"start"});setTimeout(()=>{const i=f.querySelector("input");i&&i.focus()},400)};
     const readRules=()=>{const rules=[];f.querySelectorAll("[data-rule]").forEach(i=>{const k=+i.dataset.rule;rules[k]=rules[k]||{si:"",entonces:""};rules[k][i.dataset.part]=i.value.trim()});return rules.filter(x=>x&&(x.si||x.entonces))};
     document.getElementById("addRule").onclick=()=>{const p=S.plan;p.rules=readRules().concat([{si:"",entonces:""}]);render()};
+    /* varios tramos de horario: se añaden y se quitan sin perder lo demás del formulario */
+    const wl=document.getElementById("winList");
+    const renum=()=>{const R=[...wl.querySelectorAll(".winrow")];R.forEach((r,i)=>{r.querySelector(".small").textContent="Tramo "+(i+1);r.querySelector('[data-win="start"]').setAttribute("aria-label","Tramo "+(i+1)+": empiezo a las");r.querySelector('[data-win="end"]').setAttribute("aria-label","Tramo "+(i+1)+": termino a las");const x=r.querySelector("[data-winx]");x.style.display=R.length<2?"none":"";x.setAttribute("aria-label","Quitar el tramo "+(i+1))})};
+    const readWins=()=>{const L=[...wl.querySelectorAll(".winrow")].map(r=>({start:r.querySelector('[data-win="start"]').value,end:r.querySelector('[data-win="end"]').value})).filter(w=>w.start||w.end);
+      if(!L.length||L.some(w=>minOf(w.start)==null||minOf(w.end)==null||minOf(w.start)>=minOf(w.end)))return null;
+      L.sort((a,b)=>minOf(a.start)-minOf(b.start));for(let i=1;i<L.length;i++)if(minOf(L[i].start)<minOf(L[i-1].end))return null;return L};
+    if(wl){
+      document.getElementById("addWin").onclick=()=>{if(wl.querySelectorAll(".winrow").length>=6){toast("Como mucho, 6 tramos");return}const last=[...wl.querySelectorAll('[data-win="end"]')].pop(),le=last?minOf(last.value):null,a=le!=null&&le+60<23*60?le+60:null;
+        wl.insertAdjacentHTML("beforeend",winRow({start:a!=null?hhmmM(a):"",end:a!=null?hhmmM(Math.min(a+120,23*60+59)):""},wl.children.length,2));renum();const ins=wl.querySelectorAll('[data-win="start"]');ins[ins.length-1].focus()};
+      wl.addEventListener("click",e=>{const x=e.target.closest("[data-winx]");if(!x)return;x.closest(".winrow").remove();renum();const i=wl.querySelector("input");i&&i.focus()});
+    }
     f.onsubmit=async e=>{
       e.preventDefault();
-      const ch={riskPct:+f.riskPct.value,maxTrades:Math.round(+f.maxTrades.value),dayLimitR:+f.dayLimitR.value,start:f.start.value,end:f.end.value,strategy:f.strategy.value.trim(),rules:readRules()};
-      if(!(ch.riskPct>0)||!(ch.maxTrades>0)||!(ch.dayLimitR>0)||minOf(ch.start)==null||minOf(ch.end)==null||minOf(ch.start)>=minOf(ch.end)){toast("Revisa los números y el horario");return}
+      const W=readWins();
+      if(!W){toast("Revisa tu horario: cada tramo empieza antes de terminar y no se pisa con otro");return}
+      const ch={riskPct:+f.riskPct.value,maxTrades:Math.round(+f.maxTrades.value),dayLimitR:+f.dayLimitR.value,wins:W,start:W[0].start,end:W[W.length-1].end,strategy:f.strategy.value.trim(),rules:readRules()};
+      if(!(ch.riskPct>0)||!(ch.maxTrades>0)||!(ch.dayLimitR>0)){toast("Revisa los números");return}
       const first=!(S.planDoc&&S.planDoc.current&&S.planDoc.saved);
       const ok=await savePlan(Object.assign(ch),first);
       if(ok){if(first){S.planDoc.saved=true;await sb.from("docs").upsert({user_id:S.user.id,col:"v1",id:"plan",data:S.planDoc})}toast(first?"Plan guardado. Vale desde hoy.":"Guardado. Vale desde mañana.");render()}
@@ -2494,24 +2513,24 @@ if(SB_OK){
   sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>onSession(session,event),0)});
   sb.auth.getSession().then(({data})=>onSession(data.session,"INIT"));
 }else render();
-window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
+window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1130">
-<script src="extra.js?v=23"></script>
-<script src="extra2.js?v=79"></script>
+<link rel="stylesheet" href="extra2.css?v=1131">
+<script src="extra.js?v=24"></script>
+<script src="extra2.js?v=80"></script>
 <script src="extra3.js?v=8"></script>
 <script src="extra4.js?v=1"></script>
 <script src="extra5.js?v=2"></script>
 <script src="extra6.js?v=3"></script>
 <script src="extra7.js?v=2"></script>
-<script src="extra8.js?v=4"></script>
-<script src="extra9.js?v=11"></script>
-<script src="extra10.js?v=1"></script>
+<script src="extra8.js?v=5"></script>
+<script src="extra9.js?v=12"></script>
+<script src="extra10.js?v=2"></script>
 <script src="extra11.js?v=1"></script>
 <script src="extra12.js?v=2"></script>
 <script src="extra13.js?v=2"></script>
-<script src="reglas.js?v=1"></script>
+<script src="reglas.js?v=2"></script>
 <script src="extra14.js?v=1"></script>
 <script src="extra15.js?v=5"></script>
 </body>

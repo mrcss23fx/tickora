@@ -233,7 +233,7 @@
         ${R.info.number ? `<div><i>✓</i>${R.prop ? "Reto de fondeo" : R.acct && R.acct.type === "demo" ? "Cuenta demo" : "Cuenta"} ${esc(R.info.company || "")} ${esc(R.info.number)}${R.created ? " · creada" : ""}</div>` : ""}
         <div><i>✓</i>${R.n} operaciones guardadas</div>
         ${oneR ? `<div><i>✓</i>Sueles arriesgar ${String(rp).replace(".", ",")} % → tu 1 R = ${fmtM(oneR, cur)}</div>` : ""}
-        ${top.length ? `<div><i>✓</i>Operas sobre todo ${top.map(esc).join(" y ")}, de ${R.plan.start} a ${R.plan.end}</div>` : ""}
+        ${top.length ? `<div><i>✓</i>Operas sobre todo ${top.map(esc).join(" y ")}, ${window.TKAPP && window.TKAPP.planWins && window.TKAPP.planWins(R.plan).length > 1 ? "en tu horario (" + window.TKAPP.winsTxt(R.plan) + ")" : "de " + R.plan.start + " a " + R.plan.end}</div>` : ""}
       </div>
       <p class="ob-lead">${R.planSet ? "Te he dejado un plan con lo que ya haces: máximo " + R.plan.maxTrades + " operaciones al día, límite de 2 R y tu horario. Cámbialo cuando quieras." : "Tu plan sigue como lo tenías."}</p>
       <div class="ob-foot"><a class="btn ob-btn" href="#inicio" data-obend>Ver mi Tickora →</a><a class="btn2" href="#plan" data-obend>Revisar mi plan</a></div>

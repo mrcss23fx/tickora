@@ -172,3 +172,17 @@ test("el asistente no recomienda qué comprar o vender", () => {
   assert.equal(R.safeOut("Te recomiendo comprar ahora"), R.ADVICE_REPLY);
   assert.equal(R.safeOut("Has cumplido tu plan en 8 de 10 operaciones."), "Has cumplido tu plan en 8 de 10 operaciones.");
 });
+
+test("varios tramos de horario: 09:00–11:00 y 15:30–18:00", () => {
+  const P2 = Object.assign({}, PLAN, { start: "09:00", end: "18:00", wins: [{ start: "09:00", end: "11:00" }, { start: "15:30", end: "18:00" }] });
+  assert.equal(R.inPlanW(10 * 60, P2), true);
+  assert.equal(R.inPlanW(13 * 60, P2), false);   // entre tramos: fuera de horario
+  assert.equal(R.inPlanW(17 * 60 + 59, P2), true);
+  assert.equal(R.winsLbl(P2), "09:00–11:00 y 15:30–18:00");
+  const mid = R.guardian({ plan: P2, tz: TZ, now: now("13:10"), trades: [tr({ status: "open", open_time: at("13:00") })] });
+  assert.ok(mid.some(x => x.rule === "horario" && /09:00–11:00 y 15:30–18:00/.test(x.msg)));
+  const ok = R.guardian({ plan: P2, tz: TZ, now: now("10:10"), trades: [tr({ status: "open", open_time: at("10:00") })] });
+  assert.equal(ok.filter(x => x.rule === "horario").length, 0);
+  const c = R.checkTrade(tr({ open_time: at("12:00") }), P2, [], TZ);
+  assert.ok(c.fail ? c.fail.some(f => f.k === "horario") : JSON.stringify(c).includes("Fuera de tu horario"));
+});

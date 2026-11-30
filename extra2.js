@@ -54,8 +54,10 @@
     const todayEv = S.news ? (S.news.events || []).filter(e => dayKey(e.ts) === todayKey()) : [];
     const sess = (S.bts || []).slice().sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0));
     const pages = (S.pages || []).filter(x => !x.isTpl).sort((a, b) => (b.updated || 0) - (a.updated || 0));
-    const now = minOfNow(), a = minOfS(p.start), b = minOfS(p.end), phase = now < a ? "antes" : now < b ? "en" : "despues";
-    return { today, st, p, C90, s90, good, nextHigh: ev && ev.find(e => e.impact === "High"), todayEv, sess, pages, phase, a, b, now };
+    // con varios tramos (p. ej. 09:00–11:00 y 15:30–18:00), a y b son los del tramo actual o el siguiente; «después» solo al acabar el último
+    const now = minOfNow(), W = A.winNow ? A.winNow(p, now) : null;
+    const a = W ? W.a : minOfS(p.start), b = W ? W.b : minOfS(p.end), phase = W ? (W.inside ? "en" : W.after ? "despues" : "antes") : now < a ? "antes" : now < b ? "en" : "despues";
+    return { today, st, p, C90, s90, good, nextHigh: ev && ev.find(e => e.impact === "High"), todayEv, sess, pages, phase, a, b, now, wi: W ? W.i : 0, wn: W ? W.n : 1 };
   }
   /* portada: 8 aplicaciones en cuadros vivos; al entrar en una ves sus categorías */
   const HAPPS = ["hoy", "analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"];
@@ -127,7 +129,7 @@
     const w = tradeStats(closed(S.trades.filter(t => new Date(t.open_time) >= Date.now() - 7 * 864e5))), mx = D.p.maxTrades || 3;
     const M = {
       hoy: [D.st.n ? fmtV(D.st.tot, D.st.mt) : "—", D.today.length + " de " + mx + " operaciones", D.today.length / mx],
-      plan: [esc(D.p.start) + "–" + esc(D.p.end), "máximo " + mx + " operaciones", null],
+      plan: [esc(A.winsTxt ? A.winsTxt(D.p, " · ") : D.p.start + "–" + D.p.end), "máximo " + mx + " operaciones", null],
       grupo: ["Pronto", "llega en el último paso", null],
       analizar: [esc((S.an && S.an.sym) || "EURUSD"), "se abre en " + (TFL[lsGet("tk-tf", "5m")] || ""), null],
       backtest: [String(D.sess.length), D.sess.length === 1 ? "sesión" : "sesiones", null],
@@ -143,7 +145,7 @@
       informe: [D.st.n ? fmtV(D.st.tot, D.st.mt) : "—", "hoy", null],
       diario: [String(D.pages.length), D.pages.length === 1 ? "página" : "páginas", null],
       cuentas: [String((S.accts || []).filter(a => a.status !== "archivada").length), "cuentas activas", null],
-      finanzas: [inSession(D.p) ? "Bloqueado" : "Disponible", inSession(D.p) ? "hasta las " + esc(D.p.end) : "cobros y gastos", null],
+      finanzas: [inSession(D.p) ? "Bloqueado" : "Disponible", inSession(D.p) ? "hasta las " + hmM(D.b) : "cobros y gastos", null],
       asistente: ["R", "responde con tus datos", null],
       noticias: [D.nextHigh ? hhmm(D.nextHigh.ts) : "—", D.nextHigh ? "próxima fuerte · " + esc(D.nextHigh.country) : "sin noticias fuertes", null],
       aprender: window.tkApTile ? window.tkApTile("aprender") : ["—", "tus decisiones", null],
@@ -151,7 +153,8 @@
     };
     return M[k] || ["", "", null];
   }
-  const greetLine = D => D.phase === "antes" ? `tu sesión empieza a las ${esc(D.p.start)}.` : D.phase === "en" ? "opera tu plan con calma." : D.today.length ? "buen trabajo hoy." : "que tengas un buen día.";
+  const hmM = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
+  const greetLine = D => D.phase === "antes" ? `${D.wi ? "tu siguiente horario empieza" : "tu sesión empieza"} a las ${hmM(D.a)}.` : D.phase === "en" ? "opera tu plan con calma." : D.today.length ? "buen trabajo hoy." : "que tengas un buen día.";
   const metaRow = D => `<div class="hb-meta"><span>${I(IC.cal, 15)} ${cap(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))}</span><span>${I(IC.clock, 15)} ${D.phase === "en" ? "En tu horario" : D.phase === "antes" ? "Antes de tu horario" : "Fuera de horario"}</span><span>${I('<path d="M3 14l4-5 4 3 6-8"/>', 15)} ${D.st.n ? fmtV(D.st.tot, D.st.mt) + " hoy" : "Sin operaciones hoy"}</span></div>`;
   const loadAll = () => {
     const again = () => { if (/^#?(inicio|app\/.*)?$/.test(location.hash.replace(/^#/, ""))) re(); };
@@ -209,7 +212,7 @@
     return `<div class="x-h"><b class="hb-ch-n">${esc(name)}</b><span class="x-pill">${chip}</span><span style="flex:1"></span>${rbtn(href, name)}</div>
       <div class="x-big"><div><b class="mono">${D.st.n ? fmtV(D.st.tot, D.st.mt) : fmtV(0, 0)}</b><small>${D.st.n ? D.st.n + (D.st.n === 1 ? " cerrada hoy" : " cerradas hoy") : "Aún sin operaciones hoy"}</small></div>${sp}</div>
       <div class="x-segs" role="img" aria-label="${used} de ${mx} operaciones"><div>${segs}</div><span>${used} de ${mx} operaciones</span></div>
-      <div class="hb-sbar" role="img" aria-label="Horario ${esc(p.start)} a ${esc(p.end)}"><span>${esc(p.start)}</span><div><em style="width:${(tf * 100).toFixed(1)}%"></em></div><span>${esc(p.end)}</span></div>
+      <div class="hb-sbar" role="img" aria-label="Horario ${hmM(D.a)} a ${hmM(D.b)}${D.wn > 1 ? ", tramo " + (D.wi + 1) + " de " + D.wn : ""}"><span>${hmM(D.a)}</span><div><em style="width:${(tf * 100).toFixed(1)}%"></em></div><span>${hmM(D.b)}</span></div>
       <div class="x-line x-more">${I('<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/>', 14, 1.8)}${nh ? `Noticia fuerte a las <b>${hhmm(nh.ts)}</b> · ${esc(nh.country || nh.cur || "")} ${esc(nh.title || "")}` : "Sin noticias fuertes hoy"}</div>
       <div class="x-acts x-more">${xChip('data-act="addop"', "Añadir operación", IC.plus)}${xChip('data-act="emo"', "Registrar emoción")}${xLink("#noticias", "Noticias")}</div>`;
   }
@@ -227,7 +230,7 @@
     const lock = inSession(D.p);
     return `<div class="x-h"><b class="hb-ch-n">${esc(name)}</b><span class="x-pill">${A.length} ${A.length === 1 ? "cuenta" : "cuentas"}</span><span style="flex:1"></span>${rbtn(href, name)}</div>
       <div class="x-accs">${rows || `<p class="x-empty">Añade tu cuenta de fondeo, real o demo para ver cómo va cada una.</p>`}</div>
-      <div class="x-line x-more">${lock ? I('<rect x="4" y="9" width="12" height="9" rx="2"/><path d="M7 9V6a3 3 0 016 0v3"/>', 14, 1.8) + `Finanzas se abre a las <b>${esc(D.p.end)}</b>, al terminar tu horario` : I('<path d="M4 14l4-4 3 3 5-6"/>', 14, 1.8) + "Finanzas: lo que gastas y cobras con el trading"}</div>
+      <div class="x-line x-more">${lock ? I('<rect x="4" y="9" width="12" height="9" rx="2"/><path d="M7 9V6a3 3 0 016 0v3"/>', 14, 1.8) + `Finanzas se abre a las <b>${hmM(D.b)}</b>, al terminar tu horario` : I('<path d="M4 14l4-4 3 3 5-6"/>', 14, 1.8) + "Finanzas: lo que gastas y cobras con el trading"}</div>
       <div class="x-acts x-more">${xChip('data-act="newacct"', "Añadir cuenta", IC.plus)}${lock ? "" : xChip('data-act="finmov"', "Añadir movimiento")}</div>`;
   }
   const DPROMPTS = ["¿Qué hiciste hoy mejor que ayer?", "¿Qué te costó más hoy y por qué?", "Una operación que repetirías mañana", "¿Qué te dirías antes de la próxima sesión?", "Lo que aprendí esta semana"];
@@ -434,7 +437,7 @@
     const rows = [
       ["max", "Máximo " + mx + (mx === 1 ? " operación" : " operaciones"), used > mx ? "te pasaste" : used === mx ? "llegaste: cierra el día" : used ? "llevas " + used : "aún ninguna", st("max", used === mx)],
       ["lim", "Límite del día −" + fmtLim(L, 1), D.st.n ? "llevas " + fmtV(dr, D.st.mt).replace(/<tk-r>.*?<\/tk-r>/, "") : "sin pérdidas", dr <= -L ? "bad" : st("lim", D.st.n && dr <= -L * .6)],
-      ["hora", "Horario " + esc(p.start) + "–" + esc(p.end), D.phase === "antes" ? "empieza a las " + esc(p.start) : D.phase === "en" ? "estás dentro" : "terminado", fails.has("hora") ? "bad" : D.phase === "en" ? "ok" : "idle"],
+      ["hora", "Horario " + esc(A.winsTxt ? A.winsTxt(p, " · ") : p.start + "–" + p.end), D.phase === "antes" ? "empieza a las " + hmM(D.a) : D.phase === "en" ? "estás dentro" : "terminado", fails.has("hora") ? "bad" : D.phase === "en" ? "ok" : "idle"],
       ["risk", "Riesgo " + rp + " % por operación", fails.has("risk") ? "hoy te pasaste" : used ? "respetado" : "", st("risk")],
       ["stop", "Stop al entrar y sin moverlo", fails.has("stop") ? "hoy no" : used ? "bien" : "", st("stop")]
     ];
@@ -563,7 +566,7 @@
       const tf = ph === "antes" ? 0 : ph === "despues" ? 1 : (D.now - D.a) / Math.max(1, D.b - D.a), chip = ph === "antes" ? `Empieza en ${durTxt(D.a - D.now)}` : ph === "en" ? `Quedan ${durTxt(D.b - D.now)}` : "Sesión terminada";
       head = `<div class="nv-hd s-${lv}"><span class="nv-glow" aria-hidden="true"></span><small>${esc(typeof greet === "function" ? greet() : "Hola")},</small><b>${esc((S.name || "").split(" ")[0] || "trader")}</b>
         <div class="nv-st"><span class="nv-dot"></span>${esc(lt || chip)}<em>${chip}</em></div>
-        <div class="nv-ses"><span>${esc(D.p.start)}</span>${tkBar({ a: D.a, b: D.b, now: D.now, compact: 1, ops: (D.today || []).map(t => ({ m: A.minOfDate(t.open_time), bad: t.status === "closed" && !A.evaluate(t).good })), zones: (D.todayEv || []).filter(e => e.impact === "High").map(e => { const m = A.minOfDate(e.ts); return [m - 15, m + 15]; }) })}<span>${esc(D.p.end)}</span></div></div>`; }
+        <div class="nv-ses"><span>${hmM(D.a)}</span>${tkBar({ a: D.a, b: D.b, now: D.now, compact: 1, ops: (D.today || []).map(t => ({ m: A.minOfDate(t.open_time), bad: t.status === "closed" && !A.evaluate(t).good })), zones: (D.todayEv || []).filter(e => e.impact === "High").map(e => { const m = A.minOfDate(e.ts); return [m - 15, m + 15]; }) })}<span>${hmM(D.b)}</span></div></div>`; }
     // pie: perfil, racha y objetivos
     let gl = "", st = 0; try { if (gHas()) { const ix = gIx(); st = gStreak(ix); gl = GH.filter(h => S.goals[h.k]).map(h => { const pr = gProg(S.goals[h.k], ix); return `<i style="--gc:${h.c}"><b style="width:${(pr.pct * 100).toFixed(0)}%"></b></i>`; }).join(""); } } catch (e) { }
     const ini = ((S.name || "T").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2) || "T").toUpperCase();
@@ -981,7 +984,7 @@
       const T = (S.allTrades || S.trades).filter(t => a.number && String(t.account || "") === String(a.number) && t.status === "closed" && t.r != null && dayKey(t.open_time) === todayKey()), td = T.reduce((s, t) => s + (+t.r || 0), 0), x = accR(a), pr = x.need ? Math.max(0, Math.min(1, x.sum / x.need)) : null;
       return `<li><div><b>${esc(acctName(a))}</b><small>${a.phase === "f2" ? "Fase 2" : a.phase === "fin" ? "Financiada" : "Fase 1"}${pr != null ? " · " + Math.round(pr * 100) + " % del objetivo" : ""}</small></div><span>${lim ? `Te queda hoy <b class="mono">${num(Math.max(0, lim + Math.min(0, td)), 1)} R</b>` : `Hoy <b class="mono">${fmtV(td)}</b>`}</span></li>`; }).join("")}</ul><a class="hd-more" href="#cuentas">Ver cuentas</a></div>` : "";
     // cierre
-    const close = `<div class="hd-c hd-close"><h3>Cierre del día</h3>${ph === "despues" ? `<p>Dos minutos para cerrar bien: qué hiciste bien, qué mejorarías y una cosa para mañana.</p><button type="button" class="x-ch pri" data-hd="cierre">Escribir mi cierre</button>` : `<p class="hd-e">Al terminar tu horario (${esc(p.end)}) aquí escribirás tu cierre del día: qué hiciste bien, qué mejorarías y una cosa para mañana.</p>`}<button type="button" class="hd-more" data-hd="informe">Informe del día</button></div>`;
+    const close = `<div class="hd-c hd-close"><h3>Cierre del día</h3>${ph === "despues" ? `<p>Dos minutos para cerrar bien: qué hiciste bien, qué mejorarías y una cosa para mañana.</p><button type="button" class="x-ch pri" data-hd="cierre">Escribir mi cierre</button>` : `<p class="hd-e">Al terminar tu horario (${esc(A.planWins && A.planWins(p).length ? A.hhmmM(A.planWins(p).at(-1)[1]) : p.end)}) aquí escribirás tu cierre del día: qué hiciste bien, qué mejorarías y una cosa para mañana.</p>`}<button type="button" class="hd-more" data-hd="informe">Informe del día</button></div>`;
     const order = ph === "despues" ? [kpis, `<div class="hd-g">${ops}${close}</div>`, `<div class="hd-g">${week}${advice}${acc || news}</div>`] : ph === "en" ? [kpis, `<div class="hd-g">${ops}${advice}</div>`, `<div class="hd-g">${news}${week}${acc || prep}</div>`] : [kpis, `<div class="hd-g">${prep}${news}${advice}</div>`, `<div class="hd-g">${ops}${week}</div>`, acc ? `<div class="hd-g two">${acc}${close}</div>` : `<div class="hd-g two">${close}</div>`];
     const X = dayX(D);
     const top = `<div class="hd-top">${X.sem}${X.ayer}</div>`;
@@ -1465,12 +1468,12 @@
       const badToday = D.today.filter(t => t.status === "closed" && !evaluate(t).good), over = used > mx, hitLim = dr <= -L;
       const st = over || hitLim || badToday.length ? ["lost", "Partida perdida", over ? "Te pasaste del máximo de operaciones." : hitLim ? "Llegaste a tu límite del día." : "Una operación fuera de tu plan: " + esc((NLAB[NK((evaluate(badToday[0]).fail[0] || {}).fix || "")] || "una norma").toLowerCase()) + "."]
         : ph === "despues" ? (used ? ["won", "Partida ganada", "Todo dentro de tu plan. Así se gana, aunque el dinero no acompañe."] : ["won", "Partida ganada sin jugar", "No operar también es jugar bien."])
-        : ph === "en" ? ["live", "Partida en juego", "Quedan " + durTxt(D.b - D.now) + ". Juega con tus reglas."] : ["wait", "La partida empieza a las " + esc(p.start), "Empieza en " + durTxt(D.a - D.now) + "."];
+        : ph === "en" ? ["live", "Partida en juego", "Quedan " + durTxt(D.b - D.now) + ". Juega con tus reglas."] : ["wait", (D.wi ? "La partida sigue a las " : "La partida empieza a las ") + hmM(D.a), "Empieza en " + durTxt(D.a - D.now) + "."];
       // vidas
       const lives = Array.from({ length: Math.max(mx, used) }, (_, i) => { const t = D.today.slice().sort((a, b) => new Date(a.open_time) - new Date(b.open_time))[i]; const cls = i >= mx ? "x" : t ? (t.status !== "closed" ? "open" : evaluate(t).good ? "used" : "bad") : "";
         return `<i class="${cls}" title="${t ? esc(t.symbol || "") + " · " + hhmm(t.open_time) : "Disponible"}">${i >= mx ? "!" : t && t.status === "closed" ? (evaluate(t).good ? ico("check", 16, 2.6) : ico("x", 15, 2.6)) : i + 1}</i>`; }).join("");
       const en = Math.max(0, Math.min(1, (L + Math.min(0, dr)) / L));
-      const dur = Math.max(0, minOfS(p.end) - minOfS(p.start)), durS = (Math.floor(dur / 60) ? Math.floor(dur / 60) + " h" : "") + (dur % 60 ? " " + (dur % 60) + " min" : "");
+      const dur = A.planWins ? A.planWins(p).reduce((s2, w) => s2 + w[1] - w[0], 0) : Math.max(0, minOfS(p.end) - minOfS(p.start)), durS = (Math.floor(dur / 60) ? Math.floor(dur / 60) + " h" : "") + (dur % 60 ? " " + (dur % 60) + " min" : "");
       const tPct = ph === "en" ? Math.min(100, (D.now - D.a) / Math.max(1, D.b - D.a) * 100) : ph === "despues" ? 100 : 0;
       // historial de partidas (30 días)
       const byDay = {}; closed(S.trades).forEach(t => { const k = dayKey(dateOf(t)); (byDay[k] = byDay[k] || []).push(t); });
@@ -1500,7 +1503,7 @@
             <div class="pg-hud">
               <div><span class="pg-k">Vidas · operaciones</span><div class="pg-lives">${lives}</div><small>${used ? (used >= mx ? "Sin vidas: la partida de hoy está jugada." : `Te ${mx - used === 1 ? "queda 1" : "quedan " + (mx - used)} de ${mx}.`) : `${mx} vidas para hoy. Ninguna gastada.`}</small></div>
               <div><span class="pg-k">Energía · límite del día</span><div class="pg-en"><i style="width:${(en * 100).toFixed(1)}%"></i></div><small>${en > 0 ? `Te quedan ${fmtVabs(L + Math.min(0, dr))} de ${fmtLim(L, 1)}. Si se agota, fin de la partida.` : "Energía agotada: fin de la partida."}</small></div>
-              <div><span class="pg-k">Tiempo de juego</span><div class="pg-big">${durS.trim() || "—"} <small>${esc(p.start)} – ${esc(p.end)}</small></div><div class="pg-tb"><i style="width:${tPct.toFixed(1)}%"></i></div></div>
+              <div><span class="pg-k">Tiempo de juego</span><div class="pg-big">${durS.trim() || "—"} <small>${esc(A.winsTxt ? A.winsTxt(p, " · ") : p.start + " – " + p.end)}</small></div><div class="pg-tb"><i style="width:${tPct.toFixed(1)}%"></i></div></div>
               <div><span class="pg-k">Cada vida arriesga</span><div class="pg-big">${fmtVabs(1)} <small>${num(p.riskPct, 2).replace(/,?0+$/, "")} %</small></div><small>${p.strategy ? "Tu jugada: " + esc(p.strategy) : `Escribe <a href="#planForm" data-pgedit>tu jugada</a> en una frase.`}</small></div>
             </div>
           </div>
@@ -1569,7 +1572,7 @@
       // normas en directo
       const fails = new Set(); D.today.forEach(t => evaluate(t).fail.forEach(f => { const k = NK(f.fix); if (k) fails.add(k); }));
       const stt = (k, w) => fails.has(k) ? "bad" : w ? "warn" : used ? "ok" : "idle", rp = num(p.riskPct, 2).replace(/,?0+$/, "");
-      const rows = [["Máx. " + mx + " operaciones", used > mx ? "te pasaste" : used === mx ? "cierra el día" : used ? "llevas " + used : "aún ninguna", stt("max", used === mx)], ["Límite −" + fmtLim(L, 1), D.st.n ? "llevas " + fmtMs(dr, D.st.mt) : "sin pérdidas", dr <= -L ? "bad" : stt("lim", D.st.n && dr <= -L * .6)], ["Horario " + esc(p.start) + "–" + esc(p.end), ph === "antes" ? "empieza a las " + esc(p.start) : ph === "en" ? "estás dentro" : "terminado", fails.has("hora") ? "bad" : ph === "en" ? "ok" : "idle"], ["Riesgo " + rp + " %", fails.has("risk") ? "te pasaste" : used ? "respetado" : "—", stt("risk")], ["Stop sin moverlo", fails.has("stop") ? "hoy no" : used ? "bien" : "—", stt("stop")]];
+      const rows = [["Máx. " + mx + " operaciones", used > mx ? "te pasaste" : used === mx ? "cierra el día" : used ? "llevas " + used : "aún ninguna", stt("max", used === mx)], ["Límite −" + fmtLim(L, 1), D.st.n ? "llevas " + fmtMs(dr, D.st.mt) : "sin pérdidas", dr <= -L ? "bad" : stt("lim", D.st.n && dr <= -L * .6)], ["Horario " + esc(A.winsTxt ? A.winsTxt(p, " · ") : p.start + "–" + p.end), ph === "antes" ? "empieza a las " + hmM(D.a) : ph === "en" ? "estás dentro" : "terminado", fails.has("hora") ? "bad" : ph === "en" ? "ok" : "idle"], ["Riesgo " + rp + " %", fails.has("risk") ? "te pasaste" : used ? "respetado" : "—", stt("risk")], ["Stop sin moverlo", fails.has("stop") ? "hoy no" : used ? "bien" : "—", stt("stop")]];
       const rules = `<div class="hc-rules">${rows.map(([l, s, c]) => `<div class="hc-r ${c}"><i>${c === "ok" ? ico("check", 12, 2.8) : c === "bad" ? ico("x", 11, 2.8) : c === "warn" ? "!" : ""}</i><span><b>${l}</b><small>${s}</small></span></div>`).join("")}</div>`;
       // operaciones de hoy
       const ops = TT.length ? TT.slice().reverse().map(t => { const ev = evaluate(t), o = !t.close_time || t.status !== "closed", f = ev.fail[0], dur = t.close_time ? Math.max(1, Math.round((new Date(t.close_time) - new Date(t.open_time)) / 6e4)) : null;
@@ -1585,10 +1588,10 @@
       const nx = (D.todayEv || []).filter(e => e.ts > Date.now() - 5 * 6e4 && (e.impact === "High" || e.impact === "Medium")).slice(0, 4);
       const prep = `<div class="hc-c hc-pr ${allOk ? "ok" : ""}"><span class="hc-k">Antes de operar</span><div class="hc-cl">${chk.map(([ok, l]) => `<div class="${ok ? "on" : ""}"><i>${ok ? ico("check", 11, 3) : ""}</i>${l}</div>`).join("")}</div>${!com ? `<button type="button" class="x-ch pri" data-pcommit>Me comprometo hoy</button>` : ""}
         <span class="hc-k" style="margin-top:16px">Próximas noticias</span>${nx.length ? `<div class="hc-nx">${nx.map(e => `<a href="#noticias" data-hcnv><time>${hhmm(e.ts)}</time><i class="${e.impact === "High" ? "hi" : ""}"></i><span>${esc(e.country || e.cur || "")} · ${esc(e.title || "")}</span></a>`).join("")}</div>` : `<p class="m hc-sm">No quedan noticias importantes hoy.</p>`}</div>`;
-      const title = ph === "antes" ? `Tu sesión empieza <em>a las ${esc(p.start)}</em>` : ph === "en" ? `Tu sesión, <em>en directo</em>` : `Tu sesión <em>de hoy</em>`;
+      const title = ph === "antes" ? `${D.wi ? "Tu siguiente horario empieza" : "Tu sesión empieza"} <em>a las ${hmM(D.a)}</em>` : ph === "en" ? `Tu sesión, <em>en directo</em>` : `Tu sesión <em>de hoy</em>`;
       const live = ph === "en" ? `<span class="hc-live on"><i></i>En sesión · quedan ${durTxt(D.b - now)}</span>` : ph === "antes" ? `<span class="hc-live"><i></i>Empieza en ${durTxt(D.a - now)}</span>` : `<span class="hc-live"><i></i>Sesión terminada</span>`;
       return `<div class="stack hc">
-        <div class="xhead"><div><h1>${title}</h1><div class="small muted">${cap(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))} · ${esc(p.start)}–${esc(p.end)}</div></div>
+        <div class="xhead"><div><h1>${title}</h1><div class="small muted">${cap(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))} · ${esc(A.winsTxt ? A.winsTxt(p) : p.start + "–" + p.end)}</div></div>
           <div class="hc-acts">${live}<button type="button" class="x-ch" data-act="emo">Registrar emoción</button>${ph === "en" ? `<button type="button" class="x-ch" data-hcpause>${pu ? "Terminar pausa" : window.tkPauseLabel ? window.tkPauseLabel() : "Pausa 10 min"}</button>` : ""}<button type="button" class="x-ch pri" data-act="addop">+ Operación</button></div></div>
         ${tl}${ins}${rules}
         <div class="hc-low"><div class="hc-c hc-ops"><div class="hc-ch"><span class="hc-k">Operaciones de hoy</span><a href="#informe/${tk}" class="hc-lk">Informe del día →</a></div>${ops}</div>${regla}${prep}</div>
@@ -1767,7 +1770,7 @@
     const p = S.plan || {}, a = minOfS(p.start), b = minOfS(p.end), out = [];
     const C = closed(l); if (C.length) out.push(C.every(t => evaluate(t).good) ? `<i class="ci pl" title="Todo dentro del plan"></i>` : `<i class="ci ev" title="Alguna operación evitable"></i>`);
     if (!S._cnh || S._cnhT < Date.now() - 6e4) { S._cnh = calNewsHist(); S._cnhT = Date.now(); }
-    if (S._cnh.some(e => dayKey(e.ts) === k && (() => { const d = new Date(e.ts), m = d.getHours() * 60 + d.getMinutes(); return m >= a - 15 && m <= b; })())) out.push(`<i class="ci nw" title="Noticia fuerte en tu horario"></i>`);
+    if (S._cnh.some(e => dayKey(e.ts) === k && (() => { const d = new Date(e.ts), m = d.getHours() * 60 + d.getMinutes(); return A.inPlanWin ? A.inPlanWin(p, m, 15) : m >= a - 15 && m <= b; })())) out.push(`<i class="ci nw" title="Noticia fuerte en tu horario"></i>`);
     if ((S.pages || []).some(pg => !pg.isTpl && pg.day === k)) out.push(`<i class="ci dy" title="Escribiste en el diario"></i>`);
     const m = healthOk() ? (S.mente || {})[k] : null, mk = m && m.emo ? mkOf(EMOL[m.emo] || m.emo) : null;
     return (out.length ? `<span class="cic">${out.join("")}</span>` : "") + (mk ? `<span class="cmind" title="Llegaste: ${esc(EMOL[m.emo] || m.emo)} · ${mk.n.toLowerCase()}">${glyph(mk, 34, 14)}</span>` : "");
@@ -1962,7 +1965,7 @@
   V.finanzas = {
     view() {
       if (S.plan && inSession(S.plan)) return `<div class="stack" style="gap:18px"><div class="xhead"><div><h1>Finanzas</h1><div class="small muted">Lo que gastas y cobras con el trading</div></div></div>
-        <div class="card stack" style="gap:10px;max-width:620px;align-items:flex-start">${I('<rect x="4" y="9" width="12" height="9" rx="2"/><path d="M7 9V6a3 3 0 016 0v3"/>', 26)}<b>Ahora estás en tu horario de operativa (${esc(S.plan.start)}–${esc(S.plan.end)}).</b><span class="small muted">Mientras operas, Tickora no te enseña dinero para que pienses en R y en tu proceso. Vuelve aquí cuando termines.</span><a class="btn2" href="#hoy" style="height:38px">Volver a Hoy</a></div></div>`;
+        <div class="card stack" style="gap:10px;max-width:620px;align-items:flex-start">${I('<rect x="4" y="9" width="12" height="9" rx="2"/><path d="M7 9V6a3 3 0 016 0v3"/>', 26)}<b>Ahora estás en tu horario de operativa (${esc(A.winsTxt ? A.winsTxt(S.plan) : S.plan.start + "–" + S.plan.end)}).</b><span class="small muted">Mientras operas, Tickora no te enseña dinero para que pienses en R y en tu proceso. Vuelve aquí cuando termines.</span><a class="btn2" href="#hoy" style="height:38px">Volver a Hoy</a></div></div>`;
       if (!S.finLoaded) loadFin().then(() => { if (location.hash.startsWith("#finanzas")) re(); });
       const per = S.finPer || "all", cur = finCur(), all = (S.fin || []).filter(x => x.cur === cur), from = per === "mes" ? dayKey(new Date(new Date().getFullYear(), new Date().getMonth(), 1)) : per === "anio" ? new Date().getFullYear() + "-01-01" : "";
       const L = all.filter(x => !from || x.date >= from).sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);

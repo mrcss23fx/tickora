@@ -28,6 +28,10 @@
     return { day: o.year + "-" + o.month + "-" + o.day, min: h * 60 + +o.minute, wd: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(o.weekday) };
   }
   const inSession = (m, s, e) => s == null || e == null ? true : s <= e ? m >= s && m <= e : m >= s || m <= e;
+  /* horario con varios tramos (30-nov-2026): plan.wins = [{start, end}, …]; sin wins, el start–end de siempre */
+  const winsOf = p => { p = p || {}; return (Array.isArray(p.wins) && p.wins.length ? p.wins : [{ start: p.start, end: p.end }]).map(w => [minOf(w && w.start), minOf(w && w.end)]).filter(w => w[0] != null && w[1] != null); };
+  const inPlanW = (m, p) => { const L = winsOf(p); return !L.length || L.some(([s, e]) => inSession(m, s, e)); };
+  const winsLbl = p => winsOf(p).map(([s, e]) => hhmm(s) + "–" + hhmm(e)).join(" y ");
   const isLoss = t => t.r != null ? +t.r < 0 : t.profit != null ? +t.profit < 0 : false;
   const vol = t => t.volume == null ? null : +t.volume;
 
@@ -66,8 +70,7 @@
     c.push({ k: "stop", ok: t.sl != null && +t.sl !== 0, bad: "Entraste sin stop" });
     if (t.sl != null && +t.sl !== 0) c.push({ k: "stopmov", ok: !t.sl_moved, bad: "Moviste el stop en contra" });
     if (t.risk_pct != null && p.riskPct) c.push({ k: "riesgo", ok: +t.risk_pct <= p.riskPct * 1.15, bad: "Arriesgaste " + nf(+t.risk_pct, 2) + " %, más que tu " + nf(p.riskPct, 2) + " %" });
-    const s = minOf(p.start), e = minOf(p.end);
-    if (s != null && e != null && t.open_time) c.push({ k: "horario", ok: inSession(parts(Date.parse(t.open_time), tz).min, s, e), bad: "Fuera de tu horario (" + p.start + "–" + p.end + ")" });
+    if (winsOf(p).length && t.open_time) c.push({ k: "horario", ok: inPlanW(parts(Date.parse(t.open_time), tz).min, p), bad: "Fuera de tu horario (" + winsLbl(p) + ")" });
     if (idx >= 0 && p.maxTrades) c.push({ k: "maxops", ok: idx < p.maxTrades, bad: "Operación número " + (idx + 1) + ": tu máximo es " + p.maxTrades });
     if (idx > 0 && p.dayLimitR) c.push({ k: "limite", ok: before > -p.dayLimitR, bad: "Ya habías llegado a tu límite del día" });
     const fail = c.filter(x => !x.ok);
@@ -83,7 +86,7 @@
       .filter(t => isFinite(t.ot) && parts(t.ot, tz).day === today).sort((a, b) => a.ot - b.ot);
     const closed = T.filter(t => t.status === "closed" && t.ct).sort((a, b) => a.ct - b.ct), open = T.filter(t => t.status !== "closed");
     const recent = t => now - t.ot <= 30 * 60e3 && t.ot <= now + 60e3;
-    const max = +plan.maxTrades || 0, n = T.length, s = minOf(plan.start), e = minOf(plan.end);
+    const max = +plan.maxTrades || 0, n = T.length, hasW = winsOf(plan).length > 0;
 
     /* operaciones del día */
     if (cfg.maxops && max) {
@@ -102,7 +105,7 @@
       }
     }
     /* fuera de horario */
-    if (cfg.horario && s != null && e != null) T.filter(recent).forEach(t => { const m = parts(t.ot, tz).min; if (!inSession(m, s, e)) add({ rule: "horario", key: `horario:${t.id}`, tradeId: t.id, prio: 60, level: "warn", action: "none", title: "Fuera de tu horario", msg: `Has abierto ${t.symbol} a las ${hhmm(m)}, fuera de tu horario (${plan.start}–${plan.end}). Tu norma: fuera de horario, gráfico cerrado.` }); });
+    if (cfg.horario && hasW) T.filter(recent).forEach(t => { const m = parts(t.ot, tz).min; if (!inPlanW(m, plan)) add({ rule: "horario", key: `horario:${t.id}`, tradeId: t.id, prio: 60, level: "warn", action: "none", title: "Fuera de tu horario", msg: `Has abierto ${t.symbol} a las ${hhmm(m)}, fuera de tu horario (${winsLbl(plan)}). Tu norma: fuera de horario, gráfico cerrado.` }); });
     /* stop */
     if (cfg.stop) open.forEach(t => {
       if (t.sl == null || +t.sl === 0) add({ rule: "stop", key: `stop:none:${t.id}`, tradeId: t.id, prio: 82, level: "stop", action: "none", title: "Operación sin stop", msg: `Has entrado en ${t.symbol} sin stop. Ponlo ahora: tu norma es entrar siempre con stop.` });
@@ -130,7 +133,7 @@
     /* noticia fuerte de tus mercados */
     if (cfg.news && (ctx.news || []).length) {
       const curs = new Set(); (ctx.syms || []).concat(T.map(t => t.symbol)).forEach(sy => curOf(sy).forEach(c => curs.add(c)));
-      const live = open.length > 0 || inSession(P.min, s, e);
+      const live = open.length > 0 || inPlanW(P.min, plan);
       if (live) (ctx.news || []).forEach(ev => {
         const dt = (ev.ts - now) / 60e3; if (!(ev.impact === "High" || ev.impact === 3) || dt <= 0 || dt > (+cfg.newsMin || 5) || !curs.has(ev.cur)) return;
         add({ rule: "news", key: `news:${ev.ts}:${ev.cur}`, prio: 58, level: "warn", action: "none", title: `Noticia fuerte en ${Math.ceil(dt)} min`, msg: `${ev.title} (${ev.cur}) a las ${hhmm(parts(ev.ts, tz).min)}. Si no tienes una operación ya pensada para esto, espera a que pase.` });
@@ -180,5 +183,5 @@
   const OUT_BAD = /\b(te recomiendo (comprar|vender|entrar)|deber[ií]as (comprar|vender|entrar)|compra ahora|vende ahora|el precio (subir[aá]|bajar[aá]|va a subir|va a bajar)|ponte (largo|corto))\b/i;
   const safeOut = text => OUT_BAD.test(String(text || "")) ? ADVICE_REPLY : text;
 
-  G.TkRules = { DEF, parts, minOf, inSession, curOf, streakRule, acctLimitsR, checkTrade, guardian, pick, isAdvice, safeOut, ADVICE_REPLY, nf };
+  G.TkRules = { DEF, parts, minOf, inSession, winsOf, inPlanW, winsLbl, curOf, streakRule, acctLimitsR, checkTrade, guardian, pick, isAdvice, safeOut, ADVICE_REPLY, nf };
 })(typeof globalThis !== "undefined" ? globalThis : this);

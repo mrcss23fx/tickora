@@ -74,7 +74,7 @@
   /* ---------- 7 · tus normas de hoy (y de dónde sale el dinero) ---------- */
   function rules(D) {
     const p = D.p, acc = (S.accts || []).length > 0;
-    return `<div class="f9-card"><h2 class="f9-lbl">Tus normas de hoy</h2><ul class="f9-rules"><li>Máximo <b>${p.maxTrades || 3} operaciones</b></li><li>Límite del día <b>${fmtLim(p.dayLimitR || 2)}</b></li><li>Horario <b>${esc(p.start)} – ${esc(p.end)}</b></li></ul>
+    return `<div class="f9-card"><h2 class="f9-lbl">Tus normas de hoy</h2><ul class="f9-rules"><li>Máximo <b>${p.maxTrades || 3} operaciones</b></li><li>Límite del día <b>${fmtLim(p.dayLimitR || 2)}</b></li><li>Horario <b>${esc(A.winsTxt ? A.winsTxt(p) : p.start + " – " + p.end)}</b></li></ul>
       ${A.moneyOn && A.moneyOn() && A.oneRSrc && A.oneRSrc() !== "plan" ? `<p class="f9-note">Tickora aún no sabe tu saldo, así que el dinero es una estimación. <a href="#cartera">Añade tu cuenta</a> o conecta tu MT5 para que salga de tu plan.</p>` : A.oneRSrc && A.oneRSrc() === "plan" && A.planRiskBal() ? `<p class="f9-note">1 R = ${A.num(A.planRiskBal().risk, 2).replace(/,?0+$/, "")} % de tu saldo (${esc(A.money(A.planRiskBal().bal, A.planRiskBal().cur))}).</p>` : ""}<a class="f9-link" href="#plan">Ver mi plan →</a></div>`;
   }
   /* ---------- tu mañana (versión sencilla; la «parte de la mañana» completa llegará después) ---------- */
@@ -101,7 +101,7 @@
       <div class="f9-card"><h2 class="f9-lbl">Operaciones</h2><div class="f9-big">${used}<small>de ${mx}</small></div><div class="f9-dots">${Array.from({ length: Math.max(mx, used) }, (_, i) => { const t = D.today.slice().sort((a, b) => new Date(a.open_time) - new Date(b.open_time))[i]; return `<i class="${t ? (t.status === "closed" && !evaluate(t).good ? "bad" : "ok") : ""}">${t ? "" : i + 1}</i>`; }).join("")}</div></div>
       <div class="f9-card"><h2 class="f9-lbl">Aún puedes perder</h2><div class="f9-big">${margin > 0 ? fmtVabs(margin) : "0"}</div><div class="f9-bar"><u style="width:${Math.round(margin / L * 100)}%"></u></div></div>
       <div class="f9-card"><h2 class="f9-lbl">Resultado de hoy</h2><div class="f9-big">${fmtV(dr, D.st.mt)}</div><small class="f9-m">${last ? esc(last.symbol) + " · " + new Date(last.open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "Aún sin operaciones"}</small></div></div>
-      <div class="f9-g2"><div class="f9-card"><h2 class="f9-lbl">Tu sesión · ${esc(p.start)} – ${esc(p.end)}</h2>
+      <div class="f9-g2"><div class="f9-card"><h2 class="f9-lbl">Tu sesión · ${hm(D.a)} – ${hm(D.b)}${D.wn > 1 ? ` · tramo ${D.wi + 1} de ${D.wn}` : ""}</h2>
         ${window.tkBar ? window.tkBar({ a: D.a, b: D.b, now: D.now, ops: D.today.map(t => ({ m: A.minOfDate(t.open_time), bad: t.status === "closed" && !evaluate(t).good })), zones: (D.todayEv || []).filter(e => e.impact === "High").map(e => { const m = A.minOfDate(e.ts); return [m - 15, m + 15, hm(m) + " " + (e.country || "")]; }) }) : ""}
         <div class="f9-tlx"><span>${D.today.length ? `${D.today.filter(t => !(t.status === "closed" && !evaluate(t).good)).length} dentro del plan${bad1(D) ? ` · <b class="f9-bad">${bad1(D)} evitable${bad1(D) > 1 ? "s" : ""}</b>` : ""}` : "Aún sin operaciones"}</span><span>${(() => { const nz = zones.filter(m => m + 15 > D.now)[0]; return nz != null ? `Próxima zona sin operar: ${hm(nz - 15)}–${hm(nz + 15)}` : "Sin noticias fuertes por delante"; })()}</span></div></div>
         <div class="f9-card f9-cand${cand && cand[0] === "on" ? " on" : ""}">${I('<rect x="4.5" y="9" width="11" height="8" rx="2"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/>', 22)}<div><b>${!cand ? "Candado en MetaTrader apagado" : cand[0] === "on" ? "Candado cerrado" : cand[0] === "off" ? "Candado quitado hoy" : "Candado activo en tu MT5"}</b><small>${!cand ? "Puedes activarlo en Ajustes: tú decides cuándo no te deja operar." : esc(cand[1])}</small></div><a class="f9-link" href="#ajustes">${cand ? "Ajustes" : "Activar"}</a></div></div>
@@ -130,7 +130,7 @@
       const rule = (S.basePlan && S.basePlan.rules || [])[0];
       const head = inS.length ? `Hoy hay ${inS.length === 1 ? "una noticia fuerte" : inS.length + " noticias fuertes"} en tu horario: ${inS.slice(0, 2).map(e => `${esc(e.title)} a las ${new Date(e.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`).join(" y ")}.`
         : nh.length ? "Las noticias fuertes de hoy caen fuera de tu horario." : "Hoy no hay noticias fuertes.";
-      return `<section class="fD-strip"><div class="fD-tx"><h2 class="f9-lbl">Tu mañana · la escribe Tickora</h2><p class="f9-serif">${head}${rule ? ` Tu regla: si ${esc(String(rule.si || "").replace(/[\s,.;:]+$/, ""))}, ${esc(String(rule.entonces || "").replace(/[\s,.;:]+$/, ""))}.` : ""}</p>${ayer ? `<p class="f9-p">Ayer te dijiste: <i>«${esc(ayer)}»</i></p>` : ""}${window.tkCoachLines ? window.tkCoachLines() : ""}</div>
+      return `<section class="fD-strip"><div class="fD-tx"><h2 class="f9-lbl">${D.wi ? "Entre tus horarios · la escribe Tickora" : "Tu mañana · la escribe Tickora"}</h2><p class="f9-serif">${head}${rule ? ` Tu regla: si ${esc(String(rule.si || "").replace(/[\s,.;:]+$/, ""))}, ${esc(String(rule.entonces || "").replace(/[\s,.;:]+$/, ""))}.` : ""}</p>${ayer ? `<p class="f9-p">Ayer te dijiste: <i>«${esc(ayer)}»</i></p>` : ""}${window.tkCoachLines ? window.tkCoachLines() : ""}</div>
         <div class="fD-act">${okLine()}<a class="f9-link" href="#hoy">Ver Mi día</a></div></section>`;
     }
     if (ph === "en") {
@@ -151,10 +151,10 @@
     const D = X2.hData(), ph = D.phase, h = new Date().getHours(), hi = h < 6 ? "Buenas noches" : h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
     const toStart = D.a - D.now, toEnd = D.b - D.now, nm = first();
     const T = D.today, bad = T.filter(t => t.status === "closed" && !evaluate(t).good).length;
-    const title = ph === "antes" ? `${hi}, ${nm}.<br><em>Tu sesión empieza a las ${esc(D.p.start)}</em>`
+    const title = ph === "antes" ? `${hi}, ${nm}.<br><em>${D.wi ? "Tu siguiente horario empieza" : "Tu sesión empieza"} a las ${hm(D.a)}</em>`
       : ph === "en" ? (bad ? `Para un momento, ${nm}. <em>Ya llevas una fuera del plan.</em>` : T.length ? `Vas bien, ${nm}. <em>${T.length === 1 ? "Una operación" : T.length + " operaciones"}, dentro del plan.</em>` : `${hi}, ${nm}. <em>Estás en tu horario.</em>`)
       : `${hi}, ${nm}.<br><em>${!T.length ? "Hoy no has operado." : bad ? "Hoy se te escapó alguna." : "Partida ganada: todo dentro del plan."}</em>`;
-    const sub = ph === "antes" ? `Faltan ${dur(toStart)}. Antes de operar: tu chequeo y tu mañana.` : ph === "en" ? `Quedan ${dur(toEnd)} de sesión.` : T.length ? `${T.length} ${T.length === 1 ? "operación" : "operaciones"} · ${fmtV(D.st.n ? D.st.tot : 0, D.st.mt)}` : "Tu horario ha terminado: toca revisar, no operar.";
+    const sub = ph === "antes" ? (D.wi ? `Faltan ${dur(toStart)}. Mientras, descansa: fuera de tu horario no se opera.` : `Faltan ${dur(toStart)}. Antes de operar: tu chequeo y tu mañana.`) : ph === "en" ? `Quedan ${dur(toEnd)} de ${D.wn > 1 ? "este tramo" : "sesión"}.` : T.length ? `${T.length} ${T.length === 1 ? "operación" : "operaciones"} · ${fmtV(D.st.n ? D.st.tot : 0, D.st.mt)}` : "Tu horario ha terminado: toca revisar, no operar.";
     const pill = `${cap(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))} · ${ph === "antes" ? "Antes de tu sesión" : ph === "en" ? "En sesión" : "Sesión terminada"}`;
     const nameAsk = !realName() ? `<button type="button" class="f9-name" data-f9="name">¿Cómo te llamas?</button>` : "";
     const body = A.NAV_SIMPLE ? `${window.tkSaveStrip ? window.tkSaveStrip() : ""}${stripD(D)}${carousel(D)}`
