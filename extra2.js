@@ -6,7 +6,7 @@
   const A = window.TKAPP;
   const { S, sb, esc, SVG, fmtR, fmtV, fmtVt, fmtMoney, mOf, sumM, oneR, dispCur, moneyOn, prefU, CURS, fmtVabs, fmtLim, fmtMs, num, dayKey, todayKey, evaluate, tradeStats, toast, render, spark, lsGet, lsSet, acctName, selAcct, FEELS, greet, money, inSession, MESES_L, NAV_APPS, appOf, ico, isDark } = A;
   const V = window.TK_VIEWS;
-  if (!(NAV_APPS || []).some(a => a[0] === "calendario")) {
+  if (!((window.TKAPP && TKAPP.APP_DEFS) || NAV_APPS || []).some(a => a[0] === "calendario")) {
     let tried = false; try { tried = sessionStorage.getItem("tk-fresh") === "1"; sessionStorage.setItem("tk-fresh", "1"); } catch (e) {}
     if (!tried) { location.replace(location.pathname + "?r=" + Date.now() + location.hash); return; }
   } else { try { sessionStorage.removeItem("tk-fresh"); } catch (e) {} }
@@ -59,7 +59,7 @@
   }
   /* portada: 8 aplicaciones en cuadros vivos; al entrar en una ves sus categorías */
   const HAPPS = ["hoy", "analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"];
-  const appDef = k => NAV_APPS.find(a => a[0] === k);
+  const appDef = k => NAV_APPS.find(a => a[0] === k) || (A.APP_DEFS || []).find(a => a[0] === k); // con la navegación sencilla, los cuadros de Inicio usan las definiciones de siempre
   const APPDESC = {
     hoy: "Tu sesión de hoy: lo que llevas, tus límites, tu horario y las noticias.",
     analizar: "El gráfico en directo con todas tus herramientas.",
@@ -78,7 +78,7 @@
     comofuncionas: "Tu mejor y tu peor versión, y lo que las separa", rendimiento: "Todos tus números, en dinero y en R", progreso: "Cuánto cumples tu plan y qué normas rompes", emociones: "Qué emociones te ayudan y cuáles te cuestan", historial: "Todas tus operaciones en una tabla", calendario: "Tu resultado de cada día; toca uno para ver su informe",
     diario: "Tus páginas", cuentas: "Demo, fondeo y capital propio", finanzas: "Lo que pagas y cobras", asistente: "Pregunta por tus números"
   };
-  const MAINV = { calendario: "calendario" };
+  const MAINV = { calendario: "calendario", hoy: "hoy", diario: "diario", resultados: "ahorro", plan: "plan" };
   const appHref = k => "#" + (MAINV[k] || appDef(k)[2][0][0]);
   const rbtn = (href, label) => `<a class="hb-go" href="${href}" aria-label="Entrar en ${esc(label)}" title="Entrar en ${esc(label)}" data-stop>${I(ARW, 16, 2)}</a>`;
   const tFoot = (name, sub, href) => `<div class="hb-tf"><span><b>${esc(name)}</b><small>${sub}</small></span>${rbtn(href, name)}</div>`;
@@ -529,7 +529,7 @@
     const cur = (location.hash || "#inicio").slice(1).split("/")[0] || "inicio", curApp = appOf(cur);
     const box = document.createElement("div"); box.className = "xdrawer navd nv2"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Todas las categorías");
     let D = null, X = null; try { D = hData(); X = dayX(D); } catch (e) { }
-    const GRP = [["Operar", "#86a9ff", ["hoy", "analizar", "backtest", "plan"]], ["Revisar", "#c49dff", ["resultados", "calendario", "diario"]], ["Tú", "#5fd4c0", ["cartera", "asistente", "ajustes"]]];
+    const GRP = A.NAV_SIMPLE ? [["Operar", "#86a9ff", ["hoy", "analizar", "plan"]], ["Revisar", "#c49dff", ["diario", "resultados"]], ["Tú", "#5fd4c0", ["asistente", "ajustes"]]] : [["Operar", "#86a9ff", ["hoy", "analizar", "backtest", "plan"]], ["Revisar", "#c49dff", ["resultados", "calendario", "diario"]], ["Tú", "#5fd4c0", ["cartera", "asistente", "ajustes"]]];
     const tk = todayKey();
     // mini dibujos en vivo de cada apartado
     const mv = k => {
@@ -572,6 +572,7 @@
       ${head}
       <button type="button" class="nv-s" data-nvsearch>${I('<circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/>', 15, 1.8)}<span>Buscar en Tickora</span><kbd>⌘K</kbd></button>
       <nav class="nv-l" aria-label="Categorías">${GRP.map(([g, col, ks]) => `<div class="nv-g" style="--gc:${col}"><div class="nv-gt"><i></i>${g}</div>${ks.map(k => item(k, col)).join("")}</div>`).join("")}</nav>
+      <button type="button" class="nv-mode" data-navmode>${A.NAV_SIMPLE ? "Volver a la navegación de antes" : "Probar la navegación sencilla (5 apartados)"}</button>
       <div class="nv-me"><span class="nv-av">${esc(ini)}</span><span class="nv-mi"><b>${esc(S.name || "Tu perfil")}</b><small>${st ? `${I(IFL, 11, 1.8)}Racha de ${st} ${st === 1 ? "día" : "días"}` : "Tu cuenta"}</small>${gl ? `<span class="nv-gl" data-goals title="Tus objetivos">${gl}</span>` : ""}</span><button type="button" class="nv-x nv-th" data-theme-toggle aria-label="Cambiar claro u oscuro">${I('<path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z"/>', 15, 1.8)}</button></div>
     </div>`;
     const close = () => { box.classList.remove("in"); setTimeout(() => box.remove(), 220); document.removeEventListener("keydown", ek); const b = document.querySelector("[data-navd]"); b && b.focus(); };
@@ -580,6 +581,7 @@
       if (e.target === box || e.target.closest("[data-x]")) return close();
       const nx = e.target.closest("[data-nvx]");
       if (nx) { const it = nx.closest(".nv-it"), op = !it.classList.contains("open"); box.querySelectorAll(".nv-it.open").forEach(x => { x.classList.remove("open"); const bb = x.querySelector("[data-nvx]"); bb && bb.setAttribute("aria-expanded", "false"); }); if (op) { it.classList.add("open"); nx.setAttribute("aria-expanded", "true"); setTimeout(() => it.scrollIntoView({ block: "nearest", behavior: "smooth" }), 180); } return; }
+      if (e.target.closest("[data-navmode]")) { lsSet("tk-nav", A.NAV_SIMPLE ? "old" : "5"); location.hash = "#inicio"; location.reload(); return; }
       if (e.target.closest("[data-nvsearch]")) { box.remove(); document.removeEventListener("keydown", ek); palette(); return; }
       if (e.target.closest("[data-theme-toggle]")) { setTimeout(() => { const b = box.querySelector("[data-theme-toggle]"); b && b.blur(); }, 0); return; }
       if (e.target.closest("[data-goals]")) { box.remove(); document.removeEventListener("keydown", ek); return; }
@@ -1074,7 +1076,7 @@
     view() {
       loadAll();
       const D = hData(), first = esc((S.name || "").split(" ")[0] || "trader");
-      if (lsGet("tk-home", "car") !== "grid") return homeCar(D, first);
+      if ((!A.NAV_SIMPLE && lsGet("tk-home", "car") !== "grid")) return homeCar(D, first);
       setTimeout(() => { S.hbAnim = true; }, 600);
       return `<div class="hb hb-full${HAPPS.filter(k => appDef(k)).length === 9 ? " bento" : ""}">
         <section class="hb-l"><div class="hb-mrow">${metaRow(D)}${homeSw("grid")}</div>
@@ -1082,7 +1084,7 @@
           <div class="hb-grid${HAPPS.filter(k => appDef(k)).length === 9 ? " g9" : ""}${S.hcSel ? " has" : ""}">${HAPPS.filter(k => appDef(k)).map(k => { const on = S.hcSel === k; return `<div class="hb-t t-${k} ${S.hbAnim ? "noanim" : ""}${on ? " sel" : ""}" role="button" tabindex="0" data-hc="${k}" data-href="${appHref(k)}" aria-expanded="${on}" aria-label="${esc(appDef(k)[1])}: ${esc(APPDESC[k])}">${on ? calmOpen(k, D) : appTile(k, D)}</div>`; }).join("")}</div>
         </section></div>`;
     },
-    bind() { bindHomeSw(); if (lsGet("tk-home", "car") !== "grid") bindCar(); else bindTiles(); }
+    bind() { bindHomeSw(); if ((!A.NAV_SIMPLE && lsGet("tk-home", "car") !== "grid")) bindCar(); else bindTiles(); }
   };
   V.app = {
     view(r) {

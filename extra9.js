@@ -8,7 +8,7 @@
   const A = window.TKAPP, V = window.TK_VIEWS, X2 = window.TK_X2, X3 = window.TK_X3;
   if (!A || !V || !X2 || !X2.heroQ) return;
   const { S, sb, esc, toast, lsGet, lsSet, dayKey, todayKey, evaluate, fmtV, fmtVabs, fmtLim } = A;
-  const MODE = () => lsGet("tk-home3", "fase");
+  const MODE = () => A.NAV_SIMPLE ? "grid" : lsGet("tk-home3", "fase"); // con la navegación sencilla, Inicio es siempre la de cuadros (editable)
   const V0 = V.inicio;
   const I = (d, s) => `<svg viewBox="0 0 20 20" width="${s || 16}" height="${s || 16}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
