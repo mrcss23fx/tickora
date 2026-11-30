@@ -27,7 +27,10 @@
   let loaded = false, saveT = 0;
   const clean = L => { L = Object.assign(DEF(), L || {}); const all = HAPPS.concat(Object.keys(EXTRA)); L.order = (L.order || []).filter((k, i, a) => all.includes(k) && a.indexOf(k) === i); HAPPS.forEach(k => { if (!L.order.includes(k) && !L.hidden.includes(k)) L.order.push(k); }); L.hidden = (L.hidden || []).filter(k => all.includes(k) && !L.order.includes(k)); return L; };
   P.cur = clean(P.cur);
+  const copy = o => JSON.parse(JSON.stringify(o));
   function save() {
+    // lo que cambias se guarda en el diseño que estás usando (o en tu portada de cuadros si no hay ninguno)
+    if (P.active && P.tpls && P.tpls[P.active]) P.tpls[P.active] = copy(P.cur); else { P.active = ""; P.base = copy(P.cur); }
     lsSet("tk-hlay", P);
     clearTimeout(saveT); saveT = setTimeout(() => { if (S.user && sb) sb.from("docs").upsert({ user_id: S.user.id, col: "prefs", id: "inicio", data: P, updated_at: new Date().toISOString() }).then(() => {}, () => {}); }, 800);
   }
@@ -80,8 +83,8 @@
     const row = document.querySelector(".hb-full .hb-mrow"); if (!row) return;
     let b = row.querySelector(".hz-bar"); if (!b) { b = document.createElement("div"); b.className = "hz-bar"; const sw = row.querySelector(".hx-sw"); row.insertBefore(b, sw || null); }
     b.innerHTML = editing
-      ? `<button type="button" class="hz-b" data-hz="add">${I(IC.plus, 15)}Añadir bloque</button><button type="button" class="hz-b" data-hz="tpl">${I(IC.tpl, 15)}Plantillas</button><button type="button" class="hz-b" data-hz="reset">Restablecer</button><button type="button" class="hz-b hz-pri" data-hz="done">Listo</button>`
-      : `<button type="button" class="hz-b" data-hz="tpl" title="Tus plantillas de inicio">${I(IC.tpl, 15)}${esc(P.active || "Plantillas")}</button><button type="button" class="hz-b" data-hz="edit">${I(IC.edit, 15)}Editar inicio</button>`;
+      ? `<button type="button" class="hz-b" data-hz="add">${I(IC.plus, 15)}Añadir bloque</button><button type="button" class="hz-b" data-hz="tpl">${I(IC.tpl, 15)}Diseños</button><button type="button" class="hz-b" data-hz="reset">Restablecer</button><button type="button" class="hz-b hz-pri" data-hz="done">Listo</button>`
+      : `<button type="button" class="hz-b" data-hz="edit">${I(IC.edit, 15)}${P.active ? "Editar «" + esc(P.active) + "»" : "Editar inicio"}</button>`;
     if (!b.__b) { b.__b = 1; b.addEventListener("click", e => { const t = e.target.closest("[data-hz]"); if (!t) return; e.stopPropagation(); act(t.dataset.hz, t); }); }
   }
   function paintEdit(g) {
@@ -95,7 +98,7 @@
   function act(k, btn) {
     if (k === "edit") { editing = true; P.cur.custom = true; if (S.hcSel) S.hcSel = null; apply(); toast("Arrastra los bloques, cambia su tamaño o quítalos. «Listo» para terminar."); return; }
     if (k === "done") { editing = false; document.querySelectorAll(".hz-ctl").forEach(c => c.remove()); apply(); save(); return; }
-    if (k === "reset") { P.cur = DEF(); P.active = ""; editing = false; save(); rer(); return; }
+    if (k === "reset") { P.cur = DEF(); editing = false; save(); rer(); return; }
     if (k === "add") { menu(btn, addItems()); return; }
     if (k === "tpl") { menu(btn, tplItems()); return; }
   }
@@ -104,13 +107,13 @@
     return can.length ? can.map(k => ({ t: appName(k) + (EXTRA[k] ? " · nuevo" : ""), f: () => { L.order.push(k); L.hidden = L.hidden.filter(x => x !== k); L.custom = true; save(); apply(); } })) : [{ t: "Ya tienes todos los bloques", dis: 1 }];
   }
   function tplItems() {
-    const out = [{ h: "Tus plantillas" }];
+    const out = [{ h: "Tus diseños" }];
     const names = Object.keys(P.tpls || {});
     names.forEach(n => out.push({ t: n, on: P.active === n, f: () => { P.cur = clean(JSON.parse(JSON.stringify(P.tpls[n]))); P.active = n; save(); rer(); }, del: () => { delete P.tpls[n]; if (P.active === n) P.active = ""; save(); paintBar(); } }));
-    if (!names.length) out.push({ t: "Aún no tienes plantillas", dis: 1 });
-    out.push({ t: "Guardar esta como plantilla…", f: () => { const n = (prompt("Nombre de la plantilla (por ejemplo: «Día de trading»)", P.active || "") || "").trim().slice(0, 40); if (!n) return; P.tpls = P.tpls || {}; P.tpls[n] = JSON.parse(JSON.stringify(P.cur)); P.active = n; save(); paintBar(); toast("Plantilla «" + n + "» guardada"); } });
+    if (!names.length) out.push({ t: "Aún no tienes diseños: créalos con el «+»", dis: 1 });
+    out.push({ t: "Guardar como diseño nuevo…", f: () => { const n = (prompt("Nombre del diseño (por ejemplo: «Día de trading»)", P.active || "") || "").trim().slice(0, 40); if (!n) return; P.tpls = P.tpls || {}; P.tpls[n] = JSON.parse(JSON.stringify(P.cur)); P.active = n; save(); paintBar(); toast("Diseño «" + n + "» guardado"); } });
     out.push({ h: "Para empezar" });
-    Object.keys(PRESETS).forEach(n => out.push({ t: n, f: () => { P.cur = clean(JSON.parse(JSON.stringify(PRESETS[n]))); P.active = ""; save(); rer(); } }));
+    Object.keys(PRESETS).forEach(n => out.push({ t: n, f: () => { P.cur = clean(copy(PRESETS[n])); save(); rer(); } }));
     return out;
   }
   const rer = () => { document.querySelectorAll(".hz-ctl").forEach(c => c.remove()); S.lastView = null; A.render(); };
@@ -131,7 +134,7 @@
     const L = P.cur;
     if (s) { const k = s.dataset.hzs, i = SIZES.findIndex(z => z[0] === (L.size[k] || "s")); L.size[k] = SIZES[(i + 1) % SIZES.length][0]; if (L.size[k] === "s") delete L.size[k]; s.querySelector("span").textContent = SIZES[(i + 1) % SIZES.length][1]; }
     if (x) { const k = x.dataset.hzx; L.order = L.order.filter(z => z !== k); if (HAPPS.includes(k)) L.hidden.push(k); }
-    L.custom = true; P.active = ""; save(); apply();
+    L.custom = true; save(); apply();
   }, true);
   let drag = null;
   document.addEventListener("pointerdown", e => {
@@ -152,18 +155,45 @@
   const end = e => {
     if (!drag || (e && e.pointerId !== drag.id)) return;
     drag.ghost.remove(); drag.t.classList.remove("hz-drag"); document.body.style.userSelect = "";
-    const g = drag.t.parentNode; P.cur.order = [...g.querySelectorAll(":scope > .hb-t[data-hc]:not([hidden])")].map(t => t.dataset.hc); P.cur.custom = true; P.active = ""; save(); drag = null;
+    const g = drag.t.parentNode; P.cur.order = [...g.querySelectorAll(":scope > .hb-t[data-hc]:not([hidden])")].map(t => t.dataset.hc); P.cur.custom = true; save(); drag = null;
   };
   document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
   // al editar, el clic en un bloque no lo abre
   document.addEventListener("click", e => { if (editing && e.target.closest(".hz-edit > .hb-t") && !e.target.closest(".hz-ctl,textarea")) { e.stopPropagation(); e.preventDefault(); } }, true);
   document.addEventListener("click", e => { const t = !editing && e.target.closest(".hz-new"); if (t && !e.target.closest("a,textarea,button")) { const k = t.dataset.hc; location.hash = k === "semana" ? "#calendario" : k === "noticia" ? "#noticias" : location.hash; } });
 
+  /* ===== junto a los iconos de vista: tus diseños y «+» para crear otro ===== */
+  const goGrid = () => { lsSet("tk-home3", "grid"); lsSet("tk-home", "grid"); };
+  function useDesign(n) {
+    if (n) { if (!P.tpls[n]) return; P.active = n; P.cur = clean(copy(P.tpls[n])); }
+    else { P.active = ""; P.cur = clean(P.base ? copy(P.base) : DEF()); }
+    lsSet("tk-hlay", P); save(); goGrid(); editing = false; rer();
+  }
+  function newDesign() {
+    const n = (prompt("Nombre del diseño nuevo (por ejemplo: «Día de trading» o «Fin de semana»)", "") || "").trim().slice(0, 30); if (!n) return;
+    if (P.tpls[n] && !confirm("Ya tienes un diseño «" + n + "». ¿Lo sustituyes?")) return;
+    P.tpls = P.tpls || {}; P.tpls[n] = Object.assign(copy(P.cur), { custom: true }); P.active = n; P.cur = clean(copy(P.tpls[n]));
+    save(); goGrid(); editing = true; rer();
+    setTimeout(() => toast("Diseño «" + n + "» creado: muévelo a tu gusto y pulsa «Listo»."), 300);
+  }
+  function paintSw() {
+    const sw = document.querySelector("#main .hx-sw"); if (!sw) return;
+    sw.querySelectorAll(".hz-d,.hz-plus").forEach(b => b.remove());
+    const grid = isGrid(), names = Object.keys(P.tpls || {});
+    if (grid && P.active) sw.querySelectorAll('[data-home="grid"],[data-home3="grid"]').forEach(b => b.setAttribute("aria-pressed", "false"));
+    names.forEach(n => { const b = document.createElement("button"); b.type = "button"; b.className = "hz-d"; b.dataset.hzd = n; b.title = "Tu diseño «" + n + "»"; b.textContent = n.length > 14 ? n.slice(0, 13) + "…" : n; b.setAttribute("aria-pressed", String(grid && P.active === n)); sw.appendChild(b); });
+    const pl = document.createElement("button"); pl.type = "button"; pl.className = "hz-plus"; pl.title = "Crear un diseño nuevo de Inicio"; pl.setAttribute("aria-label", "Crear un diseño nuevo de Inicio"); pl.innerHTML = I(IC.plus, 15); sw.appendChild(pl);
+    if (!sw.__hz) { sw.__hz = 1; sw.addEventListener("click", e => {
+      const d = e.target.closest("[data-hzd]"), p = e.target.closest(".hz-plus"), g = e.target.closest('[data-home="grid"],[data-home3="grid"]');
+      if (d) { e.stopPropagation(); useDesign(d.dataset.hzd); } else if (p) { e.stopPropagation(); newDesign(); } else if (g && P.active) { P.active = ""; P.cur = clean(P.base ? copy(P.base) : DEF()); lsSet("tk-hlay", P); }
+    }, true); }
+  }
+
   /* ===== engancharse a Inicio ===== */
   const V0 = V.inicio;
   V.inicio = Object.assign({}, V0, {
     view(r) { load(); return V0.view(r); },
-    bind(r) { V0.bind(r); if (isGrid()) apply(); else paintSwitchEdit(); }
+    bind(r) { V0.bind(r); if (isGrid()) apply(); else paintSwitchEdit(); paintSw(); }
   });
   // en las otras vistas de Inicio, un botón «Editar inicio» lleva a la de cuadros en modo edición
   function paintSwitchEdit() {
