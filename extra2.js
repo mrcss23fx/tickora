@@ -736,7 +736,8 @@
   function gToast(n, why) { if (!gHas()) return; toast(`+${n} ${n === 1 ? "punto" : "puntos"} · ${why}. Tus objetivos avanzan`); setTimeout(gRefresh, 50); }
   document.addEventListener("click", e => { if (e.target.closest("[data-goals]")) goalsPanel(); });
   /* ===== portada «conversación»: saludo, preguntas de cómo llegas y carrusel de cuadros ===== */
-  const CARS = ["hoy", "plan", "calendario", "analizar", "resultados", "diario", "cartera", "backtest", "asistente"];
+  // con la navegación de 5 apartados, el carrusel de Inicio recorre justo esos 5 (diseño D, 30-nov-2026)
+  const CARS = A.NAV_SIMPLE ? ["hoy", "analizar", "diario", "resultados", "plan"] : ["hoy", "plan", "calendario", "analizar", "resultados", "diario", "cartera", "backtest", "asistente"];
   /* las 5 preguntas del día: cada una aporta un dato que cambia el consejo */
   const HQ2 = [
     { k: "r", q: "¿Cómo has dormido?", o: [["1", "Fatal"], ["2", "Poco"], ["3", "Normal"], ["4", "Bien"], ["5", "Genial"]] },
@@ -773,6 +774,9 @@
     return `${prog}<p class="hx-qt">${Q.q}</p><div class="hx-ans">${Q.o.map(([v, l]) => `<button type="button" class="hx-a" data-hv="${Q.k}:${v}" aria-pressed="${sel.includes(v)}">${esc(l)}</button>`).join("")}${Q.multi ? `<button type="button" class="hx-a pri" data-hq="next" ${sel.length ? "" : "disabled"}>Siguiente</button>` : ""}</div>`;
   }
   function carCats() {
+    if (A.NAV_SIMPLE) { const ks = CARS.filter(x => appDef(x));
+      return `<div class="hx-dots">${ks.map((x, i) => `<button type="button" data-cgo="${i}" aria-label="${esc(appDef(x)[1])}" aria-current="${i === S.hcar}"></button>`).join("")}</div>
+      <div class="hx-cl hx-cl5" role="group" aria-label="Tus apartados">${ks.map((x, i) => `<button type="button" data-cgo="${i}" aria-current="${i === S.hcar}">${esc(appDef(x)[1])}</button>`).join("")}</div>`; }
     const k = CARS.filter(x => appDef(x)).at(S.hcar), a = appDef(k), cats = a[2];
     return `<div class="hx-dots">${CARS.filter(x => appDef(x)).map((x, i) => `<button type="button" data-cgo="${i}" aria-label="${esc(appDef(x)[1])}" aria-current="${i === S.hcar}"></button>`).join("")}</div>
       <div class="hx-cl"><b>${esc(a[1])}</b>${cats.length > 1 ? cats.map(([ck, cl]) => `<a href="#${ck}">${esc(cl)}</a>`).join("") : `<span>${esc(APPDESC[k] || "")}</span>`}</div>`;

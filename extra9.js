@@ -8,7 +8,10 @@
   const A = window.TKAPP, V = window.TK_VIEWS, X2 = window.TK_X2, X3 = window.TK_X3;
   if (!A || !V || !X2 || !X2.heroQ) return;
   const { S, sb, esc, toast, lsGet, lsSet, dayKey, todayKey, evaluate, fmtV, fmtVabs, fmtLim } = A;
-  const MODE = () => A.NAV_SIMPLE ? "grid" : lsGet("tk-home3", "fase"); // con la navegación sencilla, Inicio es siempre la de cuadros (editable)
+  // con la navegación de 5 apartados, Inicio es el diseño D (saludo, «Tu mañana» y carrusel de los 5 apartados);
+  // la vista de cuadros (editable) sigue a un clic. Clave propia para que la elección antigua no la tape.
+  const MKEY = A.NAV_SIMPLE ? "tk-home5" : "tk-home3";
+  const MODE = () => lsGet(MKEY, "fase");
   const V0 = V.inicio;
   const I = (d, s) => `<svg viewBox="0 0 20 20" width="${s || 16}" height="${s || 16}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
@@ -49,6 +52,7 @@
     let h = ""; try { h = X2.homeCar(D, first()); } catch (e) { return tiles(D); }
     const a = h.indexOf('<div class="hx-car"'), z = h.indexOf('<div class="hx-cats" id="hxcats"></div>');
     if (a < 0 || z < 0) return tiles(D);
+    if (A.NAV_SIMPLE) return `<section class="hx f9-carw fD-car" aria-label="Tus apartados">${h.slice(a, z + '<div class="hx-cats" id="hxcats"></div>'.length)}</section>`;
     return `<section class="hx f9-carw" aria-label="Todo lo que puedes hacer en Tickora"><h2 class="f9-lbl">Todo lo que puedes hacer en Tickora</h2>${h.slice(a, z + '<div class="hx-cats" id="hxcats"></div>'.length)}</section>`;
   }
   /* ---------- 5 · para aprender: solo lo que ya tiene algo que decir ---------- */
@@ -83,7 +87,7 @@
     return `<div class="f9-card f9-morn"><h2 class="f9-lbl">Tu mañana · la escribe Tickora</h2><p class="f9-serif">${head}</p>
       ${window.tkCoachLines ? window.tkCoachLines() : ""}
       <p class="f9-p">${rule ? `Tu regla: si ${esc(rule.si)} ${esc(rule.entonces)}` : ""}${ayer ? ` Ayer te dijiste: <i>«${esc(ayer)}»</i>.` : ""}</p>
-      <div class="f9-row">${S.planOk && S.planOk.day === todayKey() ? `<span class="f9-ok">${I('<path d="M5 10.5l3 3 7-7"/>', 14)} Te comprometiste a las ${new Date(S.planOk.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span>` : `<button type="button" class="x-ch pri" data-hc-commit>Me comprometo hoy</button>`}<a class="f9-link" href="#hoy">Ver Mi día</a></div></div>`;
+      <div class="f9-row">${S.planOk && S.planOk.day === todayKey() ? `<span class="f9-ok">${I('<path d="M5 10.5l3 3 7-7"/>', 14)} Te comprometiste a las ${new Date(S.planOk.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span>` : `<button type="button" class="x-ch pri" data-pcommit>Me comprometo hoy</button>`}<a class="f9-link" href="#hoy">Ver Mi día</a></div></div>`;
   }
   /* ---------- 1 · durante tu sesión ---------- */
   const bad1 = D => D.today.filter(t => t.status === "closed" && !evaluate(t).good).length;
@@ -116,6 +120,32 @@
         <div class="f9-row"><button type="button" class="x-ch pri" data-f9="close">${cl.ts ? "Guardar cambios" : "Guardar mi cierre"}</button>${cl.ts ? `<span class="f9-ok">${I('<path d="M5 10.5l3 3 7-7"/>', 14)} Guardado</span>` : `<span class="f9-m">+1 punto a tus objetivos</span>`}</div></div></div>
       <div class="f9-row f9-acts"><a class="x-ch" href="#diario">Ver el día en tu diario</a><a class="x-ch" href="#comofuncionas">Cómo funcionas tú</a><a class="x-ch" href="#backtest">Practicar en backtesting</a></div>`;
   }
+  /* ---------- diseño D: una franja según el momento del día ---------- */
+  const okLine = () => S.planOk && S.planOk.day === todayKey() ? `<span class="f9-ok">${I('<path d="M5 10.5l3 3 7-7"/>', 14)} Te comprometiste a las ${new Date(S.planOk.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span>` : `<button type="button" class="x-ch pri" data-pcommit>Me comprometo hoy</button>`;
+  function stripD(D) {
+    const ph = D.phase;
+    if (ph === "antes") {
+      const nh = (D.todayEv || []).filter(e => e.impact === "High"), inS = nh.filter(e => { const m = A.minOfDate(e.ts); return A.inPlanWin ? A.inPlanWin(D.p, m, 15) : m >= D.a - 15 && m <= D.b + 15; });
+      const prev = Object.keys(S.dlog || {}).filter(k => /^d\d/.test(k) && k.slice(1) < todayKey()).sort().pop(), ayer = prev && S.dlog[prev].close && S.dlog[prev].close.manana;
+      const rule = (S.basePlan && S.basePlan.rules || [])[0];
+      const head = inS.length ? `Hoy hay ${inS.length === 1 ? "una noticia fuerte" : inS.length + " noticias fuertes"} en tu horario: ${inS.slice(0, 2).map(e => `${esc(e.title)} a las ${new Date(e.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`).join(" y ")}.`
+        : nh.length ? "Las noticias fuertes de hoy caen fuera de tu horario." : "Hoy no hay noticias fuertes.";
+      return `<section class="fD-strip"><div class="fD-tx"><h2 class="f9-lbl">Tu mañana · la escribe Tickora</h2><p class="f9-serif">${head}${rule ? ` Tu regla: si ${esc(String(rule.si || "").replace(/[\s,.;:]+$/, ""))}, ${esc(String(rule.entonces || "").replace(/[\s,.;:]+$/, ""))}.` : ""}</p>${ayer ? `<p class="f9-p">Ayer te dijiste: <i>«${esc(ayer)}»</i></p>` : ""}${window.tkCoachLines ? window.tkCoachLines() : ""}</div>
+        <div class="fD-act">${okLine()}<a class="f9-link" href="#hoy">Ver Mi día</a></div></section>`;
+    }
+    if (ph === "en") {
+      const X = X2.dayX(D);
+      return `<section class="fD-strip fD-en"><div class="fD-tx"><h2 class="f9-lbl">Ahora, en tu sesión</h2>${X.sem}</div>
+        <div class="fD-act"><button type="button" class="x-ch pri" data-hx="pause">Pausa</button><button type="button" class="x-ch" data-f9="emo">Registrar emoción</button><a class="x-ch" href="#analizar">Abrir el gráfico</a></div></section>`;
+    }
+    const T = D.today, bad = T.filter(t => t.status === "closed" && !evaluate(t).good), cl = (X3 && X3.dlogOf ? X3.dlogOf(todayKey()).close : null) || {};
+    const learnTxt = !T.length ? "Hoy no operaste. Si era lo que tocaba, también es una partida ganada." : bad.length ? `La operación de las ${new Date(bad[0].open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} se salió de tu plan: ${esc((evaluate(bad[0]).fail[0] || {}).bad || "revísala")}.` : `${T.length === 1 ? "Tu operación fue" : "Todas tus operaciones fueron"} dentro del plan. Eso es lo que cuenta.`;
+    const fld = (key, label, ph2) => `<label class="f9-f"><span>${label}</span><textarea data-f9c="${key}" rows="2" placeholder="${ph2}">${esc(cl[key] || "")}</textarea></label>`;
+    const open = S.fDclose || false;
+    return `<section class="fD-strip fD-after${open ? " open" : ""}"><div class="fD-tx"><h2 class="f9-lbl">Tu cierre · 2 minutos</h2><p class="f9-serif">${learnTxt}</p>
+        ${open ? `<div class="fD-close">${fld("bien", "Lo que hiciste bien", "Escribe o dicta…")}${fld("mejor", "Lo que mejorarías", "Escribe o dicta…")}${fld("manana", "Una cosa para mañana", "Mañana la verás aquí al empezar")}</div>` : ""}</div>
+      <div class="fD-act">${open ? `<button type="button" class="x-ch pri" data-f9="close">${cl.ts ? "Guardar cambios" : "Guardar mi cierre"}</button>` : cl.ts ? `<span class="f9-ok">${I('<path d="M5 10.5l3 3 7-7"/>', 14)} Cierre guardado</span><button type="button" class="x-ch" data-f9="openclose">Editar</button>` : `<button type="button" class="x-ch pri" data-f9="openclose">Escribir mi cierre</button>`}<a class="f9-link" href="#historial">Tus operaciones</a></div></section>`;
+  }
   function view() {
     X2.loadAll();
     const D = X2.hData(), ph = D.phase, h = new Date().getHours(), hi = h < 6 ? "Buenas noches" : h < 14 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
@@ -127,17 +157,18 @@
     const sub = ph === "antes" ? `Faltan ${dur(toStart)}. Antes de operar: tu chequeo y tu mañana.` : ph === "en" ? `Quedan ${dur(toEnd)} de sesión.` : T.length ? `${T.length} ${T.length === 1 ? "operación" : "operaciones"} · ${fmtV(D.st.n ? D.st.tot : 0, D.st.mt)}` : "Tu horario ha terminado: toca revisar, no operar.";
     const pill = `${cap(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))} · ${ph === "antes" ? "Antes de tu sesión" : ph === "en" ? "En sesión" : "Sesión terminada"}`;
     const nameAsk = !realName() ? `<button type="button" class="f9-name" data-f9="name">¿Cómo te llamas?</button>` : "";
-    return `<div class="f9" data-ph="${ph}"><div class="hx-top"><span class="hx-pill"><i class="f9-ph ${ph}"></i>${pill}</span>${sw("fase")}</div>
-      <header class="f9-hero hx"><h1 class="f9-hi">${title}</h1><p class="f9-sub">${sub}${nameAsk}</p>
-        ${ph !== "despues" ? `<div class="hx-q" id="hxq" aria-live="polite">${X2.heroQ(D)}</div>` : ""}</header>
-      <div class="f9-body">${window.tkSaveStrip ? window.tkSaveStrip() : ""}
+    const body = A.NAV_SIMPLE ? `${window.tkSaveStrip ? window.tkSaveStrip() : ""}${stripD(D)}${carousel(D)}`
+      : `${window.tkSaveStrip ? window.tkSaveStrip() : ""}
       ${ph === "antes" ? `${steps()}<div class="f9-g2">${morning(D)}${rules(D)}</div>${carousel(D)}${learn(D)}`
         : ph === "en" ? `${during(D)}${steps()}${carousel(D)}`
-        : `${after(D)}${steps()}${carousel(D)}${learn(D)}`}
-      </div></div>`;
+        : `${after(D)}${steps()}${carousel(D)}${learn(D)}`}`;
+    return `<div class="f9${A.NAV_SIMPLE ? " fD" : ""}" data-ph="${ph}"><div class="hx-top"><span class="hx-pill"><i class="f9-ph ${ph}"></i>${pill}</span>${sw("fase")}</div>
+      <header class="f9-hero hx"><h1 class="f9-hi">${title}</h1><p class="f9-sub">${sub}${nameAsk}</p>
+        ${ph !== "despues" ? `<div class="hx-q" id="hxq" aria-live="polite">${X2.heroQ(D)}</div>` : ""}</header>
+      <div class="f9-body">${body}</div></div>`;
   }
   function bind() {
-    document.querySelectorAll("[data-home3]").forEach(b => b.onclick = () => { const m = b.dataset.home3; lsSet("tk-home3", m); if (m !== "fase") lsSet("tk-home", m); S.lastView = null; A.render(); });
+    document.querySelectorAll("[data-home3]").forEach(b => b.onclick = () => { const m = b.dataset.home3; lsSet("tk-home3", m); if (A.NAV_SIMPLE) lsSet("tk-home5", m); if (m !== "fase") lsSet("tk-home", m); S.lastView = null; A.render(); });
     if (MODE() !== "fase") return;
     if (document.querySelector(".f9 .hx-c") && X2.bindCar) X2.bindCar(); else { if (X2.bindHero) X2.bindHero(); if (X2.bindDay) X2.bindDay(); }
     if (X2.bindWidgets) X2.bindWidgets(document);
@@ -146,14 +177,16 @@
     if (X3 && X3.loadAllD && !S.d3Loaded) Promise.resolve(X3.loadAllD()).then(rep).catch(() => 0);
     const root = document.querySelector(".f9"); if (!root || root.__b) return; root.__b = true;
     root.addEventListener("click", async e => {
+      if (e.target.closest("[data-pcommit]")) { setTimeout(rep, 30); return; } // el compromiso lo guarda bindWidgets; aquí solo se repinta
       const b = e.target.closest("[data-f9]"); if (!b) return; const k = b.dataset.f9;
       if (k === "stepsoff") { lsSet("tk-steps-off", "1"); rep(); }
+      else if (k === "openclose") { S.fDclose = true; rep(); setTimeout(() => { const t = document.querySelector(".fD-close textarea"); t && t.focus(); }, 60); }
       else if (k === "emo") { if (window.tkEmoModal) window.tkEmoModal(); }
       else if (k === "name") { const n = (prompt("¿Cómo quieres que te llame Tickora?", "") || "").trim().slice(0, 40); if (!n) return; S.name = n; S.user.user_metadata = Object.assign({}, S.user.user_metadata, { name: n }); await sb.auth.updateUser({ data: { name: n } }); toast("Encantado, " + n.split(" ")[0]); rep(); }
       else if (k === "close") {
         const v = {}; root.querySelectorAll("[data-f9c]").forEach(t => { v[t.dataset.f9c] = t.value.trim(); });
         if (!v.bien && !v.mejor && !v.manana) { toast("Escribe al menos una cosa"); return; }
-        if (X3 && X3.setDlog) { await X3.setDlog(todayKey(), { close: Object.assign({}, v, { ts: Date.now() }) }); toast("Cierre guardado. Mañana verás tu frase al empezar"); rep(); }
+        if (X3 && X3.setDlog) { await X3.setDlog(todayKey(), { close: Object.assign({}, v, { ts: Date.now() }) }); S.fDclose = false; toast("Cierre guardado. Mañana verás tu frase al empezar"); rep(); }
       }
     });
   }

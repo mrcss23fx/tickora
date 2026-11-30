@@ -163,7 +163,7 @@
   document.addEventListener("click", e => { const t = !editing && e.target.closest(".hz-new"); if (t && !e.target.closest("a,textarea,button")) { const k = t.dataset.hc; location.hash = k === "semana" ? "#calendario" : k === "noticia" ? "#noticias" : location.hash; } });
 
   /* ===== junto a los iconos de vista: tus diseños y «+» para crear otro ===== */
-  const goGrid = () => { lsSet("tk-home3", "grid"); lsSet("tk-home", "grid"); };
+  const goGrid = () => { lsSet("tk-home3", "grid"); lsSet("tk-home", "grid"); if (A.NAV_SIMPLE) lsSet("tk-home5", "grid"); };
   function useDesign(n) {
     if (n) { if (!P.tpls[n]) return; P.active = n; P.cur = clean(copy(P.tpls[n])); }
     else { P.active = ""; P.cur = clean(P.base ? copy(P.base) : DEF()); }
@@ -199,7 +199,7 @@
   function paintSwitchEdit() {
     const sw = document.querySelector("#main .hx-sw"); if (!sw || sw.parentNode.querySelector(".hz-go")) return;
     const b = document.createElement("button"); b.type = "button"; b.className = "hz-b hz-go"; b.innerHTML = I(IC.edit, 15) + "Editar inicio";
-    b.onclick = () => { lsSet("tk-home3", "grid"); lsSet("tk-home", "grid"); editing = true; S.lastView = null; A.render(); };
+    b.onclick = () => { goGrid(); editing = true; S.lastView = null; A.render(); };
     sw.parentNode.insertBefore(b, sw);
   }
   if (S.loaded && (location.hash === "#inicio" || !location.hash)) { S.lastView = null; A.render(); }
