@@ -3399,3 +3399,45 @@ html[data-theme="light"] .f9-tag.t{color:#1f8f80}
 .gx-demo{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 @media (max-width:1180px){.gx-layname,.gx-src{display:none}}
 @media (max-width:1020px){.gx-rpbtn span,.gx-top [data-alr] span,.gx-indg [data-act="ind"] span{display:none}}
+
+/* Inicio a tu gusto (extra15.js) */
+.hb-grid > [hidden]{display:none!important}
+.hb-grid.hz-on{grid-auto-flow:row dense}
+.hbshell .hb-full .hb-grid.hz-on > .hb-t.hz-s{grid-column:auto!important;grid-row:auto}
+.hbshell .hb-full .hb-grid.hz-on > .hb-t.hz-w{grid-column:span 2!important;grid-row:auto}
+.hbshell .hb-full .hb-grid.hz-on > .hb-t.hz-t{grid-column:auto!important;grid-row:span 2}
+.hbshell .hb-full .hb-grid.hz-on > .hb-t.hz-l{grid-column:span 2!important;grid-row:span 2}
+.hz-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-left:auto}
+.hz-b{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 12px;border:1px solid var(--borde);border-radius:999px;background:var(--card);color:var(--tinta);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.hz-b:hover{border-color:var(--suave)}
+.hz-b.hz-pri{background:var(--btn);color:var(--onAccent);border-color:var(--btn)}
+.hz-go{margin-right:6px}
+.hz-edit > .hb-t{position:relative;cursor:grab;outline:1.5px dashed color-mix(in srgb,var(--cobalto) 55%,transparent);outline-offset:3px;touch-action:none;user-select:none;animation:none!important}
+.hz-edit > .hb-t > *:not(.hz-ctl){pointer-events:none;opacity:.4}
+.hz-edit > .hb-t{padding-top:52px!important}
+.hz-ctl{position:absolute;inset:0 0 auto 0;display:flex;align-items:center;gap:6px;padding:8px 10px;background:var(--card);color:var(--tinta);border-bottom:1px solid var(--borde);border-radius:inherit;border-bottom-left-radius:0;border-bottom-right-radius:0;z-index:3;font-size:13px}
+.hz-ctl b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hz-ctl .hz-sp{flex:1}
+.hz-ctl button{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 8px;border:1px solid var(--borde);border-radius:8px;background:var(--card);color:var(--tinta);font:inherit;font-size:12px;cursor:pointer}
+.hz-grip{color:var(--suave);display:inline-flex}
+.hz-drag{opacity:.25}
+.hz-ghost{position:fixed;z-index:1000;pointer-events:none;box-shadow:0 14px 40px rgba(0,0,0,.28);transform:rotate(1deg);opacity:.95}
+.hz-menu{position:absolute;z-index:1000;min-width:240px;max-height:60vh;overflow:auto;padding:6px;background:var(--card);border:1px solid var(--borde);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+.hz-mh{padding:8px 10px 4px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--suave)}
+.hz-mr{display:flex;align-items:center}
+.hz-mr > button:first-child{flex:1;text-align:left;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:var(--tinta);font:inherit;font-size:13.5px;cursor:pointer}
+.hz-mr > button:first-child:hover{background:var(--sub)}
+.hz-mr > button[aria-current="true"]{font-weight:700}
+.hz-mr > button[disabled]{color:var(--suave);cursor:default}
+.hz-del{border:0;background:transparent;color:var(--suave);padding:6px;border-radius:6px;cursor:pointer}
+.hz-x{display:flex;flex-direction:column;gap:6px;height:100%}
+.hz-h{display:flex;align-items:center;gap:8px;font-size:14px}
+.hz-v{font-size:28px;font-weight:700;letter-spacing:-.02em}
+.hz-x small{color:var(--suave);font-size:12.5px}
+.hz-note{flex:1;min-height:90px;width:100%;resize:none;border:1px solid var(--borde);border-radius:10px;padding:10px;background:transparent;color:var(--tinta);font:inherit;font-size:14px;line-height:1.5}
+.hz-links{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.hz-links a{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--borde);border-radius:10px;color:var(--tinta);text-decoration:none;font-size:13px}
+.hz-links a:hover{border-color:var(--suave)}
+@media (max-width:760px){.hz-bar{width:100%;margin-left:0}.hz-ctl b{display:none}}
+@media (min-width:1024px){.hb-full .hb-grid.hz-on{grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(150px,auto)}}
+@media (max-width:1023px){.hb-full .hb-grid.hz-on{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto}}
