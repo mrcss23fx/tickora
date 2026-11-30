@@ -184,7 +184,7 @@
         type: DRAWN.includes(CFG.type) || XFORM.includes(CFG.type) ? "candle_solid" : CFG.type,
         bar: DRAWN.includes(CFG.type) ? { upColor: "rgba(0,0,0,0)", downColor: "rgba(0,0,0,0)", noChangeColor: "rgba(0,0,0,0)", upBorderColor: "rgba(0,0,0,0)", downBorderColor: "rgba(0,0,0,0)", noChangeBorderColor: "rgba(0,0,0,0)", upWickColor: "rgba(0,0,0,0)", downWickColor: "rgba(0,0,0,0)", noChangeWickColor: "rgba(0,0,0,0)" } : { compareRule: CFG.prevClose ? "previous_close" : "current_open", upColor: bUp, downColor: bDn, noChangeColor: CFG.body !== false ? p.suave : T0, upBorderColor: brUp, downBorderColor: brDn, noChangeBorderColor: p.suave, upWickColor: wkUp, downWickColor: wkDn, noChangeWickColor: CFG.wick !== false ? p.suave : T0 },
         area: { lineColor: p.cob, backgroundColor: [{ offset: 0, color: alpha(p.cob.length === 7 ? p.cob : "#2443c7", .02) }, { offset: 1, color: alpha(p.cob.length === 7 ? p.cob : "#2443c7", .22) }] },
-        priceMark: { high: { show: CFG.hl !== false, color: p.suave, textFamily: NUMF }, low: { show: CFG.hl !== false, color: p.suave, textFamily: NUMF }, last: { show: CFG.lastLbl !== false || CFG.lastLine !== false, compareRule: CFG.prevClose ? "previous_close" : "current_open", upColor: up, downColor: down, noChangeColor: p.suave, line: Object.assign({ show: CFG.lastLine !== false, size: 1 }, dashOf(CFG.lastStyle || "dashed")), text: { show: CFG.lastLbl !== false, family: NUMF, size: 11, color: "#ffffff" } } },
+        priceMark: { high: { show: CFG.hl !== false, color: p.suave, textFamily: NUMF }, low: { show: CFG.hl !== false, color: p.suave, textFamily: NUMF }, last: { show: CFG.lastLbl !== false || CFG.lastLine !== false, compareRule: CFG.prevClose ? "previous_close" : "current_open", upColor: CFG.lastColMode === "fixed" && CFG.lastCol ? CFG.lastCol : up, downColor: CFG.lastColMode === "fixed" && CFG.lastCol ? CFG.lastCol : down, noChangeColor: CFG.lastColMode === "fixed" && CFG.lastCol ? CFG.lastCol : p.suave, line: Object.assign({ show: CFG.lastLine !== false, size: 1 }, dashOf(CFG.lastStyle || "dashed")), text: { show: CFG.lastLbl !== false, family: NUMF, size: 11, color: CFG.lastColMode === "fixed" && CFG.lastCol && (lumOf(CFG.lastCol) || 0) > 165 ? "#14213a" : "#ffffff" } } },
         tooltip: { showRule: window.TkChartLegend ? "none" : "always", text: { color: p.suave, family: NUMF, size: 11 } }
       },
       indicator: { tooltip: { showRule: window.TkChartLegend ? "none" : "always", text: { color: p.suave, family: NUMF, size: 11 } }, lastValueMark: { text: { family: NUMF } }, lines: IND_COLORS().map(c => ({ color: c, size: 1.5, style: "solid", smooth: false, dashedValue: [2, 2] })) },
@@ -1310,7 +1310,9 @@
     const ch = KC.init(box, { locale: "es-ES", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid", styles: styles(), decimalFold: { threshold: 99 } });
     const markBg = () => { const cv = box.closest(".gx-canvas") || box.parentNode, cd = CDK(); if (!cv) return; if (cd !== DARK) cv.dataset.cbg = cd ? "dark" : "light"; else delete cv.dataset.cbg; };
     let cd0 = CDK(); // si el fondo pasa de claro a oscuro (o al revés) se rehacen los indicadores con sus colores legibles
-    const paintBg = () => { markBg(); box.style.background = CFG.bgMode === "grad" ? `linear-gradient(180deg, ${CFG.bg || pal().card}, ${CFG.bg2 || (DARK ? "#1d2333" : "#e9edf6")})` : (CFG.bg || ""); if (CFG.bgMode === "grad") { BGC = CFG.bg || pal().card; return; } setTimeout(() => { let n = box, c = ""; while (n && n.nodeType === 1) { c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) break; n = n.parentNode; c = ""; } BGC = c || null; }, 0); };
+    // color propio de la escala de precios (la barra con los precios), en el panel de velas y en los de indicadores
+    const paintAxis = () => { try { const ids = [].concat(ch.getPaneOptions ? ch.getPaneOptions() : []).map(o => o && o.id).filter(Boolean); (ids.length ? ids : ["candle_pane"]).forEach(id => { const d = ch.getDom(id, "yAxis"); if (d) d.style.background = CFG.axBgMode === "own" ? (CFG.axBg || (CDK() ? "#20232c" : "#eef1f7")) : ""; }); } catch (e) { /* aún montando */ } };
+    const paintBg = () => { markBg(); setTimeout(paintAxis, 0); box.style.background = CFG.bgMode === "grad" ? `linear-gradient(180deg, ${CFG.bg || pal().card}, ${CFG.bg2 || (DARK ? "#1d2333" : "#e9edf6")})` : (CFG.bg || ""); if (CFG.bgMode === "grad") { BGC = CFG.bg || pal().card; return; } setTimeout(() => { let n = box, c = ""; while (n && n.nodeType === 1) { c = getComputedStyle(n).backgroundColor; if (c && !/rgba\(0, 0, 0, 0\)|transparent/.test(c)) break; n = n.parentNode; c = ""; } BGC = c || null; }, 0); };
     paintBg();
     let lastCross = null;
     ch.subscribeAction("onCrosshairChange", d => { lastCross = d; });
@@ -1408,7 +1410,7 @@
       if (!a) a = (ls.get("tk-ind", []) || []).filter(n => IND_BY[n]).map(n => ({ n, p: IND_BY[n][5].slice(), c: null }));
       return a.filter(x => IND_BY[x.n]);
     }
-    function applyInd() {
+    function applyInd() { setTimeout(() => { try { paintAxis(); } catch (e) { /* aún montando */ } }, 60);
       ch.removeIndicator();
       const def = IND_COLORS();
       activeInd().forEach(x => {
@@ -2061,7 +2063,9 @@
           ${sec("Etiquetas y líneas de precios")}
           ${chk("plusBtn", "Botón «+» en la escala")}${desc("Al pasar el ratón por el gráfico, un «+» en la escala de precios para crear una alerta o una línea en ese precio.")}
           ${chk("cd", "Cuenta atrás del cierre de la vela")}
+          <label class="gx-srow"><span class="gx-sl">Fondo de la escala de precios</span><span class="gx-spair">${selI("axBgMode", [["auto", "Como el gráfico"], ["own", "Color propio"]])}${CFG.axBgMode === "own" ? col("axBg", p.card.length === 7 ? p.card : "#20232c") : ""}</span></label>
           ${chk("lastLbl", "Último precio: etiqueta en la escala")}
+          <label class="gx-srow"><span class="gx-sl">Color de la etiqueta del último precio</span><span class="gx-spair">${selI("lastColMode", [["auto", "Según la vela"], ["fixed", "Color fijo"]])}${CFG.lastColMode === "fixed" ? col("lastCol", "#4b6bfb") : ""}</span></label>
           ${chk("lastLine", "Último precio: línea", styleSel("lastStyle", "dashed"))}
           <label class="gx-srow"><span class="gx-sl">Cierre del día anterior</span><span class="gx-spair">${selI("prevDay", [["off", "Oculto"], ["line", "Línea"], ["both", "Línea y valor"]])}${col("prevDayCol", softC)}</span></label>
           ${chk("hl", "Máximo y mínimo de lo que ves")}
@@ -2127,7 +2131,7 @@
           if (k === "newsWarn") v = +v || 0;
           if (k === "gridColV" || k === "gridColH") CFG.gridCol = CFG.gridCol || null;
           CFG[k] = v; cfgSave(); restyleAll(); if (k === "mRight") applyRight();
-          if (["body", "border", "wick", "up", "down", "bUp", "bDown", "wUp", "wDown", "bgMode"].includes(k)) modalSettings(true);
+          if (["body", "border", "wick", "up", "down", "bUp", "bDown", "wUp", "wDown", "bgMode", "axBgMode", "lastColMode"].includes(k)) modalSettings(true);
         };
         DLG.onclick = e => {
           const t = e.target.closest("[data-q],[data-ok],[data-cancel],[data-stab]"); if (!t) return;
