@@ -2924,10 +2924,10 @@ html[data-theme="light"] .f9-tag.t{color:#1f8f80}
 @media (prefers-color-scheme:light){:root[data-bgd="niebla"]:not([data-theme="dark"]) .nv2{--nv-bg:rgba(246,248,252,.86);--nv-ln:rgba(20,33,58,.09)}}
 :root[data-bgd="niebla"][data-theme="light"] .nv2{--nv-bg:rgba(246,248,252,.86);--nv-ln:rgba(20,33,58,.09)}
 @media (prefers-color-scheme:dark){:root[data-bgn="aurora"]:not([data-theme="light"]){--papel:#121218;--card:#1a1a22;--sub:#16161d;--seg:#16161d;--weekend:#16161d;--linea:#2a2a35;--linea2:#20202a;--bar:#2a2a35;--hatch:#2a2a35;--borde:#363643;--cobaltoC:#262631;--glow:transparent;--cardS:#1d1d26;--hx-qbg:#1a1a22;
---au:radial-gradient(700px 480px at 8% 4%,rgba(241,181,94,.22),transparent 60%),radial-gradient(800px 520px at 95% 0%,rgba(110,150,255,.28),transparent 60%),radial-gradient(900px 600px at 70% 100%,rgba(170,120,255,.24),transparent 60%),radial-gradient(700px 500px at 0% 95%,rgba(80,210,190,.18),transparent 60%);
+--au:radial-gradient(760px 500px at 8% 0%,rgba(56,189,248,.16),transparent 60%),radial-gradient(820px 540px at 94% 0%,rgba(99,102,241,.27),transparent 60%),radial-gradient(900px 620px at 72% 100%,rgba(168,85,247,.21),transparent 60%),radial-gradient(700px 500px at 0% 96%,rgba(59,130,246,.13),transparent 60%);
 --hb-bg:transparent;--hb-t:rgba(255,255,255,.055);--hb-t2:rgba(255,255,255,.1);--hb-line:rgba(255,255,255,.1);--hb-ink:#f4f4f7;--hb-ink2:#a9a9b6;--hb-sh:none}}
 :root[data-bgn="aurora"][data-theme="dark"]{--papel:#121218;--card:#1a1a22;--sub:#16161d;--seg:#16161d;--weekend:#16161d;--linea:#2a2a35;--linea2:#20202a;--bar:#2a2a35;--hatch:#2a2a35;--borde:#363643;--cobaltoC:#262631;--glow:transparent;--cardS:#1d1d26;--hx-qbg:#1a1a22;
---au:radial-gradient(700px 480px at 8% 4%,rgba(241,181,94,.22),transparent 60%),radial-gradient(800px 520px at 95% 0%,rgba(110,150,255,.28),transparent 60%),radial-gradient(900px 600px at 70% 100%,rgba(170,120,255,.24),transparent 60%),radial-gradient(700px 500px at 0% 95%,rgba(80,210,190,.18),transparent 60%);
+--au:radial-gradient(760px 500px at 8% 0%,rgba(56,189,248,.16),transparent 60%),radial-gradient(820px 540px at 94% 0%,rgba(99,102,241,.27),transparent 60%),radial-gradient(900px 620px at 72% 100%,rgba(168,85,247,.21),transparent 60%),radial-gradient(700px 500px at 0% 96%,rgba(59,130,246,.13),transparent 60%);
 --hb-bg:transparent;--hb-t:rgba(255,255,255,.055);--hb-t2:rgba(255,255,255,.1);--hb-line:rgba(255,255,255,.1);--hb-ink:#f4f4f7;--hb-ink2:#a9a9b6;--hb-sh:none}
 :root[data-bgn="aurora"] body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--au,none)}
 :root[data-bgn="aurora"] body{background-color:transparent}
@@ -3566,3 +3566,35 @@ select::-ms-expand{display:none}
 .mkadd{all:unset;box-sizing:border-box;cursor:pointer;height:34px;padding:0 14px 0 11px;display:inline-flex;align-items:center;gap:6px;border-radius:999px;border:1px dashed var(--borde);color:var(--tinta2);font-size:13px;font-weight:600}
 .mkadd:hover,.mkadd[aria-expanded="true"]{border-style:solid;border-color:var(--cobalto);color:var(--tinta)}
 .mkadd:focus-visible{outline:2px solid var(--cobalto);outline-offset:2px}
+/* Color Aurora (dic 2026): el diseño de siempre en blanco y negro, con un degradado azul cielo → índigo → violeta solo en unos pocos detalles.
+   Se activa con la clase tk-aurora en <html> (Estilo › Aurora, por defecto). Rojo y verde siguen reservados para lo de siempre. */
+:root{--tkg1:#0284C7;--tkg2:#4F46E5;--tkg3:#9333EA}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--tkg1:#38BDF8;--tkg2:#6366F1;--tkg3:#A855F7}}
+:root[data-theme="dark"]{--tkg1:#38BDF8;--tkg2:#6366F1;--tkg3:#A855F7}
+:root{--tkgrad:linear-gradient(90deg,var(--tkg1),var(--tkg2),var(--tkg3),var(--tkg2),var(--tkg1));--tkbtn:linear-gradient(90deg,#2563EB,#4F46E5,#7C3AED,#4F46E5,#2563EB)}
+@keyframes tkflow{from{background-position:0% 50%}to{background-position:200% 50%}}
+@keyframes tkdrift{0%,100%{transform:translate3d(-2%,0,0)}50%{transform:translate3d(2%,-1.5%,0)}}
+#tkgDefs stop:nth-child(1){stop-color:var(--tkg1)}#tkgDefs stop:nth-child(2){stop-color:var(--tkg2)}#tkgDefs stop:nth-child(3){stop-color:var(--tkg3)}
+/* 1 · brillo: las luces del fondo Aurora (ya en azul, índigo y violeta) se mueven muy despacio */
+:root.tk-aurora[data-bgn="aurora"] body::before{inset:-4%;animation:tkdrift 40s ease-in-out infinite}
+/* 2 · línea viva bajo el apartado en el que estás */
+.tk-aurora .hbnav a[aria-current="page"]{position:relative}
+.tk-aurora .hbnav a[aria-current="page"]::after{content:"";position:absolute;left:14px;right:14px;bottom:3px;height:2px;border-radius:2px;background:var(--tkgrad);background-size:200% 100%;animation:tkflow 6s linear infinite}
+.tk-aurora .tabs a[aria-current="page"]{position:relative}
+.tk-aurora .tabs a[aria-current="page"]::before{content:"";position:absolute;top:-6px;left:50%;width:28px;margin-left:-14px;height:2px;border-radius:2px;background:var(--tkgrad);background-size:200% 100%;animation:tkflow 6s linear infinite}
+/* 3 · borde de luz en la tarjeta principal del Inicio */
+.tk-aurora .hb-t.hx-c.on::after{content:"";position:absolute;inset:-1.5px;border-radius:inherit;padding:1.5px;background:var(--tkgrad);background-size:200% 100%;-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude;pointer-events:none;animation:tkflow 8s linear infinite}
+.tk-aurora .hb-t.hx-c.on{box-shadow:0 30px 60px -28px rgba(99,102,241,.5)}
+/* 4 y 5 · anillos, curvas y barras de progreso con el degradado */
+.tk-aurora svg circle[stroke="var(--cobalto)"]{stroke:url(#tkgRing)}
+.tk-aurora svg polyline[stroke="var(--cobalto)"]{stroke:url(#tkgLine)}
+.tk-aurora .xchart defs stop{stop-color:var(--tkg2)}
+.tk-aurora svg polygon[fill="var(--cobaltoA)"]{fill:color-mix(in srgb,var(--tkg2) 20%,transparent)}
+.tk-aurora :is(.xmeter i,.hb-pcb i,.tc-bar i,.pt-b u,.tc-seg i.on,.hseg i.on){background:linear-gradient(90deg,var(--tkg1),var(--tkg2),var(--tkg3))}
+.tk-aurora .xvb-t i:not(.neg){background:linear-gradient(0deg,var(--tkg2),var(--tkg3))}
+/* 6 · botón principal: el único botón con color; al pasar el ratón el degradado se desliza */
+.tk-aurora .btn:not(.ghost):not(:disabled),.tk-aurora .x-ch.pri{background:var(--tkbtn);background-size:200% 100%;border-color:transparent;color:#fff;box-shadow:0 10px 26px -14px rgba(79,70,229,.75);transition:background-position .6s ease,box-shadow .3s ease,transform .12s}
+.tk-aurora .btn:not(.ghost):not(:disabled):hover,.tk-aurora .x-ch.pri:hover{background-position:100% 50%;box-shadow:0 10px 28px -10px rgba(99,102,241,.8)}
+/* Estilo › Aurora: muestra del degradado */
+.stg{background:linear-gradient(90deg,#38BDF8,#6366F1,#A855F7)!important}
+@media (prefers-reduced-motion:reduce){:root.tk-aurora[data-bgn="aurora"] body::before,.tk-aurora .hbnav a[aria-current="page"]::after,.tk-aurora .tabs a[aria-current="page"]::before,.tk-aurora .hb-t.hx-c.on::after{animation:none}}
