@@ -880,7 +880,7 @@
   }
   /* -------- panel «Nueva sesión» -------- */
   function drawer(mode0) {
-    const d = { tab: "crear", mode: mode0 === "fondeo" ? "fondeo" : "clasico", chal: "100000", firm: "ftmo", prog: "2s", when: "replay", note: "", name: "", q: "", syms: [symList()[0] || "EURUSD"], range: "1m", from: "", to: "", balance: 10000, size: 100000, target: 10, daily: 5, max: 10, risk: S.plan && S.plan.riskPct || 0.5 };
+    const d = { tab: "crear", mode: mode0 === "fondeo" ? "fondeo" : "clasico", chal: "100000", firm: "ftmo", prog: "2s", firmOpen: mode0 === "fondeo", when: "replay", note: "", name: "", q: "", syms: [symList()[0] || "EURUSD"], range: "1m", from: "", to: "", balance: 10000, size: 100000, target: 10, daily: 5, max: 10, risk: S.plan && S.plan.riskPct || 0.5 };
     const setRange = key => { const r = RANGES.find(x => x[0] === key); const end = new Date(); end.setDate(end.getDate() - 1); const st = new Date(end); st.setDate(st.getDate() - r[2] + 1); d.range = key; d.to = dayKey(end); d.from = dayKey(st); };
     setRange("1m"); if (d.mode === "fondeo") { d.size = 100000; d.target = 6; d.daily = 5; d.max = 10; }
     const RT = window.TkRetos, pickProg = () => { const pr = RT && RT.prog(d.firm, d.prog); if (pr && !pr.sizes.includes(d.size)) d.size = pr.sizes.includes(100000) ? 100000 : pr.sizes[Math.floor(pr.sizes.length / 2)]; };
@@ -890,15 +890,25 @@
       : `<div class="bsban"><div class="bsring"><span class="bscore">${I('<path d="M3 10a7 7 0 1 0 2.3-5.2"/><path d="M3 4v3.5h3.5"/><path d="M10 6.5V10l2.5 1.6"/>', 26)}</span></div><b>Modo clásico</b><small>Practica libremente con un saldo inicial</small></div>`;
     const retoUI = () => {
       const F = RT.FIRMS, f = RT.firm(d.firm), pr = f ? RT.prog(d.firm, d.prog) : null;
-      const fb = x => `<button type="button" role="radio" data-firm="${x.id}" aria-checked="${d.firm === x.id}">${esc(x.name)}</button>`;
-      return `<div class="rtgrp">Forex y CFD</div><div class="rtfirms" role="radiogroup" aria-label="Empresa de forex y CFD">${F.filter(x => x.kind !== "fut").map(fb).join("")}<button type="button" role="radio" data-firm="custom" aria-checked="${d.firm === "custom"}">Personalizado</button></div>
-        <div class="rtgrp">Futuros</div><div class="rtfirms" role="radiogroup" aria-label="Empresa de futuros">${F.filter(x => x.kind === "fut").map(fb).join("")}</div>
-        ${f ? `<div class="xseg rtprogs" role="group" aria-label="Programa">${f.programs.map(x => `<button type="button" data-prog="${x.id}" aria-pressed="${d.prog === x.id}">${esc(x.name)}</button>`).join("")}</div>
-        <div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="Tamaño de la cuenta">${pr.sizes.map(n => `<button type="button" class="chipb" data-size="${n}" aria-pressed="${d.size === n}">${(n / 1000).toLocaleString("es-ES")}K</button>`).join("")}</div>
+      // empresa: lista con círculos que se abre al tocarla (son muchas); programa y tamaño: barra con lo elegido relleno
+      const fr = x => { const n = x.programs ? x.programs.length : 0; return `<button type="button" role="radio" data-firm="${x.id}" aria-checked="${d.firm === x.id}"><i aria-hidden="true"></i><b>${esc(x.name)}</b><small>${x.id === "custom" ? "Tus normas" : n === 1 ? "1 reto" : n + " retos"}</small></button>`; };
+      const grp = !f ? "Tus normas" : f.kind === "fut" ? "Futuros" : "Forex y CFD";
+      return `<div class="rtpick"><button type="button" class="rtpick-b" data-firmtoggle aria-expanded="${!!d.firmOpen}" aria-label="Empresa: ${esc(f ? f.name : "Personalizado")}. ${d.firmOpen ? "Cerrar la lista" : "Cambiar de empresa"}"><b>${esc(f ? f.name : "Personalizado")}</b><small>${grp}</small>${I(d.firmOpen ? '<path d="M5 12l5-5 5 5"/>' : '<path d="M5 8l5 5 5-5"/>', 16, 1.8)}</button>
+        ${d.firmOpen ? `<div class="rtlist"><div class="rtgrp">Forex y CFD</div><div role="radiogroup" aria-label="Empresa de forex y CFD">${F.filter(x => x.kind !== "fut").map(fr).join("")}${fr({ id: "custom", name: "Personalizado" })}</div><div class="rtgrp">Futuros</div><div role="radiogroup" aria-label="Empresa de futuros">${F.filter(x => x.kind === "fut").map(fr).join("")}</div></div>` : ""}</div>
+        ${f ? `<div class="rtlab">Programa</div><div class="xseg rtprogs" role="group" aria-label="Programa">${f.programs.map(x => `<button type="button" data-prog="${x.id}" aria-pressed="${d.prog === x.id}">${esc(x.name)}</button>`).join("")}</div>
+        <div class="rtlab">Tamaño de la cuenta</div><div class="xseg rtsizes" role="group" aria-label="Tamaño de la cuenta">${pr.sizes.map(n => `<button type="button" data-size="${n}" aria-pressed="${d.size === n}">${(n / 1000).toLocaleString("es-ES")}K</button>`).join("")}</div>
         <dl class="rtrules">${RT.rules(pr, d.size).map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
         <p class="small muted rtsrc">Normas de la web de ${esc(f.name)}, comprobadas el ${new Date(RT.CHECKED + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })} (<a href="${esc(pr.src[0])}" target="_blank" rel="noopener">ver la fuente</a>). Tickora no tiene relación con ${esc(f.name)}: esto es una práctica gratis con sus normas. Antes de pagar un reto real, compruébalas en su web: cambian a menudo.</p>` : ""}`;
     };
+    let refocus = null;
+    const fsel = el => { if (!el || !box.contains(el)) return null; for (const a of el.attributes) if (a.name.startsWith("data-")) return `[${a.name}="${CSS.escape(a.value)}"]`; return null; };
     const paint = () => {
+      const ob = box.querySelector(".xdr-b"), top = ob ? ob.scrollTop : 0, fk = refocus || fsel(document.activeElement); refocus = null;
+      paint0();
+      const nb = box.querySelector(".xdr-b"); if (nb) nb.scrollTop = top;
+      if (fk) { const el = box.querySelector(fk); if (el) el.focus({ preventScroll: true }); }
+    };
+    const paint0 = () => {
       const syms = symList();
       box.innerHTML = `<div class="xdrawer-p">
         <div class="xdr-h"><div class="xdr-tabs" role="tablist"><button type="button" role="tab" data-tab="desc" aria-selected="${d.tab === "desc"}">Cómo funciona</button><button type="button" role="tab" data-tab="crear" aria-selected="${d.tab === "crear"}">Crear sesión</button></div><button type="button" class="xib" data-x aria-label="Cerrar">${I(IC.x, 18, 2)}</button></div>
@@ -940,9 +950,10 @@
       if (e.target === box || e.target.closest("[data-x]")) return close();
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.tab) { d.tab = b.dataset.tab; paint(); return; }
-      if (b.dataset.mode) { d.mode = b.dataset.mode; if (d.mode === "fondeo" && d.chal !== "custom") { const c = CHALL.find(x => String(x[0]) === d.chal); d.size = c[0]; d.target = c[1]; d.daily = c[2]; d.max = c[3]; } paint(); return; }
+      if (b.hasAttribute("data-firmtoggle")) { d.firmOpen = !d.firmOpen; paint(); return; }
+      if (b.dataset.mode) { d.mode = b.dataset.mode; if (d.mode === "fondeo") d.firmOpen = true; if (d.mode === "fondeo" && d.chal !== "custom") { const c = CHALL.find(x => String(x[0]) === d.chal); d.size = c[0]; d.target = c[1]; d.daily = c[2]; d.max = c[3]; } paint(); return; }
       if (b.dataset.range) { setRange(b.dataset.range); paint(); return; }
-      if (b.dataset.firm) { d.firm = b.dataset.firm; if (d.firm !== "custom") { d.prog = RT.firm(d.firm).programs[0].id; pickProg(); } else { d.chal = "custom"; d.when = "replay"; } paint(); return; }
+      if (b.dataset.firm) { d.firm = b.dataset.firm; d.firmOpen = false; refocus = "[data-firmtoggle]"; if (d.firm !== "custom") { d.prog = RT.firm(d.firm).programs[0].id; pickProg(); } else { d.chal = "custom"; d.when = "replay"; } paint(); return; }
       if (b.dataset.prog) { d.prog = b.dataset.prog; pickProg(); paint(); return; }
       if (b.dataset.when) { d.when = b.dataset.when; paint(); return; }
       if (b.dataset.size) { d.size = +b.dataset.size; paint(); return; }
