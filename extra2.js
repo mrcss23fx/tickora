@@ -1218,7 +1218,7 @@
 
   /* ======================= ESTILOS ======================= */
   const PRESETS = [
-    ["base", "Fundamental", [["aurora", "Aurora", "#141416", "#ededf0"], ["tinta", "Negro", "#141416", "#ededf0"], ["cobalto", "Cobalto", "#2443c7", "#4f7dff"], ["clasico", "Clásico", "#1f2937", "#cbd5e1"]]],
+    ["base", "Fundamental", [["tinta", "Negro", "#141416", "#ededf0"], ["aurora", "Aurora", "#141416", "#ededf0"], ["cobalto", "Cobalto", "#2443c7", "#4f7dff"], ["clasico", "Clásico", "#1f2937", "#cbd5e1"]]],
     ["mas", "Adicional", [["indigo", "Índigo", "#4338ca", "#818cf8"], ["oceano", "Océano", "#0e7490", "#22b8cf"], ["violeta", "Violeta", "#6d28d9", "#a78bfa"], ["ambar", "Ámbar", "#b45309", "#f5a524"], ["fucsia", "Fucsia", "#be185d", "#f472b6"], ["pino", "Pino", "#166534", "#34d399"], ["cielo", "Cielo", "#0369a1", "#38bdf8"], ["grafito", "Grafito", "#334155", "#94a3b8"]]]
   ];
   const hex2rgb = h => { h = h.replace("#", ""); if (h.length === 3) h = h.split("").map(c => c + c).join(""); const n = parseInt(h, 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
@@ -1231,7 +1231,7 @@
     return `:root{${L}}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){${D}}}:root[data-theme="dark"]{${D}}`;
   }
   function applyStyle() {
-    const st = lsGet("tk-style", null) || { id: "aurora" }; let el = document.getElementById("tkStyle");
+    const st = lsGet("tk-style", null) || { id: "tinta" }; let el = document.getElementById("tkStyle");
     /* Aurora: la paleta de siempre (blanco y negro) y el degradado azul → índigo → violeta en unos pocos detalles (extra2.css, «Color Aurora») */
     document.documentElement.classList.toggle("tk-aurora", st.id === "aurora");
     if (st.id === "aurora" && !document.getElementById("tkgDefs")) { const d = document.createElement("div"); d.innerHTML = `<svg id="tkgDefs" width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><linearGradient id="tkgRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0"/><stop offset=".55"/><stop offset="1"/></linearGradient><linearGradient id="tkgLine" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0"/><stop offset=".5"/><stop offset="1"/></linearGradient></defs></svg>`; document.body.appendChild(d.firstChild); }
@@ -1243,16 +1243,17 @@
   /* paso único a la paleta negra: quien tenía guardado el azul por defecto pasa al negro (lo pidió Marcos, nov 2026) */
   try { const st0 = lsGet("tk-style", null); if (st0 && st0.id === "cobalto" && !lsGet("tk-pal2", null)) lsSet("tk-style", { id: "tinta" }); lsSet("tk-pal2", 1); } catch (e) {}
   /* paso único al color Aurora (lo pidió Marcos, dic 2026): quien estaba en el negro por defecto pasa a Aurora; se vuelve en Estilo › Negro */
-  try { if (!lsGet("tk-pal3", null)) { const s3 = lsGet("tk-style", null); if (!s3 || s3.id === "tinta") lsSet("tk-style", { id: "aurora" }); lsSet("tk-pal3", 1); } } catch (e) {}
+  /* vuelta al negro (Marcos, dic 2026): la base es negra y los detalles de color se eligen aparte */
+  try { if (!lsGet("tk-pal4", null)) { const s4 = lsGet("tk-style", null); if (s4 && s4.id === "aurora") lsSet("tk-style", { id: "tinta" }); lsSet("tk-pal3", 1); lsSet("tk-pal4", 1); } } catch (e) {}
   applyStyle();
   const BGS = { d: [["niebla", "Niebla", "Blanco azulado", "#eef2f7", "#ffffff"], ["gris", "Gris clásico", "El de siempre", "#f3f3f4", "#ffffff"]], n: [["aurora", "Aurora", "Gris oscuro con luces de color", "linear-gradient(135deg,#0f2a3d,#121218 45%,#1f2147 75%,#2a1d45)", "#1a1a22"], ["negro", "Negro clásico", "El de siempre", "#0a0a0b", "#141416"]] };
   function bgSec() {
-    const cur = lsGet("tk-bg", {}) || {}, val = { d: cur.d || "niebla", n: cur.n || "aurora" };
+    const cur = lsGet("tk-bg", {}) || {}, val = { d: cur.d || "niebla", n: cur.n || "negro" };
     const row = (k, t) => `<div class="xsec">${t}</div><div class="stgrid">${BGS[k].map(([id, n, sub, bg, card]) => `<button type="button" class="stc bgc" data-bgk="${k}" data-bgv="${id}" aria-pressed="${val[k] === id}"><span class="bgsw" style="background:${bg}"><i style="background:${card}"></i></span><b>${n}</b><small class="muted">${sub}</small></button>`).join("")}</div>`;
     return row("d", "Fondo en modo claro") + row("n", "Fondo en modo oscuro");
   }
   function stylePanel() {
-    const cur = lsGet("tk-style", null) || { id: "aurora" }; let tab = cur.id === "custom" ? "custom" : "pre", pick = cur.id, cl = cur.l || "#2443c7", cd = cur.d || "#4f7dff";
+    const cur = lsGet("tk-style", null) || { id: "tinta" }; let tab = cur.id === "custom" ? "custom" : "pre", pick = cur.id, cl = cur.l || "#2443c7", cd = cur.d || "#4f7dff";
     const box = document.createElement("div"); box.className = "xdrawer"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Estilo y colores");
     const sw = (l, d) => `<span class="stsw"><i style="background:${l}"></i><i style="background:${d}"></i></span>`;
     const paint = () => {
@@ -1283,7 +1284,7 @@
       if (b.dataset.st) { tab = b.dataset.st; paint(); preview(); }
       else if (b.dataset.pick) { pick = b.dataset.pick; paint(); preview(); }
       else if (b.dataset.bgk) { const v = lsGet("tk-bg", {}) || {}; v[b.dataset.bgk] = b.dataset.bgv; lsSet("tk-bg", v); if (window.tkApplyBg) window.tkApplyBg(); paint(); }
-      else if (b.hasAttribute("data-reset")) { lsSet("tk-style", { id: "aurora" }); applyStyle(); close(true); toast("Estilo restablecido"); }
+      else if (b.hasAttribute("data-reset")) { lsSet("tk-style", { id: "tinta" }); applyStyle(); close(true); toast("Estilo restablecido"); }
       else if (b.hasAttribute("data-save")) { lsSet("tk-style", tab === "custom" ? { id: "custom", l: cl, d: cd } : { id: pick }); applyStyle(); close(true); toast("Estilo guardado"); }
     });
     document.addEventListener("keydown", ek); paint(); document.body.appendChild(box); requestAnimationFrame(() => box.classList.add("in"));

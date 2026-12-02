@@ -3598,3 +3598,9 @@ select::-ms-expand{display:none}
 /* Estilo › Aurora: muestra del degradado */
 .stg{background:linear-gradient(90deg,#38BDF8,#6366F1,#A855F7)!important}
 @media (prefers-reduced-motion:reduce){:root.tk-aurora[data-bgn="aurora"] body::before,.tk-aurora .hbnav a[aria-current="page"]::after,.tk-aurora .tabs a[aria-current="page"]::before,.tk-aurora .hb-t.hx-c.on::after{animation:none}}
+
+/* Letra (dic 2026): la cursiva con remates costaba leer. Todo lo que la usaba pasa a la letra de los títulos, recta */
+.an-rc,.ap-big,.ap-q p.ap-quote,.au-h em,.au-n,.bk-ch>b,.bk-hand,.bk-pg h2,.bk-s p.bk-hand,.cd-prop p,.cf .xhead h1 em,.cf-q,.cf-side h2,.cf-three h3,.cf-wait h2,.cn h1 em,.cn-h em,.cn-scene p,.cn-why,.cq-h h2,.cqt-b b,.cs-p,.dj-q,.dj-rec,.dj-said,.dj-sp,.dj-sp2 h3,.dt-box h3 em,.dt-res h4,.dw-q,.dw-t,.er-hero h2,.es-empty b,.es-h h3,.f9-hi em,.f9-serif,.fm-sh h3,.gb-empty p,.gb-t,.gb-why,.gs-cta b,.gs-i small,.hc-rc,.hc-si,.hd-ayer blockquote,.hd-disc .hd-big,.hx-hi em,.hy-m,.hy-q,.lb-ht h2,.lb-inf h2,.lb-new b,.lb-q,.ld-t,.lk-why,.ll-q,.nv-hd>b,.ob-h em,.ob-in.q .v,.ptop h1 em,.rc-w p,.sv-hero h2 em,.tn-h,.tr-ms h2,.vm-hero h2,.x-prompt b,.xhead h1 em{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-style:normal;letter-spacing:-.022em}
+.f9-hi em{font-weight:600;color:var(--hb-ink2,var(--suave));font-size:.86em}
+.f9-serif{font-weight:500;font-size:20px;line-height:1.45;letter-spacing:-.01em}
+@media (max-width:760px){.f9-serif{font-size:17px}.f9-hi em{font-size:.74em}}

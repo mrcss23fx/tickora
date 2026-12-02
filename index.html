@@ -11,7 +11,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314213a'/%3E%3Crect x='15' y='6' width='2' height='20' fill='%23fff'/%3E%3Crect x='12' y='11' width='8' height='10' rx='2' fill='%23fbe27a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500..800&family=Inter:wght@300..700&family=Instrument+Serif:ital@0;1&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500..800&family=Inter:wght@300..700&display=swap">
 <style>
 :root{
   --papel:#f3f3f4;--card:#ffffff;--sub:#f7f7f8;--tinta:#141416;--tinta2:#2c2c31;--suave:#5c5c66;--gris:#8c8c95;
@@ -976,7 +976,7 @@ function applyTheme(t){const r=document.documentElement;if(t==="light"||t==="dar
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches}
 const tvTheme=()=>isDark()?"dark":"light";
 applyTheme(getThemePref());
-function applyBg(){let b={};try{b=JSON.parse(localStorage.getItem("tk-bg")||"{}")||{}}catch(e){}const r=document.documentElement;r.dataset.bgd=b.d||"niebla";r.dataset.bgn=b.n||"aurora";try{const st=JSON.parse(localStorage.getItem("tk-style")||"null");r.classList.toggle("tk-aurora",!st||st.id==="aurora")}catch(e){}}applyBg();window.tkApplyBg=applyBg;
+function applyBg(){let b={};try{b=JSON.parse(localStorage.getItem("tk-bg")||"{}")||{}}catch(e){}const r=document.documentElement;r.dataset.bgd=b.d||"niebla";r.dataset.bgn=b.n||"negro";try{const st=JSON.parse(localStorage.getItem("tk-style")||"null");r.classList.toggle("tk-aurora",!!st&&st.id==="aurora")}catch(e){}}applyBg();window.tkApplyBg=applyBg;
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(getThemePref()==="system")refreshWidgets()});
 function refreshWidgets(){const t=document.getElementById("ticker");if(t)t.dataset.theme="";if(location.hash.startsWith("#analizar")){mountTicker();if(window.TkChart)TkChart.all.forEach(x=>x.setTheme(isDark()))}}
 
@@ -2520,9 +2520,9 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1137">
+<link rel="stylesheet" href="extra2.css?v=1138">
 <script src="extra.js?v=29"></script>
-<script src="extra2.js?v=82"></script>
+<script src="extra2.js?v=83"></script>
 <script src="extra3.js?v=8"></script>
 <script src="extra4.js?v=1"></script>
 <script src="extra5.js?v=2"></script>
