@@ -3548,3 +3548,21 @@ html[data-theme="light"] .f9-tag.t{color:#1f8f80}
 .rtlist button[aria-checked="true"] i::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--cobalto)}
 .rtlist button:focus-visible{outline:2px solid var(--cobalto);outline-offset:-2px}
 @media (max-width:520px){.bsban.fondeo{height:190px}.bsban.fondeo .bsring{top:28%}}
+/* Desplegables del navegador: planos, como los demás campos, con su flecha (sin el brillo de Safari) */
+select{-webkit-appearance:none;-moz-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%238c8c95' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8l5 5 5-5'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important;background-size:14px 14px!important;padding-right:30px!important;cursor:pointer}
+select::-ms-expand{display:none}
+/* Mercado del cajón de crear sesión: lista con buscador (estilo C) */
+.mklist{max-height:360px;padding-top:0}
+.mklist [hidden]{display:none!important}
+.mksearch{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;margin:0 -6px 4px;padding:10px 14px;background:var(--sub);border-bottom:1px solid var(--linea);color:var(--suave)}
+.mksearch input{all:unset;flex:1;min-width:0;font-size:14px;color:var(--tinta)}
+.mksearch input::placeholder{color:var(--suave)}
+.mksearch:focus-within{color:var(--tinta)}
+.mksearch input::-webkit-search-cancel-button{-webkit-appearance:none}
+.mklist i.mkplus{border-style:dashed;color:var(--suave)}
+.mklist button[data-mkadd]:hover i.mkplus{border-style:solid;border-color:var(--cobalto);color:var(--tinta)}
+.mkempty{padding:10px 12px;margin:0}
+.mkextra{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mkadd{all:unset;box-sizing:border-box;cursor:pointer;height:34px;padding:0 14px 0 11px;display:inline-flex;align-items:center;gap:6px;border-radius:999px;border:1px dashed var(--borde);color:var(--tinta2);font-size:13px;font-weight:600}
+.mkadd:hover,.mkadd[aria-expanded="true"]{border-style:solid;border-color:var(--cobalto);color:var(--tinta)}
+.mkadd:focus-visible{outline:2px solid var(--cobalto);outline-offset:2px}

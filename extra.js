@@ -900,6 +900,12 @@
         <dl class="rtrules">${RT.rules(pr, d.size).map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
         <p class="small muted rtsrc">Normas de la web de ${esc(f.name)}, comprobadas el ${new Date(RT.CHECKED + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })} (<a href="${esc(pr.src[0])}" target="_blank" rel="noopener">ver la fuente</a>). Tickora no tiene relación con ${esc(f.name)}: esto es una práctica gratis con sus normas. Antes de pagar un reto real, compruébalas en su web: cambian a menudo.</p>` : ""}`;
     };
+    const MKN = { EURUSD: "Euro / dólar", GBPUSD: "Libra / dólar", USDJPY: "Dólar / yen", AUDUSD: "Dólar australiano / dólar", USDCAD: "Dólar / dólar canadiense", USDCHF: "Dólar / franco suizo", EURJPY: "Euro / yen", GBPJPY: "Libra / yen", NAS100: "Nasdaq 100", US500: "S&P 500", US30: "Dow Jones", GER40: "DAX de Alemania", UK100: "FTSE 100", XAUUSD: "Oro", XAGUSD: "Plata", USOIL: "Petróleo WTI", BTCUSD: "Bitcoin", ETHUSD: "Ethereum", SOLUSD: "Solana" };
+    const mkName = s => MKN[String(s).toUpperCase()] || "";
+    const mkGroups = () => { const mine = symbolsInfo().map(x => x.s), G = []; if (mine.length) G.push(["De tu MetaTrader", mine]); for (const [g, l] of MARKETS) { const r = l.filter(x => !mine.includes(x)); if (r.length) G.push([g, r]); } return G; };
+    const mkGroupOf = s => { const g = mkGroups().find(([, l]) => l.includes(s)); return g ? g[0] : ""; };
+    const mkList = kind => `<div class="rtlist mklist"><label class="mksearch">${I(IC.search, 15)}<input type="search" class="mkq" placeholder="Buscar: oro, nasdaq, EURUSD…" aria-label="Buscar mercado" autocomplete="off" spellcheck="false"></label>${mkGroups().map(([g, l]) => { const L = kind === "main" ? l : l.filter(x => !d.syms.includes(x)); return L.length ? `<div class="mkg"><div class="rtgrp">${esc(g)}</div><div role="${kind === "main" ? "radiogroup" : "group"}" aria-label="${esc(g)}">${L.map(x => kind === "main" ? `<button type="button" role="radio" data-mkpick="${esc(x)}" aria-checked="${x === d.syms[0]}"><i aria-hidden="true"></i><b>${esc(x)}</b><small>${esc(mkName(x))}</small></button>` : `<button type="button" data-mkadd="${esc(x)}"><i class="mkplus" aria-hidden="true">${I(IC.plus, 12, 2.2)}</i><b>${esc(x)}</b><small>${esc(mkName(x))}</small></button>`).join("")}</div></div>` : ""; }).join("")}<p class="mkempty small muted" hidden>No hay ningún mercado con ese nombre.</p></div>`;
+    const mkNorm = t => String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
     let refocus = null;
     const fsel = el => { if (!el || !box.contains(el)) return null; for (const a of el.attributes) if (a.name.startsWith("data-")) return `[${a.name}="${CSS.escape(a.value)}"]`; return null; };
     const paint = () => {
@@ -923,8 +929,8 @@
           <div class="xsec">Identidad de la sesión</div>
           <label class="field"><span>Nombre</span><input class="input" data-k="name" value="${esc(d.name)}" placeholder="p. ej. NAS100 · apertura de Nueva York" maxlength="60"></label>
           <label class="field"><span>Qué quieres comprobar (opcional)</span><input class="input" data-k="q" value="${esc(d.q)}" placeholder="p. ej. ¿Funciona mi retroceso tras ruptura a las 15:30?" maxlength="120"></label>
-          <label class="field"><span>Mercado</span><select class="input" data-k="sym0">${syms.map(s => `<option ${s === d.syms[0] ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>
-          <div class="field"><span>Más mercados <small class="muted">(hasta 3; cambias entre ellos al continuar)</small></span><div class="row" style="gap:6px;flex-wrap:wrap">${d.syms.slice(1).map(s => `<span class="xchip">${esc(s)}<button type="button" data-rmsym="${esc(s)}" aria-label="Quitar ${esc(s)}">${I(IC.x, 12, 2)}</button></span>`).join("")}${d.syms.length < 4 ? `<select class="xsel" data-addsym aria-label="Añadir mercado"><option value="">+ Añadir</option>${syms.filter(s => !d.syms.includes(s)).map(s => `<option>${esc(s)}</option>`).join("")}</select>` : ""}</div></div>
+          <div class="field"><span>Mercado</span><div class="rtpick"><button type="button" class="rtpick-b" data-mktoggle="main" aria-expanded="${d.mkOpen === "main"}" aria-label="Mercado: ${esc(d.syms[0])}. ${d.mkOpen === "main" ? "Cerrar la lista" : "Cambiar de mercado"}"><b>${esc(d.syms[0])}</b><small>${esc(mkName(d.syms[0]) || mkGroupOf(d.syms[0]))}</small>${I(d.mkOpen === "main" ? '<path d="M5 12l5-5 5 5"/>' : '<path d="M5 8l5 5 5-5"/>', 16, 1.8)}</button>${d.mkOpen === "main" ? mkList("main") : ""}</div></div>
+          <div class="field"><span>Más mercados <small class="muted">(hasta 3; cambias entre ellos al continuar)</small></span><div class="mkextra">${d.syms.slice(1).map(s => `<span class="xchip">${esc(s)}<button type="button" data-rmsym="${esc(s)}" aria-label="Quitar ${esc(s)}">${I(IC.x, 12, 2)}</button></span>`).join("")}${d.syms.length < 4 ? `<button type="button" class="mkadd" data-mktoggle="add" aria-expanded="${d.mkOpen === "add"}">${I(IC.plus, 14, 2)} Añadir mercado</button>` : ""}</div>${d.mkOpen === "add" && d.syms.length < 4 ? mkList("add") : ""}</div>
           ${d.mode === "fondeo" && d.firm !== "custom" && RT ? `<div class="xsec">Dónde lo practicas</div>
           <div class="xseg" role="group" aria-label="Dónde lo practicas"><button type="button" data-when="replay" aria-pressed="${d.when === "replay"}">Con datos pasados</button><button type="button" data-when="live" aria-pressed="${d.when === "live"}">En directo</button></div>
           <div class="small muted">${d.when === "live" ? "Con los precios de ahora y días de verdad, como el reto real. Lo sigues cuando quieras desde el gráfico." : "Avanzas vela a vela por fechas pasadas: los días del reto pasan a tu ritmo."}</div>` : ""}
@@ -944,13 +950,25 @@
     const close = () => { box.classList.remove("in"); setTimeout(() => box.remove(), 200); document.removeEventListener("keydown", onk); };
     const onk = e => { if (e.key === "Escape") close(); };
     const nOr2 = v => { const x = parseFloat(String(v).replace(",", ".")); return isFinite(x) ? x : null; };
-    box.addEventListener("input", e => { const kk = e.target.dataset.k; if (!kk) return; if (kk === "sym0") d.syms[0] = e.target.value; else if (["balance", "target", "daily", "max", "risk"].includes(kk)) { const v = nOr2(e.target.value); if (v != null) d[kk] = v; } else { d[kk] = e.target.value; if (kk === "from" || kk === "to") d.range = ""; } });
+    box.addEventListener("input", e => {
+      if (e.target.classList.contains("mkq")) { const q = mkNorm(e.target.value.trim()), L = e.target.closest(".mklist"); let any = 0; L.querySelectorAll(".mkg").forEach(g => { let n = 0; g.querySelectorAll("button").forEach(b => { const ok = !q || mkNorm(b.textContent).includes(q); b.hidden = !ok; if (ok) n++; }); g.hidden = !n; any += n; }); L.querySelector(".mkempty").hidden = !!any; return; }
+      const kk = e.target.dataset.k; if (!kk) return; if (kk === "sym0") d.syms[0] = e.target.value; else if (["balance", "target", "daily", "max", "risk"].includes(kk)) { const v = nOr2(e.target.value); if (v != null) d[kk] = v; } else { d[kk] = e.target.value; if (kk === "from" || kk === "to") d.range = ""; } });
+    box.addEventListener("keydown", e => {
+      if (!e.target.classList || !e.target.classList.contains("mkq")) return;
+      const vis = () => [...e.target.closest(".mklist").querySelectorAll("button")].filter(x => !x.hidden && !x.closest("[hidden]"));
+      if (e.key === "Escape") { e.stopPropagation(); const k = d.mkOpen; d.mkOpen = null; refocus = `[data-mktoggle="${k}"]`; paint(); }
+      else if (e.key === "Enter") { e.preventDefault(); const b = vis()[0]; if (b) b.click(); }
+      else if (e.key === "ArrowDown") { e.preventDefault(); const b = vis()[0]; if (b) b.focus(); }
+    });
     box.addEventListener("change", e => { if (e.target.matches("[data-addsym]") && e.target.value) { d.syms.push(e.target.value); paint(); } else if (e.target.dataset.k === "risk" || e.target.dataset.k === "target" || e.target.dataset.k === "daily") paint(); });
     box.addEventListener("click", async e => {
       if (e.target === box || e.target.closest("[data-x]")) return close();
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.tab) { d.tab = b.dataset.tab; paint(); return; }
-      if (b.hasAttribute("data-firmtoggle")) { d.firmOpen = !d.firmOpen; paint(); return; }
+      if (b.dataset.mktoggle) { const k = b.dataset.mktoggle; d.mkOpen = d.mkOpen === k ? null : k; if (d.mkOpen) { d.firmOpen = false; if (matchMedia("(pointer:fine)").matches) refocus = ".mklist .mkq"; } paint(); return; }
+      if (b.dataset.mkpick) { const x = b.dataset.mkpick; d.syms = [x].concat(d.syms.slice(1).filter(y => y !== x)); d.mkOpen = null; refocus = '[data-mktoggle="main"]'; paint(); return; }
+      if (b.dataset.mkadd) { const x = b.dataset.mkadd; if (d.syms.length < 4 && !d.syms.includes(x)) d.syms.push(x); d.mkOpen = null; refocus = d.syms.length < 4 ? '[data-mktoggle="add"]' : null; paint(); return; }
+      if (b.hasAttribute("data-firmtoggle")) { d.firmOpen = !d.firmOpen; if (d.firmOpen) d.mkOpen = null; paint(); return; }
       if (b.dataset.mode) { d.mode = b.dataset.mode; if (d.mode === "fondeo") d.firmOpen = true; if (d.mode === "fondeo" && d.chal !== "custom") { const c = CHALL.find(x => String(x[0]) === d.chal); d.size = c[0]; d.target = c[1]; d.daily = c[2]; d.max = c[3]; } paint(); return; }
       if (b.dataset.range) { setRange(b.dataset.range); paint(); return; }
       if (b.dataset.firm) { d.firm = b.dataset.firm; d.firmOpen = false; refocus = "[data-firmtoggle]"; if (d.firm !== "custom") { d.prog = RT.firm(d.firm).programs[0].id; pickProg(); } else { d.chal = "custom"; d.when = "replay"; } paint(); return; }
