@@ -1,78 +1,80 @@
-/* Fondo «Malla» (dic 2026, lo pidió Marcos con una foto de referencia).
-   - Una superficie de puntos vista en perspectiva: abajo los puntos son más grandes y arriba se pierden en la oscuridad.
-   - Ocupa toda la pantalla detrás de todo. Muy oscura y sutil: cada punto es una pequeña cúpula con un brillo fino en forma de media luna.
-   - La superficie cambia de forma despacio: suma de ondas lentas cuyas fases y alturas varían sin repetirse, así parece aleatorio pero no salta.
+/* Fondo «Malla» (dic 2026, calcado de la foto de referencia que mandó Marcos, «5.jpg»).
+   - Una superficie de puntos vista casi a ras, como un suelo que se aleja hasta una neblina arriba.
+   - La luz está al fondo, arriba y algo a la derecha: brillan los puntos lejanos y la cresta de la ola;
+     abajo y a la izquierda queda negro, sin nada. Cada punto es una cúpula de la que solo se ve una media luna fina.
+   - La superficie cambia de forma despacio: ondas largas que se mecen adelante y atrás a ritmos distintos,
+     así parece aleatorio pero no salta.
    - Solo en modo oscuro con el fondo «Malla» (html[data-bgn="malla"]).
    - Quieta si el dispositivo pide reducir el movimiento, si se apaga en Estilo (tk-bgmove = false) o si no hay WebGL.
    - Se pausa con la pestaña oculta y mientras está abierto el gráfico, para no gastar. */
 (function () {
   "use strict";
-  var root = document.documentElement, cv = null, gl = null, prog = null, buf = null, n = 0, raf = 0, t0 = performance.now(), tPause = 0, paused = false, last = 0, cssW = 0, cssH = 0, dpr = 1, F = 800, S = 0.015, U = {};
+  var root = document.documentElement, cv = null, gl = null, prog = null, buf = null, n = 0, raf = 0, t0 = performance.now(), tPause = 0, paused = false, last = 0, cssW = 0, cssH = 0, dpr = 1, F = 800, S = 0.08, XL = 4, U = {};
   var RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
-  // Cámara: a 1 unidad de altura, mirando hacia abajo 46°. Así el horizonte queda por encima de la pantalla y la superficie la llena entera.
-  var TH = 46 * Math.PI / 180, SN = Math.sin(TH), CS = Math.cos(TH);
+  // Cámara a 1 de altura mirando 20° hacia abajo; el horizonte queda por encima del borde de arriba, como en la foto.
+  var TH = 20 * Math.PI / 180, SN = Math.sin(TH), CS = Math.cos(TH), ZL = 34;
   function lsMove() { try { return JSON.parse(localStorage.getItem("tk-bgmove") || "true") !== false; } catch (e) { return true; } }
   function isDark() { var th = root.getAttribute("data-theme"); return th ? th === "dark" : !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
   function wanted() { return root.getAttribute("data-bgn") === "malla" && isDark(); }
   function moving() { return lsMove() && !(RM && RM.matches) && !document.hidden && !document.querySelector(".gx-top"); }
   var VS = [
     "attribute vec2 a;",
-    "uniform vec2 res; uniform float t, dpr, F, S;",
+    "uniform vec2 res; uniform float t, dpr, F, S, XL, K;",
     "varying float vI; varying vec2 vL; varying float vF; varying float vS;",
-    "const float SN = " + SN.toFixed(6) + ", CS = " + CS.toFixed(6) + ";",
-    // Altura de la superficie: ondas largas que se cruzan; sus fases y alturas cambian a ritmos distintos.
+    "const float SN = " + SN.toFixed(6) + ", CS = " + CS.toFixed(6) + ", ZL = " + ZL.toFixed(1) + ";",
+    // Altura: ondas largas que se mecen (la fase va y vuelve despacio) y cambian de altura; cerca de la cámara, casi plano.
     "float h(vec2 p){",
     "  float x = p.x, z = p.y;",
-    "  float w = 0.200*sin(0.90*x + 1.10*z + 0.12*t + 1.2*sin(0.029*t))",
-    "          + 0.120*sin(-0.60*x + 1.60*z - 0.09*t + 1.0 + 0.9*sin(0.021*t + 2.0))",
-    "          + 0.050*sin(1.70*x + 0.80*z + 0.15*t + 4.0)*(0.6 + 0.4*sin(0.037*t + 4.0))",
-    "          + 0.100*sin(0.35*x - 0.50*z + 0.05*t + 2.0*sin(0.016*t + 0.5));",
-    "  return w;",
+    "  float w = 0.50*sin(0.50*x - 0.36*z + 1.4*sin(0.050*t) + 0.020*t + 1.4)*(0.8 + 0.2*sin(0.037*t + 1.0))",
+    "          + 0.16*sin(0.22*x + 0.50*z + 1.2*sin(0.041*t + 2.0) - 0.015*t + 1.0)",
+    "          + 0.06*sin(0.90*x + 0.60*z + 1.0*sin(0.067*t + 4.0) + 4.0)*(0.6 + 0.4*sin(0.029*t + 4.0))",
+    "          + 0.12*sin(-0.15*x + 0.25*z + 1.6*sin(0.023*t + 0.5) + 2.0);",
+    "  return w*smoothstep(0.5, 2.5, z)*(1.0 - 0.75*smoothstep(9.0, 22.0, z));",
     "}",
     "void main(){",
     "  vec2 g = a;",
     "  float y = h(g);",
-    "  float e = 0.03;",
+    "  float e = 0.06;",
     "  float dx = (h(g + vec2(e, 0.)) - y)/e, dz = (h(g + vec2(0., e)) - y)/e;",
     "  vec3 nr = normalize(vec3(-dx, 1.0, -dz));",
-    "  vec3 d = vec3(g.x, y - 1.0, g.y);",                       // del ojo al punto
+    "  vec3 P = vec3(g.x, y, g.y), d = P - vec3(0.0, 1.0, 0.0);",
     "  float dep = -d.y*SN + d.z*CS, up = d.y*CS + d.z*SN;",
-    "  if (dep < 0.08) { gl_Position = vec4(2.0, 2.0, 0.0, 1.0); gl_PointSize = 0.0; vI = 0.0; vF = 1.0; vS = 0.0; return; }",
+    "  vI = 0.0; vF = 1.0; vS = 0.0; vL = vec2(0.0, 1.0);",
+    "  if (dep < 0.15) { gl_Position = vec4(2.0, 2.0, 0.0, 1.0); gl_PointSize = 0.0; return; }",
     "  vec2 sc = vec2(d.x, up)*F/dep;",
-    "  gl_Position = vec4(sc.x/(res.x*0.5), sc.y/(res.y*0.5), 0.0, 1.0);",
-    "  float sp = F*S/dep;",                                     // separación en pantalla (px)
-    // Luz que viene del fondo, arriba y algo a la derecha; brillo suave donde la superficie la refleja hacia ti.
-    "  vec3 L = normalize(vec3(0.30, 0.38, 0.88));",
+    "  float sp = F*S/dep;",                                       // separación en pantalla (px)
+    // Luz al fondo, arriba y algo a la derecha: da en las laderas que la miran. Abajo (cerca) y en los bordes se apaga.
+    "  vec3 L = normalize(vec3(0.22, 0.42, 1.0));",
     "  vec3 V = normalize(-d);",
+    "  vec2 u = sc/res + 0.5;",                                     // 0..1 en pantalla (y hacia arriba)
+    "  float fall = smoothstep(1.0, 4.4, g.y)*mix(1.0, 0.8, smoothstep(14.0, 30.0, g.y));",
+    "  fall *= 1.0 - 0.75*smoothstep(0.30, 0.62, abs(u.x - 0.50)*(1.0 + 0.9*smoothstep(0.55, 0.95, u.y)));",
     "  float dif = max(dot(nr, L), 0.0);",
-    "  float spe = pow(max(dot(nr, normalize(L + V)), 0.0), 40.0);",
-    "  vec2 u = sc/res + 0.5;",                                  // 0..1 en pantalla (y hacia arriba)
-    "  float pool = (0.55 + 0.45*smoothstep(0.1, 1.0, 0.55*u.x + 0.45*u.y))*(0.40 + 0.60*smoothstep(-0.05, 0.55, u.y));",
-    "  float far = 0.70 + 0.30*smoothstep(2.5, 7.0, sp);",       // lo lejano se apaga un poco
-    "  float tilt = dot(nr.xz, normalize(vec2(0.30, 0.95)));",          // cuánto mira la ladera hacia la luz
-    "  float sh = 0.5 + 0.5*clamp(tilt*3.2, -1.0, 1.0);",
-    "  float graz = smoothstep(0.25, 0.60, abs(dot(nr, V))/max(V.y, 0.05));",           // laderas vistas de canto: no amontonar brillo
-    "  vI = (0.45 + 0.60*sh*sh + 0.25*spe)*pool*far*graz;",
-    "  vS = smoothstep(5.0, 10.0, sp);",                          // 1 = media luna nítida; 0 = punto suave (evita el muaré)
-    "  vF = clamp(abs(dot(nr, V)), 0.45, 1.0);",                // achatado por la perspectiva
-    "  vL = normalize(vec2(0.15 + nr.x*1.2, 1.0));",  // de qué lado brilla cada punto
-    "  gl_PointSize = max(sp*0.78*dpr, 2.5);",
+    "  float spe = pow(max(dot(nr, normalize(L + V)), 0.0), 50.0);",
+    "  float nv = dot(nr, V);",                                       // laderas vistas de canto o de espaldas: ocultas tras la cresta
+    "  float I = fall*(0.20 + 2.6*dif*dif + 1.2*spe*smoothstep(6.0, 12.0, sp))*smoothstep(0.03, 0.20, nv)*K;",
+    "  if (I < 0.004) { gl_Position = vec4(2.0, 2.0, 0.0, 1.0); gl_PointSize = 0.0; return; }",  // lo que no se ve, ni se dibuja
+    "  vI = I*smoothstep(2.8, 6.5, sp);",                           // lo más lejano se funde en la neblina
+    "  vF = clamp(abs(dot(nr, V))*1.15, 0.22, 1.0);",               // achatado por la perspectiva
+    "  vS = smoothstep(5.0, 10.0, sp*min(1.0, vF*2.2));",                             // 1 = media luna nítida; 0 = punto suave (sin muaré)
+    "  vL = normalize(vec2((0.62 - u.x)*0.6 + nr.x*0.8, 1.0));",
+    "  gl_Position = vec4(sc.x/(res.x*0.5), sc.y/(res.y*0.5), 0.0, 1.0);",
+    "  gl_PointSize = max(sp*0.96*dpr, 2.0);",
     "}"
   ].join("\n");
   var FS = [
     "precision mediump float;",
-    "uniform float K;",
     "varying float vI; varying vec2 vL; varying float vF; varying float vS;",
     "void main(){",
-    "  vec2 c = gl_PointCoord*2.0 - 1.0; c.y = -c.y/vF;",                       // elipse: más ancha que alta
+    "  vec2 c = gl_PointCoord*2.0 - 1.0; c.y = -c.y/vF;",           // elipse: más ancha que alta
     "  float r = length(c); if (r > 1.0) discard;",
-    "  float rim = smoothstep(0.60, 0.82, r)*(1.0 - smoothstep(0.87, 1.0, r));",   // arco fino en el borde
+    "  float rim = smoothstep(0.56, 0.80, r)*(1.0 - smoothstep(0.86, 1.0, r));",   // arco fino en el borde
     "  float side = max(dot(c/max(r, 0.001), vL), 0.0);",
-    "  float cres = rim*pow(side, 2.5);",                                        // media luna arriba
-    "  float soft = 0.80*exp(-r*r*3.5);",
-    "  float body = 0.05*(1.0 - smoothstep(0.4, 1.0, r));",                     // cuerpo casi invisible
-    "  float i = clamp(vI*mix(soft, body + 1.6*cres, vS)*K, 0.0, 1.0);",
-    "  vec3 col = mix(vec3(0.62, 0.67, 0.74), vec3(0.96, 0.97, 1.0), cres*vS);",
+    "  float cres = rim*pow(side, 2.6);",                            // media luna arriba
+    "  float soft = 0.55*exp(-r*r*3.0);",
+    "  float body = 0.04*(1.0 - smoothstep(0.3, 1.0, r));",
+    "  float i = clamp(vI*mix(soft, body + 1.7*cres, vS), 0.0, 1.0);",
+    "  vec3 col = mix(vec3(0.60, 0.64, 0.70), vec3(0.93, 0.95, 0.98), cres*vS);",
     "  gl_FragColor = vec4(col*i, i);",
     "}"
   ].join("\n");
@@ -87,25 +89,24 @@
       prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
     } catch (e) { console.warn("[fondo]", e); cv.remove(); cv = null; root.classList.add("tkbg-off"); return false; }
-    gl.useProgram(prog); ["res", "t", "dpr", "F", "S", "K"].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+    gl.useProgram(prog); ["res", "t", "dpr", "F", "S", "XL", "K"].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
     buf = gl.createBuffer(); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     cv.addEventListener("webglcontextlost", function (e) { e.preventDefault(); stop(); }, false);
     resize(); return true;
   }
-  // Rejilla al tresbolillo sobre el suelo, solo la parte que se ve (un trapecio), con margen para las ondas.
+  // Rejilla al tresbolillo sobre el suelo, solo en la parte que se ve (un trapecio), con margen para las ondas.
   function resize() {
     if (!cv) return;
     cssW = innerWidth; cssH = innerHeight; dpr = Math.min(window.devicePixelRatio || 1, 2);
-    F = cssH * 0.9;
-    var rb = -0.5 * cssH / F, rt = 0.5 * cssH / F;
-    var tb = 1 / (SN - rb * CS), tt = 1 / (SN - rt * CS);
-    var depB = tb, zB = tb * (CS + rb * SN), zT = tt * (CS + rt * SN);
-    var px = cssW < 700 ? 12 : 18;                        // separación de los puntos de abajo, en px
-    S = px * depB / F;
-    var z0 = zB - 0.5, z1 = Math.min(zT * 1.18 + 0.3, (F * S / 2.1 - SN) / CS), dz = S * 0.866, ratio = (cssW * 0.5) / F;
+    F = cssH * 1.4;
+    // Tamaño de los puntos como en la foto (1272×736). En pantallas estrechas (móvil) se hacen más pequeños para que quepan.
+    S = 0.075 * Math.max(0.42, Math.min(1, (cssW / cssH) / 1.73));
+    XL = 0.12 * cssW * ZL / F;
+    var rb = -0.5 * cssH / F, tb = 1 / (SN - rb * CS), zB = tb * (CS + rb * SN);
+    var z0 = Math.max(0.6, zB - 0.4), z1 = (F * S / 3.5) / CS, dz = S * 0.866, ratio = (cssW * 0.5) / F;
     var pts = [], row = 0;
     for (var z = z0; z <= z1; z += dz, row++) {
-      var dep = SN + z * CS, xh = dep * ratio * 1.1 + S * 3, off = (row & 1) ? S * 0.5 : 0;
+      var dep = SN + z * CS, xh = dep * ratio * 1.12 + S * 3, off = (row & 1) ? S * 0.5 : 0;
       var k0 = Math.ceil((-xh - off) / S), k1 = Math.floor((xh - off) / S);
       for (var k = k0; k <= k1; k++) pts.push(k * S + off, z);
     }
@@ -119,7 +120,7 @@
   function draw(t) {
     if (!gl) return;
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(U.res, cssW, cssH); gl.uniform1f(U.t, 60 + t * 0.55); gl.uniform1f(U.dpr, dpr); gl.uniform1f(U.F, F); gl.uniform1f(U.S, S); gl.uniform1f(U.K, 0.42);
+    gl.uniform2f(U.res, cssW, cssH); gl.uniform1f(U.t, 40 + t * 0.6); gl.uniform1f(U.dpr, dpr); gl.uniform1f(U.F, F); gl.uniform1f(U.S, S); gl.uniform1f(U.XL, XL); gl.uniform1f(U.K, 1.9);
     gl.drawArrays(gl.POINTS, 0, n);
   }
   function loop(now) {
