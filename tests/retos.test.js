@@ -3,8 +3,8 @@ const test = require("node:test"), assert = require("node:assert/strict");
 require("../retos.js"); const T = globalThis.TkRetos;
 const at = (d, hm) => Date.parse(`${d}T${hm}:00+01:00`); // hora de Madrid en invierno
 
-test("hay 7 empresas y cada programa tiene fuente y tamaños", () => {
-  assert.equal(T.FIRMS.length, 7);
+test("hay 11 empresas (3 de futuros) y cada programa tiene fuente y tamaños", () => {
+  assert.equal(T.FIRMS.length, 11); assert.equal(T.FIRMS.filter(f => f.kind === "fut").length, 3);
   T.FIRMS.forEach(f => f.programs.forEach(p => { assert.ok(p.src.length, f.id + p.id); assert.ok(p.sizes.length); assert.ok(p.steps.length); }));
 });
 
@@ -89,4 +89,42 @@ test("las normas se leen en frases", () => {
   const L = T.rules(T.prog("ftmo", "2s"), 100000);
   assert.ok(L.find(x => x[0] === "Objetivo")[1].includes("Verificación: +5 %"));
   assert.ok(L.find(x => x[0] === "Días mínimos")[1].includes("4 días operando en cada fase"));
+});
+
+test("Topstep: pérdida máxima al cierre del día que se queda en el saldo inicial y mejor día ≤ 55 %", () => {
+  const p = T.prog("topstep", "combine"), s = T.start(p, 50000, at("2026-12-01", "15:00"));
+  assert.equal(T.floors(p, s).max, 48000); assert.equal(T.floors(p, s).day, null, "sin límite diario");
+  T.opened(p, s, at("2026-12-01", "16:00")); T.closed(p, s, { ts: at("2026-12-01", "17:00"), money: 1500 });
+  T.tick(p, s, { ts: at("2026-12-02", "16:00"), bal: 51500, eq: 51500 });   // cierre del día 1: 51.500
+  assert.equal(T.floors(p, s).max, 49500);
+  T.opened(p, s, at("2026-12-02", "16:05")); T.closed(p, s, { ts: at("2026-12-02", "17:00"), money: 1000 });
+  T.tick(p, s, { ts: at("2026-12-03", "16:00"), bal: 52500, eq: 52500 });
+  assert.equal(T.floors(p, s).max, 50000, "se queda en el inicial");
+  T.opened(p, s, at("2026-12-03", "16:05")); const r = T.closed(p, s, { ts: at("2026-12-03", "17:00"), money: 600 });
+  assert.equal(r.ev, "done", "3.100 $ con un mejor día de 1.500 $ (48 %)");
+});
+
+test("Apex EOD: el límite diario pausa y hay 30 días de plazo", () => {
+  const p = T.prog("apex", "eod"), s = T.start(p, 50000, at("2026-12-01", "15:00"));
+  T.opened(p, s, at("2026-12-01", "16:00"));
+  const r = T.tick(p, s, { ts: at("2026-12-01", "16:30"), bal: 50000, eq: 48990, nOpen: 1 });
+  assert.equal(r.ev, "pause");
+  const r2 = T.tick(p, s, { ts: at("2027-01-02", "16:00"), bal: 49000, eq: 49000 });
+  assert.equal(r2.why, "time");
+});
+
+test("Lucid: la pérdida máxima se queda en el inicial + 100 $", () => {
+  const p = T.prog("lucid", "pro"), s = T.start(p, 50000, at("2026-12-01", "15:00"));
+  T.opened(p, s, at("2026-12-01", "16:00")); T.closed(p, s, { ts: at("2026-12-01", "17:00"), money: 2500, nOpen: 1 });
+  T.tick(p, s, { ts: at("2026-12-02", "16:00"), bal: 52500, eq: 52500, nOpen: 1 });
+  assert.equal(T.floors(p, s).max, 50100);
+  assert.equal(T.floors(p, s).dayAmt, 1200);
+  assert.ok(T.rules(p, 50000).find(x => x[0] === "Futuros"));
+});
+
+test("WSF: la diaria se cuenta desde la equidad al empezar el día y hay riesgo máximo por idea", () => {
+  const p = T.prog("wsf", "classic"), s = T.start(p, 100000, at("2026-12-01", "09:00"));
+  T.tick(p, s, { ts: at("2026-12-01", "09:00"), bal: 100000, eq: 98000, nOpen: 1 });
+  assert.equal(T.floors(p, s).day, 93000);
+  assert.equal(T.view(p, s).maxRisk, 2500);
 });

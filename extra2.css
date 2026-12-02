@@ -3514,3 +3514,4 @@ html[data-theme="light"] .f9-tag.t{color:#1f8f80}
 .rtpanel .pbar .between{flex-wrap:wrap;gap:2px 10px}
 .rtpanel .pbar .between b{margin-left:auto;white-space:nowrap}
 .rtpanel .pbar .between b small{font-weight:500;color:var(--suave)}
+.rtgrp{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--suave);margin:2px 0 -2px}

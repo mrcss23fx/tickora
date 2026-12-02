@@ -12,7 +12,11 @@
             base "init" = % del saldo inicial, "ref" = % de esa referencia; pause = solo pausa el día (no suspende)
      max:   pct; type "static" (fija desde el inicial), "eodTrail" (sube con el mayor saldo al cierre del día, sin tope),
             "trailLock" (sube con el mayor saldo cerrado y se queda fija al llegar al saldo inicial)
-     reset: "cet" = 00:00 hora de Europa central; "srv" = 00:00 del servidor (17:00 de Nueva York) */
+     reset: "cet" = 00:00 hora de Europa central; "srv" = 00:00 del servidor (17:00 de Nueva York)
+     amounts: en futuros las normas van en dólares por tamaño: { tamaño: { t: [objetivo por fase], d: pérdida diaria o null, m: pérdida máxima } }
+     daily.ref "eq" = la equidad al empezar el día; daily null = sin límite diario
+     max.type "eodLock": sube con el saldo al cierre de cada día y se queda fija en el inicial + lock
+     maxDays: plazo en días; maxRiskIdea: riesgo máximo por operación en % de la pérdida diaria; kind "fut" = futuros */
   const F = [
     { id: "ftmo", name: "FTMO", web: "https://ftmo.com", programs: [
       { id: "2s", name: "2-Step", steps: [{ n: "FTMO Challenge", target: 10, minDays: 4 }, { n: "Verificación", target: 5, minDays: 4 }],
@@ -62,7 +66,32 @@
     { id: "e8", name: "E8 Markets", web: "https://e8markets.com", programs: [
       { id: "one", name: "E8 One (estándar)", steps: [{ n: "Fase única", target: 6 }],
         daily: { pct: 3, ref: "bal", base: "init" }, max: { pct: 4, type: "trailLock" }, reset: "srv", inactive: 60, sizes: [5000, 10000, 25000, 50000, 100000, 200000],
-        src: ["https://help.e8markets.com/en/articles/11775980-e8-one", "https://e8markets.com/e8-one"] }] }
+        src: ["https://help.e8markets.com/en/articles/11775980-e8-one", "https://e8markets.com/e8-one"] }] },
+    { id: "wsf", name: "WSFunded (WSF)", web: "https://wsfunded.com", programs: [
+      { id: "classic", name: "Wall Street Classic", steps: [{ n: "Fase 1", target: 8, minDays: 4 }, { n: "Fase 2", target: 5, minDays: 4 }], maxRiskIdea: 50,
+        daily: { pct: 5, ref: "eq", base: "init" }, max: { pct: 8, type: "static" }, reset: "srv", inactive: 30, sizes: [5000, 10000, 25000, 50000, 100000],
+        src: ["https://faq.wsfunded.com/en/articles/8717270-2-phases-wall-street-classic"] },
+      { id: "ultra", name: "Wall Street Ultra", steps: [{ n: "Fase 1", target: 10, minDays: 4 }, { n: "Fase 2", target: 5, minDays: 4 }], maxRiskIdea: 50,
+        daily: { pct: 5, ref: "eq", base: "init" }, max: { pct: 10, type: "static" }, reset: "srv", inactive: 30, sizes: [5000, 10000, 25000, 50000, 100000],
+        src: ["https://faq.wsfunded.com/en/articles/8717276-2-phases-wall-street-ultra"] },
+      { id: "rapid", name: "Wall Street Rapid", steps: [{ n: "Fase única", target: 10, minDays: 4 }], maxRiskIdea: 50,
+        daily: { pct: 4, ref: "eq", base: "init" }, max: { pct: 6, type: "static" }, reset: "srv", inactive: 30, sizes: [5000, 10000, 25000, 50000, 100000],
+        src: ["https://faq.wsfunded.com/en/articles/8717253-1-phase-wall-street-rapid"] }] },
+    { id: "topstep", name: "Topstep", kind: "fut", web: "https://www.topstep.com", programs: [
+      { id: "combine", name: "Trading Combine", steps: [{ n: "Evaluación", target: 6 }], bestDay: 55, daily: null, dailyOpt: true, max: { type: "eodLock", lock: 0 }, reset: "srv",
+        amounts: { 50000: { t: [3000], d: null, m: 2000 }, 100000: { t: [6000], d: null, m: 3000 }, 150000: { t: [9000], d: null, m: 4500 } }, sizes: [50000, 100000, 150000],
+        src: ["https://help.topstep.com/en/articles/8284197-trading-combine-parameters", "https://help.topstep.com/en/articles/8284099-topstep-program-overview"] }] },
+    { id: "apex", name: "Apex Trader Funding", kind: "fut", web: "https://apextraderfunding.com", programs: [
+      { id: "eod", name: "Evaluación EOD", steps: [{ n: "Evaluación", target: 6 }], daily: { ref: "bal", base: "init", pause: true }, max: { type: "eodTrail" }, reset: "srv", maxDays: 30,
+        amounts: { 25000: { t: [1500], d: 500, m: 1000 }, 50000: { t: [3000], d: 1000, m: 2000 }, 100000: { t: [6000], d: 1500, m: 3000 }, 150000: { t: [9000], d: 2000, m: 4000 } }, sizes: [25000, 50000, 100000, 150000],
+        src: ["https://apextraderfunding.com/help-center/eod-trailing-drawdown-accounts/eod-evaluations/", "https://apextraderfunding.com/help-center/additional-helpful-items/daily-loss-limit-explained/"] }] },
+    { id: "lucid", name: "Lucid Trading", kind: "fut", web: "https://lucidtrading.com", programs: [
+      { id: "pro", name: "LucidPro", steps: [{ n: "Evaluación", target: 6 }], daily: { ref: "bal", base: "init", pause: true }, max: { type: "eodLock", lock: 100 }, reset: "srv",
+        amounts: { 25000: { t: [1250], d: null, m: 1000 }, 50000: { t: [3000], d: 1200, m: 2000 }, 100000: { t: [6000], d: 1800, m: 3000 }, 150000: { t: [9000], d: 2700, m: 4500 } }, sizes: [25000, 50000, 100000, 150000],
+        src: ["https://support.lucidtrading.com/en/articles/12890029-lucidpro-evaluation-account", "https://support.lucidtrading.com/en/articles/12890136-lucidpro-drawdown", "https://support.lucidtrading.com/en/articles/12890122-lucidpro-daily-loss-limit"] },
+      { id: "flex", name: "LucidFlex", steps: [{ n: "Evaluación", target: 6 }], bestDay: 40, daily: null, dailyOpt: true, max: { type: "eodLock", lock: 100 }, reset: "srv",
+        amounts: { 25000: { t: [1250], d: null, m: 1000 }, 50000: { t: [3000], d: null, m: 2000 }, 100000: { t: [6000], d: null, m: 3000 }, 150000: { t: [9000], d: null, m: 4500 } }, sizes: [25000, 50000, 100000, 150000],
+        src: ["https://support.lucidtrading.com/en/articles/12945790-lucidflex-evaluation-account", "https://support.lucidtrading.com/en/articles/12945805-lucidflex-consistency-percentage", "https://support.lucidtrading.com/en/articles/12945815-lucidflex-drawdown"] }] }
   ];
   const firm = id => F.find(f => f.id === id) || null;
   const prog = (fid, pid) => { const f = firm(fid); return f && (f.programs.find(p => p.id === pid) || null); };
@@ -87,13 +116,21 @@
   }
   function restart(p, s, ts) { const n = start(p, s.size, ts); n.att = (s.att || 1) + 1; n.log = (s.log || []).slice(-30); return n; }
   const r2 = v => Math.round(v * 100) / 100;
+  /* objetivo de cada fase, pérdida diaria (null = no hay) y pérdida máxima, en dólares */
+  function amt(p, size) {
+    const A = p.amounts && p.amounts[size];
+    if (A) return { t: A.t, d: p.daily ? A.d : null, m: A.m };
+    return { t: p.steps.map(x => size * x.target / 100), d: p.daily ? size * p.daily.pct / 100 : null, m: size * p.max.pct / 100 };
+  }
   function floors(p, s) {
-    const size = s.size, d = s.day || { bal0: s.bal, eq0: s.bal }, ref = p.daily.ref === "maxBE" ? Math.max(d.bal0, d.eq0) : d.bal0;
-    const dayAmt = (p.daily.base === "ref" ? ref : size) * p.daily.pct / 100, maxAmt = size * p.max.pct / 100;
+    const size = s.size, d = s.day || { bal0: s.bal, eq0: s.bal }, a = amt(p, size), dl = p.daily;
+    const ref = !dl ? d.bal0 : dl.ref === "maxBE" ? Math.max(d.bal0, d.eq0) : dl.ref === "eq" ? d.eq0 : d.bal0;
+    const dayAmt = !dl || a.d == null ? null : dl.base === "ref" && dl.pct ? ref * dl.pct / 100 : a.d, maxAmt = a.m;
     let mx = size - maxAmt;
     if (p.max.type === "eodTrail") mx = Math.max(size, s.eodHi) - maxAmt;
     else if (p.max.type === "trailLock") mx = Math.min(size, Math.max(size, s.hwm) - maxAmt);
-    return { day: r2(ref - dayAmt), max: r2(mx), dayAmt: r2(dayAmt), maxAmt: r2(maxAmt) };
+    else if (p.max.type === "eodLock") mx = Math.min(size + (p.max.lock || 0), Math.max(size, s.eodHi) - maxAmt);
+    return { day: dayAmt == null ? null : r2(ref - dayAmt), max: r2(mx), dayAmt: dayAmt == null ? null : r2(dayAmt), maxAmt: r2(maxAmt) };
   }
   /* pasa el día cuando toca: guarda el saldo y la equidad con los que empieza (y el mayor saldo al cierre, para el que sube) */
   function roll(p, s, ts, bal, eq) {
@@ -118,7 +155,7 @@
   }
   /* qué falta para pasar la fase (vacío = nada) */
   function missing(p, s, nOpen) {
-    const st = stepOf(p, s), out = [], tgt = s.size * st.target / 100, prof = s.bal - s.size;
+    const out = [], tgt = amt(p, s.size).t[Math.min(s.ph, p.steps.length - 1)], prof = s.bal - s.size;
     if (prof < tgt - 1e-9) out.push("target");
     const dd = daysDone(p, s);
     if (dd.trade < dd.needT) out.push("days");
@@ -144,10 +181,11 @@
     roll(p, s, ts, bal, eq);
     s.hwm = Math.max(s.hwm, bal); s.minEq = Math.min(s.minEq, low);
     if (p.inactive && s.lastTrade && !o.nOpen && ts - s.lastTrade > p.inactive * 864e5) return fail(s, ts, "inactive", { days: p.inactive });
+    if (p.maxDays && s.t0 && ts - s.t0 > p.maxDays * 864e5) return fail(s, ts, "time", { days: p.maxDays });
     if (s.st === "pause") return null;
     const f = floors(p, s);
     if (low <= f.max + 1e-9) return fail(s, ts, "max", { eq: r2(low), floor: f.max, amt: f.maxAmt });
-    if (low <= f.day + 1e-9) {
+    if (f.day != null && low <= f.day + 1e-9) {
       if (p.daily.pause) { s.st = "pause"; s.log.push({ att: s.att, ph: s.ph, st: "pause", at: ts }); return { ev: "pause", eq: r2(low), floor: f.day, amt: f.dayAmt }; }
       return fail(s, ts, "daily", { eq: r2(low), floor: f.day, amt: f.dayAmt });
     }
@@ -169,24 +207,29 @@
   }
   /* todo lo que hace falta para pintarlo */
   function view(p, s, eqNow) {
-    const st = stepOf(p, s), f = floors(p, s), eq = eqNow == null ? s.bal : eqNow, tgt = r2(s.size * st.target / 100), prof = r2(s.bal - s.size);
+    const st = stepOf(p, s), f = floors(p, s), eq = eqNow == null ? s.bal : eqNow, tgt = r2(amt(p, s.size).t[Math.min(s.ph, p.steps.length - 1)]), prof = r2(s.bal - s.size);
     return { phase: s.ph, phases: p.steps.length, stepName: st.n, target: tgt, profit: prof, prog: Math.max(0, Math.min(1, prof / tgt)),
-      dayFloor: f.day, dayRoom: r2(eq - f.day), dayAmt: f.dayAmt, maxFloor: f.max, maxRoom: r2(eq - f.max), maxAmt: f.maxAmt,
+      dayFloor: f.day, dayRoom: f.day == null ? null : r2(eq - f.day), dayAmt: f.dayAmt, maxRisk: p.maxRiskIdea && f.dayAmt ? r2(f.dayAmt * p.maxRiskIdea / 100) : null, maxFloor: f.max, maxRoom: r2(eq - f.max), maxAmt: f.maxAmt,
       days: daysDone(p, s), best: bestDayOk(p, s), miss: missing(p, s, 0), st: s.st, why: s.why };
   }
   /* las normas, en frases cortas */
   function rules(p, size) {
-    const money = v => Math.round(v).toLocaleString("es-ES") + " $", L = [], ph = p.steps;
-    L.push(["Objetivo", ph.map(x => (ph.length > 1 ? x.n + ": " : "") + "+" + x.target + " % (" + money(size * x.target / 100) + ")").join(" · ")]);
-    const refT = p.daily.ref === "maxBE" ? "el mayor entre tu saldo y tu equidad al empezar el día" : "tu saldo al empezar el día";
-    L.push([p.daily.pause ? "Pausa diaria" : "Pérdida diaria", p.daily.pct + " % " + (p.daily.base === "ref" ? (p.daily.ref === "maxBE" ? "del mayor entre tu saldo y tu equidad al empezar el día" : "de tu saldo al empezar el día") : "del saldo inicial (" + money(size * p.daily.pct / 100) + "), contado desde " + refT) + ". Cuenta lo que llevas abierto." + (p.daily.pause ? " Si la tocas, no se suspende: se cierra todo y no puedes operar hasta el día siguiente." : "")]);
-    L.push(["Pérdida máxima", p.max.pct + " % (" + money(size * p.max.pct / 100) + "). " + (p.max.type === "static" ? "Fija: tu equidad nunca por debajo de " + money(size * (1 - p.max.pct / 100)) + "." : p.max.type === "eodTrail" ? "Sube con tu mayor saldo al cerrar cada día y ya no baja." : "Sube con tu mayor saldo cerrado y se queda fija al llegar al saldo inicial.")]);
+    const money = v => Math.round(v).toLocaleString("es-ES") + " $", L = [], ph = p.steps, a = amt(p, size), dl = p.daily, usd = !!p.amounts;
+    const pc = v => usd ? "" : v + " % ";
+    L.push(["Objetivo", ph.map((x, i) => (ph.length > 1 ? x.n + ": " : "") + "+" + (usd ? money(a.t[i]) : x.target + " % (" + money(a.t[i]) + ")")).join(" · ")]);
+    const refT = !dl ? "" : dl.ref === "maxBE" ? "el mayor entre tu saldo y tu equidad al empezar el día" : dl.ref === "eq" ? "tu equidad al empezar el día" : "tu saldo al empezar el día";
+    if (!dl || a.d == null) L.push(["Pérdida diaria", p.dailyOpt ? "Es opcional al comprar el reto; aquí se practica sin ella." : "No tiene."]);
+    else L.push([dl.pause ? "Pérdida diaria (pausa)" : "Pérdida diaria", (dl.base === "ref" && dl.pct ? dl.pct + " % de " + refT : (usd ? money(a.d) : dl.pct + " % del saldo inicial (" + money(a.d) + ")") + ", contado desde " + refT) + ". Cuenta lo que llevas abierto." + (dl.pause ? " Si la tocas, no se suspende: se cierra todo y no puedes operar hasta el día siguiente." : "")]);
+    const mt = p.max.type;
+    L.push(["Pérdida máxima", (usd ? money(a.m) : p.max.pct + " % (" + money(a.m) + ")") + ". " + (mt === "static" ? "Fija: tu equidad nunca por debajo de " + money(size - a.m) + "." : mt === "eodTrail" ? "Sube con tu mayor saldo al cerrar cada día y ya no baja." : mt === "eodLock" ? "Sube con tu mayor saldo al cerrar cada día y se queda fija en " + money(size + (p.max.lock || 0)) + " cuando lo pasas." : "Sube con tu mayor saldo cerrado y se queda fija al llegar al saldo inicial.")]);
     const md = ph.map(x => x.profitDays ? x.profitDays + " días con beneficio de al menos " + (p.profitPct || 0.5) + " %" : x.minDays ? x.minDays + " días operando" : "sin mínimo");
     L.push(["Días mínimos", [...new Set(md)].length === 1 ? md[0] + (ph.length > 1 ? " en cada fase" : "") : ph.map((x, i) => x.n + ": " + md[i]).join(" · ")]);
     if (p.bestDay) L.push(["Consistencia", "Tu mejor día no puede pasar del " + p.bestDay + " % del beneficio total. Si pasa, sigues operando hasta que se cumpla."]);
-    L.push(["Cambio de día", p.reset === "cet" ? "A las 00:00 de Europa central (hora de Praga)" : "A las 00:00 del servidor: las 23:00 de Madrid (las 22:00 unas semanas de marzo y de octubre a noviembre)"]);
-    L.push(["Plazo", "Sin límite" + (p.inactive ? "; se cierra si pasas " + p.inactive + " días sin operar" : "")]);
+    if (p.maxRiskIdea && a.d) L.push(["Riesgo por idea", "Como mucho el " + p.maxRiskIdea + " % de la pérdida diaria: " + money(a.d * p.maxRiskIdea / 100) + " por operación."]);
+    L.push(["Cambio de día", p.amounts ? "Al cierre de la sesión de futuros, a las 17:00 de Nueva York: las 23:00 de Madrid (las 22:00 unas semanas de marzo y de octubre a noviembre)" : p.reset === "cet" ? "A las 00:00 de Europa central (hora de Praga)" : "A las 00:00 del servidor: las 23:00 de Madrid (las 22:00 unas semanas de marzo y de octubre a noviembre)"]);
+    L.push(["Plazo", (p.maxDays ? p.maxDays + " días naturales desde que empiezas" : "Sin límite") + (p.inactive ? "; se cierra si pasas " + p.inactive + " días sin operar" : "")]);
+    if (p.amounts) L.push(["Futuros", "Aquí se practica con los índices y materias primas del gráfico (US100 en vez de NQ, US500 en vez de ES, XAUUSD en vez de GC). El máximo de contratos no se simula."]);
     return L;
   }
-  G.TkRetos = { CHECKED, FIRMS: F, firm, prog, custom, dayOf, start, restart, tick, opened, closed, floors, view, rules, missing };
+  G.TkRetos = { CHECKED, FIRMS: F, firm, prog, custom, dayOf, start, restart, tick, opened, closed, floors, view, rules, missing, amt };
 })(typeof globalThis !== "undefined" ? globalThis : this);

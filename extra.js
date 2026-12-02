@@ -890,7 +890,9 @@
       : `<div class="bsban"><div class="bsring"><span class="bscore">${I('<path d="M3 10a7 7 0 1 0 2.3-5.2"/><path d="M3 4v3.5h3.5"/><path d="M10 6.5V10l2.5 1.6"/>', 26)}</span></div><b>Modo clásico</b><small>Practica libremente con un saldo inicial</small></div>`;
     const retoUI = () => {
       const F = RT.FIRMS, f = RT.firm(d.firm), pr = f ? RT.prog(d.firm, d.prog) : null;
-      return `<div class="rtfirms" role="radiogroup" aria-label="Empresa">${F.map(x => `<button type="button" role="radio" data-firm="${x.id}" aria-checked="${d.firm === x.id}">${esc(x.name)}</button>`).join("")}<button type="button" role="radio" data-firm="custom" aria-checked="${d.firm === "custom"}">Personalizado</button></div>
+      const fb = x => `<button type="button" role="radio" data-firm="${x.id}" aria-checked="${d.firm === x.id}">${esc(x.name)}</button>`;
+      return `<div class="rtgrp">Forex y CFD</div><div class="rtfirms" role="radiogroup" aria-label="Empresa de forex y CFD">${F.filter(x => x.kind !== "fut").map(fb).join("")}<button type="button" role="radio" data-firm="custom" aria-checked="${d.firm === "custom"}">Personalizado</button></div>
+        <div class="rtgrp">Futuros</div><div class="rtfirms" role="radiogroup" aria-label="Empresa de futuros">${F.filter(x => x.kind === "fut").map(fb).join("")}</div>
         ${f ? `<div class="xseg rtprogs" role="group" aria-label="Programa">${f.programs.map(x => `<button type="button" data-prog="${x.id}" aria-pressed="${d.prog === x.id}">${esc(x.name)}</button>`).join("")}</div>
         <div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="Tamaño de la cuenta">${pr.sizes.map(n => `<button type="button" class="chipb" data-size="${n}" aria-pressed="${d.size === n}">${(n / 1000).toLocaleString("es-ES")}K</button>`).join("")}</div>
         <dl class="rtrules">${RT.rules(pr, d.size).map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
@@ -925,7 +927,7 @@
             <div class="fgrid"><label class="field"><span>Objetivo (%)</span><input class="input" data-k="target" inputmode="decimal" value="${d.target}"></label><label class="field"><span>Pérdida diaria máx. (%)</span><input class="input" data-k="daily" inputmode="decimal" value="${d.daily}"></label><label class="field"><span>Pérdida total máx. (%)</span><input class="input" data-k="max" inputmode="decimal" value="${d.max}"></label></div>` : `<div class="small muted">Objetivo ${d.target} % · pérdida diaria máx. ${d.daily} % · pérdida total máx. ${d.max} %. Para cambiarlos, elige «personalizado».</div>`}`
           : `<label class="field"><span>Saldo inicial</span><input class="input" data-k="balance" inputmode="decimal" value="${d.balance}"></label>`}
           <label class="field"><span>Riesgo por operación (%)</span><input class="input" data-k="risk" inputmode="decimal" value="${d.risk}"></label>
-          <div class="small muted">Con ${String(d.risk).replace(".", ",")} % por operación${d.mode === "fondeo" ? (() => { const pr = d.firm !== "custom" && RT ? RT.prog(d.firm, d.prog) : null, tg = pr ? pr.steps[0].target : d.target, dl = pr ? pr.daily.pct : d.daily; return `, el objetivo${pr && pr.steps.length > 1 ? " de la primera fase" : ""} son ${num(tg / d.risk, 1)} R y el límite diario ${num(dl / d.risk, 1)} R`; })() : ""}.</div>`}
+          <div class="small muted">Con ${String(d.risk).replace(".", ",")} % por operación${d.mode === "fondeo" ? (() => { const pr = d.firm !== "custom" && RT ? RT.prog(d.firm, d.prog) : null, a = pr ? RT.amt(pr, d.size) : null, tg = a ? a.t[0] / d.size * 100 : d.target, dl = a ? (a.d == null ? null : a.d / d.size * 100) : d.daily; return `, el objetivo${pr && pr.steps.length > 1 ? " de la primera fase" : ""} son ${num(tg / d.risk, 1)} R${dl == null ? " y no hay límite diario" : ` y el límite diario ${num(dl / d.risk, 1)} R`}`; })() : ""}.</div>`}
         </div>
         <div class="xdr-f"><button type="button" class="btn2" data-x style="height:42px;flex:1">Cancelar</button><button type="button" class="btn" data-go style="height:42px;flex:1.4">${I(IC.play, 13)} Iniciar sesión</button></div></div>`;
     };
@@ -952,7 +954,7 @@
         if (!d.from || !d.to || d.from > d.to) { toast("Revisa las fechas: la de inicio tiene que ser anterior a la final"); return; }
         if (!(d.risk > 0 && d.risk <= 10)) { toast("El riesgo por operación tiene que estar entre 0,01 % y 10 %"); return; }
         const x = { id: "bs" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: d.name.trim() || d.syms[0] + " · " + new Date(d.from).toLocaleDateString("es-ES", { day: "numeric", month: "short" }), mode: d.mode, q: (d.q || "").trim(), syms: d.syms, from: d.from, to: d.to, risk: d.risk, balance: d.mode === "fondeo" ? d.size : d.balance, size: d.size, target: d.target, daily: d.daily, max: d.max, created: Date.now(), updated: Date.now() };
-        if (isReto) { const pr = RT.prog(d.firm, d.prog), f = RT.firm(d.firm); Object.assign(x, { firm: d.firm, prog: d.prog, when: d.when, target: pr.steps[0].target, daily: pr.daily.pct, max: pr.max.pct, ch: RT.start(pr, d.size, live ? Date.now() : new Date(d.from + "T00:00").getTime()) }); if (!d.name.trim()) x.name = f.name + " " + pr.name + " · " + (d.size / 1000).toLocaleString("es-ES") + "K" + (live ? " · en directo" : ""); }
+        if (isReto) { const pr = RT.prog(d.firm, d.prog), f = RT.firm(d.firm); const am = RT.amt(pr, d.size); Object.assign(x, { firm: d.firm, prog: d.prog, when: d.when, target: am.t[0] / d.size * 100, daily: am.d == null ? 0 : am.d / d.size * 100, max: am.m / d.size * 100, ch: RT.start(pr, d.size, live ? Date.now() : new Date(d.from + "T00:00").getTime()) }); if (!d.name.trim()) x.name = f.name + " " + pr.name + " · " + (d.size / 1000).toLocaleString("es-ES") + "K" + (live ? " · en directo" : ""); }
         b.disabled = true; const ok = await saveSession(x); b.disabled = false;
         if (!ok) { toast("No se pudo crear la sesión"); return; }
         S.bts = (S.bts || []).concat([x]); close(); run(x);
@@ -964,7 +966,7 @@
   /* -------- retos de fondeo con las normas de cada empresa (retos.js) -------- */
   function RTP(x) { return x && x.firm && x.ch && window.TkRetos ? TkRetos.prog(x.firm, x.prog) : null; }
   const fmtUsd = v => (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toLocaleString("es-ES") + " $";
-  const WHY = { daily: "tocaste la pérdida diaria", max: "tocaste la pérdida máxima", inactive: "pasaste demasiados días sin operar" };
+  const WHY = { daily: "tocaste la pérdida diaria", max: "tocaste la pérdida máxima", inactive: "pasaste demasiados días sin operar", time: "se acabó el plazo" };
   function liveCh() { const id = S.chLive || lsGet("tk-chlive", null); if (!id) return null;
     if (!S.btLoaded && !S.btLoading && S.user) { S.btLoading = true; loadSessions().then(() => { S.btLoading = false; if (location.hash.startsWith("#analizar")) { S.lastView = null; render(); } }, () => { S.btLoading = false; }); }
     const x = (S.bts || []).find(y => y.id === id); return x && RTP(x) && x.when === "live" ? x : null; }
@@ -977,11 +979,11 @@
     const steps = pr.steps.length > 1 ? `<ol class="rtsteps" aria-label="Fases">${pr.steps.map((s0, i) => `<li class="${i < c.ph || c.st === "done" ? "ok" : i === c.ph ? "on" : ""}">${esc(s0.n)}</li>`).join("")}<li class="${c.st === "done" ? "ok" : ""}">Fondeada</li></ol>` : "";
     const head = c.st === "fail" ? `<div class="xbad">Reto suspendido el ${tm(c.at)}: ${WHY[c.why] || "tocaste un límite"}${c.fd && c.fd.floor ? ` (tu equidad llegó a ${fmtUsd(c.fd.eq)} y el límite era ${fmtUsd(c.fd.floor)})` : ""}.</div>`
       : c.st === "done" ? `<div class="xok">${I(IC.trophy, 15)} Reto superado: en el de verdad, aquí te darían la cuenta fondeada.</div>`
-      : c.st === "pause" ? `<div class="xbad">Pausa diaria: has tocado el ${pr.daily.pct} % de hoy. Vuelves a operar al cambiar el día.</div>` : "";
+      : c.st === "pause" ? `<div class="xbad">Pausa diaria: has tocado la pérdida de hoy. Vuelves a operar al cambiar el día.</div>` : "";
     const dd = v.days, need = dd.needP ? `${dd.profit} de ${dd.needP} días con beneficio` : dd.needT ? `${dd.trade} de ${dd.needT} días operando` : "";
     return `<div class="stack rtpanel" style="gap:9px">${steps}${head}
       ${bar(pr.steps.length > 1 ? `Objetivo de «${esc(v.stepName)}»` : "Objetivo", v.prog, `${fmtUsd(v.profit)} de +${fmtUsd(v.target)}`)}
-      ${c.st === "fail" || c.st === "done" ? "" : bar(pr.daily.pause ? "Hasta la pausa de hoy" : "Pérdida diaria: margen hoy", v.dayRoom / v.dayAmt, `${fmtUsd(Math.max(0, v.dayRoom))} <small>(límite ${fmtUsd(v.dayFloor)})</small>`, v.dayRoom < v.dayAmt * .3)}
+      ${c.st === "fail" || c.st === "done" || v.dayFloor == null ? "" : bar(pr.daily.pause ? "Hasta la pausa de hoy" : "Pérdida diaria: margen hoy", v.dayRoom / v.dayAmt, `${fmtUsd(Math.max(0, v.dayRoom))} <small>(límite ${fmtUsd(v.dayFloor)})</small>`, v.dayRoom < v.dayAmt * .3)}
       ${c.st === "fail" || c.st === "done" ? "" : bar("Pérdida máxima: margen", v.maxRoom / v.maxAmt, `${fmtUsd(Math.max(0, v.maxRoom))} <small>(límite ${fmtUsd(v.maxFloor)})</small>`, v.maxRoom < v.maxAmt * .3)}
       ${need ? `<div class="between small"><span class="muted">Días mínimos</span><b>${need}</b></div>` : ""}
       ${pr.bestDay && v.best.tot > 0 ? `<div class="between small"><span class="muted">Mejor día (máx. ${pr.bestDay} %)</span><b>${fmtUsd(v.best.best)} de ${fmtUsd(v.best.tot)}${v.best.ok ? "" : " · necesitas " + fmtUsd(v.best.need)}</b></div>` : ""}
@@ -994,8 +996,8 @@
     const f = TkRetos.firm(x.firm).name, c = x.ch; saveCh(x, true); paintT = 0;
     if (r.ev === "phase") retoMsg("Fase superada", `Has pasado «${esc(pr.steps[r.ph - 1].n)}». Empiezas «${esc(pr.steps[r.ph].n)}» con ${fmtUsd(x.size)}: mismo límite diario y máximo, objetivo +${pr.steps[r.ph].target} %.`, true);
     else if (r.ev === "done") retoMsg("Reto superado", `Has pasado el reto ${esc(f)} ${esc(pr.name)} en la práctica. En el de verdad, este sería el momento de la cuenta fondeada. Lo importante: lo hiciste respetando sus normas.`, true);
-    else if (r.ev === "pause") retoMsg("Pausa diaria", `Tu equidad llegó a ${fmtUsd(r.eq)} y la pausa saltaba en ${fmtUsd(r.floor)}. En ${esc(f)} esto no suspende la cuenta: se cierra todo y vuelves a operar al cambiar el día.`);
-    else if (r.ev === "fail") retoMsg("Reto suspendido", r.why === "inactive" ? `Has pasado más de ${r.days} días sin operar y ${esc(f)} cierra la cuenta por inactividad.` : `Tu equidad llegó a ${fmtUsd(r.eq)} y el límite ${r.why === "daily" ? "diario" : "máximo"} era ${fmtUsd(r.floor)}. En ${esc(f)} el reto se habría perdido aquí. Puedes intentarlo de nuevo desde Backtesting.`);
+    else if (r.ev === "pause") retoMsg("Pausa diaria", `Tu equidad llegó a ${fmtUsd(r.eq)} y el límite de hoy era ${fmtUsd(r.floor)}. En ${esc(f)} esto no suspende la cuenta: se cierra todo y vuelves a operar al cambiar el día.`);
+    else if (r.ev === "fail") retoMsg("Reto suspendido", r.why === "time" ? `Se acabaron los ${r.days} días que da ${esc(f)} para llegar al objetivo.` : r.why === "inactive" ? `Has pasado más de ${r.days} días sin operar y ${esc(f)} cierra la cuenta por inactividad.` : `Tu equidad llegó a ${fmtUsd(r.eq)} y el límite ${r.why === "daily" ? "diario" : "máximo"} era ${fmtUsd(r.floor)}. En ${esc(f)} el reto se habría perdido aquí. Puedes intentarlo de nuevo desde Backtesting.`);
   }
   function retoMsg(title, body, good) {
     const old = document.getElementById("rtMsg"); if (old) old.remove();
@@ -1005,7 +1007,7 @@
   }
   window.tkReto = {
     acct(mode) { const x = chFor(mode), pr = RTP(x); if (!pr) return null; const c = x.ch, f = TkRetos.firm(x.firm);
-      return { size: x.size, bal: c.bal, risk: x.risk || 0.5, sid: x.id, att: c.att, ph: c.ph, label: f.name + " " + pr.name + " · " + pr.steps[c.ph].n,
+      return { size: x.size, bal: c.bal, risk: x.risk || 0.5, sid: x.id, att: c.att, ph: c.ph, label: f.name + " " + pr.name + (pr.steps.length > 1 ? " · " + pr.steps[c.ph].n : ""), maxRisk: TkRetos.view(pr, c).maxRisk, firmName: f.name,
         blocked: c.st === "fail" ? `Reto suspendido: ${WHY[c.why] || "tocaste un límite"}. Puedes intentarlo de nuevo desde Backtesting.` : c.st === "done" ? "Reto superado. Para practicar otro, créalo en Backtesting." : c.st === "pause" ? "Pausa diaria: en este reto no puedes operar hasta que cambie el día." : null }; },
     equity(o) { const x = chFor(o.mode), pr = RTP(x); if (!pr) return null; const r = TkRetos.tick(pr, x.ch, o); paintLive(x, pr, o.eq); if (r) chEvent(x, pr, r); else saveCh(x); return r && (r.ev === "fail" || r.ev === "pause") ? { closeAll: true } : null; },
     opened(o) { const x = chFor(o.mode), pr = RTP(x); if (!pr) return; TkRetos.opened(pr, x.ch, o.ts); saveCh(x, true); },
