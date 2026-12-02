@@ -1246,11 +1246,12 @@
   /* vuelta al negro (Marcos, dic 2026): la base es negra y los detalles de color se eligen aparte */
   try { if (!lsGet("tk-pal4", null)) { const s4 = lsGet("tk-style", null); if (s4 && s4.id === "aurora") lsSet("tk-style", { id: "tinta" }); lsSet("tk-pal3", 1); lsSet("tk-pal4", 1); } } catch (e) {}
   applyStyle();
-  const BGS = { d: [["niebla", "Niebla", "Blanco azulado", "#eef2f7", "#ffffff"], ["gris", "Gris clásico", "El de siempre", "#f3f3f4", "#ffffff"]], n: [["aurora", "Aurora", "Gris oscuro con luces de color", "linear-gradient(135deg,#0f2a3d,#121218 45%,#1f2147 75%,#2a1d45)", "#1a1a22"], ["negro", "Negro clásico", "El de siempre", "#0a0a0b", "#141416"]] };
+  const BGS = { d: [["niebla", "Niebla", "Blanco azulado", "#eef2f7", "#ffffff"], ["gris", "Gris clásico", "El de siempre", "#f3f3f4", "#ffffff"]], n: [["malla", "Malla", "Puntos en relieve que se mueven despacio", "radial-gradient(circle,#8b95a3 0 .9px,transparent 1.3px) 0 0/6px 6px,linear-gradient(120deg,#08090a 40%,#1b1f25)", "#121315"], ["aurora", "Aurora", "Gris oscuro con luces de color", "linear-gradient(135deg,#0f2a3d,#121218 45%,#1f2147 75%,#2a1d45)", "#1a1a22"], ["negro", "Negro clásico", "El de siempre", "#0a0a0b", "#141416"]] };
   function bgSec() {
-    const cur = lsGet("tk-bg", {}) || {}, val = { d: cur.d || "niebla", n: cur.n || "negro" };
+    const cur = lsGet("tk-bg", {}) || {}, val = { d: cur.d || "niebla", n: cur.n || "malla" };
     const row = (k, t) => `<div class="xsec">${t}</div><div class="stgrid">${BGS[k].map(([id, n, sub, bg, card]) => `<button type="button" class="stc bgc" data-bgk="${k}" data-bgv="${id}" aria-pressed="${val[k] === id}"><span class="bgsw" style="background:${bg}"><i style="background:${card}"></i></span><b>${n}</b><small class="muted">${sub}</small></button>`).join("")}</div>`;
-    return row("d", "Fondo en modo claro") + row("n", "Fondo en modo oscuro");
+    const mv = lsGet("tk-bgmove", true) !== false;
+    return row("d", "Fondo en modo claro") + row("n", "Fondo en modo oscuro") + (val.n === "malla" ? `<div class="xsec">Movimiento de la malla</div><div class="seg" role="group" aria-label="Movimiento de la malla"><button type="button" data-bgmove="1" aria-pressed="${mv}">Se mueve</button><button type="button" data-bgmove="0" aria-pressed="${!mv}">Quieta</button></div>` : "");
   }
   function stylePanel() {
     const cur = lsGet("tk-style", null) || { id: "tinta" }; let tab = cur.id === "custom" ? "custom" : "pre", pick = cur.id, cl = cur.l || "#2443c7", cd = cur.d || "#4f7dff";
@@ -1283,6 +1284,7 @@
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.st) { tab = b.dataset.st; paint(); preview(); }
       else if (b.dataset.pick) { pick = b.dataset.pick; paint(); preview(); }
+      else if (b.dataset.bgmove) { lsSet("tk-bgmove", b.dataset.bgmove === "1"); if (window.tkBgCheck) window.tkBgCheck(); paint(); }
       else if (b.dataset.bgk) { const v = lsGet("tk-bg", {}) || {}; v[b.dataset.bgk] = b.dataset.bgv; lsSet("tk-bg", v); if (window.tkApplyBg) window.tkApplyBg(); paint(); }
       else if (b.hasAttribute("data-reset")) { lsSet("tk-style", { id: "tinta" }); applyStyle(); close(true); toast("Estilo restablecido"); }
       else if (b.hasAttribute("data-save")) { lsSet("tk-style", tab === "custom" ? { id: "custom", l: cl, d: cd } : { id: pick }); applyStyle(); close(true); toast("Estilo guardado"); }

@@ -3604,3 +3604,11 @@ select::-ms-expand{display:none}
 .f9-hi em{font-weight:600;color:var(--hb-ink2,var(--suave));font-size:.86em}
 .f9-serif{font-weight:500;font-size:20px;line-height:1.45;letter-spacing:-.01em}
 @media (max-width:760px){.f9-serif{font-size:17px}.f9-hi em{font-size:.74em}}
+/* Fondo «Malla» (dic 2026): lámina de puntos en relieve que ondula despacio (fondo.js, canvas #tkBg). Solo en oscuro.
+   Las tarjetas son casi opacas para que los puntos no se vean a través del texto. */
+@media (prefers-color-scheme:dark){:root[data-bgn="malla"]:not([data-theme="light"]){--papel:#08090A;--card:#121315;--sub:#0E0F11;--seg:#0E0F11;--weekend:#0E0F11;--linea:#222327;--linea2:#1A1B1E;--bar:#222327;--hatch:#222327;--borde:#2D2E33;--cobaltoC:#1C1D20;--glow:transparent;--cardS:#141518;--hx-qbg:#121315;--au:none;--hb-bg:transparent;--hb-t:rgba(17,18,20,.80);--hb-t2:rgba(255,255,255,.07);--hb-line:rgba(255,255,255,.08);--hb-ink:#F2F2F3;--hb-ink2:#9C9CA4;--hb-sh:none;background:radial-gradient(900px 700px at 100% 55%,rgba(150,162,178,.10),transparent 70%),#08090A}:root[data-bgn="malla"]:not([data-theme="light"]) body{background-color:transparent}}
+:root[data-bgn="malla"][data-theme="dark"]{--papel:#08090A;--card:#121315;--sub:#0E0F11;--seg:#0E0F11;--weekend:#0E0F11;--linea:#222327;--linea2:#1A1B1E;--bar:#222327;--hatch:#222327;--borde:#2D2E33;--cobaltoC:#1C1D20;--glow:transparent;--cardS:#141518;--hx-qbg:#121315;--au:none;--hb-bg:transparent;--hb-t:rgba(17,18,20,.80);--hb-t2:rgba(255,255,255,.07);--hb-line:rgba(255,255,255,.08);--hb-ink:#F2F2F3;--hb-ink2:#9C9CA4;--hb-sh:none;background:radial-gradient(900px 700px at 100% 55%,rgba(150,162,178,.10),transparent 70%),#08090A}
+:root[data-bgn="malla"][data-theme="dark"] body{background-color:transparent}
+:root[data-bgn="malla"] .nv2{--nv-bg:rgba(10,11,12,.82)}
+:root.tkbg-off[data-bgn="malla"]{background-color:#0A0A0B}
+#tkBg{transition:opacity .6s ease}

@@ -976,7 +976,7 @@ function applyTheme(t){const r=document.documentElement;if(t==="light"||t==="dar
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches}
 const tvTheme=()=>isDark()?"dark":"light";
 applyTheme(getThemePref());
-function applyBg(){let b={};try{b=JSON.parse(localStorage.getItem("tk-bg")||"{}")||{}}catch(e){}const r=document.documentElement;r.dataset.bgd=b.d||"niebla";r.dataset.bgn=b.n||"negro";try{const st=JSON.parse(localStorage.getItem("tk-style")||"null");r.classList.toggle("tk-aurora",!!st&&st.id==="aurora")}catch(e){}}applyBg();window.tkApplyBg=applyBg;
+function applyBg(){let b={};try{b=JSON.parse(localStorage.getItem("tk-bg")||"{}")||{}}catch(e){}const r=document.documentElement;r.dataset.bgd=b.d||"niebla";r.dataset.bgn=b.n||"malla";try{const st=JSON.parse(localStorage.getItem("tk-style")||"null");r.classList.toggle("tk-aurora",!!st&&st.id==="aurora")}catch(e){}}applyBg();window.tkApplyBg=applyBg;
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(getThemePref()==="system")refreshWidgets()});
 function refreshWidgets(){const t=document.getElementById("ticker");if(t)t.dataset.theme="";if(location.hash.startsWith("#analizar")){mountTicker();if(window.TkChart)TkChart.all.forEach(x=>x.setTheme(isDark()))}}
 
@@ -2520,9 +2520,9 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1138">
+<link rel="stylesheet" href="extra2.css?v=1139">
 <script src="extra.js?v=29"></script>
-<script src="extra2.js?v=83"></script>
+<script src="extra2.js?v=84"></script>
 <script src="extra3.js?v=8"></script>
 <script src="extra4.js?v=1"></script>
 <script src="extra5.js?v=2"></script>
@@ -2536,6 +2536,7 @@ window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS
 <script src="extra13.js?v=2"></script>
 <script src="reglas.js?v=2"></script>
 <script src="retos.js?v=3"></script>
+<script src="fondo.js?v=2" defer></script>
 <script src="extra14.js?v=1"></script>
 <script src="extra15.js?v=5"></script>
 </body>
