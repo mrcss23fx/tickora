@@ -3488,3 +3488,29 @@ html[data-theme="light"] .f9-tag.t{color:#1f8f80}
   .hx-cl5 button{padding:6px 7px;font-size:13px}
   .fD .hx-top .hz-go{font-size:0;gap:0;width:38px;min-width:38px;padding:0;justify-content:center}
 }
+
+/* Retos de fondeo con las normas de cada empresa (2-dic-2026) */
+.rtfirms{display:flex;flex-wrap:wrap;gap:6px}
+.rtfirms button{all:unset;box-sizing:border-box;cursor:pointer;height:36px;padding:0 13px;display:inline-flex;align-items:center;border-radius:999px;border:1px solid var(--linea);background:var(--sub);font-size:13.5px;font-weight:600;color:var(--tinta2)}
+.rtfirms button:hover{border-color:var(--borde);color:var(--tinta)}
+.rtfirms button[aria-checked="true"]{border-color:var(--cobalto);color:var(--tinta);box-shadow:0 0 0 2px var(--cobaltoA,rgba(79,125,255,.22))}
+.rtfirms button:focus-visible{outline:2px solid var(--cobalto);outline-offset:2px}
+.rtprogs{grid-template-columns:repeat(auto-fit,minmax(0,1fr))}
+.rtrules{margin:0;display:grid;gap:8px;padding:12px 14px;border-radius:12px;border:1px solid var(--linea);background:var(--sub)}
+.rtrules div{display:grid;grid-template-columns:118px 1fr;gap:10px;font-size:13px;line-height:1.45}
+.rtrules dt{color:var(--suave);font-weight:600}.rtrules dd{margin:0;color:var(--tinta)}
+@media (max-width:480px){.rtrules div{grid-template-columns:1fr;gap:2px}}
+.rtsrc{margin:0;line-height:1.5}
+.rtsteps{list-style:none;margin:0;padding:0;display:flex;gap:6px;flex-wrap:wrap;font-size:12px}
+.rtsteps li{padding:4px 10px;border-radius:999px;border:1px solid var(--linea);color:var(--suave)}
+.rtsteps li.on{border-color:var(--cobalto);color:var(--tinta);font-weight:600}
+.rtsteps li.ok{background:var(--sub);color:var(--tinta2)}
+.rtsteps li.ok::before{content:"✓ ";font-weight:700}
+.rtmsg{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.45)}
+.rtmsg-c{max-width:420px;width:100%;display:flex;flex-direction:column;gap:12px;padding:22px;border-radius:18px;background:var(--card);border:1px solid var(--borde);box-shadow:0 30px 80px -20px rgba(0,0,0,.6)}
+.rtmsg-c b{font-size:18px;display:flex;align-items:center;gap:8px}.rtmsg-c p{margin:0;font-size:14px;line-height:1.55;color:var(--tinta2)}
+.rtmsg-c .btn{align-self:flex-end;height:40px}
+.gx-qreto{border-style:solid;border-color:var(--cobalto);color:var(--tinta)}
+.rtpanel .pbar .between{flex-wrap:wrap;gap:2px 10px}
+.rtpanel .pbar .between b{margin-left:auto;white-space:nowrap}
+.rtpanel .pbar .between b small{font-weight:500;color:var(--suave)}

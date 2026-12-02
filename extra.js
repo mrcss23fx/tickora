@@ -798,6 +798,7 @@
   const CHALL = [[25000, 6, 5, 10], [50000, 6, 5, 10], [100000, 6, 5, 10], [150000, 6, 5, 10]];
   function rulesBars(x, st) {
     if (x.mode !== "fondeo") return "";
+    if (RTP(x)) return retoPanel(x, RTP(x));
     const rp = x.risk || 0.5, tg = x.target / rp, dl = x.daily / rp, ml = x.max / rp;
     const byDay = {}; sessTrades(x.id).forEach(t => { const d = dayKey(t.open_time); byDay[d] = (byDay[d] || 0) + t.r; });
     const worstDay = Math.min(0, ...Object.values(byDay)), bars = [["Objetivo", st.tot / tg, `${fmtV(st.tot, st.mt)} de +${num(tg, 1)} R`], ["Peor día frente al límite diario", Math.abs(worstDay) / dl, `${fmtV(worstDay)} de −${num(dl, 1)} R`, true], ["Caída máxima frente al límite", Math.abs(st.dd) / ml, `${fmtV(st.dd, st.mdd)} de −${num(ml, 1)} R`, true]];
@@ -809,12 +810,12 @@
     const T = sessTrades(x.id), st = tradeStats(T), from = new Date(x.from + "T00:00").getTime(), to = new Date(x.to + "T23:59").getTime(), at = x.lastTs || from, prog = Math.max(0, Math.min(1, (at - from) / (to - from)));
     return `<article class="card stack bscard" style="gap:12px">
       <div class="between" style="align-items:flex-start;gap:10px"><div style="min-width:0"><b class="anum" style="font-size:16px">${esc(x.name || "Sesión")}</b><div class="abro">${esc((x.syms || []).join(" · "))} · ${fmtD(from)} – ${fmtD(to)}</div></div>
-        <div class="row" style="gap:6px"><span class="tag">${x.mode === "fondeo" ? "Reto " + k(x.size) : "Clásico"}</span><button type="button" class="xib" data-bsdel="${esc(x.id)}" aria-label="Borrar sesión" title="Borrar sesión">${I(IC.trash, 16)}</button></div></div>
-      <div class="pbar"><div class="between small"><span class="muted">Avance del periodo</span><span class="mono">${num(prog * 100, 0)} % · ${new Date(at).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span></div><div class="pbt"><i style="width:${(prog * 100).toFixed(1)}%"></i></div></div>
+        <div class="row" style="gap:6px"><span class="tag">${RTP(x) ? esc(TkRetos.firm(x.firm).name) + " · " + (x.size / 1000).toLocaleString("es-ES") + "K" + (x.when === "live" ? " · en directo" : "") : x.mode === "fondeo" ? "Reto " + k(x.size) : "Clásico"}</span><button type="button" class="xib" data-bsdel="${esc(x.id)}" aria-label="Borrar sesión" title="Borrar sesión">${I(IC.trash, 16)}</button></div></div>
+      ${x.when === "live" ? `<div class="small muted">Empezado el ${new Date(x.created).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}${x.ch && x.ch.att > 1 ? " · intento " + x.ch.att : ""} · con precios en directo</div>` : ""}<div class="pbar" ${x.when === "live" ? "hidden" : ""}><div class="between small"><span class="muted">Avance del periodo</span><span class="mono">${num(prog * 100, 0)} % · ${new Date(at).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span></div><div class="pbt"><i style="width:${(prog * 100).toFixed(1)}%"></i></div></div>
       <div class="anums"><div><span>Operaciones</span><b>${st.n}</b></div><div><span>Acierto</span><b>${st.win == null ? "—" : num(st.win, 0) + " %"}</b></div><div><span>Resultado</span><b>${st.n ? fmtV(st.tot, st.mt) : "—"}</b></div><div><span>Caída máx.</span><b>${st.n ? fmtV(st.dd, st.mdd) : "—"}</b></div></div>
       <div class="small muted row" style="gap:14px">${I(IC.clock, 14)} ${hms(x.secs)} de estudio · ${(x.bars || 0).toLocaleString("es-ES")} velas repasadas</div>
       ${rulesBars(x, st)}
-      <div class="row" style="gap:8px"><button type="button" class="btn" data-bsgo="${esc(x.id)}" style="height:38px;font-size:13.5px">${I(IC.play, 13)} ${x.lastTs ? "Continuar" : "Empezar"}</button>${(x.syms || []).length > 1 ? `<select class="xsel" data-bssym="${esc(x.id)}" aria-label="Mercado">${x.syms.map(s => `<option>${esc(s)}</option>`).join("")}</select>` : ""}</div>
+      <div class="row" style="gap:8px">${RTP(x) && (x.ch.st === "fail" || x.ch.st === "done") ? `<button type="button" class="btn" data-rtagain="${esc(x.id)}" style="height:38px;font-size:13.5px">${I(IC.play, 13)} Intentarlo de nuevo</button>` : `<button type="button" class="btn" data-bsgo="${esc(x.id)}" style="height:38px;font-size:13.5px">${I(IC.play, 13)} ${x.lastTs || (x.when === "live" && x.ch && Object.keys(x.ch.days || {}).length) ? "Continuar" : "Empezar"}</button>`}${(x.syms || []).length > 1 ? `<select class="xsel" data-bssym="${esc(x.id)}" aria-label="Mercado">${x.syms.map(s => `<option>${esc(s)}</option>`).join("")}</select>` : ""}</div>
     </article>`;
   }
   function heroRing() {
@@ -838,7 +839,7 @@
       const f = S.bsF || "todas", L = (S.bts || []).filter(x => f === "todas" || x.mode === f).sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0));
       const all = (S.bts || []).flatMap(x => sessTrades(x.id)), st = tradeStats(all);
       return `<div class="stack" style="gap:20px">
-        ${(() => { const sl = S.bsSlide || 0, SL = [["clasico", "Modo clásico", "Repasa cualquier mercado.", "Avanza vela a vela por el precio real y opera tu estrategia como si fuera en directo, sin arriesgar nada."], ["fondeo", "Reto de fondeo", "Practica el reto antes de pagarlo.", "Opera con el objetivo y los límites de una empresa de fondeo y pasa el reto aquí primero."]];
+        ${(() => { const sl = S.bsSlide || 0, SL = [["clasico", "Modo clásico", "Repasa cualquier mercado.", "Avanza vela a vela por el precio real y opera tu estrategia como si fuera en directo, sin arriesgar nada."], ["fondeo", "Retos de fondeo", "Pasa el reto aquí antes de pagarlo.", "FTMO, FundedNext, The5ers, FundingPips, Alpha Capital, FXIFY y E8 con sus mismas normas, con datos pasados o en directo. Gratis."]];
           return `<div class="bshero bscar s${sl}" id="bsCar" aria-roledescription="carrusel">${SL.map(([m, lb, h, p], i) => `<div class="bsslide ${i === sl ? "on" : ""}" aria-hidden="${i !== sl}"><div class="bshero-t"><div class="lbl" style="color:#a9bcff">${lb}</div><h1>${h}</h1><p>${p}</p>
             <div class="row" style="gap:10px;flex-wrap:wrap"><button type="button" class="btn" data-bsnewm="${m}" ${i !== sl ? 'tabindex="-1"' : ""}>${I(IC.plus, 16, 2)} Nueva sesión</button><button type="button" class="btn2 bsghost" data-bsview ${i !== sl ? 'tabindex="-1"' : ""}>Ver sesiones</button>${i === 0 ? `<a class="btn2 bsghost" href="#analizar" id="bsFree" ${i !== sl ? 'tabindex="-1"' : ""}>Practicar sin sesión</a>` : ""}</div></div>${m === "fondeo" ? heroRing() : heroArt()}</div>`).join("")}
             <div class="bsdots" role="tablist" aria-label="Modos">${SL.map((x, i) => `<button type="button" role="tab" data-bsdot="${i}" aria-selected="${i === sl}" aria-label="${x[1]}"></button>`).join("")}</div></div>`; })()}
@@ -857,6 +858,7 @@
       S.bsTimer = setInterval(() => { if (!document.body.contains(car)) return clearInterval(S.bsTimer); if (!hover && !document.hidden && !matchMedia("(prefers-reduced-motion: reduce)").matches) go(((S.bsSlide || 0) + 1) % 2); }, 7000);
       $$("[data-bsnew2]").forEach(b => b.onclick = () => drawer());
       const fr = $("#bsFree"); if (fr) fr.onclick = () => { S.btRun = null; };
+      $$("[data-rtagain]").forEach(b => b.onclick = async () => { await retoAgain(b.dataset.rtagain); S.lastView = null; render(); });
       $$("[data-bsgo]").forEach(b => b.onclick = () => { const x = S.bts.find(y => y.id === b.dataset.bsgo), sel = $(`[data-bssym="${x.id}"]`); run(x, sel ? sel.value : null); });
       $$("[data-bsdel]").forEach(b => b.onclick = async () => {
         if (!confirm("¿Borrar esta sesión? Sus operaciones simuladas dejarán de contar en ella.")) return;
@@ -866,19 +868,34 @@
     }
   };
   function run(x, sym) {
+    if (RTP(x) && x.when === "live") {
+      S.chLive = x.id; lsSet("tk-chlive", x.id); S.btRun = null;
+      const m = window.TkChart && TkChart.all.find(c => c.key === "main"); if (m && document.body.classList.contains("bt-mode") && m.stopBacktest) m.stopBacktest();
+      if (sym || (x.syms || [])[0]) lsSet("tk-rtsym", sym || x.syms[0]);
+      toast("Reto en directo: tus operaciones de práctica cuentan para " + x.name); S.lastView = null; if (location.hash.startsWith("#analizar")) render(); else location.hash = "#analizar"; return;
+    }
     const from = new Date(x.from + "T00:00").getTime(), to = new Date(x.to + "T23:59:59").getTime();
     S.btRun = { id: x.id, name: x.name, mode: x.mode, size: +x.size || 0, risk: +x.risk || 0, target: +x.target || 0, daily: +x.daily || 0, max: +x.max || 0, from: x.from, to: x.to, sym: sym || x.syms[0], start: x.lastTs && x.lastTs < to ? x.lastTs : from, end: Math.min(to, Date.now()) };
     location.hash = "#analizar";
   }
   /* -------- panel «Nueva sesión» -------- */
   function drawer(mode0) {
-    const d = { tab: "crear", mode: mode0 === "fondeo" ? "fondeo" : "clasico", chal: "100000", note: "", name: "", q: "", syms: [symList()[0] || "EURUSD"], range: "1m", from: "", to: "", balance: 10000, size: 100000, target: 10, daily: 5, max: 10, risk: S.plan && S.plan.riskPct || 0.5 };
+    const d = { tab: "crear", mode: mode0 === "fondeo" ? "fondeo" : "clasico", chal: "100000", firm: "ftmo", prog: "2s", when: "replay", note: "", name: "", q: "", syms: [symList()[0] || "EURUSD"], range: "1m", from: "", to: "", balance: 10000, size: 100000, target: 10, daily: 5, max: 10, risk: S.plan && S.plan.riskPct || 0.5 };
     const setRange = key => { const r = RANGES.find(x => x[0] === key); const end = new Date(); end.setDate(end.getDate() - 1); const st = new Date(end); st.setDate(st.getDate() - r[2] + 1); d.range = key; d.to = dayKey(end); d.from = dayKey(st); };
     setRange("1m"); if (d.mode === "fondeo") { d.size = 100000; d.target = 6; d.daily = 5; d.max = 10; }
+    const RT = window.TkRetos, pickProg = () => { const pr = RT && RT.prog(d.firm, d.prog); if (pr && !pr.sizes.includes(d.size)) d.size = pr.sizes.includes(100000) ? 100000 : pr.sizes[Math.floor(pr.sizes.length / 2)]; };
     const box = document.createElement("div"); box.className = "xdrawer"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Nueva sesión de backtesting");
     const art = mode => mode === "fondeo"
       ? `<div class="bsban fondeo"><div class="bsring"><span class="bscore">${I(IC.trophy, 26)}</span></div><div class="bsphases"><span>Fase 1</span><i></i><span>Fase 2</span><i></i><span>Fondeada</span></div><b>Reto de fondeo</b><small>Objetivo, límite diario y límite total, como en una prueba real</small></div>`
       : `<div class="bsban"><div class="bsring"><span class="bscore">${I('<path d="M3 10a7 7 0 1 0 2.3-5.2"/><path d="M3 4v3.5h3.5"/><path d="M10 6.5V10l2.5 1.6"/>', 26)}</span></div><b>Modo clásico</b><small>Practica libremente con un saldo inicial</small></div>`;
+    const retoUI = () => {
+      const F = RT.FIRMS, f = RT.firm(d.firm), pr = f ? RT.prog(d.firm, d.prog) : null;
+      return `<div class="rtfirms" role="radiogroup" aria-label="Empresa">${F.map(x => `<button type="button" role="radio" data-firm="${x.id}" aria-checked="${d.firm === x.id}">${esc(x.name)}</button>`).join("")}<button type="button" role="radio" data-firm="custom" aria-checked="${d.firm === "custom"}">Personalizado</button></div>
+        ${f ? `<div class="xseg rtprogs" role="group" aria-label="Programa">${f.programs.map(x => `<button type="button" data-prog="${x.id}" aria-pressed="${d.prog === x.id}">${esc(x.name)}</button>`).join("")}</div>
+        <div class="row" style="gap:6px;flex-wrap:wrap" role="group" aria-label="Tamaño de la cuenta">${pr.sizes.map(n => `<button type="button" class="chipb" data-size="${n}" aria-pressed="${d.size === n}">${(n / 1000).toLocaleString("es-ES")}K</button>`).join("")}</div>
+        <dl class="rtrules">${RT.rules(pr, d.size).map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
+        <p class="small muted rtsrc">Normas de la web de ${esc(f.name)}, comprobadas el ${new Date(RT.CHECKED + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })} (<a href="${esc(pr.src[0])}" target="_blank" rel="noopener">ver la fuente</a>). Tickora no tiene relación con ${esc(f.name)}: esto es una práctica gratis con sus normas. Antes de pagar un reto real, compruébalas en su web: cambian a menudo.</p>` : ""}`;
+    };
     const paint = () => {
       const syms = symList();
       box.innerHTML = `<div class="xdrawer-p">
@@ -890,22 +907,25 @@
             <button type="button" class="btn" data-tab="crear" style="align-self:flex-start;height:40px">Crear sesión</button></div>` : `
           <div class="xseg" role="group" aria-label="Modo"><button type="button" data-mode="clasico" aria-pressed="${d.mode === "clasico"}">Modo clásico</button><button type="button" data-mode="fondeo" aria-pressed="${d.mode === "fondeo"}">Reto de fondeo</button></div>
           ${art(d.mode)}
+          ${d.mode === "fondeo" && RT ? `<div class="xsec">Empresa y reto</div>${retoUI()}` : ""}
           <div class="xsec">Identidad de la sesión</div>
           <label class="field"><span>Nombre</span><input class="input" data-k="name" value="${esc(d.name)}" placeholder="p. ej. NAS100 · apertura de Nueva York" maxlength="60"></label>
           <label class="field"><span>Qué quieres comprobar (opcional)</span><input class="input" data-k="q" value="${esc(d.q)}" placeholder="p. ej. ¿Funciona mi retroceso tras ruptura a las 15:30?" maxlength="120"></label>
           <label class="field"><span>Mercado</span><select class="input" data-k="sym0">${syms.map(s => `<option ${s === d.syms[0] ? "selected" : ""}>${esc(s)}</option>`).join("")}</select></label>
           <div class="field"><span>Más mercados <small class="muted">(hasta 3; cambias entre ellos al continuar)</small></span><div class="row" style="gap:6px;flex-wrap:wrap">${d.syms.slice(1).map(s => `<span class="xchip">${esc(s)}<button type="button" data-rmsym="${esc(s)}" aria-label="Quitar ${esc(s)}">${I(IC.x, 12, 2)}</button></span>`).join("")}${d.syms.length < 4 ? `<select class="xsel" data-addsym aria-label="Añadir mercado"><option value="">+ Añadir</option>${syms.filter(s => !d.syms.includes(s)).map(s => `<option>${esc(s)}</option>`).join("")}</select>` : ""}</div></div>
-          <div class="xsec">Periodo</div>
-          <div class="row" style="gap:10px"><label class="field" style="flex:1"><span>Fecha de inicio</span><input class="input" type="date" data-k="from" value="${d.from}" max="${dayKey(new Date())}"></label><label class="field" style="flex:1"><span>Fecha final</span><input class="input" type="date" data-k="to" value="${d.to}" max="${dayKey(new Date())}"></label></div>
-          <div class="row" style="gap:6px;flex-wrap:wrap">${RANGES.map(([key, l]) => `<button type="button" class="chipb" data-range="${key}" aria-pressed="${d.range === key}">${l}</button>`).join("")}</div>
-          <div class="xsec">${d.mode === "fondeo" ? "Reglas del reto" : "Cuenta"}</div>
-          ${d.mode === "fondeo" ? `<div class="bschal" role="radiogroup" aria-label="Seleccionar desafío">${CHALL.map(([n, tg]) => `<button type="button" role="radio" data-chal="${n}" aria-checked="${d.chal === String(n)}"><span class="bschal-i">${I(IC.trophy, 16)}</span><span><b>Reto de ${n.toLocaleString("es-ES")}</b><small>Objetivo de ${(n * tg / 100).toLocaleString("es-ES")} · ${tg} %</small></span></button>`).join("")}
+          ${d.mode === "fondeo" && d.firm !== "custom" && RT ? `<div class="xsec">Dónde lo practicas</div>
+          <div class="xseg" role="group" aria-label="Dónde lo practicas"><button type="button" data-when="replay" aria-pressed="${d.when === "replay"}">Con datos pasados</button><button type="button" data-when="live" aria-pressed="${d.when === "live"}">En directo</button></div>
+          <div class="small muted">${d.when === "live" ? "Con los precios de ahora y días de verdad, como el reto real. Lo sigues cuando quieras desde el gráfico." : "Avanzas vela a vela por fechas pasadas: los días del reto pasan a tu ritmo."}</div>` : ""}
+          <div class="xsec" ${d.mode === "fondeo" && d.when === "live" && d.firm !== "custom" ? "hidden" : ""}>Periodo</div>
+          <div class="row" style="gap:10px${d.mode === "fondeo" && d.when === "live" && d.firm !== "custom" ? ";display:none" : ""}"><label class="field" style="flex:1"><span>Fecha de inicio</span><input class="input" type="date" data-k="from" value="${d.from}" max="${dayKey(new Date())}"></label><label class="field" style="flex:1"><span>Fecha final</span><input class="input" type="date" data-k="to" value="${d.to}" max="${dayKey(new Date())}"></label></div>
+          <div class="row" style="gap:6px;flex-wrap:wrap${d.mode === "fondeo" && d.when === "live" && d.firm !== "custom" ? ";display:none" : ""}">${RANGES.map(([key, l]) => `<button type="button" class="chipb" data-range="${key}" aria-pressed="${d.range === key}">${l}</button>`).join("")}</div>
+          <div class="xsec">${d.mode === "fondeo" ? (RT && d.firm !== "custom" ? "Tu riesgo" : "Reglas del reto") : "Cuenta"}</div>${d.mode === "fondeo" && (!RT || d.firm === "custom") ? `<div class="bschal" role="radiogroup" aria-label="Seleccionar desafío" ${RT ? "hidden" : ""}>${CHALL.map(([n, tg]) => `<button type="button" role="radio" data-chal="${n}" aria-checked="${d.chal === String(n)}"><span class="bschal-i">${I(IC.trophy, 16)}</span><span><b>Reto de ${n.toLocaleString("es-ES")}</b><small>Objetivo de ${(n * tg / 100).toLocaleString("es-ES")} · ${tg} %</small></span></button>`).join("")}
               <button type="button" role="radio" data-chal="custom" aria-checked="${d.chal === "custom"}" class="wide"><span class="bschal-i">${I(IC.plus, 16, 2)}</span><span><b>Crear reto personalizado</b><small>Tú pones el tamaño, el objetivo y los límites</small></span></button></div>
             ${d.chal === "custom" ? `<div class="row" style="gap:6px;flex-wrap:wrap">${SIZES.map(n => `<button type="button" class="chipb" data-size="${n}" aria-pressed="${d.size === n}">${k(n)}</button>`).join("")}</div>
             <div class="fgrid"><label class="field"><span>Objetivo (%)</span><input class="input" data-k="target" inputmode="decimal" value="${d.target}"></label><label class="field"><span>Pérdida diaria máx. (%)</span><input class="input" data-k="daily" inputmode="decimal" value="${d.daily}"></label><label class="field"><span>Pérdida total máx. (%)</span><input class="input" data-k="max" inputmode="decimal" value="${d.max}"></label></div>` : `<div class="small muted">Objetivo ${d.target} % · pérdida diaria máx. ${d.daily} % · pérdida total máx. ${d.max} %. Para cambiarlos, elige «personalizado».</div>`}`
           : `<label class="field"><span>Saldo inicial</span><input class="input" data-k="balance" inputmode="decimal" value="${d.balance}"></label>`}
           <label class="field"><span>Riesgo por operación (%)</span><input class="input" data-k="risk" inputmode="decimal" value="${d.risk}"></label>
-          <div class="small muted">Con ${String(d.risk).replace(".", ",")} % por operación${d.mode === "fondeo" ? `, el objetivo son ${num(d.target / d.risk, 1)} R y el límite diario ${num(d.daily / d.risk, 1)} R` : ""}.</div>`}
+          <div class="small muted">Con ${String(d.risk).replace(".", ",")} % por operación${d.mode === "fondeo" ? (() => { const pr = d.firm !== "custom" && RT ? RT.prog(d.firm, d.prog) : null, tg = pr ? pr.steps[0].target : d.target, dl = pr ? pr.daily.pct : d.daily; return `, el objetivo${pr && pr.steps.length > 1 ? " de la primera fase" : ""} son ${num(tg / d.risk, 1)} R y el límite diario ${num(dl / d.risk, 1)} R`; })() : ""}.</div>`}
         </div>
         <div class="xdr-f"><button type="button" class="btn2" data-x style="height:42px;flex:1">Cancelar</button><button type="button" class="btn" data-go style="height:42px;flex:1.4">${I(IC.play, 13)} Iniciar sesión</button></div></div>`;
     };
@@ -920,13 +940,19 @@
       if (b.dataset.tab) { d.tab = b.dataset.tab; paint(); return; }
       if (b.dataset.mode) { d.mode = b.dataset.mode; if (d.mode === "fondeo" && d.chal !== "custom") { const c = CHALL.find(x => String(x[0]) === d.chal); d.size = c[0]; d.target = c[1]; d.daily = c[2]; d.max = c[3]; } paint(); return; }
       if (b.dataset.range) { setRange(b.dataset.range); paint(); return; }
+      if (b.dataset.firm) { d.firm = b.dataset.firm; if (d.firm !== "custom") { d.prog = RT.firm(d.firm).programs[0].id; pickProg(); } else { d.chal = "custom"; d.when = "replay"; } paint(); return; }
+      if (b.dataset.prog) { d.prog = b.dataset.prog; pickProg(); paint(); return; }
+      if (b.dataset.when) { d.when = b.dataset.when; paint(); return; }
       if (b.dataset.size) { d.size = +b.dataset.size; paint(); return; }
       if (b.dataset.chal) { d.chal = b.dataset.chal; if (d.chal !== "custom") { const c = CHALL.find(x => String(x[0]) === d.chal); d.size = c[0]; d.target = c[1]; d.daily = c[2]; d.max = c[3]; } paint(); return; }
       if (b.dataset.rmsym) { d.syms = d.syms.filter(s => s !== b.dataset.rmsym); paint(); return; }
       if (b.hasAttribute("data-go")) {
+        const isReto = d.mode === "fondeo" && RT && d.firm !== "custom", live = isReto && d.when === "live";
+        if (live) { d.from = dayKey(new Date()); d.to = d.from; }
         if (!d.from || !d.to || d.from > d.to) { toast("Revisa las fechas: la de inicio tiene que ser anterior a la final"); return; }
         if (!(d.risk > 0 && d.risk <= 10)) { toast("El riesgo por operación tiene que estar entre 0,01 % y 10 %"); return; }
         const x = { id: "bs" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name: d.name.trim() || d.syms[0] + " · " + new Date(d.from).toLocaleDateString("es-ES", { day: "numeric", month: "short" }), mode: d.mode, q: (d.q || "").trim(), syms: d.syms, from: d.from, to: d.to, risk: d.risk, balance: d.mode === "fondeo" ? d.size : d.balance, size: d.size, target: d.target, daily: d.daily, max: d.max, created: Date.now(), updated: Date.now() };
+        if (isReto) { const pr = RT.prog(d.firm, d.prog), f = RT.firm(d.firm); Object.assign(x, { firm: d.firm, prog: d.prog, when: d.when, target: pr.steps[0].target, daily: pr.daily.pct, max: pr.max.pct, ch: RT.start(pr, d.size, live ? Date.now() : new Date(d.from + "T00:00").getTime()) }); if (!d.name.trim()) x.name = f.name + " " + pr.name + " · " + (d.size / 1000).toLocaleString("es-ES") + "K" + (live ? " · en directo" : ""); }
         b.disabled = true; const ok = await saveSession(x); b.disabled = false;
         if (!ok) { toast("No se pudo crear la sesión"); return; }
         S.bts = (S.bts || []).concat([x]); close(); run(x);
@@ -935,13 +961,67 @@
     document.addEventListener("keydown", onk);
     paint(); document.body.appendChild(box); requestAnimationFrame(() => box.classList.add("in"));
   }
+  /* -------- retos de fondeo con las normas de cada empresa (retos.js) -------- */
+  function RTP(x) { return x && x.firm && x.ch && window.TkRetos ? TkRetos.prog(x.firm, x.prog) : null; }
+  const fmtUsd = v => (v < 0 ? "−" : "") + Math.abs(Math.round(v)).toLocaleString("es-ES") + " $";
+  const WHY = { daily: "tocaste la pérdida diaria", max: "tocaste la pérdida máxima", inactive: "pasaste demasiados días sin operar" };
+  function liveCh() { const id = S.chLive || lsGet("tk-chlive", null); if (!id) return null;
+    if (!S.btLoaded && !S.btLoading && S.user) { S.btLoading = true; loadSessions().then(() => { S.btLoading = false; if (location.hash.startsWith("#analizar")) { S.lastView = null; render(); } }, () => { S.btLoading = false; }); }
+    const x = (S.bts || []).find(y => y.id === id); return x && RTP(x) && x.when === "live" ? x : null; }
+  function chFor(mode) { if (mode === "replay") { const x = S.btRun && (S.bts || []).find(y => y.id === S.btRun.id); return RTP(x) ? x : null; } return liveCh(); }
+  const lastSave = new WeakMap();
+  function saveCh(x, now) { const t = lastSave.get(x) || 0; if (now || Date.now() - t > 10000) { lastSave.set(x, Date.now()); x.updated = Date.now(); saveSession(x); } }
+  function retoPanel(x, pr, eq) {
+    const c = x.ch, v = TkRetos.view(pr, c, eq), f = TkRetos.firm(x.firm), tm = ts => new Date(ts).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    const bar = (lbl, frac, val, warn) => `<div class="pbar"><div class="between"><span>${lbl}</span><b>${val}</b></div><div class="pbt ${warn ? "warn" : ""}"><i style="width:${(Math.min(1, Math.max(0, frac)) * 100).toFixed(1)}%"></i></div></div>`;
+    const steps = pr.steps.length > 1 ? `<ol class="rtsteps" aria-label="Fases">${pr.steps.map((s0, i) => `<li class="${i < c.ph || c.st === "done" ? "ok" : i === c.ph ? "on" : ""}">${esc(s0.n)}</li>`).join("")}<li class="${c.st === "done" ? "ok" : ""}">Fondeada</li></ol>` : "";
+    const head = c.st === "fail" ? `<div class="xbad">Reto suspendido el ${tm(c.at)}: ${WHY[c.why] || "tocaste un límite"}${c.fd && c.fd.floor ? ` (tu equidad llegó a ${fmtUsd(c.fd.eq)} y el límite era ${fmtUsd(c.fd.floor)})` : ""}.</div>`
+      : c.st === "done" ? `<div class="xok">${I(IC.trophy, 15)} Reto superado: en el de verdad, aquí te darían la cuenta fondeada.</div>`
+      : c.st === "pause" ? `<div class="xbad">Pausa diaria: has tocado el ${pr.daily.pct} % de hoy. Vuelves a operar al cambiar el día.</div>` : "";
+    const dd = v.days, need = dd.needP ? `${dd.profit} de ${dd.needP} días con beneficio` : dd.needT ? `${dd.trade} de ${dd.needT} días operando` : "";
+    return `<div class="stack rtpanel" style="gap:9px">${steps}${head}
+      ${bar(pr.steps.length > 1 ? `Objetivo de «${esc(v.stepName)}»` : "Objetivo", v.prog, `${fmtUsd(v.profit)} de +${fmtUsd(v.target)}`)}
+      ${c.st === "fail" || c.st === "done" ? "" : bar(pr.daily.pause ? "Hasta la pausa de hoy" : "Pérdida diaria: margen hoy", v.dayRoom / v.dayAmt, `${fmtUsd(Math.max(0, v.dayRoom))} <small>(límite ${fmtUsd(v.dayFloor)})</small>`, v.dayRoom < v.dayAmt * .3)}
+      ${c.st === "fail" || c.st === "done" ? "" : bar("Pérdida máxima: margen", v.maxRoom / v.maxAmt, `${fmtUsd(Math.max(0, v.maxRoom))} <small>(límite ${fmtUsd(v.maxFloor)})</small>`, v.maxRoom < v.maxAmt * .3)}
+      ${need ? `<div class="between small"><span class="muted">Días mínimos</span><b>${need}</b></div>` : ""}
+      ${pr.bestDay && v.best.tot > 0 ? `<div class="between small"><span class="muted">Mejor día (máx. ${pr.bestDay} %)</span><b>${fmtUsd(v.best.best)} de ${fmtUsd(v.best.tot)}${v.best.ok ? "" : " · necesitas " + fmtUsd(v.best.need)}</b></div>` : ""}
+      ${c.st === "run" && v.profit >= v.target && v.miss.length ? `<div class="small" style="color:var(--tinta2)">Ya tienes el objetivo. Falta: ${v.miss.filter(m => m !== "target").map(m => m === "days" || m === "pdays" ? "los días mínimos" : m === "best" ? "repartir más el beneficio entre días" : "cerrar lo que tienes abierto").join(", ")}.</div>` : ""}
+      <div class="small muted">Saldo ${fmtUsd(c.bal)}${eq != null && Math.abs(eq - c.bal) > .5 ? ` · equidad ${fmtUsd(eq)}` : ""} · normas de ${esc(f.name)} del ${new Date(TkRetos.CHECKED + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</div></div>`;
+  }
+  let paintT = 0;
+  function paintLive(x, pr, eq) { const now = Date.now(); if (now - paintT < 300) return; paintT = now; const el = document.getElementById("rtLive"); if (el) el.innerHTML = retoPanel(x, pr, eq); }
+  function chEvent(x, pr, r) {
+    const f = TkRetos.firm(x.firm).name, c = x.ch; saveCh(x, true); paintT = 0;
+    if (r.ev === "phase") retoMsg("Fase superada", `Has pasado «${esc(pr.steps[r.ph - 1].n)}». Empiezas «${esc(pr.steps[r.ph].n)}» con ${fmtUsd(x.size)}: mismo límite diario y máximo, objetivo +${pr.steps[r.ph].target} %.`, true);
+    else if (r.ev === "done") retoMsg("Reto superado", `Has pasado el reto ${esc(f)} ${esc(pr.name)} en la práctica. En el de verdad, este sería el momento de la cuenta fondeada. Lo importante: lo hiciste respetando sus normas.`, true);
+    else if (r.ev === "pause") retoMsg("Pausa diaria", `Tu equidad llegó a ${fmtUsd(r.eq)} y la pausa saltaba en ${fmtUsd(r.floor)}. En ${esc(f)} esto no suspende la cuenta: se cierra todo y vuelves a operar al cambiar el día.`);
+    else if (r.ev === "fail") retoMsg("Reto suspendido", r.why === "inactive" ? `Has pasado más de ${r.days} días sin operar y ${esc(f)} cierra la cuenta por inactividad.` : `Tu equidad llegó a ${fmtUsd(r.eq)} y el límite ${r.why === "daily" ? "diario" : "máximo"} era ${fmtUsd(r.floor)}. En ${esc(f)} el reto se habría perdido aquí. Puedes intentarlo de nuevo desde Backtesting.`);
+  }
+  function retoMsg(title, body, good) {
+    const old = document.getElementById("rtMsg"); if (old) old.remove();
+    const d = document.createElement("div"); d.id = "rtMsg"; d.className = "rtmsg" + (good ? " good" : ""); d.setAttribute("role", "alertdialog"); d.setAttribute("aria-label", title);
+    d.innerHTML = `<div class="rtmsg-c"><b>${good ? I(IC.trophy, 18) + " " : ""}${esc(title)}</b><p>${body}</p><button type="button" class="btn" data-rtok>Entendido</button></div>`;
+    document.body.appendChild(d); const b = d.querySelector("[data-rtok]"); b.onclick = () => d.remove(); b.focus();
+  }
+  window.tkReto = {
+    acct(mode) { const x = chFor(mode), pr = RTP(x); if (!pr) return null; const c = x.ch, f = TkRetos.firm(x.firm);
+      return { size: x.size, bal: c.bal, risk: x.risk || 0.5, sid: x.id, att: c.att, ph: c.ph, label: f.name + " " + pr.name + " · " + pr.steps[c.ph].n,
+        blocked: c.st === "fail" ? `Reto suspendido: ${WHY[c.why] || "tocaste un límite"}. Puedes intentarlo de nuevo desde Backtesting.` : c.st === "done" ? "Reto superado. Para practicar otro, créalo en Backtesting." : c.st === "pause" ? "Pausa diaria: en este reto no puedes operar hasta que cambie el día." : null }; },
+    equity(o) { const x = chFor(o.mode), pr = RTP(x); if (!pr) return null; const r = TkRetos.tick(pr, x.ch, o); paintLive(x, pr, o.eq); if (r) chEvent(x, pr, r); else saveCh(x); return r && (r.ev === "fail" || r.ev === "pause") ? { closeAll: true } : null; },
+    opened(o) { const x = chFor(o.mode), pr = RTP(x); if (!pr) return; TkRetos.opened(pr, x.ch, o.ts); saveCh(x, true); },
+    closed(o) { const x = chFor(o.mode), pr = RTP(x); if (!pr) return; if (o.ch && (o.ch.sid !== x.id || o.ch.att !== x.ch.att || o.ch.ph !== x.ch.ph)) return; const r = TkRetos.closed(pr, x.ch, o); paintT = 0; paintLive(x, pr); if (r) chEvent(x, pr, r); else saveCh(x, true); },
+    leave() { S.chLive = null; lsSet("tk-chlive", null); }
+  };
   /* -------- banda de la sesión bajo el gráfico -------- */
   window.tkSessionBand = function () {
+    const lc = !S.btRun && liveCh();
+    if (lc) { const pr = RTP(lc); return `<div class="card bsband rtband" id="bsBand"><div class="row" style="gap:10px;flex-wrap:wrap;align-items:center"><span class="tag">Reto en directo</span><b>${esc(lc.name)}</b><span style="flex:1"></span><a class="btn2" href="#backtest" style="height:34px">Ver retos</a><button type="button" class="btn2" id="rtLeave" style="height:34px">Dejar el reto</button></div>
+      <div id="rtLive" style="margin-top:10px">${retoPanel(lc, pr)}</div></div>`; }
     const r = S.btRun; if (!r) return "";
     const x = (S.bts || []).find(y => y.id === r.id), T = sessTrades(r.id), st = tradeStats(T);
     return `<div class="card bsband" id="bsBand"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:center"><span class="tag">${r.mode === "fondeo" ? "Reto" : "Sesión"}</span><b>${esc(r.name || "Sesión")}</b><span class="small muted">${esc(r.sym)} · hasta ${new Date(r.end).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span>
       <span class="small mono" id="bsBandStats">${st.n} op. · ${st.n ? fmtV(st.tot, st.mt) : fmtV(0, 0)}</span><span style="flex:1"></span><a class="btn2" href="#backtest" style="height:34px">Ver sesiones</a><button type="button" class="btn2" id="bsEnd" style="height:34px">Terminar</button></div>
-      ${x ? `<div style="margin-top:10px">${rulesBars(x, st)}</div>` : ""}</div>`;
+      ${x ? `<div style="margin-top:10px" ${RTP(x) ? 'id="rtLive"' : ""}>${rulesBars(x, st)}</div>` : ""}</div>`;
   };
   window.tkSessionHooks = {
     saved(rec) { if (!S.btRun) { if (S.btTrades) S.btTrades.unshift(Object.assign({ session_id: null, created_at: new Date().toISOString() }, rec)); return; } (S.btTrades = S.btTrades || []).unshift(Object.assign({ session_id: S.btRun.id, created_at: new Date().toISOString() }, rec)); const b = document.getElementById("bsBand"); if (b) b.outerHTML = window.tkSessionBand(), bindBand(); },
@@ -957,9 +1037,13 @@
   async function flushRun() { const r = S.btRun; if (!r || !r.t) return; clearTimeout(r.t); r.t = null; const x = (S.bts || []).find(y => y.id === r.id); if (!x) return; if (r.at) x.lastTs = r.at; x.updated = Date.now(); await saveSession(x); }
   window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#analizar")) flushRun(); });
   window.addEventListener("pagehide", flushRun);
-  function bindBand() { const e = document.getElementById("bsEnd"); if (e) e.onclick = () => { flushRun(); const m = window.TkChart && TkChart.all.find(c => c.key === "main"); if (m) m.stopBacktest(); S.btRun = null; const b = document.getElementById("bsBand"); if (b) b.remove(); toast("Sesión guardada. La retomas desde Backtesting."); }; }
+  function bindBand() { const lv = document.getElementById("rtLeave"); if (lv) lv.onclick = () => { window.tkReto.leave(); const b = document.getElementById("bsBand"); if (b) b.remove(); toast("Has dejado el reto. Tus operaciones de práctica vuelven a tu cuenta de práctica; el reto sigue guardado en Backtesting."); const m = window.TkChart && TkChart.all.find(c => c.key === "main"); if (m && m.hk && m.hk.paintQo) m.hk.paintQo(); };
+    const e = document.getElementById("bsEnd"); if (e) e.onclick = () => { flushRun(); const m = window.TkChart && TkChart.all.find(c => c.key === "main"); if (m) m.stopBacktest(); S.btRun = null; const b = document.getElementById("bsBand"); if (b) b.remove(); toast("Sesión guardada. La retomas desde Backtesting."); }; }
   window.tkLoadSessions = loadSessions;
-  window.TK_BT = { loadSessions, sessTrades, drawer, run, saveSession, hms, k };
+  async function retoAgain(id) { const x = (S.bts || []).find(y => y.id === id), pr = RTP(x); if (!pr) return;
+    x.ch = TkRetos.restart(pr, x.ch, x.when === "live" ? Date.now() : new Date(x.from + "T00:00").getTime()); if (x.when !== "live") x.lastTs = null; x.updated = Date.now(); await saveSession(x); toast("Intento " + x.ch.att + ": empiezas de cero con " + fmtUsd(x.size)); }
+  const retoName = x => { const pr = RTP(x); return pr ? TkRetos.firm(x.firm).name + " " + pr.name + " · " + (x.size / 1000).toLocaleString("es-ES") + "K" : ""; };
+  window.TK_BT = { loadSessions, sessTrades, drawer, run, saveSession, hms, k, RTP, retoPanel, retoAgain, retoName };
 })();
 
 /* ======================= NOTICIAS (calendario económico) ======================= */

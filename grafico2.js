@@ -344,8 +344,10 @@
 
     /* ===== práctica: posiciones y órdenes ===== */
     const P = { list: main ? (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live") : [], hist: [], ov: {} };
+    const chNow = () => main && opts.challenge ? opts.challenge(R.on ? "replay" : "live") : null; // reto de fondeo activo (retos.js)
     const acct = () => {
-      const A = APP(), run = A && A.S.btRun;
+      const A = APP(), run = A && A.S.btRun, ch = chNow();
+      if (ch) return { bal: ch.bal, start: ch.size, cur: "USD", riskPct: ch.risk || 0.5, com: paper().com, slip: paper().slip, session: R.on ? run : null, ch };
       if (R.on && run && run.size) return { bal: run.size + P.hist.filter(h => h.mode === "replay").reduce((s, h) => s + h.money, 0), start: run.size, cur: "USD", riskPct: run.risk || 0.5, com: paper().com, slip: paper().slip, session: run };
       if (R.on) { const pp = paper(); return Object.assign(pp, { bal: pp.start + P.hist.filter(h => h.mode === "replay").reduce((s, h) => s + h.money, 0) }); }
       return paper();
@@ -384,13 +386,16 @@
     function liveR(p) { const px = nowPrice(); if (px == null || !p.risk) return 0; return Math.round((px - p.entry) / p.risk * (p.side === "buy" ? 1 : -1) * 100) / 100; }
     function place(o) {
       const a = acct(), px = nowPrice(); if (px == null) return null;
+      if (a.ch && a.ch.blocked) { X.hint(a.ch.blocked); setTimeout(() => X.hint(""), 4000); return null; }
       const buy = o.side === "buy", kind = o.kind || "mkt", e0 = kind === "mkt" ? rd(px + (buy ? 1 : -1) * slipPx()) : rd(o.price);
       const d = (atrNow() || px * 0.002) * 1.5, stop = rd(o.stop != null ? o.stop : (buy ? e0 - d : e0 + d)), tp = o.tp === null ? null : rd(o.tp != null ? o.tp : (buy ? e0 + 2 * Math.abs(e0 - stop) : e0 - 2 * Math.abs(e0 - stop)));
       if (buy ? stop >= e0 : stop <= e0) { X.hint("El stop tiene que ir " + (buy ? "por debajo" : "por encima") + " de la entrada."); setTimeout(() => X.hint(""), 2500); return null; }
       const riskPct = o.riskPct || a.riskPct, riskMoney = a.bal * riskPct / 100;
-      const p = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sym: st.sym, tf: st.tf, side: o.side, kind, status: kind === "mkt" ? "open" : "pending", entry: e0, stop, tp, risk: Math.abs(e0 - stop), riskMoney, riskPct, frac: 1, parts: [], mfe: 0, mae: 0, created: nowTs(), openTime: kind === "mkt" ? nowTs() : null, entryIdx: R.on ? R.idx : null, mode: R.on ? "replay" : "live", lots: lotsFor(e0, stop, riskMoney) };
+      const p = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sym: st.sym, tf: st.tf, side: o.side, kind, status: kind === "mkt" ? "open" : "pending", entry: e0, stop, tp, risk: Math.abs(e0 - stop), riskMoney, riskPct, frac: 1, parts: [], mfe: 0, mae: 0, created: nowTs(), openTime: kind === "mkt" ? nowTs() : null, entryIdx: R.on ? R.idx : null, mode: R.on ? "replay" : "live", lots: lotsFor(e0, stop, riskMoney), ch: a.ch ? { sid: a.ch.sid, att: a.ch.att, ph: a.ch.ph } : null };
       if (kind !== "mkt") { const okLim = buy ? e0 < px : e0 > px, okStp = buy ? e0 > px : e0 < px; if ((kind === "lim" && !okLim) || (kind === "stp" && !okStp)) { X.hint(kind === "lim" ? "Una orden límite de " + (buy ? "compra va por debajo" : "venta va por encima") + " del precio actual." : "Una orden stop de " + (buy ? "compra va por encima" : "venta va por debajo") + " del precio actual."); setTimeout(() => X.hint(""), 3000); return null; } }
-      P.list.push(p); drawPos(p); persist(); paintPanel(); X.stats(); return p;
+      P.list.push(p); drawPos(p); persist(); paintPanel(); X.stats();
+      if (p.status === "open" && p.ch && opts.onSimOpen) opts.onSimOpen({ ts: p.openTime, mode: p.mode });
+      return p;
     }
     async function magnify(p, b) { // las dos cosas en la misma vela: miramos las velas de 1 minuto para saber qué llegó antes
       try {
@@ -406,9 +411,10 @@
       const com = +a.com || 0, moneyV = Math.round((rTot * p.riskMoney - com) * 100) / 100;
       undraw(p); P.list = P.list.filter(z => z.id !== p.id);
       const rec = { id: "sim:" + (p.openTime || p.created) + ":" + p.id, symbol: p.sym, tf: p.tf, side: p.side, entry_time: new Date(p.openTime || p.created).toISOString(), entry: p.entry, stop: p.stop0 || p.stop, tp: p.tp, exit_time: new Date(b ? b.timestamp : nowTs()).toISOString(), exit: price, r: rTot,
-        x: { mode: p.mode, kind: p.kind, why, money: moneyV, com, slip: a.slip || 0, risk_money: Math.round(p.riskMoney * 100) / 100, risk_pct: p.riskPct, lots: p.lots, mfe: p.mfe, mae: p.mae, parts: p.parts.length ? parts : undefined, bal_before: Math.round(a.bal * 100) / 100 } };
+        x: { mode: p.mode, kind: p.kind, why, money: moneyV, ch: p.ch || undefined, com, slip: a.slip || 0, risk_money: Math.round(p.riskMoney * 100) / 100, risk_pct: p.riskPct, lots: p.lots, mfe: p.mfe, mae: p.mae, parts: p.parts.length ? parts : undefined, bal_before: Math.round(a.bal * 100) / 100 } };
       P.hist.unshift(Object.assign({ money: moneyV, mode: p.mode }, rec));
-      if (p.mode === "live") { const pp = paper(); pp.bal = Math.round((pp.bal + moneyV) * 100) / 100; pp.n = (pp.n || 0) + 1; savePaper(pp); }
+      if (p.mode === "live" && !p.ch) { const pp = paper(); pp.bal = Math.round((pp.bal + moneyV) * 100) / 100; pp.n = (pp.n || 0) + 1; savePaper(pp); }
+      if (p.ch && opts.onSimClose) opts.onSimClose({ ts: b ? b.timestamp : nowTs(), money: moneyV, mode: p.mode, ch: p.ch, nOpen: P.list.filter(z => z.status === "open" && z.mode === p.mode && z.ch).length });
       if (R.on) R.trades.push(rec);
       opts.saveSim && opts.saveSim(rec);
       X.hint(`Práctica cerrada (${why === "stop" ? "stop" : why === "tp" ? "objetivo" : "a mano"}): ${fmtR(rTot)} · ${money(moneyV, a.cur)}`); setTimeout(() => X.hint(""), 3000);
@@ -434,7 +440,7 @@
         if (p.sym !== st.sym || (mode === "replay") !== (p.mode === "replay")) continue;
         if (p.status === "pending") {
           const buy = p.side === "buy", hit = p.kind === "lim" ? (buy ? b.low <= p.entry : b.high >= p.entry) : (buy ? b.high >= p.entry : b.low <= p.entry);
-          if (hit) { if (p.kind === "stp") p.entry = rd(p.entry + (buy ? 1 : -1) * slipPx()); p.status = "open"; p.openTime = b.timestamp; p.entryIdx = R.on ? R.idx : null; p.risk = Math.abs(p.entry - p.stop); p.lots = lotsFor(p.entry, p.stop, p.riskMoney); X.hint("Orden ejecutada: " + (buy ? "compra" : "venta") + " a " + fmtP(p.entry)); setTimeout(() => X.hint(""), 2500); }
+          if (hit) { if (p.kind === "stp") p.entry = rd(p.entry + (buy ? 1 : -1) * slipPx()); p.status = "open"; p.openTime = b.timestamp; p.entryIdx = R.on ? R.idx : null; p.risk = Math.abs(p.entry - p.stop); p.lots = lotsFor(p.entry, p.stop, p.riskMoney); if (p.ch && opts.onSimOpen) opts.onSimOpen({ ts: b.timestamp, mode: p.mode }); X.hint("Orden ejecutada: " + (buy ? "compra" : "venta") + " a " + fmtP(p.entry)); setTimeout(() => X.hint(""), 2500); }
           drawPos(p); continue;
         }
         if (p.resolving) continue;
@@ -444,6 +450,13 @@
         const exitStop = () => settle(p, rd(p.stop + (buy ? -1 : 1) * (p.stop === p.entry ? 0 : slipPx())), b, "stop");
         if (hs && ht && mode === "replay") { p.resolving = true; magnify(p, b).then(w => { p.resolving = false; if (!P.list.includes(p)) return; if (w === "tp") settle(p, p.tp, b, "tp"); else exitStop(); }); continue; }
         if (hs) exitStop(); else if (ht) settle(p, p.tp, b, "tp"); else drawPos(p);
+      }
+      if (opts.onEquity && chNow()) {
+        const a = acct(), O = P.list.filter(p => p.status === "open" && p.ch && (mode === "replay") === (p.mode === "replay"));
+        const fl = (p, x) => (p.parts.reduce((s0, z) => s0 + z.f * z.r, 0) + p.frac * (x - p.entry) / p.risk * (p.side === "buy" ? 1 : -1)) * p.riskMoney;
+        const here = O.filter(p => p.sym === st.sym), eq = a.bal + here.reduce((s0, p) => s0 + fl(p, b.close), 0), low = a.bal + here.reduce((s0, p) => s0 + fl(p, p.side === "buy" ? b.low : b.high), 0);
+        const r = opts.onEquity({ mode, ts: b.timestamp, bal: a.bal, eq: Math.round(eq * 100) / 100, eqLow: Math.round(low * 100) / 100, nOpen: O.length });
+        if (r && r.closeAll) { P.list.filter(p => p.ch && (mode === "replay") === (p.mode === "replay")).forEach(p => { if (p.status === "pending") { undraw(p); P.list = P.list.filter(z => z !== p); } else if (p.sym === st.sym) settle(p, rd(p.side === "buy" ? b.low : b.high), b, "manual"); }); persist(); }
       }
       paintPanel(true);
     }
@@ -484,7 +497,8 @@
       if (HK.qoReal && HK.qoReal.on() && !R.on) { const h = HK.qoReal.html(); if (h != null) { if (qo.innerHTML !== h) qo.innerHTML = h; return; } }
       const px = nowPrice(), a = acct(); if (px == null) { qo.innerHTML = ""; return; }
       const d = (atrNow() || px * 0.002) * 1.5, rm = a.bal * a.riskPct / 100, lots = lotsFor(px, px - d, rm), sp = slipPx();
-      qo.innerHTML = `${HK.qoReal && HK.qoReal.avail() && !R.on ? `<button type="button" class="gx-qtag gx-qtog" data-qo="mode" title="Las operaciones de aquí son de práctica. Pulsa para operar en tu MT5">Práctica</button>` : `<span class="gx-qtag" title="Las operaciones de aquí son de práctica: no tocan tu cuenta real">Práctica</span>`}<button type="button" class="gx-qs" data-qo="sell"><small>VENDER</small>${fmtP(px - sp)}</button><span class="gx-qm">${lots ? nf(lots, 2) : "1 R"}</span><button type="button" class="gx-qb" data-qo="buy"><small>COMPRAR</small>${fmtP(px + sp)}</button>
+      const chQ = chNow();
+      qo.innerHTML = `${chQ ? `<span class="gx-qtag gx-qreto" title="${esc(chQ.label)}: estas operaciones cuentan para el reto">Reto</span>` : HK.qoReal && HK.qoReal.avail() && !R.on ? `<button type="button" class="gx-qtag gx-qtog" data-qo="mode" title="Las operaciones de aquí son de práctica. Pulsa para operar en tu MT5">Práctica</button>` : `<span class="gx-qtag" title="Las operaciones de aquí son de práctica: no tocan tu cuenta real">Práctica</span>`}<button type="button" class="gx-qs" data-qo="sell"><small>VENDER</small>${fmtP(px - sp)}</button><span class="gx-qm">${lots ? nf(lots, 2) : "1 R"}</span><button type="button" class="gx-qb" data-qo="buy"><small>COMPRAR</small>${fmtP(px + sp)}</button>
         <button type="button" class="gx-qt" data-qo="ticket" title="Orden con precio, stop y objetivo" aria-label="Nueva orden">${I(IC.ticket, 15)}</button><span class="gx-qi">1 R = ${money(rm, a.cur)}${lots ? "" : " · stop a 1,5 ATR"}</span>`;
     }
     function ticket(btn) {
@@ -537,7 +551,7 @@
       const isOpen = bp.classList.contains("open");
       const tabs = [["pos", `Posiciones${open.length ? " (" + open.length + ")" : ""}`], ["ord", `Órdenes${pend.length ? " (" + pend.length + ")" : ""}`], ["hist", "Historial"], ["acct", "Cuenta"], ["rep", R.on ? "Informe" : "Resumen"]].concat(HK.alertTab ? [["alr", HK.alertTab()]] : []);
       const head = `<div class="gx-bph"><button type="button" class="gx-bpt" data-bptog aria-expanded="${isOpen}" title="${isOpen ? "Plegar" : "Desplegar"}">${I(isOpen ? IC.down : IC.up, 14)}</button>${tabs.map(([k, l]) => `<button type="button" class="gx-bptab" data-bpt="${k}" aria-pressed="${isOpen && tab === k}">${l}</button>`).join("")}
-        <span class="gx-bps">${R.on ? (a.session ? "Sesión «" + esc(a.session.name || "") + "»" : "Backtesting") : "Cuenta de práctica"} · Saldo <b>${money(a.bal, a.cur)}</b>${open.length ? ` · Abiertas <b class="${flo >= 0 ? "up" : "dn"}">${money(flo, a.cur)}</b>` : ""}${day.length ? ` · Hoy <b>${fmtR(dayR)}</b>` : ""}</span></div>`;
+        <span class="gx-bps">${a.ch ? "Reto · " + esc(a.ch.label) : R.on ? (a.session ? "Sesión «" + esc(a.session.name || "") + "»" : "Backtesting") : "Cuenta de práctica"} · Saldo <b>${money(a.bal, a.cur)}</b>${open.length ? ` · Abiertas <b class="${flo >= 0 ? "up" : "dn"}">${money(flo, a.cur)}</b>` : ""}${day.length ? ` · Hoy <b>${fmtR(dayR)}</b>` : ""}</span></div>`;
       let body = "";
       if (isOpen) {
         const th = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
