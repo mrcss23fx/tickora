@@ -976,7 +976,7 @@ function applyTheme(t){const r=document.documentElement;if(t==="light"||t==="dar
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches}
 const tvTheme=()=>isDark()?"dark":"light";
 applyTheme(getThemePref());
-function applyBg(){let b={};try{b=JSON.parse(localStorage.getItem("tk-bg")||"{}")||{}}catch(e){}const r=document.documentElement;r.dataset.bgd=b.d||"niebla";r.dataset.bgn=b.n||"malla";try{const st=JSON.parse(localStorage.getItem("tk-style")||"null");r.classList.toggle("tk-aurora",!!st&&st.id==="aurora")}catch(e){}}applyBg();window.tkApplyBg=applyBg;
+function applyBg(){let b={};try{b=JSON.parse(localStorage.getItem("tk-bg")||"{}")||{}}catch(e){}try{if(!localStorage.getItem("tk-bg5")){if(b.n&&b.n!=="malla"){b.n="malla";localStorage.setItem("tk-bg",JSON.stringify(b))}localStorage.setItem("tk-bg5","1")}}catch(e){}const r=document.documentElement;r.dataset.bgd=b.d||"niebla";r.dataset.bgn=b.n||"malla";try{const st=JSON.parse(localStorage.getItem("tk-style")||"null");r.classList.toggle("tk-aurora",!!st&&st.id==="aurora")}catch(e){}}applyBg();window.tkApplyBg=applyBg;
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(getThemePref()==="system")refreshWidgets()});
 function refreshWidgets(){const t=document.getElementById("ticker");if(t)t.dataset.theme="";if(location.hash.startsWith("#analizar")){mountTicker();if(window.TkChart)TkChart.all.forEach(x=>x.setTheme(isDark()))}}
 
