@@ -747,7 +747,7 @@
       else if (i === 1 || i === 2) P[i].timestamp = P[0].timestamp;
       else if (i === 3) P[3].value = P[0].value;
     },
-    createPointFigures: ({ coordinates: c, overlay: o, bounding: bd }) => {
+    createPointFigures: ({ coordinates: c, overlay: o, chart, xAxis, yAxis }) => {
       if (c.length < 2) return [];
       const p = pal(), ex = o.extendData || {}, pts = o.points, four = pts.length >= 4 && c[3];
       const x0 = c[0].x, x1 = four ? Math.max(c[3].x, x0 + 12) : Math.max(c[1].x, x0 + 36), w = x1 - x0;
@@ -764,15 +764,39 @@
       const A = (() => { try { const h = TkChart.current && TkChart.current.hk; return h && h.acct ? h.acct() : null; } catch (x) { return null; } })(); // tu cuenta y tu riesgo de Tickora, si no se cambian aquí
       const acc = ex.acc || (A && A.bal) || 10000, rk = ex.risk == null ? (A && A.riskPct != null ? A.riskPct : 1) : ex.risk, riskAmt = ex.riskU === "$" ? rk : acc * rk / 100, lot = ex.lot || 1;
       const qty = risk ? riskAmt / (risk * lot) : 0, money = v => nf(v, 2) + (A && A.cur ? " " + A.cur : "");
-      const sel = TkChart.__sel === o.id, show = ex.statsAlw !== false || sel;
-      if (show && !ex.noSl) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[1].y + (c[1].y > c[0].y ? 3 : -3), text: ex.noSl ? "Sin stop" : (ex.compact ? "Stop: " + fmtP(s) : `Stop: ${fmtP(Math.abs(s - e))} (${pc(s)}) · −1 R · Importe: ${money(riskAmt)}`), align: "center", baseline: c[1].y > c[0].y ? "top" : "bottom" }, styles: four ? box(slA, slCol) : txt });
-      if (show && t != null && c[2] && !ex.noTp) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[2].y + (c[2].y > c[0].y ? 3 : -3), text: ex.compact ? "Objetivo: " + fmtP(t) : `Objetivo: ${fmtP(Math.abs(t - e))} (${pc(t)})${rr != null ? " · +" + nf(rr, 2) + " R" : ""} · Importe: ${money(riskAmt * (rr || 0))}`, align: "center", baseline: c[2].y > c[0].y ? "top" : "bottom" }, styles: four ? box(tpA, tpCol) : Object.assign({}, txt, { color: p.cob }) });
+      const sel = TkChart.__sel === o.id, show = ex.lab !== false && (ex.statsAlw !== false || sel);
+      // recorrido del precio desde la entrada: la parte de la caja que ya ha cubierto el precio se oscurece (como TradingView)
+      let run = null;
+      if (four && t != null && risk && chart && xAxis && yAxis && ex.shade !== false) {
+        try {
+          const L = chart.getDataList(), t0 = pts[0].timestamp, t1 = pts[3].timestamp; let last = null, hit = "";
+          for (let k = 0; k < L.length; k++) {
+            const b = L[k]; if (b.timestamp <= t0) continue; if (b.timestamp > t1) break;
+            if (buy ? b.low <= s : b.high >= s) { last = { ts: b.timestamp, v: s }; hit = "sl"; break; }
+            if (buy ? b.high >= t : b.low <= t) { last = { ts: b.timestamp, v: t }; hit = "tp"; break; }
+            last = { ts: b.timestamp, v: b.close };
+          }
+          if (last) {
+            const xe = Math.min(x1, xAxis.convertTimestampToPixel(last.ts)), ye = yAxis.convertToPixel(last.v), win = buy ? last.v >= e : last.v <= e;
+            run = { r: (buy ? last.v - e : e - last.v) / risk, hit };
+            if (xe > x0) figs.push({ type: "rect", ignoreEvent: true, attrs: { x: x0, y: Math.min(c[0].y, ye), width: xe - x0, height: Math.abs(ye - c[0].y) }, styles: { style: "fill", color: alpha(win ? tpCol : slCol, Math.min(.9, ((win ? (ex.tpOp == null ? 20 : ex.tpOp) : (ex.slOp == null ? 20 : ex.slOp)) + 25) / 100)) } });
+          }
+        } catch (x) { /* sin velas */ }
+      }
+      const on = k => ex[k] !== false; // qué piezas salen en cada cartel (ventana de configuración)
+      const join = a => a.filter(Boolean).join(" · ");
+      const slTxt = ex.compact ? "Stop: " + fmtP(s) : join(["Stop" + (on("lbDist") ? ": " + fmtP(Math.abs(s - e)) + (on("lbPct") ? " (" + pc(s) + ")" : "") : on("lbPct") ? ": " + pc(s) : ""), on("lbR") && "−1 R", on("lbAmt") && "Importe: " + money(riskAmt)]);
+      const tpTxt = ex.compact ? "Objetivo: " + fmtP(t) : join(["Objetivo" + (on("lbDist") ? ": " + fmtP(Math.abs(t - e)) + (on("lbPct") ? " (" + pc(t) + ")" : "") : on("lbPct") ? ": " + pc(t) : ""), on("lbR") && rr != null && "+" + nf(rr, 2) + " R", on("lbAmt") && "Importe: " + money(riskAmt * (rr || 0))]);
+      if (show && on("labSl") && !ex.noSl) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[1].y + (c[1].y > c[0].y ? 3 : -3), text: ex.noSl ? "Sin stop" : slTxt, align: "center", baseline: c[1].y > c[0].y ? "top" : "bottom" }, styles: four ? box(slA, slCol) : txt });
+      if (show && on("labTp") && t != null && c[2] && !ex.noTp) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[2].y + (c[2].y > c[0].y ? 3 : -3), text: tpTxt, align: "center", baseline: c[2].y > c[0].y ? "top" : "bottom" }, styles: four ? box(tpA, tpCol) : Object.assign({}, txt, { color: p.cob }) });
       figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[0].y }, { x: x1, y: c[0].y }] }, styles: { color: ex.lnC || p.tinta, size: 1.5 } });
       if (t != null && c[2]) figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[2].y }, { x: x1, y: c[2].y }] }, styles: { color: four ? tpCol : "transparent", size: 1 } });
       figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[1].y }, { x: x1, y: c[1].y }] }, styles: { color: four && !ex.noSl ? slCol : "transparent", size: 1 } });
       const head = ex.result != null ? label + " · " + fmtR(ex.result) : (ex.pend ? (ex.pend === "lim" ? "LÍMITE " : "STOP ") : "") + label + (ex.lots ? " " + nf(ex.lots, 2) : "") + (ex.sim && !ex.pend ? " · PRÁCTICA" : "") + (ex.real ? " · MT5" : "") + (ex.frac && ex.frac < 1 ? " · " + Math.round(ex.frac * 100) + " %" : "") + " · " + (ex.plTxt != null ? ex.plTxt : ex.live != null ? fmtR(ex.live) : fmtP(e));
       if (four) {
-        if (show) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[0].y, text: ex.compact ? `${label} · ${fmtP(e)}${rr != null ? " · R:B " + nf(rr, 2) : ""}` : `${label} · Entrada ${fmtP(e)} · Cantidad: ${nf(qty, qty < 10 ? 2 : 0)}${rr != null ? " · Relación riesgo/beneficio: " + nf(rr, 2) : ""}`, align: "center", baseline: "middle" }, styles: Object.assign({}, txt, { backgroundColor: p.card, borderColor: ex.lnC || p.tinta, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 }) });
+        const pnl = run ? (run.hit === "tp" ? "Cerrada en objetivo: " : run.hit === "sl" ? "Cerrada en stop: " : "Abierta: ") + (run.r >= 0 ? "+" : "−") + nf(Math.abs(run.r), 2) + " R" : "";
+        const cTxt = ex.compact ? join([on("lbSide") && label, on("lbEntry") && fmtP(e), on("lbRR") && rr != null && "R:B " + nf(rr, 2), on("lbPnl") && pnl]) : join([on("lbSide") && label, on("lbEntry") && "Entrada " + fmtP(e), on("lbQty") && "Cantidad: " + nf(qty, qty < 10 ? 2 : 0), on("lbRR") && rr != null && "Relación riesgo/beneficio: " + nf(rr, 2), on("lbPnl") && pnl]);
+        if (show && on("labC") && cTxt) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[0].y, text: cTxt, align: "center", baseline: "middle" }, styles: Object.assign({}, txt, { backgroundColor: p.card, borderColor: ex.lnC || p.tinta, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 }) });
       } else {
         figs.push({ type: "text", ignoreEvent: true, attrs: { x: x1 - 4, y: c[0].y - 3, text: head, align: "right", baseline: "bottom" }, styles: Object.assign({}, txt, ex.result != null ? { color: "#14213a", backgroundColor: p.rot } : {}) });
       }
@@ -1740,7 +1764,7 @@
       const i = POP.querySelector('[data-f="text"]'); setTimeout(() => { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 30);
     }
     /* ---------- plantillas: guardar el estilo de un dibujo y reutilizarlo ---------- */
-    const TPL_KEYS = ["color", "width", "dash", "size", "fill", "bold", "italic", "tcolor", "th", "tv", "bg", "op", "fc", "fop", "ext", "endL", "endR", "mid", "plab", "stats", "statsPos", "statsAlw", "lv", "one", "oneC", "bgOn", "bgOp", "rev", "prc", "lvOn", "lvMode", "labH", "labV", "fs", "log", "trOn", "trC", "trW", "trD", "lvW", "lvD"];
+    const TPL_KEYS = ["acc", "lot", "risk", "riskU", "tpC", "slC", "tpOp", "slOp", "lnC", "compact", "lab", "labTp", "labSl", "labC", "lbDist", "lbPct", "lbR", "lbAmt", "lbSide", "lbEntry", "lbQty", "lbRR", "lbPnl", "shade", "fs", "color", "width", "dash", "size", "fill", "bold", "italic", "tcolor", "th", "tv", "bg", "op", "fc", "fop", "ext", "endL", "endR", "mid", "plab", "stats", "statsPos", "statsAlw", "lv", "one", "oneC", "bgOn", "bgOp", "rev", "prc", "lvOn", "lvMode", "labH", "labV", "fs", "log", "trOn", "trC", "trW", "trD", "lvW", "lvD"];
     const pickStyle = ed => { const r = {}; TPL_KEYS.forEach(k => { if (ed && ed[k] !== undefined && ed[k] !== "") r[k] = ed[k]; }); return r; };
     const tplAll = () => { if (!TPLS.data) { const l = ls.get("tk-tpl", null); TPLS.data = (l && l.data) || {}; TPLS.t = (l && l.t) || 0; } return TPLS.data; };
     function tplPush() { TPLS.t = Date.now(); ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); try { opts.saveDrawings && opts.saveDrawings("__plantillas", TPLS.data, TPLS.t); } catch (e) { /* queda en este navegador */ } }

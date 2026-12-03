@@ -347,8 +347,15 @@
         h += ROW("Fondo del objetivo", cb('data-pcol="tpC"', ed.tpC || "#2f9e6e", "Color del objetivo") + `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="tpOp" value="${ed.tpOp == null ? 20 : ed.tpOp}" aria-label="Opacidad del objetivo"><b>${ed.tpOp == null ? 20 : ed.tpOp} %</b></span>`);
         h += ROW("Fondo del stop", cb('data-pcol="slC"', ed.slC || "#e5484d", "Color del stop") + `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="slOp" value="${ed.slOp == null ? 20 : ed.slOp}" aria-label="Opacidad del stop"><b>${ed.slOp == null ? 20 : ed.slOp} %</b></span>`);
         h += ROW("Texto", cb('data-pcol="tcolor"', ed.tcolor || inkCol(), "Color del texto") + SEL_("fs", ed.fs || 11, [10, 11, 12, 13, 14, 16].map(z => [z, z])));
-        h += ROW(CHK("compact", !!ed.compact, "Mostrar las estadísticas compactas"), "");
-        h += ROW(CHK("statsAlw", ed.statsAlw !== false, "Mostrar siempre las estadísticas"), "");
+        h += ROW(CHK("shade", ed.shade !== false, "Oscurecer el recorrido del precio"), "");
+        h += `<div class="tvd-sub">Carteles</div>`;
+        h += ROW(CHK("lab", ed.lab !== false, "Mostrar los carteles"), "");
+        h += ROW(CHK("statsAlw", ed.statsAlw !== false, "Siempre (si no, solo al elegir la posición)"), "");
+        h += ROW(CHK("compact", !!ed.compact, "Compactos"), "");
+        const on2 = k => ed[k] !== false, C2 = (k, l) => `<label class="tvd-chk tvd-mini"><input type="checkbox" data-k="${k}" ${on2(k) ? "checked" : ""}><span>${l}</span></label>`;
+        h += ROW(C2("labTp", "Objetivo"), C2("labSl", "Stop") + C2("labC", "Centro"));
+        h += `<div class="tvd-note">En los carteles del objetivo y del stop:</div><div class="tvd-chks">${C2("lbDist", "Distancia")}${C2("lbPct", "Porcentaje")}${C2("lbR", "R")}${C2("lbAmt", "Importe")}</div>`;
+        h += `<div class="tvd-note">En el cartel del centro:</div><div class="tvd-chks">${C2("lbSide", "Compra o venta")}${C2("lbEntry", "Entrada")}${C2("lbQty", "Cantidad")}${C2("lbRR", "Riesgo/beneficio")}${C2("lbPnl", "Resultado")}</div>`;
       } else if (cur.tab === "st") {
         const lvGrid = (key, title) => { const lv = lvRaw(ed, n, key); return (title ? `<div class="tvd-sub">${title}</div>` : "") + `<div class="tvd-lv" data-lk="${key}">${lv.map((x, i) => `<div class="tvd-lvr"><input type="checkbox" data-lvon="${i}" ${x[1] ? "checked" : ""} aria-label="Ver el nivel ${esc(x[0])}"><input type="${typeof x[0] === "string" ? "text" : "number"}" step="0.001" class="tvd-num" data-lvv="${i}" value="${esc(x[0])}" aria-label="Valor del nivel"><button type="button" class="tvd-csw" data-lvc="${i}" style="background:${esc(x[2])}" aria-label="Color del nivel ${esc(x[0])}"></button></div>`).join("")}</div>`; };
         const EXT = (def) => ROW("Ampliar", SEL_("ext", ed.ext || def || "none", [["none", "No ampliar"], ["left", "Ampliar a la izquierda"], ["right", "Ampliar a la derecha"], ["both", "Ampliar a ambos lados"]]));

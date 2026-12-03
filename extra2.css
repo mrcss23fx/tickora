@@ -3739,3 +3739,5 @@ select::-ms-expand{display:none}
 .tvb{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%}
 .tvb::-webkit-scrollbar{display:none}
 .tvb-b{flex:none}
+.tvd-chks{display:flex;flex-wrap:wrap;gap:10px 18px}
+.tvd-mini{font-size:13.5px}
