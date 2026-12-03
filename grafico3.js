@@ -677,12 +677,13 @@
         { t: "Traer al frente", ic: "front", f: () => zOrder(id, "front") },
         { t: "Enviar al fondo", ic: "back", f: () => zOrder(id, "back") },
         "-",
-        fBtn("tfs") && { t: "Marcos en los que se ve…", ic: "clock", f: () => { X.showFloat(id, false); const b = fBtn("tfs"); b && b.click(); } },
-        fBtn("tpl") && !fBtn("tpl").hidden && { t: "Plantillas de estilo…", ic: "brush", f: () => { X.showFloat(id, false); const b = fBtn("tpl"); b && b.click(); } },
+        (HK.drawSettings || fBtn("tfs")) && { t: "Marcos en los que se ve…", ic: "clock", f: () => { X.showFloat(id, false); if (HK.drawSettings) { HK.drawSettings(id, "vi"); return; } const b = fBtn("tfs"); b && b.click(); } },
+        ov.name !== "tkPos" && { t: "Plantillas de estilo…", ic: "brush", f: () => { X.showFloat(id, false); setTimeout(() => { const b = (F && F.querySelector('.tvb [data-tv="tpl"]')) || fBtn("tpl"); b && b.click(); }, 30); } },
         { t: "Ocultar", ic: "eyeOff", f: () => { ch.overrideOverlay({ id, visible: false }); X.hideFloat(); say("Dibujo oculto. Lo vuelves a ver en la lista de dibujos.", 2600); } },
         { t: ov.lock ? "Desbloquear" : "Bloquear", on: !!ov.lock, ic: "lock", f: () => { ch.overrideOverlay({ id, lock: !ov.lock }); const b = fBtn("lock"); if (b) b.setAttribute("aria-pressed", String(!ov.lock)); X.save(); } },
         lineLike && HK.alertDialog && { t: "Crear una alerta en este dibujo", ic: "bell", f: () => { X.showFloat(id, false); HK.alertDialog({ fromSel: true }); } },
         "-",
+        HK.drawSettings && { t: "Configuración…", ic: "gear", f: () => HK.drawSettings(id) },
         { t: "Borrar", k: "Supr", ic: "trash", f: () => X.removeSel(id) }
       ], cx, cy, { label: "Menú del dibujo" });
     };

@@ -225,8 +225,9 @@
   const IND_COLORS = () => CDK() ? ["#7b93ff", "#e0a33a", "#c6cee0", "#4fbf8f", "#d6336c", "#0e9aa7"] : ["#2443c7", "#d9822b", "#14213a", "#2f8f67", "#d6336c", "#0e9aa7"];
 
   /* ---------- estilo de cada dibujo ---------- */
-  const sty = o => { const ed = o.extendData || {}; return { color: ed.color || pal().cob, width: ed.width || 1.5, dash: ed.dash || "solid", text: ed.text || "", size: ed.size || 14, fill: ed.fill !== false, bold: !!ed.bold, italic: !!ed.italic, tcolor: ed.tcolor || "", th: ed.th || "", tv: ed.tv || "" }; };
-  const lineSt = s => ({ color: s.color, size: s.width, style: s.dash === "solid" ? "solid" : "dashed", dashedValue: s.dash === "dotted" ? [2, 3] : [6, 4] });
+  const sty = o => { const ed = o.extendData || {}; return { color: ed.color || pal().cob, width: ed.width || 1.5, dash: ed.dash || "solid", text: ed.text || "", size: ed.size || 14, fill: ed.fill !== false, bold: !!ed.bold, italic: !!ed.italic, tcolor: ed.tcolor || "", th: ed.th || "", tv: ed.tv || "", op: ed.op == null ? 100 : ed.op, fc: ed.fc || "", fop: ed.fop == null ? 14 : ed.fop }; };
+  const fillCol = s => alpha(s.fc || s.color, (s.fop == null ? 14 : s.fop) / 100);
+  const lineSt = s => ({ color: s.op != null && s.op < 100 ? alpha(s.color, s.op / 100) : s.color, size: s.width, style: s.dash === "solid" ? "solid" : "dashed", dashedValue: s.dash === "dotted" ? [2, 3] : [6, 4] });
   const textSt = (s, x) => {
     const t = Object.assign({ color: s.color, size: s.size, family: "Inter, system-ui, sans-serif", weight: 500, backgroundColor: "transparent", borderSize: 0, borderColor: "transparent", paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2, borderRadius: 4 }, x || {});
     if (s.bold) t.weight = 700; if (s.italic) t.weight = "italic " + t.weight; if (s.tcolor) t.color = s.tcolor; // opciones de texto del usuario
@@ -282,21 +283,21 @@
   reg("tkRect", 3, ({ coordinates: c, overlay: o }) => {
     if (c.length < 2) return [];
     const s = sty(o), x = Math.min(c[0].x, c[1].x), y = Math.min(c[0].y, c[1].y), w = Math.abs(c[1].x - c[0].x), h = Math.abs(c[1].y - c[0].y);
-    const f = [{ type: "rect", attrs: { x, y, width: w, height: h }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: alpha(s.color, .14), borderColor: s.color, borderSize: s.width, borderStyle: s.dash === "solid" ? "solid" : "dashed", borderDashedValue: s.dash === "dotted" ? [2, 3] : [6, 4] } }];
+    const f = [{ type: "rect", attrs: { x, y, width: w, height: h }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: fillCol(s), borderColor: s.color, borderSize: s.width, borderStyle: s.dash === "solid" ? "solid" : "dashed", borderDashedValue: s.dash === "dotted" ? [2, 3] : [6, 4] } }];
     if (s.text) f.push(boxText(x, y, w, h, s));
     return f;
   });
   reg("tkCircle", 3, ({ coordinates: c, overlay: o }) => {
     if (c.length < 2) return [];
     const s = sty(o), r = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y);
-    const f = [{ type: "circle", attrs: { x: c[0].x, y: c[0].y, r }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: alpha(s.color, .14), borderColor: s.color, borderSize: s.width } }];
+    const f = [{ type: "circle", attrs: { x: c[0].x, y: c[0].y, r }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: fillCol(s), borderColor: s.color, borderSize: s.width } }];
     if (s.text) f.push(boxText(c[0].x - r * .72, c[0].y - r * .72, r * 1.44, r * 1.44, s));
     return f;
   });
   reg("tkTriangle", 4, ({ coordinates: c, overlay: o }) => {
     const s = sty(o);
     if (c.length < 3) return [{ type: "line", attrs: { coordinates: c }, styles: lineSt(s) }];
-    return [{ type: "polygon", attrs: { coordinates: c }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: alpha(s.color, .14), borderColor: s.color, borderSize: s.width } }];
+    return [{ type: "polygon", attrs: { coordinates: c }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: fillCol(s), borderColor: s.color, borderSize: s.width } }];
   });
   reg("tkArrow", 3, ({ coordinates: c, overlay: o }) => {
     if (c.length < 2) return [];
@@ -557,7 +558,7 @@
     let a2 = Math.atan2(c[2].y - c[0].y, c[2].x - c[0].x); let d = a2 - a1; while (d <= -Math.PI) d += 2 * Math.PI; while (d > Math.PI) d -= 2 * Math.PI;
     const pts = [c[0]]; for (let i = 0; i <= 40; i++) { const a = a1 + d * i / 40; pts.push({ x: c[0].x + r * Math.cos(a), y: c[0].y + r * Math.sin(a) }); }
     const deg = Math.abs(d * 180 / Math.PI);
-    return [{ type: "polygon", attrs: { coordinates: pts }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: alpha(s.color, .14), borderColor: s.color, borderSize: s.width } }, TX(c[0].x + 6, c[0].y - 10, nf(deg, 1) + "°", s, { color: s.color, weight: 600 })];
+    return [{ type: "polygon", attrs: { coordinates: pts }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: fillCol(s), borderColor: s.color, borderSize: s.width } }, TX(c[0].x + 6, c[0].y - 10, nf(deg, 1) + "°", s, { color: s.color, weight: 600 })];
   });
   // velas de la serie que caen entre dos tiempos
   const barsIn = (chart, t0, t1) => { const L = chart.getDataList(), a = Math.min(t0, t1), b = Math.max(t0, t1); return L.filter(k => k.timestamp >= a && k.timestamp <= b); };
@@ -666,13 +667,13 @@
     if (c.length < 3) return [LN([c[0], c[1]], s)];
     const dx = c[1].x - c[0].x, dy = c[1].y - c[0].y, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, w = (c[2].x - c[0].x) * nx + (c[2].y - c[0].y) * ny;
     const pts = [c[0], c[1], { x: c[1].x + nx * w, y: c[1].y + ny * w }, { x: c[0].x + nx * w, y: c[0].y + ny * w }];
-    return [{ type: "polygon", attrs: { coordinates: pts }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: alpha(s.color, .14), borderColor: s.color, borderSize: s.width } }];
+    return [{ type: "polygon", attrs: { coordinates: pts }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: fillCol(s), borderColor: s.color, borderSize: s.width } }];
   });
   reg("tkEllipse", 3, ({ coordinates: c, overlay: o }) => {
     const s = sty(o); if (c.length < 2) return [];
     const rx = Math.abs(c[1].x - c[0].x), ry = Math.abs(c[1].y - c[0].y), pts = [];
     for (let i = 0; i <= 64; i++) { const t = i / 64 * 2 * Math.PI; pts.push({ x: c[0].x + rx * Math.cos(t), y: c[0].y + ry * Math.sin(t) }); }
-    return [{ type: "polygon", attrs: { coordinates: pts }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: alpha(s.color, .14), borderColor: s.color, borderSize: s.width } }];
+    return [{ type: "polygon", attrs: { coordinates: pts }, styles: { style: s.fill ? "stroke_fill" : "stroke", color: fillCol(s), borderColor: s.color, borderSize: s.width } }];
   });
   const bez = (p0, p1, p2, p3) => { const pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40, u = 1 - t; pts.push(p3 ? { x: u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x, y: u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y } : { x: u * u * p0.x + 2 * u * t * p1.x + t * t * p2.x, y: u * u * p0.y + 2 * u * t * p1.y + t * t * p2.y }); } return pts; };
   reg("tkArc", 4, ({ coordinates: c, overlay: o }) => { const s = sty(o); if (c.length < 3) return c.length > 1 ? [LN(c, s)] : []; const m2 = mid(c[0], c[1]), ctl = { x: 2 * c[2].x - m2.x, y: 2 * c[2].y - m2.y }; return [LN(bez(c[0], ctl, c[1]), s)]; });
@@ -1704,7 +1705,7 @@
       const i = POP.querySelector('[data-f="text"]'); setTimeout(() => { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 30);
     }
     /* ---------- plantillas: guardar el estilo de un dibujo y reutilizarlo ---------- */
-    const TPL_KEYS = ["color", "width", "dash", "size", "fill", "bold", "italic", "tcolor", "th", "tv", "bg"];
+    const TPL_KEYS = ["color", "width", "dash", "size", "fill", "bold", "italic", "tcolor", "th", "tv", "bg", "op", "fc", "fop", "ext", "endL", "endR", "mid", "plab", "stats", "statsPos", "statsAlw", "lv", "one", "oneC", "bgOn", "bgOp", "rev", "prc", "lvOn", "lvMode", "labH", "labV", "fs", "log", "trOn", "trC", "trW", "trD", "lvW", "lvD"];
     const pickStyle = ed => { const r = {}; TPL_KEYS.forEach(k => { if (ed && ed[k] !== undefined && ed[k] !== "") r[k] = ed[k]; }); return r; };
     const tplAll = () => { if (!TPLS.data) { const l = ls.get("tk-tpl", null); TPLS.data = (l && l.data) || {}; TPLS.t = (l && l.t) || 0; } return TPLS.data; };
     function tplPush() { TPLS.t = Date.now(); ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); try { opts.saveDrawings && opts.saveDrawings("__plantillas", TPLS.data, TPLS.t); } catch (e) { /* queda en este navegador */ } }
@@ -2533,7 +2534,8 @@
     };
     me.hk = HK;
     me.X = { st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, live, replayLoader, pause, step, get MODE() { return MODE; },
-      quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; } };
+      quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
+      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, TPL_KEYS, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));
     load(); applyInd(); applyScale(); setTimeout(applyRight, 600); restore(); cfgSync(); renderFav(); applyCursor(); renderTfq();
     if (ls.get("tk-notools", false)) el.querySelector(".gx").classList.add("notools");
@@ -2560,5 +2562,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { sty, lineSt, textSt, lineTextFigs, fillCol, alpha, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

@@ -1,0 +1,508 @@
+/* Tickora · gráfico, parte 5: los dibujos se usan como en TradingView (la función y el orden; el aspecto y los iconos son de Tickora).
+   - Barra flotante del dibujo elegido, que se puede arrastrar: plantillas, color de la línea, color del texto, color de fondo,
+     grosor («— 2px»), tipo de línea, configuración, alerta, bloquear, borrar y «más».
+   - Ventana de configuración de cada dibujo con pestañas Estilo, Texto, Coordenadas y Visibilidad; abajo Plantilla, Cancelar y Aceptar.
+     Se abre con la rueda de la barra, con doble clic en el dibujo o desde su menú (botón derecho). El nombre se puede cambiar.
+   - Línea de tendencia (y rayo y línea extendida): extremos con flecha, ampliar a izquierda/derecha, punto medio, etiquetas de precio
+     y estadísticas (cambio, porcentaje, barras, tiempo y ángulo), con su posición y «mostrar siempre».
+   - Retroceso de Fibonacci: 24 niveles, cada uno con su casilla, su valor y su color; un solo color; fondo con opacidad; revertir;
+     precios; niveles en valores o porcentajes; posición de las etiquetas; tamaño de letra; ampliar; escala logarítmica; línea de tendencia.
+   Se engancha a cada gráfico con window.TkChartExt2 (lo llama grafico2.js). Los dibujos de antes siguen igual: lo nuevo son claves
+   opcionales en extendData. */
+(function () {
+  "use strict";
+  if (!window.TkChart || !window.klinecharts) return;
+  const KC = window.klinecharts, U = TkChart.U, D = U.D;
+  if (!D) return;
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nf = (v, d) => (v == null || !isFinite(v)) ? "—" : Number(v).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const ls = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* lleno */ } }
+  };
+  const SV = (d, s, w) => `<svg width="${s || 18}" height="${s || 18}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w || 1.4}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    pen: '<path d="M13.6 3.6l2.8 2.8-8.9 8.9-3.6.8.8-3.6z"/><path d="M11.9 5.3l2.8 2.8"/>',
+    text: '<path d="M4.5 5h11M10 5v11"/>',
+    fill: '<path d="M4 10.5l5.5-5.5 6 6-5.5 5.5z"/><path d="M8 3.5l2 2"/><path d="M16.5 13.5c.6 1 .9 1.6.9 2a1 1 0 0 1-2 0c0-.4.4-1 1.1-2z"/>',
+    gear: '<circle cx="10" cy="10" r="2.6"/><path d="M10 2.8l1.2 1.9 2.2-.5.5 2.2 1.9 1.2-1 2 1 2-1.9 1.2-.5 2.2-2.2-.5L10 17.2l-1.2-1.9-2.2.5-.5-2.2-1.9-1.2 1-2-1-2 1.9-1.2.5-2.2 2.2.5z"/>',
+    bell: '<path d="M6 13.5V9a4 4 0 0 1 8 0v4.5l1.3 1.5H4.7z"/><path d="M8.6 16.6a1.6 1.6 0 0 0 2.8 0"/><path d="M15.5 3.5l1.5 1.5"/>',
+    lock: '<rect x="5" y="9" width="10" height="7.5" rx="1.6"/><path d="M7.2 9V6.8a2.8 2.8 0 0 1 5.6 0V9"/>',
+    unlock: '<rect x="5" y="9" width="10" height="7.5" rx="1.6"/><path d="M7.2 9V6.8a2.8 2.8 0 0 1 5.4-1"/>',
+    trash: '<path d="M4.5 6h11M8 6V4.4h4V6M6 6l.7 10h6.6L14 6"/>',
+    dots: '<circle cx="5" cy="10" r=".9" fill="currentColor"/><circle cx="10" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/>',
+    tpl: '<rect x="3.5" y="3.5" width="5" height="5" rx="1.2"/><rect x="11.5" y="3.5" width="5" height="5" rx="1.2"/><rect x="3.5" y="11.5" width="5" height="5" rx="1.2"/><path d="M14 11.5v5M11.5 14h5"/>',
+    lvls: '<path d="M4 5.5h12M4 10h12M4 14.5h12"/>',
+    x: '<path d="M5 5l10 10M15 5L5 15"/>',
+    chev: '<path d="M6 8l4 4 4-4"/>',
+    edit: '<path d="M12.8 4.2l3 3-8.6 8.6-3.6.6.6-3.6z"/>'
+  };
+  const ic = (k, s) => SV(IC[k], s);
+  const GRIP = `<svg width="8" height="16" viewBox="0 0 8 16" aria-hidden="true"><g fill="currentColor"><circle cx="2" cy="3" r="1.1"/><circle cx="6" cy="3" r="1.1"/><circle cx="2" cy="8" r="1.1"/><circle cx="6" cy="8" r="1.1"/><circle cx="2" cy="13" r="1.1"/><circle cx="6" cy="13" r="1.1"/></g></svg>`;
+
+  /* ---------- colores: tabla de tonos (gris y 9 tonos, de claro a oscuro) ---------- */
+  const hsl = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return "#" + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join(""); };
+  const GRID = (() => {
+    const rows = [], L = [92, 80, 68, 56, 44, 32], H = [0, 25, 45, 140, 170, 195, 220, 265, 330];
+    rows.push([100, 88, 74, 60, 46, 34, 22, 12, 6, 0].map(l => hsl(0, 0, l)));
+    L.forEach(l => rows.push(H.map(h => hsl(h, l > 70 ? 70 : 72, l)).concat([hsl(215, 14, l)])));
+    return rows;
+  })();
+  const isHex = c => /^#[0-9a-f]{6}$/i.test(c || "");
+
+  /* ---------- Fibonacci: los niveles de siempre (los 7 clásicos encendidos) ---------- */
+  const FIB_COL = ["#8a93a8", "#d6336c", "#d9822b", "#2f8f67", "#0e9aa7", "#4c6ef5", "#8a93a8", "#4c6ef5", "#d6336c", "#7b4fd6", "#c2412f",
+    "#e0a33a", "#2f8f67", "#0e9aa7", "#d9822b", "#4c6ef5", "#7b4fd6", "#8a93a8", "#d6336c", "#2f8f67", "#e0a33a", "#0e9aa7", "#c2412f", "#7b4fd6"];
+  const FIB_V = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1, 1.618, 2.618, 3.618, 4.236, 1.272, 1.414, 2, 2.272, 2.414, 3, 3.272, 3.414, 4, 4.272, 4.414, 4.618, 4.764];
+  const fibDef = () => FIB_V.map((v, i) => [v, i < 7 ? 1 : 0, FIB_COL[i]]);
+  const fibLv = ed => Array.isArray(ed.lv) && ed.lv.length ? ed.lv : fibDef();
+
+  /* ---------- quién está elegido (para «mostrar estadísticas» solo al elegir) ---------- */
+  const SEL = { id: null };
+
+  /* ---------- dibujo: línea de tendencia, rayo y línea extendida ---------- */
+  const TREND = { segment: "none", rayLine: "ray", straightLine: "both" };
+  const arrowHead = (tip, from, col, w) => {
+    const a = Math.atan2(tip.y - from.y, tip.x - from.x), L = 9 + w * 2;
+    return { type: "polygon", ignoreEvent: true, attrs: { coordinates: [tip, { x: tip.x - L * Math.cos(a - .42), y: tip.y - L * Math.sin(a - .42) }, { x: tip.x - L * Math.cos(a + .42), y: tip.y - L * Math.sin(a + .42) }] }, styles: { style: "fill", color: col } };
+  };
+  const cardBg = () => { try { return U.pal().card; } catch (e) { return "#111214"; } };
+  const inkCol = () => { try { return U.pal().tinta; } catch (e) { return "#e8e8ea"; } };
+  function barsBetween(chart, t0, t1) {
+    try {
+      const L = chart.getDataList(); if (!L || !L.length) return null;
+      const idx = t => { let lo = 0, hi = L.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (L[m].timestamp < t) lo = m + 1; else hi = m; } return lo; };
+      const ms = U.TF_MS[D.tf] || 3e5, last = L[L.length - 1].timestamp;
+      const i = t => t > last ? L.length - 1 + Math.round((t - last) / ms) : idx(t);
+      return Math.abs(i(t1) - i(t0));
+    } catch (e) { return null; }
+  }
+  function trendFigs(name) {
+    return ({ chart, coordinates: c, overlay: o, bounding: b }) => {
+      if (c.length < 2) return [];
+      const ed = o.extendData || {}, s = D.sty(o), lst = D.lineSt(s), col = lst.color;
+      const a = c[0], z = c[1], K = (b.width + b.height) * 3;
+      const len = Math.hypot(z.x - a.x, z.y - a.y) || 1, ux = (z.x - a.x) / len, uy = (z.y - a.y) / len;
+      let ext = ed.ext || TREND[name] || "none";
+      let p0 = { x: a.x, y: a.y }, p1 = { x: z.x, y: z.y };
+      if (ext === "ray") p1 = { x: z.x + ux * K, y: z.y + uy * K };
+      else if (ext !== "none") {
+        // izquierda y derecha según la posición en pantalla, como en TradingView
+        const aLeft = a.x <= z.x;
+        const extA = ext === "both" || (ext === "left" ? aLeft : !aLeft), extZ = ext === "both" || (ext === "left" ? !aLeft : aLeft);
+        if (extA) p0 = { x: a.x - ux * K, y: a.y - uy * K };
+        if (extZ) p1 = { x: z.x + ux * K, y: z.y + uy * K };
+      }
+      const f = [{ type: "line", attrs: { coordinates: [p0, p1] }, styles: lst }];
+      const w = s.width || 1.5;
+      if (ed.endL === "a") f.push(arrowHead(a, z, col, w));
+      if (ed.endR === "a") f.push(arrowHead(z, a, col, w));
+      if (ed.mid) f.push({ type: "circle", ignoreEvent: true, attrs: { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2, r: 3.5 }, styles: { style: "stroke_fill", color: cardBg(), borderColor: col, borderSize: 1.5 } });
+      const pts = o.points || [];
+      if (ed.plab && pts[0] && pts[1] && pts[0].value != null) {
+        [[a, pts[0].value, a.x <= z.x], [z, pts[1].value, z.x < a.x]].forEach(([q, v, left]) => f.push({ type: "text", ignoreEvent: true, attrs: { x: q.x + (left ? -8 : 8), y: q.y, text: D.fmtP(v), align: left ? "right" : "left", baseline: "middle" }, styles: { color: "#ffffff", backgroundColor: col, size: 11, family: "Inter, system-ui, sans-serif", weight: 600, paddingLeft: 5, paddingRight: 5, paddingTop: 3, paddingBottom: 3, borderRadius: 3, borderSize: 0, borderColor: "transparent" } }));
+      }
+      const st = ed.stats || "hidden";
+      if (st !== "hidden" && pts[0] && pts[1] && pts[0].value != null && (ed.statsAlw || SEL.id === o.id)) {
+        const dv = pts[1].value - pts[0].value, pc = pts[0].value ? dv / pts[0].value * 100 : 0, sg = dv > 0 ? "+" : dv < 0 ? "−" : "";
+        const nb = barsBetween(chart, pts[0].timestamp, pts[1].timestamp), dt = Math.abs(pts[1].timestamp - pts[0].timestamp);
+        const ang = Math.atan2(-(z.y - a.y), z.x - a.x) * 180 / Math.PI;
+        const l1 = `${sg}${D.fmtP(Math.abs(dv))} (${sg}${nf(Math.abs(pc), 2)} %)`, l2 = `${nb == null ? "" : nb + (nb === 1 ? " barra, " : " barras, ")}${D.dur(dt)}`, l3 = `Ángulo ${nf(ang, 1)}°`;
+        const lines = st === "compact" ? [l1 + " · " + l2] : [l1, l2, l3];
+        const pos = ed.statsPos || "right", L0 = a.x <= z.x ? a : z, R0 = a.x <= z.x ? z : a;
+        const at = pos === "left" ? { x: L0.x - 12, y: L0.y, al: "right" } : pos === "center" ? { x: (a.x + z.x) / 2, y: (a.y + z.y) / 2 + 18, al: "center" } : { x: R0.x + 12, y: R0.y, al: "left" };
+        const lh = 17, y0 = at.y - (lines.length - 1) * lh / 2;
+        lines.forEach((t, i) => f.push({ type: "text", ignoreEvent: true, attrs: { x: at.x, y: y0 + i * lh, text: t, align: at.al, baseline: "middle" }, styles: { color: inkCol(), backgroundColor: D.alpha(cardBg(), .92), size: 11.5, family: "Inter, system-ui, sans-serif", weight: 500, paddingLeft: 6, paddingRight: 6, paddingTop: 2, paddingBottom: 2, borderRadius: 3, borderSize: 1, borderColor: D.alpha(col.indexOf("rgba") === 0 ? "#8a93a8" : col, .5) } }));
+      }
+      return f.concat(D.lineTextFigs(a, z, s));
+    };
+  }
+  Object.keys(TREND).forEach(n => {
+    try {
+      const C = KC.getOverlayClass && KC.getOverlayClass(n); if (!C) return; const b = new C();
+      KC.registerOverlay({ name: n, totalStep: b.totalStep, needDefaultPointFigure: b.needDefaultPointFigure, needDefaultXAxisFigure: b.needDefaultXAxisFigure, needDefaultYAxisFigure: b.needDefaultYAxisFigure,
+        createXAxisFigures: b.createXAxisFigures, createYAxisFigures: b.createYAxisFigures, performEventPressedMove: b.performEventPressedMove, performEventMoveForDrawing: b.performEventMoveForDrawing,
+        createPointFigures: trendFigs(n) });
+    } catch (e) { /* se queda la línea de la librería */ }
+  });
+
+  /* ---------- dibujo: retroceso de Fibonacci ---------- */
+  function fibFigs({ coordinates: c, overlay: o, bounding: b, yAxis }) {
+    if (c.length < 2) return [];
+    const ed = o.extendData || {}, s = D.sty(o), pts = o.points || [];
+    if (!pts[0] || !pts[1] || pts[0].value == null || pts[1].value == null) return [];
+    let A = pts[0].value, B = pts[1].value, yA = c[0].y, yB = c[1].y;
+    if (ed.rev) { const t = A; A = B; B = t; const u = yA; yA = yB; yB = u; }
+    const lg = !!ed.log && A > 0 && B > 0;
+    const price = v => lg ? Math.exp(Math.log(B) + (Math.log(A) - Math.log(B)) * v) : B + (A - B) * v;
+    const ypx = (v, p) => { try { if (yAxis && yAxis.convertToPixel) { const y = yAxis.convertToPixel(p); if (isFinite(y)) return y; } } catch (e) { /* sin eje */ } return yB + (yA - yB) * v; };
+    const ext = ed.ext || "none";
+    let x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x);
+    if (ext === "left" || ext === "both") x0 = 0;
+    if (ext === "right" || ext === "both") x1 = b.width;
+    const lv = fibLv(ed).filter(x => x[1]).map(x => ({ v: +x[0], col: ed.one ? (ed.oneC || s.color) : x[2] })).filter(x => isFinite(x.v)).sort((p, q) => p.v - q.v);
+    const L = lv.map(x => { const p = price(x.v); return Object.assign(x, { p, y: ypx(x.v, p) }); });
+    const f = [], lw = ed.lvW || 1, ld = ed.lvD || "solid";
+    const lsty = colr => ({ color: colr, size: lw, style: ld === "solid" ? "solid" : "dashed", dashedValue: ld === "dotted" ? [2, 3] : [6, 4] });
+    if (ed.bgOn !== false) {
+      const op = (ed.bgOp == null ? 15 : ed.bgOp) / 100;
+      for (let i = 0; i < L.length - 1; i++) { const y = Math.min(L[i].y, L[i + 1].y), h = Math.abs(L[i + 1].y - L[i].y); f.push({ type: "rect", ignoreEvent: true, attrs: { x: x0, y, width: x1 - x0, height: h }, styles: { style: "fill", color: D.alpha(L[i + 1].col, op) } }); }
+    }
+    if (ed.trOn !== false) {
+      const td = ed.trD || "dashed";
+      f.push({ type: "line", attrs: { coordinates: [c[0], c[1]] }, styles: { color: ed.trC || D.alpha("#8a93a8", .9), size: ed.trW || 1, style: td === "solid" ? "solid" : "dashed", dashedValue: td === "dotted" ? [2, 3] : [5, 4] } });
+    }
+    const fs = ed.fs || 12, H = ed.labH || "left", V = ed.labV || "middle", showLv = ed.lvOn !== false, showP = ed.prc !== false;
+    L.forEach(x => {
+      f.push({ type: "line", attrs: { coordinates: [{ x: x0, y: x.y }, { x: x1, y: x.y }] }, styles: lsty(x.col) });
+      const t = (showLv ? (ed.lvMode === "p" ? nf(x.v * 100, 1) + " %" : String(x.v).replace(".", ",")) : "") + (showP ? (showLv ? " (" + D.fmtP(x.p) + ")" : D.fmtP(x.p)) : "");
+      if (!t) return;
+      const tx = H === "left" ? x0 - 6 : H === "right" ? x1 + 6 : (x0 + x1) / 2, al = H === "left" ? "right" : H === "right" ? "left" : "center";
+      const bl = V === "top" ? "bottom" : V === "bottom" ? "top" : "middle", dy = V === "top" ? -2 : V === "bottom" ? 2 : 0;
+      f.push({ type: "text", ignoreEvent: true, attrs: { x: tx, y: x.y + dy, text: t, align: al, baseline: bl }, styles: { color: x.col, size: fs, family: "Inter, system-ui, sans-serif", weight: 500, backgroundColor: V === "middle" && H === "center" ? cardBg() : "transparent", borderSize: 0, borderColor: "transparent", paddingLeft: 3, paddingRight: 3, paddingTop: 1, paddingBottom: 1 } });
+    });
+    return f;
+  }
+  try {
+    const C = KC.getOverlayClass && KC.getOverlayClass("fibonacciLine");
+    if (C) { const b = new C(); KC.registerOverlay({ name: "fibonacciLine", totalStep: b.totalStep || 3, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true, createPointFigures: fibFigs }); }
+  } catch (e) { /* se queda el de la librería */ }
+
+  /* ===================== barra flotante y ventana de configuración ===================== */
+  const ext = (me, X, HK) => {
+    const { st, ch } = X, F = X.F, POP = X.POP, MOD = X.MOD, DLG = X.DLG || X.MOD.querySelector(".gx-dlg");
+    if (!F || !X.patchSel) return;
+    const el = me.el;
+    const say = (t, ms) => { X.hint(t); clearTimeout(say.t); say.t = setTimeout(() => X.hint(""), ms || 2200); };
+    const NAME = o => (o.extendData && o.extendData.title) || (o.name === "tkPos" ? ((o.extendData || {}).side === "sell" ? "Posición corta" : "Posición larga") : X.TOOL_NAME[o.name] || "Dibujo");
+    const isTrend = n => n in TREND, isFib = n => n === "fibonacciLine";
+    const hasText = n => X.TEXTABLE.includes(n) || X.LINE_TEXT.includes(n) || isTrend(n);
+    const noLine = n => ["tkText", "tkPriceLabel", "tkEmoji", "tkImage", "tkPos"].includes(n);
+    const lineLike = n => /^(segment|rayLine|straightLine|horizontalStraightLine|horizontalRayLine|horizontalSegment|priceLine)$/.test(n);
+    const sel = () => st.sel && X.getOv(st.sel);
+    function patch(obj, id) {
+      const o = id ? X.getOv(id) : sel(); if (!o) return;
+      if (!id || id === st.sel) X.patchSel(obj); // guarda y aplica (también a las líneas de la librería)
+      else { ch.overrideOverlay({ id: o.id, extendData: Object.assign({}, o.extendData || {}, obj) }); X.save(); }
+    }
+    /* vista previa sin guardar (en la ventana de configuración) */
+    function preview(id, obj) { const o = X.getOv(id); if (!o) return; ch.overrideOverlay({ id, extendData: Object.assign({}, o.extendData || {}, obj) }); }
+
+    /* ---------- la barra ---------- */
+    F.classList.add("tvon");
+    const BAR = document.createElement("div"); BAR.className = "tvb"; BAR.setAttribute("role", "group"); F.appendChild(BAR);
+    const btn = (k, title, inner, extra) => `<button type="button" class="tvb-b" data-menu="tvb" data-tv="${k}" title="${esc(title)}" aria-label="${esc(title)}"${extra || ""}>${inner}</button>`;
+    const sw = c => `<i class="tvb-sw" style="background:${esc(c)}"></i>`;
+    function render() {
+      const o = sel(); if (!o) return;
+      SEL.id = o.id;
+      const n = o.name, ed = o.extendData || {}, s = D.sty(o), fib = isFib(n);
+      const multi = fib && !ed.one ? `linear-gradient(90deg,${fibLv(ed).filter(x => x[1]).map(x => x[2]).slice(0, 7).join(",") || "#8a93a8,#8a93a8"})` : null;
+      const w = fib ? (ed.lvW || 1) : s.width, dsh = fib ? (ed.lvD || "solid") : s.dash;
+      const dashSvg = `<svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M2 9h18" stroke="currentColor" stroke-width="1.6" ${dsh === "dashed" ? 'stroke-dasharray="4 3"' : dsh === "dotted" ? 'stroke-dasharray="1.4 2.6" stroke-linecap="round"' : ""}/></svg>`;
+      BAR.innerHTML = `<span class="tvb-grip" data-tv="grip" title="Mover la barra" aria-hidden="true">${GRIP}</span>`
+        + (n === "tkPos" ? "" : btn("tpl", "Plantillas de estilo", ic("tpl")))
+        + (noLine(n) ? "" : btn("lc", fib ? "Color de los niveles" : "Color de la línea", ic("pen") + `<i class="tvb-sw" style="background:${multi || esc(s.color)}"></i>`))
+        + (hasText(n) && n !== "tkEmoji" ? btn("tc", "Color del texto", ic("text") + sw(s.tcolor || (["tkRect", "tkCircle"].includes(n) ? inkCol() : s.color))) : "")
+        + (X.FILLABLE.includes(n) ? btn("fc", "Color de fondo", ic("fill") + sw(s.fc || s.color)) : "")
+        + (noLine(n) ? "" : btn("lw", fib ? "Grosor de los niveles" : "Grosor de la línea", `<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 9h14" stroke="currentColor" stroke-width="${Math.min(4, w)}"/></svg><span class="tvb-px">${String(w).replace(".", ",")}px</span>`))
+        + (noLine(n) ? "" : btn("ld", fib ? "Tipo de línea de los niveles" : "Tipo de línea", dashSvg))
+        + btn("set", "Configuración", ic("gear"))
+        + (lineLike(n) && HK.alertDialog ? btn("alert", "Crear una alerta en este dibujo", ic("bell")) : "")
+        + btn("lock", o.lock ? "Desbloquear" : "Bloquear", ic(o.lock ? "lock" : "unlock"), ` aria-pressed="${!!o.lock}"`)
+        + btn("del", "Borrar", ic("trash"))
+        + btn("more", "Más", ic("dots"));
+      placeBar();
+    }
+    /* posición guardada de la barra (se arrastra desde los puntitos) */
+    function placeBar() {
+      const p = ls.get("tk-tvbpos", null), box = F.parentElement; if (!box) return;
+      if (!p) { F.style.left = ""; F.style.top = ""; F.style.transform = ""; return; }
+      const W = box.clientWidth, Hh = box.clientHeight, fw = F.offsetWidth || 300, fh = F.offsetHeight || 40;
+      F.style.transform = "none"; F.style.left = Math.max(4, Math.min(W - fw - 4, p.x * W)) + "px"; F.style.top = Math.max(4, Math.min(Hh - fh - 4, p.y * Hh)) + "px";
+    }
+    let drag = null;
+    BAR.addEventListener("pointerdown", e => {
+      if (!e.target.closest(".tvb-grip")) return;
+      e.preventDefault(); const box = F.parentElement.getBoundingClientRect(), r = F.getBoundingClientRect();
+      drag = { dx: e.clientX - r.left, dy: e.clientY - r.top, box }; F.style.transform = "none"; try { BAR.setPointerCapture(e.pointerId); } catch (x) { /* sin captura */ }
+    });
+    BAR.addEventListener("pointermove", e => {
+      if (!drag) return; const b = drag.box, x = e.clientX - b.left - drag.dx, y = e.clientY - b.top - drag.dy;
+      F.style.left = Math.max(4, Math.min(b.width - F.offsetWidth - 4, x)) + "px"; F.style.top = Math.max(4, Math.min(b.height - F.offsetHeight - 4, y)) + "px";
+    });
+    const endDrag = () => { if (!drag) return; const b = drag.box; ls.set("tk-tvbpos", { x: parseFloat(F.style.left) / b.width, y: parseFloat(F.style.top) / b.height }); drag = null; };
+    BAR.addEventListener("pointerup", endDrag); BAR.addEventListener("pointercancel", endDrag);
+    BAR.addEventListener("dblclick", e => { if (e.target.closest(".tvb-grip")) { ls.set("tk-tvbpos", null); placeBar(); } });
+
+    /* cuando grafico.js enseña u oculta la barra, se pinta la nuestra */
+    let lastSel = null;
+    new MutationObserver(() => {
+      if (F.hidden) { if (lastSel) { lastSel = null; SEL.id = null; } return; }
+      if (st.sel !== lastSel) { lastSel = st.sel; render(); }
+    }).observe(F, { attributes: true, subtree: true, attributeFilter: ["hidden", "aria-pressed"] });
+
+    /* ---------- menús de la barra ---------- */
+    function colorPop(anchor, cur, op, onPick, onOp, extraTop) {
+      POP.oninput = null; POP.onchange = null;
+      X.openPop(anchor, `<div class="tvc">${extraTop || ""}<div class="tvc-g">${GRID.map(r => r.map(c => `<button type="button" class="tvc-s" data-c="${c}" style="background:${c}" aria-label="Color ${c}" aria-pressed="${String(cur).toLowerCase() === c}"></button>`).join("")).join("")}</div>
+        <div class="tvc-r"><label class="tvc-plus" title="Otro color">+<input type="color" data-cc value="${isHex(cur) ? cur : "#4c6ef5"}" aria-label="Otro color"></label>
+        ${onOp ? `<span class="tvc-op"><span>Opacidad</span><input type="range" min="0" max="100" step="1" value="${op}" data-op aria-label="Opacidad"><b>${op} %</b></span>` : ""}</div></div>`);
+      POP.dataset.kind = "sel";
+      POP.onclick = e => { const b = e.target.closest("[data-c]"); if (b) { onPick(b.dataset.c); POP.querySelectorAll("[data-c]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); } };
+      POP.oninput = e => { if (e.target.matches("[data-cc]")) onPick(e.target.value); if (e.target.matches("[data-op]")) { onOp(+e.target.value); e.target.nextElementSibling.textContent = e.target.value + " %"; } };
+    }
+    function listPop(anchor, items, cur, onPick) {
+      POP.oninput = null; POP.onchange = null;
+      X.openPop(anchor, `<div class="tvl">${items.map(([k, inner]) => `<button type="button" class="tvl-i" data-k="${esc(k)}" aria-pressed="${String(k) === String(cur)}">${inner}</button>`).join("")}</div>`);
+      POP.dataset.kind = "sel";
+      POP.onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; onPick(b.dataset.k); X.closePop(); render(); };
+    }
+    const WIDTHS = [1, 2, 3, 4];
+    const lnPrev = (w, d) => `<svg width="64" height="14" viewBox="0 0 64 14" aria-hidden="true"><path d="M2 7h60" stroke="currentColor" stroke-width="${w}" ${d === "dashed" ? 'stroke-dasharray="6 4"' : d === "dotted" ? 'stroke-dasharray="1.5 3" stroke-linecap="round"' : ""}/></svg>`;
+    BAR.addEventListener("click", e => {
+      const b = e.target.closest("[data-tv]"); if (!b || b.dataset.tv === "grip") return;
+      const o = sel(); if (!o) return; const k = b.dataset.tv, ed = o.extendData || {}, s = D.sty(o), fib = isFib(o.name);
+      if (!POP.hidden && POP.dataset.tvk === k) { X.closePop(); return; }
+      if (k === "lc") {
+        if (fib) {
+          colorPop(b, ed.oneC || s.color, s.op, c => { patch({ one: true, oneC: c }); render(); }, null,
+            `<label class="tvc-one"><input type="checkbox" data-one ${ed.one ? "checked" : ""}> Utilizar un color</label>`);
+          POP.onchange = e2 => { if (e2.target.matches("[data-one]")) { patch({ one: e2.target.checked, oneC: (sel().extendData || {}).oneC || s.color }); render(); } };
+        } else colorPop(b, s.color, s.op, c => { patch({ color: c }); render(); }, v => patch({ op: v }));
+      }
+      else if (k === "tc") colorPop(b, s.tcolor || s.color, 100, c => { patch({ tcolor: c }); render(); }, null);
+      else if (k === "fc") colorPop(b, s.fc || s.color, s.fop, c => { patch({ fc: c, fill: true }); render(); }, v => patch({ fop: v, fill: true }));
+      else if (k === "lw") listPop(b, WIDTHS.map(w => [w, lnPrev(w, "solid") + `<span>${w}px</span>`]), fib ? (ed.lvW || 1) : s.width, v => patch(fib ? { lvW: +v } : { width: +v }));
+      else if (k === "ld") listPop(b, [["solid", lnPrev(2, "solid") + "<span>Continua</span>"], ["dashed", lnPrev(2, "dashed") + "<span>Discontinua</span>"], ["dotted", lnPrev(2, "dotted") + "<span>Punteada</span>"]], fib ? (ed.lvD || "solid") : s.dash, v => patch(fib ? { lvD: v } : { dash: v }));
+      else if (k === "tpl") { X.menuTpl(b); }
+      else if (k === "set") { X.closePop(); openSettings(o.id); return; }
+      else if (k === "alert") { X.closePop(); HK.alertDialog && HK.alertDialog({ fromSel: true }); return; }
+      else if (k === "lock") { ch.overrideOverlay({ id: o.id, lock: !o.lock }); X.save(); render(); return; }
+      else if (k === "del") { X.closePop(); X.removeSel(); return; }
+      else if (k === "more") { X.closePop(); const r = b.getBoundingClientRect(); if (HK.ovMenu) HK.ovMenu(o, { pageX: r.left + window.scrollX, pageY: r.bottom + 4 + window.scrollY }); return; }
+      if (!POP.hidden) POP.dataset.tvk = k;
+    });
+
+    /* ===================== ventana de configuración ===================== */
+    let cur = null; // { id, snap }
+    new MutationObserver(() => { if (MOD.hidden && DLG.classList.contains("tvdlg")) { DLG.classList.remove("tvdlg"); if (cur) cancel(true); } }).observe(MOD, { attributes: true, attributeFilter: ["hidden"] });
+    const TF_GROUPS = [["s", "Segundos", 1e3, 6e4], ["m", "Minutos", 6e4, 36e5], ["h", "Horas", 36e5, 864e5], ["d", "Días", 864e5, 6048e5], ["w", "Semanas", 6048e5, 2.4e9], ["M", "Meses", 2.4e9, Infinity]];
+    function tfGroups() {
+      return TF_GROUPS.map(([k, l, lo, hi]) => ({ k, l, tfs: U.TFS.map(t => t[0]).filter(t => U.TF_MS[t] >= lo && U.TF_MS[t] < hi) })).filter(g => g.tfs.length);
+    }
+    const tfNum = t => { const ms = U.TF_MS[t]; return ms < 6e4 ? ms / 1e3 : ms < 36e5 ? ms / 6e4 : ms < 864e5 ? ms / 36e5 : ms < 6048e5 ? ms / 864e5 : ms < 2.4e9 ? ms / 6048e5 : Math.round(ms / 2.592e9); };
+    const dtLocal = ts => { const d = new Date(ts), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
+    function snapTs(ts) {
+      try { const L = ch.getDataList(); if (!L.length) return ts; let best = L[0].timestamp; for (let i = 0; i < L.length; i++) { if (L[i].timestamp <= ts) best = L[i].timestamp; else break; } if (ts > L[L.length - 1].timestamp) { const ms = U.TF_MS[st.tf] || 3e5; return L[L.length - 1].timestamp + Math.round((ts - L[L.length - 1].timestamp) / ms) * ms; } return best; } catch (e) { return ts; }
+    }
+    const SEL_ = (k, val, opts, attrs) => `<select class="xsel tvd-sel" data-k="${k}"${attrs || ""}>${opts.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(val) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+    const CHK = (k, on, label, attrs) => `<label class="tvd-chk"><input type="checkbox" data-k="${k}" ${on ? "checked" : ""}${attrs || ""}><span>${label}</span></label>`;
+    const ROW = (label, ctl) => `<div class="tvd-row"><span class="tvd-l">${label}</span><span class="tvd-c">${ctl}</span></div>`;
+    const lineBtn = (grp, col, w, d, label) => `<button type="button" class="tvd-lb" data-lb="${grp}" aria-label="${esc(label)}"><i style="background:${esc(col)}"></i><svg width="44" height="10" viewBox="0 0 44 10" aria-hidden="true"><path d="M2 5h40" stroke="${esc(col)}" stroke-width="${Math.min(4, w)}" ${d === "dashed" ? 'stroke-dasharray="6 4"' : d === "dotted" ? 'stroke-dasharray="1.5 3" stroke-linecap="round"' : ""}/></svg></button>`;
+    const endSel = (k, v, left) => `<button type="button" class="tvd-end" data-end="${k}" aria-pressed="${v === "a"}" title="${left ? "Inicio" : "Final"}: ${v === "a" ? "flecha" : "normal"}"><svg width="30" height="14" viewBox="0 0 30 14" aria-hidden="true">${left ? (v === "a" ? '<path d="M3 7h24M3 7l6-4M3 7l6 4"/>' : '<circle cx="5" cy="7" r="2.5"/><path d="M7.5 7H27"/>') : (v === "a" ? '<path d="M3 7h24M27 7l-6-4M27 7l-6 4"/>' : '<path d="M3 7h19.5"/><circle cx="25" cy="7" r="2.5"/>')}</svg></button>`;
+
+    function openSettings(id, tab) {
+      const o = X.getOv(id); if (!o) return;
+      if (cur && cur.id !== id) cancel(true);
+      if (!cur) cur = { id, snap: { ed: JSON.parse(JSON.stringify(o.extendData || {})), pts: o.points.map(p => ({ timestamp: p.timestamp, value: p.value })), tfs: ((st.tfsById || {})[id] || []).slice(), vis: o.visible !== false } };
+      const n = o.name, tabs = [["st", "Estilo"]].concat(hasText(n) && !isFib(n) && n !== "tkEmoji" ? [["tx", "Texto"]] : []).concat([["co", "Coordenadas"], ["vi", "Visibilidad"]]);
+      cur.tab = tab && tabs.some(t => t[0] === tab) ? tab : (cur.tab && tabs.some(t => t[0] === cur.tab) ? cur.tab : "st");
+      X.openModal(`<div class="tvd">
+        <div class="tvd-h"><h3 class="tvd-t"><span data-tvname>${esc(NAME(o))}</span><button type="button" class="tvd-ren" data-tvren title="Cambiar el nombre" aria-label="Cambiar el nombre">${ic("edit", 17)}</button></h3><button type="button" class="tvd-x" data-tvx aria-label="Cerrar">${ic("x", 20)}</button></div>
+        <div class="tvd-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === cur.tab}">${l}</button>`).join("")}</div>
+        <div class="tvd-b" data-body></div>
+        <div class="tvd-f"><button type="button" class="tvd-tplb" data-tvtpl>Plantilla ${ic("chev", 15)}</button><span class="tvd-sp"></span><button type="button" class="tvd-cn" data-tvcancel>Cancelar</button><button type="button" class="tvd-ok" data-tvok>Aceptar</button></div>
+        <div class="tvd-pop" hidden></div></div>`, bind);
+      DLG.classList.add("tvdlg");
+      paintBody();
+    }
+    function body() { return DLG.querySelector("[data-body]"); }
+    function paintBody() {
+      const o = cur && X.getOv(cur.id); if (!o) return;
+      const n = o.name, ed = o.extendData || {}, s = D.sty(o), B = body(); if (!B) return;
+      DLG.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === cur.tab)));
+      let h = "";
+      if (cur.tab === "st") {
+        if (isFib(n)) {
+          const lv = fibLv(ed);
+          h += ROW(CHK("trOn", ed.trOn !== false, "Línea de tendencia"), lineBtn("tr", ed.trC || "#8a93a8", ed.trW || 1, ed.trD || "dashed", "Estilo de la línea de tendencia"));
+          h += ROW("Línea de niveles", lineBtn("lv", ed.one ? (ed.oneC || s.color) : "#8a93a8", ed.lvW || 1, ed.lvD || "solid", "Estilo de los niveles"));
+          h += ROW("Ampliar", SEL_("ext", ed.ext || "none", [["none", "No ampliar"], ["left", "Ampliar a la izquierda"], ["right", "Ampliar a la derecha"], ["both", "Ampliar a ambos lados"]]));
+          h += `<div class="tvd-lv">${lv.map((x, i) => `<div class="tvd-lvr"><input type="checkbox" data-lvon="${i}" ${x[1] ? "checked" : ""} aria-label="Ver el nivel ${esc(x[0])}"><input type="number" step="0.001" class="tvd-num" data-lvv="${i}" value="${esc(x[0])}" aria-label="Valor del nivel"><button type="button" class="tvd-csw" data-lvc="${i}" style="background:${esc(x[2])}" aria-label="Color del nivel ${esc(x[0])}"></button></div>`).join("")}</div>`;
+          h += ROW(CHK("one", !!ed.one, "Utilizar un color"), `<button type="button" class="tvd-csw" data-oc style="background:${esc(ed.oneC || s.color)}" aria-label="Color único"></button>`);
+          h += ROW(CHK("bgOn", ed.bgOn !== false, "Fondo"), `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="bgOp" value="${ed.bgOp == null ? 15 : ed.bgOp}" aria-label="Opacidad del fondo"><b>${ed.bgOp == null ? 15 : ed.bgOp} %</b></span>`);
+          h += ROW(CHK("rev", !!ed.rev, "Revertir"), "");
+          h += ROW(CHK("prc", ed.prc !== false, "Precios"), "");
+          h += ROW(CHK("lvOn", ed.lvOn !== false, "Niveles"), SEL_("lvMode", ed.lvMode || "v", [["v", "Valores"], ["p", "Porcentajes"]]));
+          h += ROW("Etiquetas", SEL_("labH", ed.labH || "left", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]]) + SEL_("labV", ed.labV || "middle", [["top", "Arriba"], ["middle", "En el medio"], ["bottom", "Abajo"]]));
+          h += ROW("Tamaño de la fuente", SEL_("fs", ed.fs || 12, [10, 11, 12, 14, 16, 20, 24].map(z => [z, z])));
+          h += ROW(CHK("log", !!ed.log, "Niveles de Fibonacci en escala logarítmica"), "");
+        } else {
+          const lab = X.FILLABLE.includes(n) ? "Borde" : "Línea";
+          if (!noLine(n)) h += ROW(lab, lineBtn("ln", s.color, s.width, s.dash, "Estilo de la línea") + (isTrend(n) ? endSel("endL", ed.endL || "n", true) + endSel("endR", ed.endR || "n", false) : ""));
+          if (X.FILLABLE.includes(n)) h += ROW(CHK("fill", s.fill, "Fondo"), `<button type="button" class="tvd-csw" data-fcsw style="background:${esc(s.fc || s.color)}" aria-label="Color de fondo"></button><span class="tvd-rng"><input type="range" min="0" max="100" data-k="fop" value="${s.fop}" aria-label="Opacidad del fondo"><b>${s.fop} %</b></span>`);
+          if (isTrend(n)) {
+            const def = n === "rayLine" ? ((o.points[1] && o.points[0] && o.points[1].timestamp >= o.points[0].timestamp) ? "right" : "left") : n === "straightLine" ? "both" : "none";
+            h += ROW("Ampliar", SEL_("ext", ed.ext && ed.ext !== "ray" ? ed.ext : def, [["none", "No ampliar"], ["left", "Ampliar a la izquierda"], ["right", "Ampliar a la derecha"], ["both", "Ampliar a ambos lados"]]));
+            h += ROW(CHK("mid", !!ed.mid, "Punto medio"), "");
+            h += ROW(CHK("plab", !!ed.plab, "Etiquetas de precios"), "");
+            h += `<div class="tvd-sub">Información</div>`;
+            h += ROW("Estadísticas", SEL_("stats", ed.stats || "hidden", [["hidden", "Oculto"], ["compact", "Compacto"], ["values", "Valores"]]));
+            h += ROW("Posición de las estadísticas", SEL_("statsPos", ed.statsPos || "right", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]]));
+            h += ROW(CHK("statsAlw", !!ed.statsAlw, "Mostrar las estadísticas siempre"), "");
+          }
+          if (noLine(n) && !X.FILLABLE.includes(n)) h += ROW("Color", `<button type="button" class="tvd-csw" data-mainc style="background:${esc(s.color)}" aria-label="Color"></button>`);
+        }
+      } else if (cur.tab === "tx") {
+        const sizes = [10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40]; if (!sizes.includes(s.size)) sizes.push(s.size); sizes.sort((p, q) => p - q);
+        const line = X.LINE_TEXT.includes(n) || isTrend(n);
+        h += `<div class="tvd-trow"><button type="button" class="tvd-csw" data-tcsw style="background:${esc(s.tcolor || s.color)}" aria-label="Color del texto"></button>${SEL_("size", s.size, sizes.map(z => [z, z]))}<button type="button" class="tvd-tb" data-bi="bold" aria-pressed="${s.bold}" aria-label="Negrita"><b>N</b></button><button type="button" class="tvd-tb" data-bi="italic" aria-pressed="${s.italic}" aria-label="Cursiva"><i>K</i></button></div>`;
+        h += `<textarea class="tvd-ta" data-k="text" rows="4" maxlength="500" placeholder="Añadir texto">${esc(s.text)}</textarea>`;
+        h += ROW("Alineación del texto", SEL_("tv", s.tv || (line ? "t" : "m"), line ? [["t", "Parte superior"], ["m", "En la línea"], ["b", "Parte inferior"]] : [["t", "Arriba"], ["m", "Centro"], ["b", "Abajo"]]) + SEL_("th", s.th || "c", [["l", "Izquierda"], ["c", "Centro"], ["r", "Derecha"]]));
+      } else if (cur.tab === "co") {
+        const dg = Math.max(0, Math.min(8, D.digits)), step = dg ? "0." + "0".repeat(dg - 1) + "1" : "1";
+        h += (o.points || []).map((p, i) => `<div class="tvd-sub">Punto ${i + 1}</div>${ROW("Precio", `<input type="number" class="tvd-num tvd-w" step="${step}" data-pv="${i}" value="${p.value == null ? "" : (+p.value).toFixed(dg)}" aria-label="Precio del punto ${i + 1}">`)}${ROW("Fecha y hora", `<input type="datetime-local" class="tvd-num tvd-w" data-pt="${i}" value="${dtLocal(p.timestamp)}" aria-label="Fecha del punto ${i + 1}">`)}`).join("");
+      } else if (cur.tab === "vi") {
+        const on = (st.tfsById || {})[cur.id] || [], all = !on.length;
+        h += `<div class="tvd-note">En qué marcos de tiempo se ve este dibujo.</div>`;
+        h += tfGroups().map(g => {
+          const sel2 = all ? g.tfs : g.tfs.filter(t => on.includes(t)), nums = g.tfs.map(tfNum);
+          const lo = sel2.length ? Math.min(...sel2.map(tfNum)) : nums[0], hi = sel2.length ? Math.max(...sel2.map(tfNum)) : nums[nums.length - 1];
+          const opt = v => nums.map(x => `<option value="${x}" ${x === v ? "selected" : ""}>${x}</option>`).join("");
+          return `<div class="tvd-row tvd-vis"><label class="tvd-chk"><input type="checkbox" data-vg="${g.k}" ${sel2.length ? "checked" : ""}><span>${g.l}</span></label><span class="tvd-c">${nums.length > 1 ? `<select class="xsel tvd-sel tvd-s2" data-vlo="${g.k}" aria-label="Desde">${opt(lo)}</select><span class="tvd-dash">—</span><select class="xsel tvd-sel tvd-s2" data-vhi="${g.k}" aria-label="Hasta">${opt(hi)}</select>` : ""}</span></div>`;
+        }).join("");
+      }
+      B.innerHTML = h;
+    }
+    function readVis() {
+      const out = [];
+      tfGroups().forEach(g => {
+        const on = DLG.querySelector(`[data-vg="${g.k}"]`); if (!on || !on.checked) return;
+        const lo = DLG.querySelector(`[data-vlo="${g.k}"]`), hi = DLG.querySelector(`[data-vhi="${g.k}"]`);
+        const a = lo ? +lo.value : -Infinity, b = hi ? +hi.value : Infinity;
+        g.tfs.forEach(t => { const v = tfNum(t); if (v >= Math.min(a, b) && v <= Math.max(a, b)) out.push(t); });
+      });
+      return out;
+    }
+    function applyVis(list) {
+      const id = cur.id, total = U.TFS.length;
+      st.tfsById = st.tfsById || {};
+      if (!list.length || list.length >= total) delete st.tfsById[id]; else st.tfsById[id] = list;
+      const ok = !st.tfsById[id] || st.tfsById[id].includes(st.tf);
+      ch.overrideOverlay({ id, visible: !st.hidden && ok });
+    }
+    /* mini menú dentro de la ventana: color, grosor y tipo de línea */
+    function dlgPop(anchor, html, onClick, onInput) {
+      const P = DLG.querySelector(".tvd-pop"); if (!P) return;
+      P.innerHTML = html; P.hidden = false;
+      const a = anchor.getBoundingClientRect(), r = DLG.querySelector(".tvd").getBoundingClientRect();
+      P.style.left = Math.max(8, Math.min(r.width - 268, a.left - r.left)) + "px"; P.style.top = (a.bottom - r.top + 6) + "px";
+      P.onclick = onClick; P.oninput = onInput;
+    }
+    const closeDlgPop = () => { const P = DLG.querySelector(".tvd-pop"); if (P) { P.hidden = true; P.innerHTML = ""; } };
+    function lineEditor(anchor, col, w, d, op, set) {
+      dlgPop(anchor, `<div class="tvc"><div class="tvc-g">${GRID.map(r => r.map(c => `<button type="button" class="tvc-s" data-c="${c}" style="background:${c}" aria-pressed="${String(col).toLowerCase() === c}" aria-label="Color ${c}"></button>`).join("")).join("")}</div>
+        <div class="tvc-r"><label class="tvc-plus" title="Otro color">+<input type="color" data-cc value="${isHex(col) ? col : "#4c6ef5"}" aria-label="Otro color"></label>${op != null ? `<span class="tvc-op"><span>Opacidad</span><input type="range" min="0" max="100" value="${op}" data-op aria-label="Opacidad"><b>${op} %</b></span>` : ""}</div>
+        ${w != null ? `<div class="tvc-sub">Grosor</div><div class="tvc-ws">${WIDTHS.map(x => `<button type="button" data-w="${x}" aria-pressed="${+w === x}" aria-label="${x} px">${lnPrev(x, "solid")}</button>`).join("")}</div>
+        <div class="tvc-sub">Tipo de línea</div><div class="tvc-ws">${["solid", "dashed", "dotted"].map(x => `<button type="button" data-d="${x}" aria-pressed="${d === x}" aria-label="${x === "solid" ? "Continua" : x === "dashed" ? "Discontinua" : "Punteada"}">${lnPrev(2, x)}</button>`).join("")}</div>` : ""}</div>`,
+        e => { const b = e.target.closest("[data-c],[data-w],[data-d]"); if (!b) return; if (b.dataset.c) set({ c: b.dataset.c }); if (b.dataset.w) set({ w: +b.dataset.w }); if (b.dataset.d) set({ d: b.dataset.d }); b.parentNode.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b))); },
+        e => { if (e.target.matches("[data-cc]")) set({ c: e.target.value }); if (e.target.matches("[data-op]")) { set({ op: +e.target.value }); e.target.nextElementSibling.textContent = e.target.value + " %"; } });
+    }
+    function bind() {
+      DLG.onclick = e => {
+        const t = e.target;
+        if (!t.closest(".tvd-pop") && !t.closest("[data-lb],[data-lvc],[data-oc],[data-tcsw],[data-fcsw],[data-mainc]")) closeDlgPop();
+        const o = cur && X.getOv(cur.id); if (!o) return;
+        const ed = o.extendData || {}, s = D.sty(o);
+        const b = t.closest("button"); if (!b) return;
+        if (b.dataset.tab) { cur.tab = b.dataset.tab; paintBody(); return; }
+        if (b.hasAttribute("data-tvx") || b.hasAttribute("data-tvcancel")) { cancel(); return; }
+        if (b.hasAttribute("data-tvok")) { ok(); return; }
+        if (b.hasAttribute("data-tvren")) {
+          const sp = DLG.querySelector("[data-tvname]"); if (!sp || sp.querySelector("input")) return;
+          sp.innerHTML = `<input type="text" class="tvd-name" maxlength="60" value="${esc(NAME(o))}" aria-label="Nombre del dibujo">`;
+          const i = sp.querySelector("input"); i.focus(); i.select();
+          const done = keep => { const v = i.value.trim(); if (keep) preview(cur.id, { title: v && v !== (X.TOOL_NAME[o.name] || "") ? v : "" }); sp.textContent = NAME(X.getOv(cur.id) || o); };
+          i.addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); done(true); } if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); done(false); } });
+          i.addEventListener("blur", () => done(true));
+          return;
+        }
+        if (b.hasAttribute("data-tvtpl")) { tplMenu(b); return; }
+        if (b.dataset.lb === "ln") { lineEditor(b, s.color, s.width, s.dash, s.op, v => { preview(cur.id, Object.assign({}, v.c ? { color: v.c } : {}, v.w ? { width: v.w } : {}, v.d ? { dash: v.d } : {}, v.op != null ? { op: v.op } : {})); repaintLb(); }); return; }
+        if (b.dataset.lb === "tr") { lineEditor(b, ed.trC || "#8a93a8", ed.trW || 1, ed.trD || "dashed", null, v => { preview(cur.id, Object.assign({}, v.c ? { trC: v.c } : {}, v.w ? { trW: v.w } : {}, v.d ? { trD: v.d } : {})); repaintLb(); }); return; }
+        if (b.dataset.lb === "lv") { lineEditor(b, ed.oneC || s.color, ed.lvW || 1, ed.lvD || "solid", null, v => { preview(cur.id, Object.assign({}, v.c ? { one: true, oneC: v.c } : {}, v.w ? { lvW: v.w } : {}, v.d ? { lvD: v.d } : {})); repaintLb(); }); return; }
+        if (b.dataset.lvc != null) { const i = +b.dataset.lvc; lineEditor(b, fibLv(ed)[i][2], null, null, null, v => { if (!v.c) return; const lv = fibLv((X.getOv(cur.id) || o).extendData || {}).map(x => x.slice()); lv[i][2] = v.c; preview(cur.id, { lv }); b.style.background = v.c; }); return; }
+        if (b.hasAttribute("data-oc")) { lineEditor(b, ed.oneC || s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { one: true, oneC: v.c }); b.style.background = v.c; const c1 = DLG.querySelector('[data-k="one"]'); if (c1) c1.checked = true; }); return; }
+        if (b.hasAttribute("data-tcsw")) { lineEditor(b, s.tcolor || s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { tcolor: v.c }); b.style.background = v.c; }); return; }
+        if (b.hasAttribute("data-fcsw")) { lineEditor(b, s.fc || s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { fc: v.c, fill: true }); b.style.background = v.c; const c1 = DLG.querySelector('[data-k="fill"]'); if (c1) c1.checked = true; }); return; }
+        if (b.hasAttribute("data-mainc")) { lineEditor(b, s.color, null, null, s.op, v => { if (v.c) { preview(cur.id, { color: v.c }); b.style.background = v.c; } if (v.op != null) preview(cur.id, { op: v.op }); }); return; }
+        if (b.dataset.end) { const k = b.dataset.end, v = (ed[k] || "n") === "a" ? "n" : "a"; preview(cur.id, { [k]: v }); b.outerHTML = endSel(k, v, k === "endL"); return; }
+        if (b.dataset.bi) { const k = b.dataset.bi, v = b.getAttribute("aria-pressed") !== "true"; preview(cur.id, { [k]: v }); b.setAttribute("aria-pressed", String(v)); return; }
+      };
+      const onVal = e => {
+        const t = e.target, o = cur && X.getOv(cur.id); if (!o) return;
+        if (t.dataset.k) {
+          const k = t.dataset.k; let v = t.type === "checkbox" ? t.checked : t.type === "range" || t.type === "number" ? +t.value : t.value;
+          if (k === "fs" || k === "size") v = +v;
+          preview(cur.id, { [k]: v });
+          if (t.type === "range" && t.nextElementSibling) t.nextElementSibling.textContent = t.value + " %";
+          if (k === "one") repaintLb();
+          return;
+        }
+        if (t.dataset.lvon != null || t.dataset.lvv != null) {
+          const i = +(t.dataset.lvon != null ? t.dataset.lvon : t.dataset.lvv), lv = fibLv(o.extendData || {}).map(x => x.slice());
+          if (t.dataset.lvon != null) lv[i][1] = t.checked ? 1 : 0; else { const v = parseFloat(String(t.value).replace(",", ".")); if (!isFinite(v)) return; lv[i][0] = v; }
+          preview(cur.id, { lv }); return;
+        }
+        if (t.dataset.pv != null || t.dataset.pt != null) {
+          const pts = o.points.map(p => ({ timestamp: p.timestamp, value: p.value }));
+          if (t.dataset.pv != null) { const v = parseFloat(t.value); if (!isFinite(v)) return; pts[+t.dataset.pv].value = v; }
+          else { const ts = new Date(t.value).getTime(); if (!isFinite(ts)) return; pts[+t.dataset.pt].timestamp = snapTs(ts); }
+          ch.overrideOverlay({ id: cur.id, points: pts }); return;
+        }
+        if (t.dataset.vg || t.dataset.vlo || t.dataset.vhi) { applyVis(readVis()); return; }
+      };
+      DLG.oninput = onVal; DLG.onchange = onVal;
+      DLG.onkeydown = e => { if (e.key === "Escape") { e.stopPropagation(); const P = DLG.querySelector(".tvd-pop"); if (P && !P.hidden) { closeDlgPop(); return; } cancel(); } if (e.key === "Enter" && e.target.tagName !== "TEXTAREA" && !e.target.matches(".tvd-name")) { e.preventDefault(); ok(); } };
+    }
+    function repaintLb() {
+      const o = cur && X.getOv(cur.id); if (!o) return; const ed = o.extendData || {}, s = D.sty(o);
+      const swap = (grp, col, w, d, label) => { const b = DLG.querySelector(`[data-lb="${grp}"]`); if (b) b.outerHTML = lineBtn(grp, col, w, d, label); };
+      swap("ln", s.color, s.width, s.dash, "Estilo de la línea"); swap("tr", ed.trC || "#8a93a8", ed.trW || 1, ed.trD || "dashed", "Estilo de la línea de tendencia"); swap("lv", ed.one ? (ed.oneC || s.color) : "#8a93a8", ed.lvW || 1, ed.lvD || "solid", "Estilo de los niveles");
+    }
+    function tplMenu(anchor) {
+      const o = X.getOv(cur.id); if (!o) return;
+      const A = X.tplAll(), T = A[o.name] || (A[o.name] = { list: [], def: null });
+      dlgPop(anchor, `<div class="tvl">
+        <button type="button" class="tvl-i" data-tps><span>Guardar como…</span></button>
+        <button type="button" class="tvl-i" data-tpd><span>Restablecer los ajustes por defecto</span></button>
+        ${T.list.length ? `<div class="tvc-sub">Tus plantillas</div>` + T.list.map((x, i) => `<button type="button" class="tvl-i" data-tpa="${i}"><i class="tvb-sw" style="background:${esc(x.ed.color || "#8a93a8")}"></i><span>${esc(x.n)}</span></button>`).join("") : ""}
+        <button type="button" class="tvl-i" data-tpdef><span>Usar estos ajustes en cada ${esc((X.TOOL_NAME[o.name] || "dibujo").toLowerCase())} nueva</span></button></div>`,
+        e => {
+          const b = e.target.closest("button"); if (!b) return;
+          if (b.hasAttribute("data-tps")) { const name = (window.prompt("Nombre de la plantilla", `Plantilla ${T.list.length + 1}`) || "").trim(); if (!name) return; T.list.push({ n: name, ed: X.pickStyle((X.getOv(cur.id) || o).extendData) }); X.tplPush(); closeDlgPop(); say(`Plantilla «${name}» guardada.`); return; }
+          if (b.hasAttribute("data-tpd")) { const keep = {}; ["text", "title"].forEach(k => { if ((o.extendData || {})[k] != null) keep[k] = o.extendData[k]; }); ch.overrideOverlay({ id: cur.id, extendData: Object.assign(T.def ? JSON.parse(JSON.stringify(T.def)) : { color: (o.extendData || {}).color }, keep) }); closeDlgPop(); paintBody(); return; }
+          if (b.dataset.tpa) { const ed = T.list[+b.dataset.tpa].ed, p = {}; X.TPL_KEYS.forEach(k => { p[k] = ed[k]; }); preview(cur.id, p); closeDlgPop(); paintBody(); return; }
+          if (b.hasAttribute("data-tpdef")) { T.def = X.pickStyle((X.getOv(cur.id) || o).extendData); X.tplPush(); closeDlgPop(); say("Cada dibujo nuevo de este tipo saldrá con estos ajustes."); }
+        });
+    }
+    function ok() {
+      if (!cur) return; const id = cur.id; cur = null;
+      DLG.classList.remove("tvdlg"); X.closeModal(); X.save();
+      if (st.sel === id) { X.showFloat(id, false); render(); }
+    }
+    function cancel(silent) {
+      if (!cur) return; const c = cur; cur = null;
+      try { ch.overrideOverlay({ id: c.id, extendData: c.snap.ed, points: c.snap.pts }); st.tfsById = st.tfsById || {}; if (c.snap.tfs.length) st.tfsById[c.id] = c.snap.tfs; else delete st.tfsById[c.id]; ch.overrideOverlay({ id: c.id, visible: c.snap.vis && !st.hidden }); } catch (e) { /* ya no existe */ }
+      if (!silent) { DLG.classList.remove("tvdlg"); X.closeModal(); }
+      if (st.sel === c.id) render();
+    }
+    HK.drawSettings = (id, tab) => openSettings(id || st.sel, tab);
+
+    /* doble clic en el dibujo elegido: su configuración */
+    const chartBox = el.querySelector(".gx-chart");
+    if (chartBox) chartBox.addEventListener("dblclick", () => { if (st.sel && !st.dragging && X.getOv(st.sel) && !(st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool))) setTimeout(() => { if (st.sel) openSettings(st.sel); }, 0); });
+  };
+  window.TkChartExt2 = (window.TkChartExt2 || []).concat([ext]);
+})();
