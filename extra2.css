@@ -3628,3 +3628,4 @@ select::-ms-expand{display:none}
 :root[data-bgn="malla"][data-theme="dark"] .dj-mo.later{opacity:1;filter:brightness(.7)}
 :root[data-bgn="malla"][data-theme="dark"] .sv-strip{background:linear-gradient(90deg,color-mix(in srgb,var(--sv-t) 13%,var(--card)),var(--card) 60%)}
 :root[data-bgn="malla"][data-theme="dark"] .sv-strip.lite,:root[data-bgn="malla"][data-theme="dark"] .sv-nav{background:var(--card)}
+:root[data-bgn="malla"][data-theme="dark"] nav.tabs{background:#0B0C0E;-webkit-backdrop-filter:none;backdrop-filter:none}
