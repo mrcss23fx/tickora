@@ -2,8 +2,8 @@
    - Una superficie de puntos vista casi a ras, como un suelo que se aleja hasta una neblina arriba.
    - La luz está al fondo, arriba y algo a la derecha: brillan los puntos lejanos y la cresta de la ola;
      abajo y a la izquierda queda negro, sin nada. Cada punto es una cúpula de la que solo se ve una media luna fina.
-   - La superficie cambia de forma despacio: ondas largas que se mecen adelante y atrás a ritmos distintos,
-     así parece aleatorio pero no salta.
+   - Se mueve como el mar: olas que avanzan sin parar hacia ti, cada una con su dirección y su ritmo,
+     y los puntos giran un poco sobre sí mismos (olas de Gerstner). Se dibuja a la frecuencia de la pantalla.
    - Solo en modo oscuro con el fondo «Malla» (html[data-bgn="malla"]).
    - Quieta si el dispositivo pide reducir el movimiento, si se apaga en Estilo (tk-bgmove = false) o si no hay WebGL.
    - Se pausa con la pestaña oculta y mientras está abierto el gráfico, para no gastar. */
@@ -25,21 +25,27 @@
     "uniform vec2 res; uniform float t, dpr, F, S, XL, K;",
     "varying float vI; varying vec2 vL; varying float vF; varying float vS;",
     "const float SN = " + SN.toFixed(6) + ", CS = " + CS.toFixed(6) + ", ZL = " + ZL.toFixed(1) + ";",
-    // Altura: ondas largas que se mecen (la fase va y vuelve despacio) y cambian de altura; cerca de la cámara, casi plano.
-    "float h(vec2 p){",
-    "  float x = p.x, z = p.y;",
-    "  float w = 0.50*sin(0.50*x - 0.36*z + 1.4*sin(0.050*t) + 0.020*t + 1.4)*(0.8 + 0.2*sin(0.037*t + 1.0))",
-    "          + 0.16*sin(0.22*x + 0.50*z + 1.2*sin(0.041*t + 2.0) - 0.015*t + 1.0)",
-    "          + 0.06*sin(0.90*x + 0.60*z + 1.0*sin(0.067*t + 4.0) + 4.0)*(0.6 + 0.4*sin(0.029*t + 4.0))",
-    "          + 0.12*sin(-0.15*x + 0.25*z + 1.6*sin(0.023*t + 0.5) + 2.0);",
-    "  return w*smoothstep(0.5, 2.5, z)*(1.0 - 0.75*smoothstep(9.0, 22.0, z));",
+    // Mar: varias olas que avanzan sin parar hacia ti, cada una con su dirección y su ritmo (las largas, más rápidas, como en el agua).
+    // Los puntos además giran un poco sobre sí mismos (olas de Gerstner), así se juntan en las crestas y la superficie «rueda».
+    "void wv(vec2 p, vec2 D, float k, float A, float ph, inout vec3 acc, inout vec2 dsp){",
+    "  float th = k*dot(D, p) - 0.26*sqrt(k)*t + ph;",
+    "  float c = cos(th), s = sin(th);",
+    "  acc += vec3(A*c, -A*k*D.x*s, -A*k*D.y*s);",            // altura y sus pendientes (para la luz)
+    "  dsp -= 0.55*A*D*s;",
     "}",
     "void main(){",
     "  vec2 g = a;",
-    "  float y = h(g);",
-    "  float e = 0.06;",
-    "  float dx = (h(g + vec2(e, 0.)) - y)/e, dz = (h(g + vec2(0., e)) - y)/e;",
-    "  vec3 nr = normalize(vec3(-dx, 1.0, -dz));",
+    "  vec3 acc = vec3(0.0); vec2 dsp = vec2(0.0);",
+    "  wv(g, vec2( 0.25, -0.97), 0.30, 0.20*(0.85 + 0.15*sin(0.031*t)), 0.0, acc, dsp);",
+    "  wv(g, vec2( 0.33, -0.94), 0.55, 0.28*(0.80 + 0.20*sin(0.023*t + 2.0)), 1.3, acc, dsp);",
+    "  wv(g, vec2(-0.45, -0.89), 0.80, 0.15*(0.75 + 0.25*sin(0.037*t + 4.0)), 2.6, acc, dsp);",
+    "  wv(g, vec2( 0.60, -0.80), 0.72, 0.08, 4.1, acc, dsp);",
+    "  wv(g, vec2( 0.93, -0.37), 1.40, 0.05, 0.7, acc, dsp);",
+    "  wv(g, vec2(-0.80, -0.60), 2.20, 0.025, 5.3, acc, dsp);",
+    "  float att = smoothstep(0.5, 2.5, g.y)*(1.0 - 0.75*smoothstep(9.0, 22.0, g.y));",   // casi plano muy cerca y muy lejos
+    "  g += dsp*att;",
+    "  float y = acc.x*att;",
+    "  vec3 nr = normalize(vec3(-acc.y*att, 1.0, -acc.z*att));",
     "  vec3 P = vec3(g.x, y, g.y), d = P - vec3(0.0, 1.0, 0.0);",
     "  float dep = -d.y*SN + d.z*CS, up = d.y*CS + d.z*SN;",
     "  vI = 0.0; vF = 1.0; vS = 0.0; vL = vec2(0.0, 1.0);",
@@ -123,7 +129,7 @@
   function draw(t) {
     if (!gl) return;
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(U.res, cssW, cssH); gl.uniform1f(U.t, 40 + t * 0.6); gl.uniform1f(U.dpr, dpr); gl.uniform1f(U.F, F); gl.uniform1f(U.S, S); gl.uniform1f(U.XL, XL); gl.uniform1f(U.K, KK);
+    gl.uniform2f(U.res, cssW, cssH); gl.uniform1f(U.t, 40 + t); gl.uniform1f(U.dpr, dpr); gl.uniform1f(U.F, F); gl.uniform1f(U.S, S); gl.uniform1f(U.XL, XL); gl.uniform1f(U.K, KK);
     gl.drawArrays(gl.POINTS, 0, n);
   }
   function loop(now) {
@@ -131,7 +137,7 @@
     var mv = moving();
     if (mv) {
       if (paused) { t0 = now - tPause; paused = false; }
-      if (now - last > 1000 / 61) { last = now; draw((now - t0) / 1000); }
+      draw((now - t0) / 1000);
       raf = requestAnimationFrame(loop);
     } else {
       if (!paused) { tPause = now - t0; paused = true; draw(tPause / 1000); }

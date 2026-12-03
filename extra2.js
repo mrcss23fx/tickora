@@ -806,7 +806,7 @@
     cards.forEach((c, i) => {
       let d = ((i - a) % n + n) % n; if (d > n / 2) d -= n; const ad = Math.abs(d);
       const k = S.hxk || 1; c.style.width = W + "px"; c.style.transform = `translateX(calc(-50% + ${d * (W + gap) * k}px)) scale(${(ad ? .9 : 1) * k})`;
-      c.style.opacity = ad === 0 ? 1 : ad === 1 ? .5 : ad === 2 ? .14 : 0; c.style.zIndex = 10 - ad; c.style.pointerEvents = ad > 1 ? "none" : "";
+      c.style.opacity = ad === 0 ? 1 : ad === 1 ? .5 : ad === 2 ? .14 : 0; c.dataset.ad = Math.min(ad, 3); c.style.zIndex = 10 - ad; c.style.pointerEvents = ad > 1 ? "none" : "";
       c.classList.toggle("on", ad === 0); c.setAttribute("tabindex", ad ? "-1" : "0"); c.setAttribute("aria-hidden", ad > 1 ? "true" : "false");
     });
     const cl = document.getElementById("hxcats"); if (cl) cl.innerHTML = carCats();
