@@ -734,25 +734,48 @@
     });
     return f;
   });
+  /* Posición larga y corta, como en TradingView: un clic la pone (stop a 1,5 ATR, objetivo a 2 R y 20 velas de ancho).
+     Puntos: [entrada (inicio), stop, objetivo, final (borde derecho)]. Cada asa mueve lo suyo: la entrada cambia el precio
+     de entrada y el inicio; el stop y el objetivo, solo su precio; el borde derecho, solo el ancho. Arrastrar la caja la mueve entera.
+     Los de práctica y backtesting siguen con 3 puntos (el ancho lo da el segundo). Ajustes en extendData: acc, lot, risk, riskU,
+     tpC, slC, tpOp, slOp, lnC, compact, statsAlw, fs. */
   KC.registerOverlay({
-    name: "tkPos", totalStep: 4, needDefaultPointFigure: true, needDefaultXAxisFigure: false, needDefaultYAxisFigure: true,
-    createPointFigures: ({ coordinates: c, overlay: o }) => {
+    name: "tkPos", totalStep: 2, needDefaultPointFigure: true, needDefaultXAxisFigure: false, needDefaultYAxisFigure: true,
+    performEventPressedMove: ({ points: P, performPointIndex: i }) => {
+      if (!P || P.length < 4) return;
+      if (i === 0) { P[1].timestamp = P[0].timestamp; P[2].timestamp = P[0].timestamp; P[3].value = P[0].value; }
+      else if (i === 1 || i === 2) P[i].timestamp = P[0].timestamp;
+      else if (i === 3) P[3].value = P[0].value;
+    },
+    createPointFigures: ({ coordinates: c, overlay: o, bounding: bd }) => {
       if (c.length < 2) return [];
-      const p = pal(), ex = o.extendData || {}, pts = o.points;
-      const x0 = c[0].x, x1 = Math.max(c[1].x, x0 + 36), w = x1 - x0;
+      const p = pal(), ex = o.extendData || {}, pts = o.points, four = pts.length >= 4 && c[3];
+      const x0 = c[0].x, x1 = four ? Math.max(c[3].x, x0 + 12) : Math.max(c[1].x, x0 + 36), w = x1 - x0;
       const e = pts[0].value, s = pts[1].value, t = pts[2] && pts[2].value != null ? pts[2].value : null;
-      const figs = [{ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[1].y), width: w, height: Math.abs(c[1].y - c[0].y) }, styles: { style: "fill", color: p.stopA } }];
-      const txt = { color: p.tinta, size: 11, family: NUMF, backgroundColor: "transparent", borderSize: 0, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 };
-      const label = ex.side === "sell" ? "VENTA" : "COMPRA";
-      figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + 4, y: c[1].y + (c[1].y > c[0].y ? 2 : -2), text: ex.noSl ? "Sin stop" : "Stop −1 R · " + fmtP(s), baseline: c[1].y > c[0].y ? "top" : "bottom" }, styles: txt });
-      if (t != null && c[2] && !ex.noTp) {
-        const rr = Math.abs(t - e) / Math.abs(e - s);
-        figs.push({ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[2].y), width: w, height: Math.abs(c[2].y - c[0].y) }, styles: { style: "fill", color: p.cobA } });
-        figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + 4, y: c[2].y + (c[2].y > c[0].y ? 2 : -2), text: (ex.noSl ? "Objetivo · " : "Objetivo +" + nf(rr, 1) + " R · ") + fmtP(t), baseline: c[2].y > c[0].y ? "top" : "bottom" }, styles: Object.assign({}, txt, { color: p.cob }) });
-      }
-      figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[0].y }, { x: x1, y: c[0].y }] }, styles: { color: p.tinta, size: 1.5 } });
+      const buy = ex.side !== "sell", tpCol = ex.tpC || "#2f9e6e", slCol = ex.slC || "#e5484d";
+      const tpA = alpha(tpCol, (ex.tpOp == null ? 20 : ex.tpOp) / 100), slA = alpha(slCol, (ex.slOp == null ? 20 : ex.slOp) / 100);
+      const fz = ex.fs || 11, txt = { color: ex.tcolor || p.tinta, size: fz, family: NUMF, backgroundColor: "transparent", borderSize: 0, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 };
+      const box = (bg, col) => Object.assign({}, txt, { color: "#ffffff", backgroundColor: col, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 });
+      const figs = [{ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[1].y), width: w, height: Math.abs(c[1].y - c[0].y) }, styles: { style: "fill", color: four || ex.tpC || ex.slC ? slA : p.stopA } }];
+      if (t != null && c[2] && !ex.noTp) figs.push({ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[2].y), width: w, height: Math.abs(c[2].y - c[0].y) }, styles: { style: "fill", color: four || ex.tpC || ex.slC ? tpA : p.cobA } });
+      const label = buy ? "COMPRA" : "VENTA", risk = Math.abs(e - s), rr = t != null && risk ? Math.abs(t - e) / risk : null;
+      const pc = v => e ? nf(Math.abs(v - e) / e * 100, 2) + " %" : "";
+      // cuánto: riesgo de la cuenta (como TradingView) → cantidad e importes
+      const A = (() => { try { const h = TkChart.current && TkChart.current.hk; return h && h.acct ? h.acct() : null; } catch (x) { return null; } })(); // tu cuenta y tu riesgo de Tickora, si no se cambian aquí
+      const acc = ex.acc || (A && A.bal) || 10000, rk = ex.risk == null ? (A && A.riskPct != null ? A.riskPct : 1) : ex.risk, riskAmt = ex.riskU === "$" ? rk : acc * rk / 100, lot = ex.lot || 1;
+      const qty = risk ? riskAmt / (risk * lot) : 0, money = v => nf(v, 2) + (A && A.cur ? " " + A.cur : "");
+      const sel = TkChart.__sel === o.id, show = ex.statsAlw !== false || sel;
+      if (show && !ex.noSl) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[1].y + (c[1].y > c[0].y ? 3 : -3), text: ex.noSl ? "Sin stop" : (ex.compact ? "Stop: " + fmtP(s) : `Stop: ${fmtP(Math.abs(s - e))} (${pc(s)}) · −1 R · Importe: ${money(riskAmt)}`), align: "center", baseline: c[1].y > c[0].y ? "top" : "bottom" }, styles: four ? box(slA, slCol) : txt });
+      if (show && t != null && c[2] && !ex.noTp) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[2].y + (c[2].y > c[0].y ? 3 : -3), text: ex.compact ? "Objetivo: " + fmtP(t) : `Objetivo: ${fmtP(Math.abs(t - e))} (${pc(t)})${rr != null ? " · +" + nf(rr, 2) + " R" : ""} · Importe: ${money(riskAmt * (rr || 0))}`, align: "center", baseline: c[2].y > c[0].y ? "top" : "bottom" }, styles: four ? box(tpA, tpCol) : Object.assign({}, txt, { color: p.cob }) });
+      figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[0].y }, { x: x1, y: c[0].y }] }, styles: { color: ex.lnC || p.tinta, size: 1.5 } });
+      if (t != null && c[2]) figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[2].y }, { x: x1, y: c[2].y }] }, styles: { color: four ? tpCol : "transparent", size: 1 } });
+      figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[1].y }, { x: x1, y: c[1].y }] }, styles: { color: four && !ex.noSl ? slCol : "transparent", size: 1 } });
       const head = ex.result != null ? label + " · " + fmtR(ex.result) : (ex.pend ? (ex.pend === "lim" ? "LÍMITE " : "STOP ") : "") + label + (ex.lots ? " " + nf(ex.lots, 2) : "") + (ex.sim && !ex.pend ? " · PRÁCTICA" : "") + (ex.real ? " · MT5" : "") + (ex.frac && ex.frac < 1 ? " · " + Math.round(ex.frac * 100) + " %" : "") + " · " + (ex.plTxt != null ? ex.plTxt : ex.live != null ? fmtR(ex.live) : fmtP(e));
-      figs.push({ type: "text", ignoreEvent: true, attrs: { x: x1 - 4, y: c[0].y - 3, text: head, align: "right", baseline: "bottom" }, styles: Object.assign({}, txt, ex.result != null ? { color: "#14213a", backgroundColor: p.rot } : {}) });
+      if (four) {
+        if (show) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[0].y, text: ex.compact ? `${label} · ${fmtP(e)}${rr != null ? " · R:B " + nf(rr, 2) : ""}` : `${label} · Entrada ${fmtP(e)} · Cantidad: ${nf(qty, qty < 10 ? 2 : 0)}${rr != null ? " · Relación riesgo/beneficio: " + nf(rr, 2) : ""}`, align: "center", baseline: "middle" }, styles: Object.assign({}, txt, { backgroundColor: p.card, borderColor: ex.lnC || p.tinta, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 }) });
+      } else {
+        figs.push({ type: "text", ignoreEvent: true, attrs: { x: x1 - 4, y: c[0].y - 3, text: head, align: "right", baseline: "bottom" }, styles: Object.assign({}, txt, ex.result != null ? { color: "#14213a", backgroundColor: p.rot } : {}) });
+      }
       return figs;
     }
   });
@@ -1463,7 +1486,18 @@
       onPressedMoveStart: () => { st.dragging = true; },
       onPressedMoving: () => { st.dragging = true; }
     }, snapHooks(name));
+    function posComplete(o) {
+      const P = o.points.map(q => ({ timestamp: q.timestamp, value: q.value })), e = P[0].value, buy = (o.extendData || {}).side !== "sell";
+      const L = ch.getDataList(), ms = TF_MS[st.tf] || 3e5;
+      let i = L.findIndex(k => k.timestamp >= P[0].timestamp); if (i < 0) i = L.length - 1;
+      const endTs = n => (i + n < L.length ? L[i + n].timestamp : L[L.length - 1].timestamp + (i + n - L.length + 1) * ms);
+      if (P.length >= 3) { const end = P[1].timestamp > P[0].timestamp ? P[1].timestamp : endTs(20); ch.overrideOverlay({ id: o.id, points: [P[0], { timestamp: P[0].timestamp, value: P[1].value }, { timestamp: P[0].timestamp, value: P[2].value }, { timestamp: end, value: e }] }); return; }
+      let tr = 0, n = 0; for (let j = Math.max(1, i - 14); j <= i && j < L.length; j++) { const k = L[j], pc = L[j - 1].close; tr += Math.max(k.high - k.low, Math.abs(k.high - pc), Math.abs(k.low - pc)); n++; }
+      const r = (n ? tr / n * 1.5 : 0) || Math.abs(e) * .004, sl = buy ? e - r : e + r, tp = buy ? e + 2 * r : e - 2 * r;
+      ch.overrideOverlay({ id: o.id, points: [P[0], { timestamp: P[0].timestamp, value: sl }, { timestamp: P[0].timestamp, value: tp }, { timestamp: endTs(20), value: e }] });
+    }
     function afterDraw(o) {
+      if (o.name === "tkPos" && o.groupId === "draw" && !(o.extendData && o.extendData.sim) && o.points.length < 4) { posComplete(o); o = getOv(o.id) || o; }
       if (o.name === "tkPos" && !(o.extendData && o.extendData.sim) && o.points.length >= 3 && opts.onPosition) {
         opts.onPosition({ side: o.extendData.side, entry: o.points[0].value, stop: o.points[1].value, tp: o.points[2].value, digits: digits() });
       }
