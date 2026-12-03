@@ -383,7 +383,12 @@
             h += ROW(CHK("extR", !!ed.extR, "Ampliar las líneas"), "") + ROW(CHK("pear", ed.pear !== false, "Coeficiente de Pearson"), "") + FILL();
           } else {
             if (!noLine(n)) h += ROW(lab, lineBtn("ln", s.color, s.width, s.dash, "Estilo de la línea") + (isTrend(n) ? endSel("endL", ed.endL || "n", true) + endSel("endR", ed.endR || "n", false) : ""));
-            if (X.FILLABLE.includes(n) || chan || pat || /^tk(PriceRange|DateRange|Measure|TimeCycles)$/.test(n)) h += FILL();
+            if (X.FILLABLE.includes(n) || chan || pat || /^tk(PriceRange|DateRange|Measure|TimeCycles|Arc)$/.test(n)) h += FILL();
+            if (n === "tkAvwap") {
+              h += ROW("Fuente", SEL_("src", ed.src || "hlc3", [["hlc3", "(máximo + mínimo + cierre) / 3"], ["close", "Cierre"], ["hl2", "(máximo + mínimo) / 2"], ["ohlc4", "(apertura + máximo + mínimo + cierre) / 4"]]));
+              h += `<div class="tvd-sub">Bandas</div>` + [1, 2, 3].map(k => ROW(CHK("b" + k, !!ed["b" + k], "Banda " + k), `<input type="number" class="tvd-num" style="width:90px" step="0.1" min="0.1" data-k="b${k}m" value="${ed["b" + k + "m"] || k}" aria-label="Multiplicador de la banda ${k}">`)).join("");
+              h += ROW(CHK("bfill", ed.bfill !== false, "Fondo de las bandas"), "") + ROW(CHK("lab", ed.lab !== false, "Etiqueta"), "");
+            }
             if (n === "parallelStraightLine") h += L2("ml", "Línea media", s.color, 1, "dashed", "mlOn", true);
             if (chan) h += EXT2();
             if (n === "tkRect") h += EXT2() + L2("ml", "Línea media", s.color, 1, "dashed", "mlOn", false);
@@ -416,7 +421,8 @@
         h += ROW("Alineación del texto", SEL_("tv", s.tv || (line ? "t" : "m"), line ? [["t", "Parte superior"], ["m", "En la línea"], ["b", "Parte inferior"]] : [["t", "Arriba"], ["m", "Centro"], ["b", "Abajo"]]) + SEL_("th", s.th || "c", [["l", "Izquierda"], ["c", "Centro"], ["r", "Derecha"]]));
       } else if (cur.tab === "co") {
         const dg = Math.max(0, Math.min(8, D.digits)), step = dg ? "0." + "0".repeat(dg - 1) + "1" : "1";
-        h += (o.points || []).map((p, i) => `<div class="tvd-sub">Punto ${i + 1}</div>${ROW("Precio", `<input type="number" class="tvd-num tvd-w" step="${step}" data-pv="${i}" value="${p.value == null ? "" : (+p.value).toFixed(dg)}" aria-label="Precio del punto ${i + 1}">`)}${ROW("Fecha y hora", `<input type="datetime-local" class="tvd-num tvd-w" data-pt="${i}" value="${dtLocal(p.timestamp)}" aria-label="Fecha del punto ${i + 1}">`)}`).join("");
+        const PN = n === "tkPos" ? ["Entrada", "Stop", "Objetivo"] : null;
+        h += (o.points || []).map((p, i) => `<div class="tvd-sub">${PN && PN[i] ? PN[i] : "Punto " + (i + 1)}</div>${ROW("Precio", `<input type="number" class="tvd-num tvd-w" step="${step}" data-pv="${i}" value="${p.value == null ? "" : (+p.value).toFixed(dg)}" aria-label="Precio del punto ${i + 1}">`)}${ROW("Fecha y hora", `<input type="datetime-local" class="tvd-num tvd-w" data-pt="${i}" value="${dtLocal(p.timestamp)}" aria-label="Fecha del punto ${i + 1}">`)}`).join("");
       } else if (cur.tab === "vi") {
         const on = (st.tfsById || {})[cur.id] || [], all = !on.length;
         h += `<div class="tvd-note">En qué marcos de tiempo se ve este dibujo.</div>`;

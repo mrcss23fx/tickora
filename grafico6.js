@@ -271,5 +271,45 @@
     return f;
   });
 
+  /* ---------- ciclos de tiempo y arco con fondo ---------- */
+  const halfDisc = (cx, cy, r) => { const pts = []; for (let i = 0; i <= 36; i++) { const t = Math.PI + Math.PI * i / 36; pts.push({ x: cx + r * Math.cos(t), y: cy + r * Math.sin(t) }); } return pts; };
+  reg("tkTimeCycles", 3, ({ coordinates: c, overlay: o, bounding: bd }) => {
+    const s = D.sty(o), st = D.lineSt(s); if (c.length < 2) return [];
+    const d = Math.abs(c[1].x - c[0].x), f = []; if (d < 3) return [LINE([c[0], c[1]], st)];
+    const fillOn = s.fill !== false, fc = D.alpha(s.fc || s.color, s.fopSet ? s.fop / 100 : .1);
+    for (let x = Math.min(c[0].x, c[1].x) - d * Math.floor(Math.min(c[0].x, c[1].x) / d); x < bd.width + d; x += d) {
+      if (fillOn) f.push(POLYF(halfDisc(x + d / 2, c[0].y, d / 2), fc));
+      f.push({ type: "arc", attrs: { x: x + d / 2, y: c[0].y, r: d / 2, startAngle: Math.PI, endAngle: 2 * Math.PI }, styles: { color: st.color, size: s.width } });
+    }
+    return f;
+  });
+  const bezPts = (a, ctl, b) => { const pts = []; for (let i = 0; i <= 40; i++) { const t = i / 40, u = 1 - t; pts.push({ x: u * u * a.x + 2 * u * t * ctl.x + t * t * b.x, y: u * u * a.y + 2 * u * t * ctl.y + t * t * b.y }); } return pts; };
+  reg("tkArc", 4, ({ coordinates: c, overlay: o }) => {
+    const s = D.sty(o), st = D.lineSt(s); if (c.length < 3) return c.length > 1 ? [LINE(c, st)] : [];
+    const m2 = { x: (c[0].x + c[1].x) / 2, y: (c[0].y + c[1].y) / 2 }, ctl = { x: 2 * c[2].x - m2.x, y: 2 * c[2].y - m2.y }, pts = bezPts(c[0], ctl, c[1]), f = [];
+    if (s.fill !== false) f.push(POLYF(pts, D.alpha(s.fc || s.color, s.fopSet ? s.fop / 100 : .12)));
+    f.push(LINE(pts, st)); return f;
+  });
+
+  /* ---------- VWAP anclado: fuente y bandas de desviación ---------- */
+  const SRC = { hlc3: k => (k.high + k.low + k.close) / 3, close: k => k.close, hl2: k => (k.high + k.low) / 2, ohlc4: k => (k.open + k.high + k.low + k.close) / 4 };
+  reg("tkAvwap", 2, ({ coordinates: c, overlay: o, chart, xAxis, yAxis }) => {
+    const ed = E(o), s = D.sty(o), st = D.lineSt(s); if (!c.length || !chart || !xAxis || !yAxis) return [];
+    const L = chart.getDataList(), i0 = L.findIndex(k => k.timestamp >= o.points[0].timestamp); if (i0 < 0) return [];
+    const src = SRC[ed.src] || SRC.hlc3, B = [1, 2, 3].filter(n => ed["b" + n]).map(n => ({ n, m: ed["b" + n + "m"] || n }));
+    let pv = 0, vv = 0, pv2 = 0; const mid = [], up = B.map(() => []), dn = B.map(() => []);
+    for (let i = i0; i < L.length; i++) {
+      const k = L[i], v = k.volume || 1, tp = src(k); pv += tp * v; vv += v; pv2 += tp * tp * v;
+      const vw = pv / vv, sd = Math.sqrt(Math.max(0, pv2 / vv - vw * vw)), x = xAxis.convertTimestampToPixel(k.timestamp);
+      mid.push({ x, y: yAxis.convertToPixel(vw) }); B.forEach((b, j) => { up[j].push({ x, y: yAxis.convertToPixel(vw + sd * b.m) }); dn[j].push({ x, y: yAxis.convertToPixel(vw - sd * b.m) }); });
+    }
+    const f = [];
+    if (B.length && ed.bfill !== false) { const j = B.length - 1; f.push(POLYF(up[j].concat(dn[j].slice().reverse()), D.alpha(s.color, .07))); }
+    B.forEach((b, j) => { const bs = LS(D.alpha(s.color, .75), 1, "solid"); f.push(LINE(up[j], bs, true), LINE(dn[j], bs, true)); });
+    f.push(LINE(mid, Object.assign({}, st, { size: Math.max(1.5, s.width) })), { type: "circle", ignoreEvent: true, attrs: { x: c[0].x, y: c[0].y, r: 3.5 }, styles: { style: "fill", color: st.color } });
+    const last = mid[mid.length - 1]; if (last && ed.lab !== false) f.push(TXT(last.x + 6, last.y, "VWAP anclado", st.color, 11));
+    return f;
+  });
+
   window.TkDraw6 = { LDEF, LDEF2, LV };
 })();
