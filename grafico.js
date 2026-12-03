@@ -225,12 +225,13 @@
   const IND_COLORS = () => CDK() ? ["#7b93ff", "#e0a33a", "#c6cee0", "#4fbf8f", "#d6336c", "#0e9aa7"] : ["#2443c7", "#d9822b", "#14213a", "#2f8f67", "#d6336c", "#0e9aa7"];
 
   /* ---------- estilo de cada dibujo ---------- */
-  const sty = o => { const ed = o.extendData || {}; return { color: ed.color || pal().cob, width: ed.width || 1.5, dash: ed.dash || "solid", text: ed.text || "", size: ed.size || 14, fill: ed.fill !== false, bold: !!ed.bold, italic: !!ed.italic, tcolor: ed.tcolor || "", th: ed.th || "", tv: ed.tv || "", op: ed.op == null ? 100 : ed.op, fc: ed.fc || "", fop: ed.fop == null ? 14 : ed.fop }; };
+  const sty = o => { const ed = o.extendData || {}; return { color: ed.color || pal().cob, width: ed.width || 1.5, dash: ed.dash || "solid", text: ed.text || "", size: ed.size || 14, fill: ed.fill !== false, bold: !!ed.bold, italic: !!ed.italic, tcolor: ed.tcolor || "", th: ed.th || "", tv: ed.tv || "", op: ed.op == null ? 100 : ed.op, fc: ed.fc || "", fop: ed.fop == null ? 14 : ed.fop, fopSet: ed.fop != null, tbg: ed.tbg || "", tbd: ed.tbd || "", lsz: ed.size || 0 }; };
   const fillCol = s => alpha(s.fc || s.color, (s.fop == null ? 14 : s.fop) / 100);
   const lineSt = s => ({ color: s.op != null && s.op < 100 ? alpha(s.color, s.op / 100) : s.color, size: s.width, style: s.dash === "solid" ? "solid" : "dashed", dashedValue: s.dash === "dotted" ? [2, 3] : [6, 4] });
   const textSt = (s, x) => {
     const t = Object.assign({ color: s.color, size: s.size, family: "Inter, system-ui, sans-serif", weight: 500, backgroundColor: "transparent", borderSize: 0, borderColor: "transparent", paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2, borderRadius: 4 }, x || {});
     if (s.bold) t.weight = 700; if (s.italic) t.weight = "italic " + t.weight; if (s.tcolor) t.color = s.tcolor; // opciones de texto del usuario
+    if (s.tbg) t.backgroundColor = s.tbg === "none" ? "transparent" : s.tbg; if (s.tbd) { t.borderColor = s.tbd === "none" ? "transparent" : s.tbd; t.borderSize = s.tbd === "none" ? 0 : 1; } // fondo y borde del texto (ventana de configuración)
     return t;
   };
   const labelSt = (s, x) => textSt(s, Object.assign({ color: "#ffffff", backgroundColor: s.color, size: 12, family: NUMF, paddingLeft: 6, paddingRight: 6, paddingTop: 4, paddingBottom: 4 }, x || {}));
@@ -335,7 +336,7 @@
   const LNi = (pts, s, o) => Object.assign(LN(pts, s, o), { ignoreEvent: true });
   const DASH = { style: "dashed", dashedValue: [4, 4] };
   const TX = (x, y, text, s, o, align, base) => ({ type: "text", ignoreEvent: true, attrs: { x, y, text, align: align || "left", baseline: base || "middle" }, styles: textSt(s, Object.assign({ size: 11, family: NUMF }, o || {})) });
-  const POLY = (pts, s, a) => ({ type: "polygon", ignoreEvent: true, attrs: { coordinates: pts }, styles: { style: "fill", color: alpha(s.color, a == null ? .1 : a) } });
+  const POLY = (pts, s, a) => ({ type: "polygon", ignoreEvent: true, attrs: { coordinates: pts }, styles: { style: "fill", color: s.fill === false ? "transparent" : alpha(s.fc || s.color, s.fopSet ? s.fop / 100 : (a == null ? .1 : a)) } });
   const extendTo = (a, b, bd) => { const dx = b.x - a.x, dy = b.y - a.y; if (!dx && !dy) return b; const k = Math.max(bd.width, bd.height) * 4 / Math.hypot(dx, dy); return { x: a.x + dx * k, y: a.y + dy * k }; };
   const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
   const FIB = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1];
@@ -480,7 +481,7 @@
       if (opt.fill) opt.fill.forEach(t => { if (t.every(i => c[i])) f.push(POLY(t.map(i => c[i]), s, .12)); });
       f.push(LN(c, s));
       if (opt.dash) opt.dash.forEach(([a, b, num]) => { if (c[a] && c[b]) { f.push(LNi([c[a], c[b]], s, DASH)); if (num) { const v = num(o.points); if (v) f.push(TX((c[a].x + c[b].x) / 2, (c[a].y + c[b].y) / 2, v, s, { color: "#fff", backgroundColor: alpha(s.color, .85), paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2, borderRadius: 3 }, "center")); } } });
-      c.forEach((p, i) => { if (!labels[i]) return; const up = i > 0 ? p.y <= c[i - 1].y : (c[1] ? p.y <= c[1].y : true); f.push(TX(p.x, p.y + (up ? -12 : 12), labels[i], s, { weight: 700, size: 12, color: s.color }, "center")); });
+      c.forEach((p, i) => { if (!labels[i]) return; const up = i > 0 ? p.y <= c[i - 1].y : (c[1] ? p.y <= c[1].y : true), z = s.lsz || 12; f.push(TX(p.x, p.y + (up ? -(z + 2) : z + 2), labels[i], s, { weight: 700, size: z, color: s.tcolor || s.color }, "center")); });
       if (opt.neck && c[opt.neck[0]] && c[opt.neck[1]]) f.push(LNi([c[opt.neck[0]], c[opt.neck[1]]], s, { size: 2 }));
       return f;
     };
@@ -708,7 +709,7 @@
       const s = sty(o), p = o.points, x = Math.min(c[0].x, c[1].x), y = Math.min(c[0].y, c[1].y), w = Math.abs(c[1].x - c[0].x), h = Math.abs(c[1].y - c[0].y);
       const dp = p[1].value - p[0].value, pct = p[0].value ? dp / p[0].value * 100 : 0, dt = (p[1].timestamp || 0) - (p[0].timestamp || 0), bars = Math.round(Math.abs(dt) / (TF_MS[CUR_TF] || 3e5));
       const col = kind === "date" ? s.color : dp >= 0 ? s.color : (CDK() ? "#c6cee0" : "#14213a");
-      const f = [{ type: "rect", ignoreEvent: true, attrs: { x, y, width: w, height: h }, styles: { style: "fill", color: alpha(col, .12) } }];
+      const f = [{ type: "rect", ignoreEvent: true, attrs: { x, y, width: w, height: h }, styles: { style: "fill", color: s.fill === false ? "transparent" : alpha(s.fc || col, s.fopSet ? s.fop / 100 : .12) } }];
       const midX = x + w / 2, midY = y + h / 2;
       if (kind !== "date") f.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: midX, y: c[0].y }, { x: midX, y: c[1].y }] }, styles: { color: col, size: 1.5 } });
       if (kind !== "price") f.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: c[0].x, y: midY }, { x: c[1].x, y: midY }] }, styles: { color: col, size: 1.5 } });
@@ -2562,5 +2563,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { sty, lineSt, textSt, lineTextFigs, fillCol, alpha, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

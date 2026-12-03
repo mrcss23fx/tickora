@@ -49,6 +49,7 @@
     return rows;
   })();
   const isHex = c => /^#[0-9a-f]{6}$/i.test(c || "");
+  const rgbHex = c => { if (isHex(c)) return c; const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(c || ""); return m ? "#" + [m[1], m[2], m[3]].map(x => (+x).toString(16).padStart(2, "0")).join("") : c; };
 
   /* ---------- Fibonacci: los niveles de siempre (los 7 clásicos encendidos) ---------- */
   const FIB_COL = ["#8a93a8", "#d6336c", "#d9822b", "#2f8f67", "#0e9aa7", "#4c6ef5", "#8a93a8", "#4c6ef5", "#d6336c", "#7b4fd6", "#c2412f",
@@ -61,7 +62,7 @@
   const SEL = { id: null };
 
   /* ---------- dibujo: línea de tendencia, rayo y línea extendida ---------- */
-  const TREND = { segment: "none", rayLine: "ray", straightLine: "both" };
+  const TREND = { segment: "none", rayLine: "ray", straightLine: "both", tkInfoLine: "none", tkAngle: "none" };
   const arrowHead = (tip, from, col, w) => {
     const a = Math.atan2(tip.y - from.y, tip.x - from.x), L = 9 + w * 2;
     return { type: "polygon", ignoreEvent: true, attrs: { coordinates: [tip, { x: tip.x - L * Math.cos(a - .42), y: tip.y - L * Math.sin(a - .42) }, { x: tip.x - L * Math.cos(a + .42), y: tip.y - L * Math.sin(a + .42) }] }, styles: { style: "fill", color: col } };
@@ -102,8 +103,9 @@
       if (ed.plab && pts[0] && pts[1] && pts[0].value != null) {
         [[a, pts[0].value, a.x <= z.x], [z, pts[1].value, z.x < a.x]].forEach(([q, v, left]) => f.push({ type: "text", ignoreEvent: true, attrs: { x: q.x + (left ? -8 : 8), y: q.y, text: D.fmtP(v), align: left ? "right" : "left", baseline: "middle" }, styles: { color: "#ffffff", backgroundColor: col, size: 11, family: "Inter, system-ui, sans-serif", weight: 600, paddingLeft: 5, paddingRight: 5, paddingTop: 3, paddingBottom: 3, borderRadius: 3, borderSize: 0, borderColor: "transparent" } }));
       }
-      const st = ed.stats || "hidden";
-      if (st !== "hidden" && pts[0] && pts[1] && pts[0].value != null && (ed.statsAlw || SEL.id === o.id)) {
+      if (name === "tkAngle" && ed.angOn !== false) { const ang = Math.atan2(a.y - z.y, z.x - a.x), r = 34; f.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [a, { x: a.x + (z.x >= a.x ? 70 : -70), y: a.y }] }, styles: { color: col, size: 1, style: "dashed", dashedValue: [4, 4] } }); const s0 = z.x >= a.x ? -ang : Math.PI - ang; f.push({ type: "arc", ignoreEvent: true, attrs: { x: a.x, y: a.y, r, startAngle: Math.min(z.x >= a.x ? 0 : Math.PI, s0), endAngle: Math.max(z.x >= a.x ? 0 : Math.PI, s0) }, styles: { color: col, size: 1 } }); f.push({ type: "text", ignoreEvent: true, attrs: { x: a.x + (z.x >= a.x ? r + 6 : -r - 6), y: a.y + (ang > 0 ? -9 : 9), text: nf(Math.abs(ang * 180 / Math.PI), 1) + "°", align: z.x >= a.x ? "left" : "right", baseline: "middle" }, styles: { color: col, size: 12, family: "Inter, system-ui, sans-serif", weight: 700, backgroundColor: "transparent", borderSize: 0, borderColor: "transparent", paddingLeft: 0, paddingRight: 0, paddingTop: 0, paddingBottom: 0 } }); }
+      const st = ed.stats || (name === "tkInfoLine" ? "values" : "hidden");
+      if (st !== "hidden" && pts[0] && pts[1] && pts[0].value != null && (ed.statsAlw || (name === "tkInfoLine" && ed.statsAlw == null) || SEL.id === o.id)) {
         const dv = pts[1].value - pts[0].value, pc = pts[0].value ? dv / pts[0].value * 100 : 0, sg = dv > 0 ? "+" : dv < 0 ? "−" : "";
         const nb = barsBetween(chart, pts[0].timestamp, pts[1].timestamp), dt = Math.abs(pts[1].timestamp - pts[0].timestamp);
         const ang = Math.atan2(-(z.y - a.y), z.x - a.x) * 180 / Math.PI;
@@ -176,6 +178,10 @@
     const say = (t, ms) => { X.hint(t); clearTimeout(say.t); say.t = setTimeout(() => X.hint(""), ms || 2200); };
     const NAME = o => (o.extendData && o.extendData.title) || (o.name === "tkPos" ? ((o.extendData || {}).side === "sell" ? "Posición corta" : "Posición larga") : X.TOOL_NAME[o.name] || "Dibujo");
     const isTrend = n => n in TREND, isFib = n => n === "fibonacciLine";
+    const LD = () => window.TkDraw6 || { LDEF: {}, LDEF2: {} };
+    const isLvT = n => !!LD().LDEF[n], isLvl = n => isFib(n) || isLvT(n);
+    const lvRaw = (ed, n, key) => { key = key || "lv"; if (isFib(n) && key === "lv") return fibLv(ed); const d = (key === "lv2" ? LD().LDEF2 : LD().LDEF)[n]; return Array.isArray(ed[key]) && ed[key].length ? ed[key] : (d ? d() : []); };
+    const FORKS = { tkPitchfork: "std", tkSchiff: "schiff", tkSchiffMod: "mschiff", tkInsidePf: "inside" };
     const hasText = n => X.TEXTABLE.includes(n) || X.LINE_TEXT.includes(n) || isTrend(n);
     const noLine = n => ["tkText", "tkPriceLabel", "tkEmoji", "tkImage", "tkPos"].includes(n);
     const lineLike = n => /^(segment|rayLine|straightLine|horizontalStraightLine|horizontalRayLine|horizontalSegment|priceLine)$/.test(n);
@@ -196,8 +202,8 @@
     function render() {
       const o = sel(); if (!o) return;
       SEL.id = o.id;
-      const n = o.name, ed = o.extendData || {}, s = D.sty(o), fib = isFib(n);
-      const multi = fib && !ed.one ? `linear-gradient(90deg,${fibLv(ed).filter(x => x[1]).map(x => x[2]).slice(0, 7).join(",") || "#8a93a8,#8a93a8"})` : null;
+      const n = o.name, ed = o.extendData || {}, s = D.sty(o), fib = isLvl(n);
+      const multi = fib && !ed.one ? `linear-gradient(90deg,${lvRaw(ed, n).filter(x => x[1]).map(x => x[2]).slice(0, 7).join(",") || "#8a93a8,#8a93a8"})` : null;
       const w = fib ? (ed.lvW || 1) : s.width, dsh = fib ? (ed.lvD || "solid") : s.dash;
       const dashSvg = `<svg width="22" height="18" viewBox="0 0 22 18" aria-hidden="true"><path d="M2 9h18" stroke="currentColor" stroke-width="1.6" ${dsh === "dashed" ? 'stroke-dasharray="4 3"' : dsh === "dotted" ? 'stroke-dasharray="1.4 2.6" stroke-linecap="round"' : ""}/></svg>`;
       BAR.innerHTML = `<span class="tvb-grip" data-tv="grip" title="Mover la barra" aria-hidden="true">${GRIP}</span>`
@@ -262,7 +268,7 @@
     const lnPrev = (w, d) => `<svg width="64" height="14" viewBox="0 0 64 14" aria-hidden="true"><path d="M2 7h60" stroke="currentColor" stroke-width="${w}" ${d === "dashed" ? 'stroke-dasharray="6 4"' : d === "dotted" ? 'stroke-dasharray="1.5 3" stroke-linecap="round"' : ""}/></svg>`;
     BAR.addEventListener("click", e => {
       const b = e.target.closest("[data-tv]"); if (!b || b.dataset.tv === "grip") return;
-      const o = sel(); if (!o) return; const k = b.dataset.tv, ed = o.extendData || {}, s = D.sty(o), fib = isFib(o.name);
+      const o = sel(); if (!o) return; const k = b.dataset.tv, ed = o.extendData || {}, s = D.sty(o), fib = isLvl(o.name);
       if (!POP.hidden && POP.dataset.tvk === k) { X.closePop(); return; }
       if (k === "lc") {
         if (fib) {
@@ -324,35 +330,83 @@
       DLG.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === cur.tab)));
       let h = "";
       if (cur.tab === "st") {
+        const lvGrid = (key, title) => { const lv = lvRaw(ed, n, key); return (title ? `<div class="tvd-sub">${title}</div>` : "") + `<div class="tvd-lv" data-lk="${key}">${lv.map((x, i) => `<div class="tvd-lvr"><input type="checkbox" data-lvon="${i}" ${x[1] ? "checked" : ""} aria-label="Ver el nivel ${esc(x[0])}"><input type="${typeof x[0] === "string" ? "text" : "number"}" step="0.001" class="tvd-num" data-lvv="${i}" value="${esc(x[0])}" aria-label="Valor del nivel"><button type="button" class="tvd-csw" data-lvc="${i}" style="background:${esc(x[2])}" aria-label="Color del nivel ${esc(x[0])}"></button></div>`).join("")}</div>`; };
+        const EXT = (def) => ROW("Ampliar", SEL_("ext", ed.ext || def || "none", [["none", "No ampliar"], ["left", "Ampliar a la izquierda"], ["right", "Ampliar a la derecha"], ["both", "Ampliar a ambos lados"]]));
+        const EXT2 = () => ROW(CHK("extL", !!ed.extL, "Ampliar a la izquierda"), "") + ROW(CHK("extR", !!ed.extR, "Ampliar a la derecha"), "");
+        const L2 = (p, label, defC, defW, defD, onKey, onDef) => ROW(onKey ? CHK(onKey, ed[onKey] == null ? onDef : !!ed[onKey], label) : label, lineBtn(p, ed[p + "C"] || defC, ed[p + "W"] || defW, ed[p + "D"] || defD, label));
+        const ONE = () => ROW(CHK("one", !!ed.one, "Utilizar un color"), `<button type="button" class="tvd-csw" data-oc style="background:${esc(ed.oneC || s.color)}" aria-label="Color único"></button>`);
+        const BG = (def) => ROW(CHK("bgOn", ed.bgOn == null ? def !== false : ed.bgOn !== false, "Fondo"), `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="bgOp" value="${ed.bgOp == null ? 15 : ed.bgOp}" aria-label="Opacidad del fondo"><b>${ed.bgOp == null ? 15 : ed.bgOp} %</b></span>`);
+        const FILL = () => ROW(CHK("fill", s.fill, "Fondo"), `<button type="button" class="tvd-csw" data-fcsw style="background:${esc(s.fc || s.color)}" aria-label="Color de fondo"></button><span class="tvd-rng"><input type="range" min="0" max="100" data-k="fop" value="${s.fop}" aria-label="Opacidad del fondo"><b>${s.fop} %</b></span>`);
+        const LBLS = (prcDef) => ROW(CHK("lvOn", ed.lvOn !== false, "Niveles"), SEL_("lvMode", ed.lvMode || "v", [["v", "Valores"], ["p", "Porcentajes"]])) + ROW(CHK("prc", ed.prc == null ? !!prcDef : !!ed.prc, "Precios"), "");
+        const FS = () => ROW("Tamaño de la fuente", SEL_("fs", ed.fs || (isFib(n) ? 12 : 11), [10, 11, 12, 14, 16, 20, 24].map(z => [z, z])));
+        const MAIN = (lab) => ROW(lab || "Línea", lineBtn("ln", s.color, s.width, s.dash, "Estilo de la línea"));
         if (isFib(n)) {
-          const lv = fibLv(ed);
           h += ROW(CHK("trOn", ed.trOn !== false, "Línea de tendencia"), lineBtn("tr", ed.trC || "#8a93a8", ed.trW || 1, ed.trD || "dashed", "Estilo de la línea de tendencia"));
           h += ROW("Línea de niveles", lineBtn("lv", ed.one ? (ed.oneC || s.color) : "#8a93a8", ed.lvW || 1, ed.lvD || "solid", "Estilo de los niveles"));
-          h += ROW("Ampliar", SEL_("ext", ed.ext || "none", [["none", "No ampliar"], ["left", "Ampliar a la izquierda"], ["right", "Ampliar a la derecha"], ["both", "Ampliar a ambos lados"]]));
-          h += `<div class="tvd-lv">${lv.map((x, i) => `<div class="tvd-lvr"><input type="checkbox" data-lvon="${i}" ${x[1] ? "checked" : ""} aria-label="Ver el nivel ${esc(x[0])}"><input type="number" step="0.001" class="tvd-num" data-lvv="${i}" value="${esc(x[0])}" aria-label="Valor del nivel"><button type="button" class="tvd-csw" data-lvc="${i}" style="background:${esc(x[2])}" aria-label="Color del nivel ${esc(x[0])}"></button></div>`).join("")}</div>`;
-          h += ROW(CHK("one", !!ed.one, "Utilizar un color"), `<button type="button" class="tvd-csw" data-oc style="background:${esc(ed.oneC || s.color)}" aria-label="Color único"></button>`);
-          h += ROW(CHK("bgOn", ed.bgOn !== false, "Fondo"), `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="bgOp" value="${ed.bgOp == null ? 15 : ed.bgOp}" aria-label="Opacidad del fondo"><b>${ed.bgOp == null ? 15 : ed.bgOp} %</b></span>`);
-          h += ROW(CHK("rev", !!ed.rev, "Revertir"), "");
+          h += EXT();
+          h += lvGrid("lv");
+          h += ONE() + BG() + ROW(CHK("rev", !!ed.rev, "Revertir"), "");
           h += ROW(CHK("prc", ed.prc !== false, "Precios"), "");
           h += ROW(CHK("lvOn", ed.lvOn !== false, "Niveles"), SEL_("lvMode", ed.lvMode || "v", [["v", "Valores"], ["p", "Porcentajes"]]));
           h += ROW("Etiquetas", SEL_("labH", ed.labH || "left", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]]) + SEL_("labV", ed.labV || "middle", [["top", "Arriba"], ["middle", "En el medio"], ["bottom", "Abajo"]]));
-          h += ROW("Tamaño de la fuente", SEL_("fs", ed.fs || 12, [10, 11, 12, 14, 16, 20, 24].map(z => [z, z])));
+          h += FS();
           h += ROW(CHK("log", !!ed.log, "Niveles de Fibonacci en escala logarítmica"), "");
+        } else if (isLvT(n)) {
+          const fork = n in FORKS, gbox = n === "tkGannBox", gfan = n === "tkGannFan", ffan = n === "tkFibFan";
+          if (fork) { h += ROW("Estilo", SEL_("kind", ed.kind || FORKS[n], [["std", "Original"], ["schiff", "Schiff"], ["mschiff", "Schiff modificado"], ["inside", "Interior"]])); }
+          if (fork || n === "tkPitchfan") h += L2("md", "Línea mediana", s.color, s.width, "solid");
+          if (/^tkFib(Ext|Time|TrendTime|Circles|Arcs)$/.test(n)) h += ROW(CHK("trOn", ed.trOn !== false, "Línea de tendencia"), lineBtn("tr", ed.trC || "#8a93a8", ed.trW || 1, ed.trD || "dashed", "Estilo de la línea de tendencia"));
+          if (n === "tkFibWedge" || gbox) h += MAIN(gbox ? "Borde" : "Línea");
+          h += ROW(gfan ? "Líneas" : "Línea de niveles", lineBtn("lv", ed.one ? (ed.oneC || s.color) : "#8a93a8", ed.lvW || 1, ed.lvD || "solid", "Estilo de los niveles"));
+          if (n === "tkFibExt") h += EXT();
+          if (n === "tkFibChannel") h += EXT2();
+          if (fork) h += ROW(CHK("extB", !!ed.extB, "Ampliar las líneas hacia atrás"), "");
+          h += lvGrid("lv", ffan || gbox ? "Niveles de precio" : gfan ? "Ángulos" : "");
+          if (ffan || gbox) h += lvGrid("lv2", "Niveles de tiempo");
+          h += ONE() + BG(!/^tkFibTime$/.test(n));
+          if (ffan) h += ROW(CHK("grid", ed.grid !== false, "Cuadrícula"), "") + ROW(CHK("rev", !!ed.rev, "Revertir"), "");
+          if (gbox) h += ROW(CHK("ang", ed.ang !== false, "Ángulos"), "") + ROW(CHK("rev", !!ed.rev, "Revertir"), "") + `<div class="tvd-sub">Etiquetas</div>` + ROW(CHK("labL", ed.labL !== false, "Izquierda"), CHK("labR", !!ed.labR, "Derecha")) + ROW(CHK("labT", ed.labT !== false, "Arriba"), CHK("labB", !!ed.labB, "Abajo"));
+          if (n === "tkFibArcs") h += ROW(CHK("full", !!ed.full, "Círculo completo"), "");
+          if (gfan) h += ROW(CHK("lvOn", ed.lvOn !== false, "Etiquetas"), "");
+          if (/^tkFib/.test(n) && !ffan) h += LBLS(n === "tkFibExt");
+          if (ffan) h += ROW(CHK("lvOn", ed.lvOn !== false, "Niveles"), SEL_("lvMode", ed.lvMode || "v", [["v", "Valores"], ["p", "Porcentajes"]]));
+          if (n === "tkFibExt") h += ROW("Etiquetas", SEL_("labH", ed.labH || "left", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]]) + SEL_("labV", ed.labV || "middle", [["top", "Arriba"], ["middle", "En el medio"], ["bottom", "Abajo"]]));
+          if (/^tkFib(Time|TrendTime)$/.test(n)) h += ROW("Etiquetas", SEL_("labV", ed.labV || "bottom", [["top", "Arriba"], ["bottom", "Abajo"]]));
+          if (!fork && n !== "tkPitchfan") h += FS();
         } else {
-          const lab = X.FILLABLE.includes(n) ? "Borde" : "Línea";
-          if (!noLine(n)) h += ROW(lab, lineBtn("ln", s.color, s.width, s.dash, "Estilo de la línea") + (isTrend(n) ? endSel("endL", ed.endL || "n", true) + endSel("endR", ed.endR || "n", false) : ""));
-          if (X.FILLABLE.includes(n)) h += ROW(CHK("fill", s.fill, "Fondo"), `<button type="button" class="tvd-csw" data-fcsw style="background:${esc(s.fc || s.color)}" aria-label="Color de fondo"></button><span class="tvd-rng"><input type="range" min="0" max="100" data-k="fop" value="${s.fop}" aria-label="Opacidad del fondo"><b>${s.fop} %</b></span>`);
+          const lab = X.FILLABLE.includes(n) || n === "tkRect" ? "Borde" : "Línea";
+          const chan = /^(parallelStraightLine|tkFlatTB|tkDisjoint)$/.test(n), pat = /^tk(XABCD|Cypher|ABCD|HS|TriPat|ThreeDrives|Ew5|EwABC|EwTri|EwWXY|EwWXYXZ)$/.test(n);
+          if (n === "tkRegression") {
+            h += L2("bl", "Línea base", s.color, s.width, "dashed") + L2("ul", "Línea superior", s.color, s.width, "solid") + L2("dl", "Línea inferior", s.color, s.width, "solid");
+            h += ROW(CHK("useU", ed.useU !== false, "Desviación superior"), `<input type="number" class="tvd-num" style="width:90px" step="0.1" data-k="udev" value="${ed.udev == null ? 2 : ed.udev}" aria-label="Desviación superior">`);
+            h += ROW(CHK("useL", ed.useL !== false, "Desviación inferior"), `<input type="number" class="tvd-num" style="width:90px" step="0.1" data-k="ldev" value="${ed.ldev == null ? 2 : ed.ldev}" aria-label="Desviación inferior">`);
+            h += ROW(CHK("extR", !!ed.extR, "Ampliar las líneas"), "") + ROW(CHK("pear", ed.pear !== false, "Coeficiente de Pearson"), "") + FILL();
+          } else {
+            if (!noLine(n)) h += ROW(lab, lineBtn("ln", s.color, s.width, s.dash, "Estilo de la línea") + (isTrend(n) ? endSel("endL", ed.endL || "n", true) + endSel("endR", ed.endR || "n", false) : ""));
+            if (X.FILLABLE.includes(n) || chan || pat || /^tk(PriceRange|DateRange|Measure|TimeCycles)$/.test(n)) h += FILL();
+            if (n === "parallelStraightLine") h += L2("ml", "Línea media", s.color, 1, "dashed", "mlOn", true);
+            if (chan) h += EXT2();
+            if (n === "tkRect") h += EXT2() + L2("ml", "Línea media", s.color, 1, "dashed", "mlOn", false);
+            if (/^(horizontalStraightLine|horizontalRayLine|tkCross)$/.test(n)) h += ROW(CHK("plab", ed.plab !== false, "Etiqueta de precio"), "");
+            if (/^(verticalStraightLine|tkCross)$/.test(n)) h += ROW(CHK("tlab", ed.tlab !== false, "Etiqueta de tiempo"), "");
+            if (n === "tkAngle") h += ROW(CHK("angOn", ed.angOn !== false, "Mostrar el ángulo"), "");
+            if (pat) h += ROW("Tamaño de las etiquetas", SEL_("size", ed.size || 12, [10, 11, 12, 14, 16, 20].map(z => [z, z])));
+          }
           if (isTrend(n)) {
             const def = n === "rayLine" ? ((o.points[1] && o.points[0] && o.points[1].timestamp >= o.points[0].timestamp) ? "right" : "left") : n === "straightLine" ? "both" : "none";
             h += ROW("Ampliar", SEL_("ext", ed.ext && ed.ext !== "ray" ? ed.ext : def, [["none", "No ampliar"], ["left", "Ampliar a la izquierda"], ["right", "Ampliar a la derecha"], ["both", "Ampliar a ambos lados"]]));
             h += ROW(CHK("mid", !!ed.mid, "Punto medio"), "");
             h += ROW(CHK("plab", !!ed.plab, "Etiquetas de precios"), "");
             h += `<div class="tvd-sub">Información</div>`;
-            h += ROW("Estadísticas", SEL_("stats", ed.stats || "hidden", [["hidden", "Oculto"], ["compact", "Compacto"], ["values", "Valores"]]));
+            h += ROW("Estadísticas", SEL_("stats", ed.stats || (n === "tkInfoLine" ? "values" : "hidden"), [["hidden", "Oculto"], ["compact", "Compacto"], ["values", "Valores"]]));
             h += ROW("Posición de las estadísticas", SEL_("statsPos", ed.statsPos || "right", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]]));
-            h += ROW(CHK("statsAlw", !!ed.statsAlw, "Mostrar las estadísticas siempre"), "");
+            h += ROW(CHK("statsAlw", ed.statsAlw == null ? n === "tkInfoLine" : !!ed.statsAlw, "Mostrar las estadísticas siempre"), "");
           }
-          if (noLine(n) && !X.FILLABLE.includes(n)) h += ROW("Color", `<button type="button" class="tvd-csw" data-mainc style="background:${esc(s.color)}" aria-label="Color"></button>`);
+          if (X.TEXTABLE.includes(n) && n !== "tkEmoji" && n !== "tkImage") {
+            h += ROW("Color", `<button type="button" class="tvd-csw" data-mainc style="background:${esc(s.color)}" aria-label="Color"></button>`);
+            h += ROW(CHK("tbgOn", !!ed.tbg && ed.tbg !== "none", "Fondo del texto"), `<button type="button" class="tvd-csw" data-tbg style="background:${esc(ed.tbg && ed.tbg !== "none" ? ed.tbg : s.color)}" aria-label="Fondo del texto"></button>`);
+            h += ROW(CHK("tbdOn", !!ed.tbd && ed.tbd !== "none", "Borde del texto"), `<button type="button" class="tvd-csw" data-tbd style="background:${esc(ed.tbd && ed.tbd !== "none" ? ed.tbd : s.color)}" aria-label="Borde del texto"></button>`);
+          } else if (noLine(n)) h += ROW("Color", `<button type="button" class="tvd-csw" data-mainc style="background:${esc(s.color)}" aria-label="Color"></button>`);
         }
       } else if (cur.tab === "tx") {
         const sizes = [10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40]; if (!sizes.includes(s.size)) sizes.push(s.size); sizes.sort((p, q) => p - q);
@@ -412,7 +466,7 @@
     function bind() {
       DLG.onclick = e => {
         const t = e.target;
-        if (!t.closest(".tvd-pop") && !t.closest("[data-lb],[data-lvc],[data-oc],[data-tcsw],[data-fcsw],[data-mainc]")) closeDlgPop();
+        if (!t.closest(".tvd-pop") && !t.closest("[data-lb],[data-lvc],[data-oc],[data-tcsw],[data-fcsw],[data-mainc],[data-tbg],[data-tbd]")) closeDlgPop();
         const o = cur && X.getOv(cur.id); if (!o) return;
         const ed = o.extendData || {}, s = D.sty(o);
         const b = t.closest("button"); if (!b) return;
@@ -432,7 +486,9 @@
         if (b.dataset.lb === "ln") { lineEditor(b, s.color, s.width, s.dash, s.op, v => { preview(cur.id, Object.assign({}, v.c ? { color: v.c } : {}, v.w ? { width: v.w } : {}, v.d ? { dash: v.d } : {}, v.op != null ? { op: v.op } : {})); repaintLb(); }); return; }
         if (b.dataset.lb === "tr") { lineEditor(b, ed.trC || "#8a93a8", ed.trW || 1, ed.trD || "dashed", null, v => { preview(cur.id, Object.assign({}, v.c ? { trC: v.c } : {}, v.w ? { trW: v.w } : {}, v.d ? { trD: v.d } : {})); repaintLb(); }); return; }
         if (b.dataset.lb === "lv") { lineEditor(b, ed.oneC || s.color, ed.lvW || 1, ed.lvD || "solid", null, v => { preview(cur.id, Object.assign({}, v.c ? { one: true, oneC: v.c } : {}, v.w ? { lvW: v.w } : {}, v.d ? { lvD: v.d } : {})); repaintLb(); }); return; }
-        if (b.dataset.lvc != null) { const i = +b.dataset.lvc; lineEditor(b, fibLv(ed)[i][2], null, null, null, v => { if (!v.c) return; const lv = fibLv((X.getOv(cur.id) || o).extendData || {}).map(x => x.slice()); lv[i][2] = v.c; preview(cur.id, { lv }); b.style.background = v.c; }); return; }
+        if (b.dataset.lvc != null) { const i = +b.dataset.lvc, key = (b.closest("[data-lk]") || { dataset: {} }).dataset.lk || "lv"; lineEditor(b, lvRaw(ed, o.name, key)[i][2], null, null, null, v => { if (!v.c) return; const lv = lvRaw((X.getOv(cur.id) || o).extendData || {}, o.name, key).map(x => x.slice()); lv[i][2] = v.c; preview(cur.id, { [key]: lv }); b.style.background = v.c; }); return; }
+        if (b.dataset.lb && !/^(ln|tr|lv)$/.test(b.dataset.lb)) { const pf = b.dataset.lb, defs = { md: [s.color, s.width, "solid"], ml: [s.color, 1, "dashed"], bl: [s.color, s.width, "dashed"], ul: [s.color, s.width, "solid"], dl: [s.color, s.width, "solid"] }[pf] || [s.color, 1, "solid"]; lineEditor(b, ed[pf + "C"] || defs[0], ed[pf + "W"] || defs[1], ed[pf + "D"] || defs[2], null, v => { const ob = {}; if (v.c) ob[pf + "C"] = v.c; if (v.w) ob[pf + "W"] = v.w; if (v.d) ob[pf + "D"] = v.d; preview(cur.id, ob); const e2 = (X.getOv(cur.id) || o).extendData || {}; const bb = DLG.querySelector(`[data-lb="${pf}"]`); if (bb) bb.outerHTML = lineBtn(pf, e2[pf + "C"] || defs[0], e2[pf + "W"] || defs[1], e2[pf + "D"] || defs[2], ""); }); return; }
+        if (b.hasAttribute("data-tbg") || b.hasAttribute("data-tbd")) { const k = b.hasAttribute("data-tbg") ? "tbg" : "tbd"; lineEditor(b, ed[k] && ed[k] !== "none" ? ed[k] : s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { [k]: v.c }); b.style.background = v.c; const c1 = DLG.querySelector(`[data-k="${k}On"]`); if (c1) c1.checked = true; }); return; }
         if (b.hasAttribute("data-oc")) { lineEditor(b, ed.oneC || s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { one: true, oneC: v.c }); b.style.background = v.c; const c1 = DLG.querySelector('[data-k="one"]'); if (c1) c1.checked = true; }); return; }
         if (b.hasAttribute("data-tcsw")) { lineEditor(b, s.tcolor || s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { tcolor: v.c }); b.style.background = v.c; }); return; }
         if (b.hasAttribute("data-fcsw")) { lineEditor(b, s.fc || s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { fc: v.c, fill: true }); b.style.background = v.c; const c1 = DLG.querySelector('[data-k="fill"]'); if (c1) c1.checked = true; }); return; }
@@ -445,15 +501,19 @@
         if (t.dataset.k) {
           const k = t.dataset.k; let v = t.type === "checkbox" ? t.checked : t.type === "range" || t.type === "number" ? +t.value : t.value;
           if (k === "fs" || k === "size") v = +v;
+          if (k === "tbgOn" || k === "tbdOn") { const kk = k.slice(0, 3), sw = DLG.querySelector(`[data-${kk}]`); preview(cur.id, { [kk]: v ? (sw && sw.style.background ? rgbHex(sw.style.background) : D.sty(o).color) : "none" }); return; }
           preview(cur.id, { [k]: v });
           if (t.type === "range" && t.nextElementSibling) t.nextElementSibling.textContent = t.value + " %";
           if (k === "one") repaintLb();
           return;
         }
         if (t.dataset.lvon != null || t.dataset.lvv != null) {
-          const i = +(t.dataset.lvon != null ? t.dataset.lvon : t.dataset.lvv), lv = fibLv(o.extendData || {}).map(x => x.slice());
-          if (t.dataset.lvon != null) lv[i][1] = t.checked ? 1 : 0; else { const v = parseFloat(String(t.value).replace(",", ".")); if (!isFinite(v)) return; lv[i][0] = v; }
-          preview(cur.id, { lv }); return;
+          const key = (t.closest("[data-lk]") || { dataset: {} }).dataset.lk || "lv";
+          const i = +(t.dataset.lvon != null ? t.dataset.lvon : t.dataset.lvv), lv = lvRaw(o.extendData || {}, o.name, key).map(x => x.slice());
+          if (t.dataset.lvon != null) lv[i][1] = t.checked ? 1 : 0;
+          else if (/[/x×:]/.test(t.value)) lv[i][0] = t.value.trim();
+          else { const v = parseFloat(String(t.value).replace(",", ".")); if (!isFinite(v)) return; lv[i][0] = v; }
+          preview(cur.id, { [key]: lv }); return;
         }
         if (t.dataset.pv != null || t.dataset.pt != null) {
           const pts = o.points.map(p => ({ timestamp: p.timestamp, value: p.value }));
