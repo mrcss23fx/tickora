@@ -13,6 +13,9 @@
   var RM = window.matchMedia ? matchMedia("(prefers-reduced-motion: reduce)") : null;
   // Cámara a 1 de altura mirando 20° hacia abajo; el horizonte queda por encima del borde de arriba, como en la foto.
   var TH = 20 * Math.PI / 180, SN = Math.sin(TH), CS = Math.cos(TH), ZL = 34;
+  // Intensidad elegida en Estilo (tk-bgint): «sutil» por defecto, para que el texto mande.
+  var KS = { sutil: 0.48, media: 0.95, marcada: 1.9 }, KK = KS.sutil;
+  function lsInt() { try { var v = JSON.parse(localStorage.getItem("tk-bgint") || '"sutil"'); return KS[v] ? v : "sutil"; } catch (e) { return "sutil"; } }
   function lsMove() { try { return JSON.parse(localStorage.getItem("tk-bgmove") || "true") !== false; } catch (e) { return true; } }
   function isDark() { var th = root.getAttribute("data-theme"); return th ? th === "dark" : !!(window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches); }
   function wanted() { return root.getAttribute("data-bgn") === "malla" && isDark(); }
@@ -120,7 +123,7 @@
   function draw(t) {
     if (!gl) return;
     gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
-    gl.uniform2f(U.res, cssW, cssH); gl.uniform1f(U.t, 40 + t * 0.6); gl.uniform1f(U.dpr, dpr); gl.uniform1f(U.F, F); gl.uniform1f(U.S, S); gl.uniform1f(U.XL, XL); gl.uniform1f(U.K, 1.9);
+    gl.uniform2f(U.res, cssW, cssH); gl.uniform1f(U.t, 40 + t * 0.6); gl.uniform1f(U.dpr, dpr); gl.uniform1f(U.F, F); gl.uniform1f(U.S, S); gl.uniform1f(U.XL, XL); gl.uniform1f(U.K, KK);
     gl.drawArrays(gl.POINTS, 0, n);
   }
   function loop(now) {
@@ -137,7 +140,10 @@
   }
   function start() { if (!cv && !init()) return; cv.style.display = "block"; if (!raf) raf = requestAnimationFrame(loop); }
   function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; if (cv) cv.style.display = "none"; }
-  function check() { if (wanted()) start(); else stop(); }
+  function check() {
+    var iv = lsInt(); KK = KS[iv]; if (root.getAttribute("data-bgint") !== iv) root.setAttribute("data-bgint", iv);
+    if (wanted()) { start(); if (cv) draw(curT()); } else stop();
+  }
   new MutationObserver(check).observe(root, { attributes: true, attributeFilter: ["data-bgn", "data-theme"] });
   if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", check);
   var rt = 0; addEventListener("resize", function () { clearTimeout(rt); rt = setTimeout(resize, 150); });

@@ -1250,8 +1250,8 @@
   function bgSec() {
     const cur = lsGet("tk-bg", {}) || {}, val = { d: cur.d || "niebla", n: cur.n || "malla" };
     const row = (k, t) => `<div class="xsec">${t}</div><div class="stgrid">${BGS[k].map(([id, n, sub, bg, card]) => `<button type="button" class="stc bgc" data-bgk="${k}" data-bgv="${id}" aria-pressed="${val[k] === id}"><span class="bgsw" style="background:${bg}"><i style="background:${card}"></i></span><b>${n}</b><small class="muted">${sub}</small></button>`).join("")}</div>`;
-    const mv = lsGet("tk-bgmove", true) !== false;
-    return row("d", "Fondo en modo claro") + row("n", "Fondo en modo oscuro") + (val.n === "malla" ? `<div class="xsec">Movimiento de la malla</div><div class="seg" role="group" aria-label="Movimiento de la malla"><button type="button" data-bgmove="1" aria-pressed="${mv}">Se mueve</button><button type="button" data-bgmove="0" aria-pressed="${!mv}">Quieta</button></div>` : "");
+    const mv = lsGet("tk-bgmove", true) !== false, bi = ["sutil", "media", "marcada"].includes(lsGet("tk-bgint", "sutil")) ? lsGet("tk-bgint", "sutil") : "sutil";
+    return row("d", "Fondo en modo claro") + row("n", "Fondo en modo oscuro") + (val.n === "malla" ? `<div class="xsec">Movimiento de la malla</div><div class="seg" role="group" aria-label="Movimiento de la malla"><button type="button" data-bgmove="1" aria-pressed="${mv}">Se mueve</button><button type="button" data-bgmove="0" aria-pressed="${!mv}">Quieta</button></div><div class="xsec">Intensidad de la malla</div><div class="seg" role="group" aria-label="Intensidad de la malla">${[["sutil", "Sutil"], ["media", "Media"], ["marcada", "Marcada"]].map(([k, l]) => `<button type="button" data-bgint="${k}" aria-pressed="${bi === k}">${l}</button>`).join("")}</div>` : "");
   }
   function stylePanel() {
     const cur = lsGet("tk-style", null) || { id: "tinta" }; let tab = cur.id === "custom" ? "custom" : "pre", pick = cur.id, cl = cur.l || "#2443c7", cd = cur.d || "#4f7dff";
@@ -1285,6 +1285,7 @@
       if (b.dataset.st) { tab = b.dataset.st; paint(); preview(); }
       else if (b.dataset.pick) { pick = b.dataset.pick; paint(); preview(); }
       else if (b.dataset.bgmove) { lsSet("tk-bgmove", b.dataset.bgmove === "1"); if (window.tkBgCheck) window.tkBgCheck(); paint(); }
+      else if (b.dataset.bgint) { lsSet("tk-bgint", b.dataset.bgint); if (window.tkBgCheck) window.tkBgCheck(); paint(); }
       else if (b.dataset.bgk) { const v = lsGet("tk-bg", {}) || {}; v[b.dataset.bgk] = b.dataset.bgv; lsSet("tk-bg", v); if (window.tkApplyBg) window.tkApplyBg(); paint(); }
       else if (b.hasAttribute("data-reset")) { lsSet("tk-style", { id: "tinta" }); applyStyle(); close(true); toast("Estilo restablecido"); }
       else if (b.hasAttribute("data-save")) { lsSet("tk-style", tab === "custom" ? { id: "custom", l: cl, d: cd } : { id: pick }); applyStyle(); close(true); toast("Estilo guardado"); }
