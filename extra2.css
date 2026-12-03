@@ -3626,3 +3626,5 @@ select::-ms-expand{display:none}
 :root[data-bgn="malla"][data-theme="dark"] .hx-c[data-ad="2"]{opacity:1!important;filter:brightness(.16)}
 @media (prefers-color-scheme:dark){:root[data-bgn="malla"]:not([data-theme]) .hb-t{-webkit-backdrop-filter:none;backdrop-filter:none}:root[data-bgn="malla"]:not([data-theme]) .hx-c[data-ad="1"]{opacity:1!important;filter:brightness(.42)}:root[data-bgn="malla"]:not([data-theme]) .hx-c[data-ad="2"]{opacity:1!important;filter:brightness(.16)}}
 :root[data-bgn="malla"][data-theme="dark"] .dj-mo.later{opacity:1;filter:brightness(.7)}
+:root[data-bgn="malla"][data-theme="dark"] .sv-strip{background:linear-gradient(90deg,color-mix(in srgb,var(--sv-t) 13%,var(--card)),var(--card) 60%)}
+:root[data-bgn="malla"][data-theme="dark"] .sv-strip.lite,:root[data-bgn="malla"][data-theme="dark"] .sv-nav{background:var(--card)}
