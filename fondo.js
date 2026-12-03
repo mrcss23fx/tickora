@@ -148,7 +148,8 @@
   function stop() { if (raf) cancelAnimationFrame(raf); raf = 0; if (cv) cv.style.display = "none"; }
   function check() {
     var iv = lsInt(); KK = KS[iv]; if (root.getAttribute("data-bgint") !== iv) root.setAttribute("data-bgint", iv);
-    if (wanted()) { start(); if (cv) draw(curT()); } else stop();
+    var on = wanted(); if (on !== root.hasAttribute("data-bgon")) { if (on) root.setAttribute("data-bgon", ""); else root.removeAttribute("data-bgon"); }   // el CSS lo usa para quitar transparencias
+    if (on) { start(); if (cv) draw(curT()); } else stop();
   }
   new MutationObserver(check).observe(root, { attributes: true, attributeFilter: ["data-bgn", "data-theme"] });
   if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", check);

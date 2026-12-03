@@ -3606,8 +3606,8 @@ select::-ms-expand{display:none}
 @media (max-width:760px){.f9-serif{font-size:17px}.f9-hi em{font-size:.74em}}
 /* Fondo «Malla» (dic 2026): superficie de puntos en perspectiva que cambia de forma despacio (fondo.js, canvas #tkBg). Solo en oscuro.
    Las tarjetas son casi opacas para que los puntos no se vean a través del texto. */
-@media (prefers-color-scheme:dark){:root[data-bgn="malla"]:not([data-theme="light"]){--papel:#08090A;--card:#121315;--sub:#0E0F11;--seg:#0E0F11;--weekend:#0E0F11;--linea:#222327;--linea2:#1A1B1E;--bar:#222327;--hatch:#222327;--borde:#2D2E33;--cobaltoC:#1C1D20;--glow:transparent;--cardS:#141518;--hx-qbg:#121315;--au:none;--hb-bg:transparent;--hb-t:#111214;--hb-t2:rgba(255,255,255,.07);--hb-line:rgba(255,255,255,.08);--hb-ink:#F2F2F3;--hb-ink2:#9C9CA4;--hb-sh:none;background:radial-gradient(60% 26% at 62% 0%,rgba(150,158,170,var(--mhaze,.14)),transparent 78%),#050506}:root[data-bgn="malla"]:not([data-theme="light"]) body{background-color:transparent}}
-:root[data-bgn="malla"][data-theme="dark"]{--papel:#08090A;--card:#121315;--sub:#0E0F11;--seg:#0E0F11;--weekend:#0E0F11;--linea:#222327;--linea2:#1A1B1E;--bar:#222327;--hatch:#222327;--borde:#2D2E33;--cobaltoC:#1C1D20;--glow:transparent;--cardS:#141518;--hx-qbg:#121315;--au:none;--hb-bg:transparent;--hb-t:#111214;--hb-t2:rgba(255,255,255,.07);--hb-line:rgba(255,255,255,.08);--hb-ink:#F2F2F3;--hb-ink2:#9C9CA4;--hb-sh:none;background:radial-gradient(60% 26% at 62% 0%,rgba(150,158,170,var(--mhaze,.14)),transparent 78%),#050506}
+@media (prefers-color-scheme:dark){:root[data-bgn="malla"]:not([data-theme="light"]){--papel:#08090A;--card:#121315;--sub:#0E0F11;--seg:#0E0F11;--weekend:#0E0F11;--linea:#222327;--linea2:#1A1B1E;--bar:#222327;--hatch:#222327;--borde:#2D2E33;--cobaltoC:#1C1D20;--glow:transparent;--cardS:#141518;--hx-qbg:#121315;--au:none;--hb-bg:transparent;--hb-t:#111214;--hb-t2:#1C1D20;--hb-line:rgba(255,255,255,.08);--hb-ink:#F2F2F3;--hb-ink2:#9C9CA4;--hb-sh:none;background:radial-gradient(60% 26% at 62% 0%,rgba(150,158,170,var(--mhaze,.14)),transparent 78%),#050506}:root[data-bgn="malla"]:not([data-theme="light"]) body{background-color:transparent}}
+:root[data-bgn="malla"][data-theme="dark"]{--papel:#08090A;--card:#121315;--sub:#0E0F11;--seg:#0E0F11;--weekend:#0E0F11;--linea:#222327;--linea2:#1A1B1E;--bar:#222327;--hatch:#222327;--borde:#2D2E33;--cobaltoC:#1C1D20;--glow:transparent;--cardS:#141518;--hx-qbg:#121315;--au:none;--hb-bg:transparent;--hb-t:#111214;--hb-t2:#1C1D20;--hb-line:rgba(255,255,255,.08);--hb-ink:#F2F2F3;--hb-ink2:#9C9CA4;--hb-sh:none;background:radial-gradient(60% 26% at 62% 0%,rgba(150,158,170,var(--mhaze,.14)),transparent 78%),#050506}
 :root[data-bgn="malla"][data-theme="dark"] body{background-color:transparent}
 :root[data-bgn="malla"] .nv2{--nv-bg:rgba(10,11,12,.82)}
 :root.tkbg-off[data-bgn="malla"]{background-color:#0A0A0B}
@@ -3623,9 +3623,22 @@ select::-ms-expand{display:none}
 :root[data-bgn="malla"][data-theme="dark"] .hb-t{-webkit-backdrop-filter:none;backdrop-filter:none}
 :root[data-bgn="malla"][data-theme="dark"] .hx-c{transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .55s ease,filter .55s ease,box-shadow .3s ease}
 :root[data-bgn="malla"][data-theme="dark"] .hx-c[data-ad="1"]{opacity:1!important;filter:brightness(.42)}
-:root[data-bgn="malla"][data-theme="dark"] .hx-c[data-ad="2"]{opacity:1!important;filter:brightness(.16)}
-@media (prefers-color-scheme:dark){:root[data-bgn="malla"]:not([data-theme]) .hb-t{-webkit-backdrop-filter:none;backdrop-filter:none}:root[data-bgn="malla"]:not([data-theme]) .hx-c[data-ad="1"]{opacity:1!important;filter:brightness(.42)}:root[data-bgn="malla"]:not([data-theme]) .hx-c[data-ad="2"]{opacity:1!important;filter:brightness(.16)}}
+:root[data-bgn="malla"][data-theme="dark"] .hx-c[data-ad="2"]{opacity:0!important}
+@media (prefers-color-scheme:dark){:root[data-bgn="malla"]:not([data-theme]) .hb-t{-webkit-backdrop-filter:none;backdrop-filter:none}:root[data-bgn="malla"]:not([data-theme]) .hx-c[data-ad="1"]{opacity:1!important;filter:brightness(.42)}:root[data-bgn="malla"]:not([data-theme]) .hx-c[data-ad="2"]{opacity:0!important}}
 :root[data-bgn="malla"][data-theme="dark"] .dj-mo.later{opacity:1;filter:brightness(.7)}
 :root[data-bgn="malla"][data-theme="dark"] .sv-strip{background:linear-gradient(90deg,color-mix(in srgb,var(--sv-t) 13%,var(--card)),var(--card) 60%)}
 :root[data-bgn="malla"][data-theme="dark"] .sv-strip.lite,:root[data-bgn="malla"][data-theme="dark"] .sv-nav{background:var(--card)}
 :root[data-bgn="malla"][data-theme="dark"] nav.tabs{background:#0B0C0E;-webkit-backdrop-filter:none;backdrop-filter:none}
+/* Malla activa (html[data-bgon], lo pone fondo.js): nada translúcido delante del fondo, en ninguna página.
+   Revisado con /home/claude/pruebas/t-scan.js (captura con y sin malla en todas las páginas, ordenador y móvil). */
+:root[data-bgon]{--hb-t:#111214;--hb-t2:#1C1D20}
+:root[data-bgon] .hx-car{-webkit-mask-image:none;mask-image:none}
+:root[data-bgon] .tr-empty,:root[data-bgon] .vm-empty,:root[data-bgon] .es-empty{background:var(--hb-t)}
+:root[data-bgon] .cn-card{background:linear-gradient(160deg,color-mix(in srgb,var(--cb) 16%,var(--hb-t)),color-mix(in srgb,var(--cv) 9%,var(--hb-t)) 60%,var(--hb-t))}
+:root[data-bgon] .hc-tl{background:linear-gradient(180deg,color-mix(in srgb,var(--hb-ink) 4%,var(--hb-t)),color-mix(in srgb,var(--hb-ink) 1%,var(--hb-t)))}
+:root[data-bgon] .hc-ss{top:0;bottom:0}
+:root[data-bgon] .hbshell .pgmain .xtable th{background:var(--cardS,var(--card));-webkit-backdrop-filter:none;backdrop-filter:none}
+:root[data-bgon] .vm-wk .fu,:root[data-bgon] .dj-wk .fu{opacity:1;filter:brightness(.45)}
+:root[data-bgon] .dj-tabs button:not([aria-selected="true"]){background:var(--hb-t2)}
+:root[data-bgon] .hc-r{background:var(--hb-t)}
+:root[data-bgon] .asorb{background:color-mix(in srgb,var(--pg,#5fd4c0) 16%,var(--hb-t))}
