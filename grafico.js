@@ -1237,7 +1237,7 @@
      así la vela se mueve tick a tick como en MetaTrader. Lo usan el precio público (ticks de la función «vivo») y
      tu MT5 (el programa 2.1 manda sus ticks junto a la vela). */
   function tickEngine(tf, cb, round) {
-    let cur = null, lastT = 0, lastQ = 0, raf = 0, dirty = false, lastEmit = 0, qEnd = 0, alive = true;
+    let cur = null, lastT = 0, lastQ = 0, raf = 0, dirty = false, lastEmit = 0, qEnd = 0, alive = true, lastArr = 0, ia = 0;
     const q = [], rd = round || (v => +v);
     const emit = () => { if (!cur || !alive) return; dirty = false; lastEmit = performance.now(); cb(Object.assign({}, cur)); };
     const setBar = b => { // una vela que manda (de «velas» o de MT5)
@@ -1276,7 +1276,10 @@
           while (q.length) apply(q.shift()); fresh.forEach(x => apply({ x })); tail.forEach(apply); if (dirty) emit(); return;
         }
         const now = performance.now(), start = Math.max(now, qEnd), span = fresh.length ? fresh[fresh.length - 1][0] - fresh[0][0] : 0;
-        const k = Math.min(1, (start - now > 600 ? 250 : 500) / Math.max(1, span)); // cada tanda se enseña en medio segundo como mucho (con retraso acumulado, en un cuarto): el precio va más al día
+        /* cada tanda ocupa el tiempo que suele pasar hasta la siguiente (las fuentes mandan a tandas: cada ~0,25–0,6 s, o cada
+           pocos segundos cuando Dukascopy va a rachas): la vela no para ni se queda atrás. Con retraso acumulado, en la mitad. */
+        if (lastArr) ia = ia ? ia * 0.7 + (now - lastArr) * 0.3 : now - lastArr; lastArr = now;
+        const budget = Math.max(250, Math.min(3000, (ia || 600) * 0.9)), k = Math.min(1, (start - now > 600 ? budget * 0.5 : budget) / Math.max(1, span));
         fresh.forEach(x => q.push({ x, due: start + (x[0] - fresh[0][0]) * k }));
         const endDue = start + span * k;
         tail.forEach(it => { it.due = endDue; q.push(it); });
