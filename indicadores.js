@@ -541,6 +541,53 @@
     inputs: [In.i("long", "Longitud larga", 20), In.i("short", "Longitud corta", 5), In.i("sig", "Longitud de la línea de señal", 5)], plots: [P("o", "Oscilador SMI Ergodic", "#FF5252", { type: "hist" })],
     calc: (B, I) => { const e = tsi(B.map(b => b.close), I.short, I.long); return { o: M.op(e, M.ema(e, I.sig), (x, y) => x - y) }; } });
 
+  /* ----- fase 3 ----- */
+  def("BBTREND", { name: "BBTrend", short: "BBTrend", cat: "Volatilidad", ov: false, prec: 2, desc: "Compara unas bandas de Bollinger cortas y largas: fuerza y dirección de la tendencia.",
+    inputs: [In.i("short", "Longitud corta", 20), In.i("long", "Longitud larga", 50), In.f("mult", "Desv. est.", 2, { min: 0.001, max: 50 })],
+    plots: [P("b", "BBTrend", null, { type: "cols", cols: [["Positivo y subiendo", "#089981"], ["Positivo y bajando", "#B2DFDB"], ["Negativo y subiendo", "#FFCDD2"], ["Negativo y bajando", "#F23645"]] })], hlines: [H("zero", "Línea cero", 0, MID)],
+    calc: (B, I) => { const c = B.map(b => b.close), bb = n => { const m = M.sma(c, n), d = M.stdev(c, n); return { m, u: M.op(m, d, (x, y) => x + I.mult * y), l: M.op(m, d, (x, y) => x - I.mult * y) }; }, s1 = bb(I.short), s2 = bb(I.long);
+      const b = c.map((_, i) => [s1.l[i], s2.l[i], s1.u[i], s2.u[i], s1.m[i]].every(ok) && s1.m[i] ? (Math.abs(s1.l[i] - s2.l[i]) - Math.abs(s1.u[i] - s2.u[i])) / s1.m[i] * 100 : null);
+      return { b, $ci: { b: b.map((x, i) => !ok(x) ? null : x >= 0 ? (ok(b[i - 1]) && b[i - 1] > x ? 1 : 0) : (ok(b[i - 1]) && b[i - 1] < x ? 2 : 3)) } }; } });
+  def("MACHANNEL", { name: "Canal de medias móviles", short: "MAC", cat: "Volatilidad", ov: true, prec: "price", desc: "Una media de los máximos y otra de los mínimos.",
+    inputs: [In.i("ul", "Longitud superior", 20), In.i("ll", "Longitud inferior", 20), In.i("uo", "Desplazamiento superior", 0, { min: -500 }), In.i("lo", "Desplazamiento inferior", 0, { min: -500 })],
+    plots: [P("u", "Superior", "#2962FF", { offKey: "uo" }), P("l", "Inferior", "#2962FF", { offKey: "lo" })], fills: [FI("bg", "Fondo", "u", "l", "rgba(33,150,243,0.05)")],
+    calc: (B, I) => ({ u: M.sma(B.map(b => b.high), I.ul), l: M.sma(B.map(b => b.low), I.ll) }) });
+  def("HAMMA", { name: "Media móvil de Hamming", short: "HMA (Hamming)", cat: "Tendencia", ov: true, prec: "price", desc: "Media con pesos en forma de ventana de Hamming.",
+    inputs: [In.i("len", "Longitud", 9, { min: 2 }), In.s("src")], plots: [P("ma", "Media móvil de Hamming", "#2962FF")],
+    calc: (B, I) => { const n = I.len, w = Array.from({ length: n }, (_, k) => 0.54 - 0.46 * Math.cos(2 * Math.PI * k / (n - 1))), sw = w.reduce((a, b) => a + b, 0), a = M.src(B, I.src); return { ma: M.win(a, n, i => { let t = 0; for (let k = 0; k < n; k++) t += a[i - n + 1 + k] * w[k]; return t / sw; }) }; } });
+  const seA = (a, n) => { const lr = M.linreg(a, n, 0); return M.win(a, n, i => { let sx = 0, sy = 0, sxy = 0, sxx = 0; for (let j = 0; j < n; j++) { const y = a[i - n + 1 + j]; sx += j; sy += y; sxy += j * y; sxx += j * j; } const sl = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1), ic = (sy - sl * sx) / n; let q = 0; for (let j = 0; j < n; j++) q += (a[i - n + 1 + j] - (ic + sl * j)) ** 2; return Math.sqrt(q / Math.max(1, n - 2)); }); };
+  def("STDERR", { name: "Error estándar", short: "StdErr", cat: "Volatilidad", ov: false, prec: "price", desc: "Cuánto se separan los precios de su recta de regresión.",
+    inputs: [In.i("len", "Longitud", 21, { min: 3 }), In.s("src")], plots: [P("e", "Error estándar", "#2962FF")], calc: (B, I) => ({ e: seA(M.src(B, I.src), I.len) }) });
+  def("SEB", { name: "Bandas de error estándar", short: "SEB", cat: "Volatilidad", ov: true, prec: "price", desc: "Recta de regresión con bandas de error estándar.",
+    inputs: [In.i("len", "Longitud", 21, { min: 3 }), In.s("src"), In.f("mult", "Multiplicador", 2, { step: 0.1 }), In.i("sm", "Suavizado", 3)],
+    plots: [P("u", "Superior", "#2962FF"), P("m", "Base", "#FF6D00"), P("l", "Inferior", "#2962FF")], fills: [FI("bg", "Fondo", "u", "l", "rgba(33,150,243,0.05)")],
+    calc: (B, I) => { const a = M.src(B, I.src), m = M.linreg(a, I.len, 0), e = seA(a, I.len), sm = x => I.sm > 1 ? M.sma(x, I.sm) : x; return { m: sm(m), u: sm(M.op(m, e, (x, y) => x + I.mult * y)), l: sm(M.op(m, e, (x, y) => x - I.mult * y)) }; } });
+  def("TWAP", { tfable: false, name: "Precio medio ponderado por tiempo", short: "TWAP", cat: "Tendencia", ov: true, prec: "price", desc: "Precio medio de la sesión, cada vela pesa igual.",
+    inputs: [In.o("anchor", "Periodo de anclaje", "Session", ANCH), In.s("src", "Fuente", "ohlc4")], plots: [P("t", "TWAP", "#FF9800")],
+    calc: (B, I) => { const a = M.src(B, I.src), r = NA(B.length); let key = null, s = 0, k = 0; B.forEach((b, i) => { const kk = anchorKey(b.timestamp, I.anchor); if (kk !== key) { key = kk; s = 0; k = 0; } s += a[i]; k++; r[i] = s / k; }); return { t: r }; } });
+  def("TRSI", { name: "Índice de fuerza de la tendencia", short: "Trend Strength", cat: "Tendencia", ov: false, prec: 2, desc: "Correlación del precio con el tiempo: cerca de 1 tendencia alcista limpia, de −1 bajista.",
+    inputs: [In.i("len", "Longitud", 14, { min: 2 })], plots: [P("t", "Índice de fuerza de la tendencia", "#2962FF")], hlines: [H("up", "Banda superior", 0.7), H("mid", "Banda media", 0, MID), H("dn", "Banda inferior", -0.7)],
+    calc: (B, I) => { const c = B.map(b => b.close), n = I.len; return { t: M.win(c, n, i => { let sx = 0, sy = 0, sxy = 0, sxx = 0, syy = 0; for (let j = 0; j < n; j++) { const y = c[i - n + 1 + j]; sx += j; sy += y; sxy += j * y; sxx += j * j; syy += y * y; } const d = Math.sqrt((n * sxx - sx * sx) * (n * syy - sy * sy)); return d ? (n * sxy - sx * sy) / d : 0; }) }; } });
+  const FIBL = [[0, "#787B86", 1], [0.236, "#F44336", 1], [0.382, "#81C784", 1], [0.5, "#4CAF50", 1], [0.618, "#009688", 1], [0.786, "#64B5F6", 1], [1, "#787B86", 1], [1.618, "#2962FF", 0], [2.618, "#F44336", 0], [3.618, "#9C27B0", 0], [4.236, "#E91E63", 0]];
+  function zzPivots(B, dev, depth) {
+    const L = Math.max(1, Math.floor(depth / 2)), ph = M.pivots(B.map(b => b.high), L, L, true), pl = M.pivots(B.map(b => b.low), L, L, false), pv = [];
+    for (let i = 0; i < B.length; i++) [[ph[i], 1, B[i].high], [pl[i], -1, B[i].low]].forEach(([is, d, v]) => { if (!is) return; const last = pv[pv.length - 1]; if (!last) { pv.push({ i, v, d }); return; } if (last.d === d) { if (d > 0 ? v > last.v : v < last.v) { last.i = i; last.v = v; } return; } if (Math.abs(v - last.v) / last.v * 100 >= dev) pv.push({ i, v, d }); });
+    return pv;
+  }
+  def("AUTOFIB", { tfable: false, noScale: true, name: "Retroceso de Fibonacci automático", short: "Auto Fib", cat: "Niveles", ov: true, prec: "price", desc: "Traza solo los niveles de Fibonacci del último movimiento importante.",
+    inputs: [In.f("dev", "Desviación (%)", 3, { min: 0.00001, step: 0.1 }), In.i("depth", "Profundidad", 10, { min: 2 }), In.b("extL", "Ampliar las líneas a la izquierda", false), In.b("extR", "Ampliar las líneas a la derecha", true), In.b("rev", "Invertir", false),
+      In.b("prices", "Precios", true), In.b("levels", "Niveles", true), In.o("lvMode", "Mostrar los niveles en", "Values", [["Values", "Valores"], ["Percent", "Porcentajes"]], { sl: false }), In.o("lblPos", "Posición de las etiquetas", "Left", [["Left", "Izquierda"], ["Right", "Derecha"]], { sl: false })],
+    plots: FIBL.map(([v, c, on], k) => P("f" + k, String(v).replace(".", ","), c, { type: "linebr", off: !on })), shapes: [{ id: "lab", t: "Etiquetas", c: "#787B86", kind: "text" }],
+    calc: (B, I) => {
+      const n = B.length, F = I.extR ? 600 : 0, R = { $fut: F, $sh: { lab: [] } }; FIBL.forEach((_, k) => { R["f" + k] = NA(n + F); });
+      const pv = zzPivots(B, I.dev, I.depth); if (pv.length < 2) return R;
+      const a = pv[pv.length - 2], b = pv[pv.length - 1], s0 = I.extL ? 0 : a.i, e0 = I.extR ? n + F - 1 : n - 1, top = I.rev ? b.v : a.v, bot = I.rev ? a.v : b.v;
+      FIBL.forEach(([lv], k) => { const v = bot + (top - bot) * lv; for (let i = s0; i <= e0; i++) R["f" + k][i] = v;
+        const t = (I.levels ? (I.lvMode === "Percent" ? (lv * 100).toFixed(1).replace(".", ",") + " %" : String(lv).replace(".", ",")) : "") + (I.prices ? (I.levels ? " (" : "") + "#PRICE#" + (I.levels ? ")" : "") : "");
+        if (t) R.$sh.lab.push({ i: I.lblPos === "Right" ? n - 1 : a.i, v, p: "f" + k, al: I.lblPos === "Right" ? "left" : "right", bl: "middle", text: t }); });
+      return R;
+    } });
+
   /* ======================= estado de cada indicador ======================= */
   const DEFS = () => { try { return JSON.parse(localStorage.getItem("tk-inddef") || "{}"); } catch (e) { return {}; } }; // «Guardar como predeterminado»
   const inputsOf = (S, x) => { const I = {}, D = (DEFS()[S.id] || {}).i || {}; S.inputs.forEach(q => { if (q.id) I[q.id] = x && x.i && x.i[q.id] != null ? x.i[q.id] : D[q.id] != null ? D[q.id] : q.d; }); return I; };
@@ -674,7 +721,7 @@
           const pc = e.p && st.p[e.p] ? col(st.p[e.p].cs[0].c, Math.max(st.p[e.p].cs[0].op, 70)) : c; if (e.p && st.p[e.p] && !st.p[e.p].on) return;
           const dg = indicator.precision != null ? indicator.precision : 2, txt = String(e.text || "").replace("#PRICE#", nfmt(e.v, dg)).replace(/#ABS([\d.e+-]+)#/, (m0, v0) => nfmt(+v0, dg));
           ctx.font = "500 11px Inter, system-ui, sans-serif"; ctx.fillStyle = pc; ctx.textAlign = e.al || "left"; ctx.textBaseline = e.bl || "bottom";
-          const ls = txt.split("\n"), yy = Y(e.v) + (e.bl === "top" ? 4 : -4), xx = X(e.i) + (e.al === "left" ? 2 : e.al === "right" ? -2 : 0);
+          const ls = txt.split("\n"), yy = Y(e.v) + (e.bl === "top" ? 4 : e.bl === "middle" ? 0 : -4), xx = X(e.i) + (e.al === "left" ? 2 : e.al === "right" ? -2 : 0);
           ls.forEach((t2, k2) => ctx.fillText(t2, xx, e.bl === "top" ? yy + k2 * 13 : yy - (ls.length - 1 - k2) * 13)); return;
         }
         ctx.fillStyle = c;
