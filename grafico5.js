@@ -409,7 +409,7 @@
             h += ROW(CHK("useL", ed.useL !== false, "Desviación inferior"), `<input type="number" class="tvd-num" style="width:90px" step="0.1" data-k="ldev" value="${ed.ldev == null ? 2 : ed.ldev}" aria-label="Desviación inferior">`);
             h += ROW(CHK("extR", !!ed.extR, "Ampliar las líneas"), "") + ROW(CHK("pear", ed.pear !== false, "Coeficiente de Pearson"), "") + FILL();
           } else {
-            if (!noLine(n)) h += ROW(lab, lineBtn("ln", s.color, s.width, s.dash, "Estilo de la línea") + (isTrend(n) ? endSel("endL", ed.endL || "n", true) + endSel("endR", ed.endR || "n", false) : ""));
+            if (!noLine(n)) h += ROW(lab === "Borde" ? CHK("bd", ed.bd !== false, "Borde") : lab, lineBtn("ln", s.color, s.width, s.dash, "Estilo de la línea") + (isTrend(n) ? endSel("endL", ed.endL || "n", true) + endSel("endR", ed.endR || "n", false) : ""));
             if (X.FILLABLE.includes(n) || chan || pat || /^tk(PriceRange|DateRange|Measure|TimeCycles|Arc)$/.test(n)) h += FILL();
             if (n === "tkAvwap") {
               h += ROW("Fuente", SEL_("src", ed.src || "hlc3", [["hlc3", "(máximo + mínimo + cierre) / 3"], ["close", "Cierre"], ["hl2", "(máximo + mínimo) / 2"], ["ohlc4", "(apertura + máximo + mínimo + cierre) / 4"]]));

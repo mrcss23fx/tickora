@@ -59,7 +59,7 @@
     return [p, q];
   };
   function reg(name, totalStep, fn, extra) {
-    try { KC.registerOverlay(Object.assign({ name, totalStep, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true, createPointFigures: p => { try { return fn(p) || []; } catch (e) { return []; } } }, extra || {})); } catch (e) { /* se queda el de antes */ }
+    try { KC.registerOverlay(Object.assign({ name, totalStep, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true, createPointFigures: p => { try { const f = fn(p) || []; return D.postFig ? D.postFig(p, f) : f; } catch (e) { return []; } } }, extra || {})); } catch (e) { /* se queda el de antes */ }
   }
   const E = o => o.extendData || {};
 

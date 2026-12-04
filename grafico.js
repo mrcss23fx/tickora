@@ -280,8 +280,41 @@
   /* texto dentro de una forma, en la posición elegida (arriba, centro, abajo · izquierda, centro, derecha) */
   const boxText = (x, y, w, h, s) => { const H = s.th || "c", Vv = s.tv || "m", p = 6;
     return { type: "text", ignoreEvent: true, attrs: { x: H === "l" ? x + p : H === "r" ? x + w - p : x + w / 2, y: Vv === "t" ? y + p : Vv === "b" ? y + h - p : y + h / 2, text: s.text, align: H === "l" ? "left" : H === "r" ? "right" : "center", baseline: Vv === "t" ? "top" : Vv === "b" ? "bottom" : "middle" }, styles: textSt(s, { color: pal().tinta }) }; };
+  /* Retoques comunes a las figuras de los dibujos (también los usa grafico6.js):
+     - «Borde» desactivado (extendData.bd === false): las figuras cerradas se quedan solo con el fondo;
+     - asas en el centro de cada lado de las cajas (SIDE_BOX) con el dibujo elegido, para hacerlas más anchas,
+       estrechas, altas o bajas sin moverlas (las mueve sideMove desde los eventos de evs). */
+  const SIDE_BOX = ["tkRect"];
+  function isSelOv(p) { try { const ci = p.chart.getChartStore().getClickOverlayInfo(); return !!(ci && ci.overlay && ci.overlay.id === p.overlay.id); } catch (e) { return TkChart.__sel === p.overlay.id; } }
+  function postFig(p, f) {
+    const o = p.overlay, ex = (o && o.extendData) || {};
+    if (ex.bd === false) f.forEach(g => {
+      if (!g || !g.styles || !/^(rect|polygon|circle)$/.test(g.type)) return;
+      if (g.styles.style === "stroke_fill") g.styles = Object.assign({}, g.styles, { style: "fill" });
+      else if (g.styles.style === "stroke") g.styles = Object.assign({}, g.styles, { style: "fill", color: "rgba(0,0,0,0)" });
+    });
+    const c = p.coordinates || [];
+    if (o && SIDE_BOX.includes(o.name) && c.length >= 2 && !o.lock && isSelOv(p)) {
+      const x0 = Math.min(c[0].x, c[1].x), x1 = Math.max(c[0].x, c[1].x), y0 = Math.min(c[0].y, c[1].y), y1 = Math.max(c[0].y, c[1].y), xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+      let ps = {}; try { ps = p.chart.getStyles().overlay.point || {}; } catch (e) { /* estilos por defecto */ }
+      const H = x => x === x0 ? "L" : "R", V = y => y === y0 ? "T" : "B"; // las dos esquinas que no son puntos del dibujo
+      [["sideL", x0, ym], ["sideR", x1, ym], ["sideT", xm, y0], ["sideB", xm, y1], ["side" + V(c[1].y) + H(c[0].x), c[0].x, c[1].y], ["side" + V(c[0].y) + H(c[1].x), c[1].x, c[0].y]].forEach(([k, x, y]) => f.push({ key: k, type: "circle", attrs: { x, y, r: ps.radius || 5 }, styles: { style: "stroke_fill", color: ps.color || "#1677ff", borderColor: ps.borderColor || "rgba(22,119,255,.35)", borderSize: ps.borderSize || 1 } }));
+    }
+    return f;
+  }
+  /* arrastrar un asa de lado: solo cambia ese lado (el ancho o el alto); lo demás vuelve a donde estaba */
+  function sideMove(o, S) {
+    const P = o.points, sn = S.snap, k = S.k.slice(4), ts = sn.map(q => q.timestamp), vs = sn.map(q => q.value);
+    const hv = /L/.test(k) ? Math.min(...ts) : /R/.test(k) ? Math.max(...ts) : null, vv = /T/.test(k) ? Math.max(...vs) : /B/.test(k) ? Math.min(...vs) : null;
+    for (let i = 0; i < P.length && i < sn.length; i++) {
+      const keep = Object.assign({}, sn[i]);
+      if (hv != null && sn[i].timestamp === hv) { keep.timestamp = P[i].timestamp; keep.dataIndex = P[i].dataIndex; }
+      if (vv != null && sn[i].value === vv) keep.value = P[i].value;
+      Object.assign(P[i], keep);
+    }
+  }
   function reg(name, totalStep, fig, extra) {
-    KC.registerOverlay(Object.assign({ name, totalStep, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true, createPointFigures: p => fig(p) || [] }, extra || {}));
+    KC.registerOverlay(Object.assign({ name, totalStep, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true, createPointFigures: p => postFig(p, fig(p) || []) }, extra || {}));
   }
   reg("tkRect", 3, ({ coordinates: c, overlay: o }) => {
     if (c.length < 2) return [];
@@ -1537,15 +1570,16 @@
       performEventMoveForDrawing: ({ points, performPointIndex, performPoint }) => snapPoint(points, performPointIndex, performPoint, SNAP_BOX.includes(name)),
       performEventPressedMove: ({ points, performPointIndex, performPoint }) => { if (st.dragging) snapPoint(points, performPointIndex, performPoint, SNAP_BOX.includes(name)); }
     } : {};
+    let SIDE = null; // asa de lado que se está arrastrando (sideMove)
     const evs = name => Object.assign({
       onDrawEnd: e => { const k = st.tool; afterDraw(e.overlay); save(); doneTool(k); if (!st.stay) showFloat(e.overlay.id, TEXTABLE.includes(e.overlay.name) && e.overlay.name !== "tkEmoji"); },
-      onPressedMoveEnd: e => { st.dragging = false; afterDraw(e.overlay); save(); },
+      onPressedMoveEnd: e => { st.dragging = false; SIDE = null; afterDraw(e.overlay); save(); },
       onRemoved: () => { if (!st.quiet) queueSave(); },
       onRightClick: e => { const o = e.overlay; if (HK.ovMenu && o && o.groupId === "draw" && !(o.isDrawing && o.isDrawing())) { try { e.preventDefault && e.preventDefault(); } catch (x) { /* nada */ } HK.ovMenu(o, e); return true; } removeSel(o.id); return true; }, // botón derecho: menú del dibujo (grafico3.js)
       onSelected: e => { if (st.tool === "eraser") { removeSel(e.overlay.id); return; } showFloat(e.overlay.id, false); },
       onDeselected: () => hideFloat(),
-      onPressedMoveStart: () => { st.dragging = true; },
-      onPressedMoving: () => { st.dragging = true; }
+      onPressedMoveStart: e => { st.dragging = true; const k = e && e.figure && e.figure.key; SIDE = /^side(?=[TBLR])[TB]?[LR]?$/.test(k || "") ? { k, snap: e.overlay.points.map(q => Object.assign({}, q)) } : null; },
+      onPressedMoving: e => { st.dragging = true; if (SIDE && e && e.overlay) sideMove(e.overlay, SIDE); }
     }, snapHooks(name));
     function posComplete(o) {
       const P = o.points.map(q => ({ timestamp: q.timestamp, value: q.value })), e = P[0].value, buy = (o.extendData || {}).side !== "sell";
@@ -1801,7 +1835,7 @@
       const i = POP.querySelector('[data-f="text"]'); setTimeout(() => { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 30);
     }
     /* ---------- plantillas: guardar el estilo de un dibujo y reutilizarlo ---------- */
-    const TPL_KEYS = ["acc", "lot", "risk", "riskU", "tpC", "slC", "tpOp", "slOp", "lnC", "compact", "lab", "labTp", "labSl", "labC", "lbDist", "lbPct", "lbR", "lbAmt", "lbSide", "lbEntry", "lbQty", "lbRR", "lbPnl", "shade", "shadeZ", "fs", "color", "width", "dash", "size", "fill", "bold", "italic", "tcolor", "th", "tv", "bg", "op", "fc", "fop", "ext", "endL", "endR", "mid", "plab", "stats", "statsPos", "statsAlw", "lv", "one", "oneC", "bgOn", "bgOp", "rev", "prc", "lvOn", "lvMode", "labH", "labV", "fs", "log", "trOn", "trC", "trW", "trD", "lvW", "lvD"];
+    const TPL_KEYS = ["acc", "lot", "risk", "riskU", "tpC", "slC", "tpOp", "slOp", "lnC", "compact", "lab", "labTp", "labSl", "labC", "lbDist", "lbPct", "lbR", "lbAmt", "lbSide", "lbEntry", "lbQty", "lbRR", "lbPnl", "shade", "shadeZ", "bd", "fs", "color", "width", "dash", "size", "fill", "bold", "italic", "tcolor", "th", "tv", "bg", "op", "fc", "fop", "ext", "endL", "endR", "mid", "plab", "stats", "statsPos", "statsAlw", "lv", "one", "oneC", "bgOn", "bgOp", "rev", "prc", "lvOn", "lvMode", "labH", "labV", "fs", "log", "trOn", "trC", "trW", "trD", "lvW", "lvD"];
     const pickStyle = ed => { const r = {}; TPL_KEYS.forEach(k => { if (ed && ed[k] !== undefined && ed[k] !== "") r[k] = ed[k]; }); return r; };
     const tplAll = () => { if (!TPLS.data) { const l = ls.get("tk-tpl", null); TPLS.data = (l && l.data) || {}; TPLS.t = (l && l.t) || 0; } return TPLS.data; };
     function tplPush() { TPLS.t = Date.now(); ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); try { opts.saveDrawings && opts.saveDrawings("__plantillas", TPLS.data, TPLS.t); } catch (e) { /* queda en este navegador */ } }
@@ -2667,5 +2701,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { posShade, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();
