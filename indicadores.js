@@ -15,7 +15,7 @@
 
   /* ======================= series (como las funciones ta.* de Pine) ======================= */
   const M = {};
-  M.src = (B, k) => B.map(b => k === "open" ? b.open : k === "high" ? b.high : k === "low" ? b.low : k === "hl2" ? (b.high + b.low) / 2
+  M.src = (B, k) => Array.isArray(k) ? k : B.map(b => k === "open" ? b.open : k === "high" ? b.high : k === "low" ? b.low : k === "hl2" ? (b.high + b.low) / 2
     : k === "hlc3" ? (b.high + b.low + b.close) / 3 : k === "ohlc4" ? (b.open + b.high + b.low + b.close) / 4 : k === "hlcc4" ? (b.high + b.low + 2 * b.close) / 4 : b.close);
   M.vol = B => { const v = B.map(b => +b.volume || 0); return v.some(x => x > 0) ? v : v.map(() => 1); }; // sin volumen real, cada vela pesa igual
   M.op = (a, b, f) => a.map((x, i) => { const y = typeof b === "number" ? b : b[i]; return ok(x) && ok(y) ? f(x, y) : null; });
@@ -723,6 +723,114 @@
       });
     } });
 
+  /* ----- patrones automáticos (4-dic-2026), como «Patrones de gráfico automáticos» de TradingView -----
+     Pivotes en zigzag (máximo o mínimo de N velas a cada lado) y, sobre ellos: dobles y triples techos y suelos, hombro-cabeza-
+     hombro (normal e invertido), triángulos (ascendente, descendente y simétrico), cuñas, canales, rectángulos, ensanchamientos,
+     banderas y banderines, y el impulso de 5 ondas de Elliott (reglas básicas). Se dibuja si ya rompió (línea continua y marca)
+     o si aún se está formando (discontinua). */
+  const PATN = { dt: ["Doble techo", "bear"], db: ["Doble suelo", "bull"], tt: ["Triple techo", "bear"], tb: ["Triple suelo", "bull"], hs: ["Hombro-cabeza-hombro", "bear"], ihs: ["HCH invertido", "bull"],
+    at: ["Triángulo ascendente", "bull"], dtr: ["Triángulo descendente", "bear"], str: ["Triángulo simétrico", "neu"], rw: ["Cuña ascendente", "bear"], fw: ["Cuña descendente", "bull"],
+    cu: ["Canal alcista", "neu"], cd: ["Canal bajista", "neu"], rect: ["Rectángulo", "neu"], brd: ["Ensanchamiento", "neu"],
+    bf: ["Bandera alcista", "bull"], bef: ["Bandera bajista", "bear"], bp: ["Banderín alcista", "bull"], bep: ["Banderín bajista", "bear"], ewu: ["Impulso alcista (Elliott)", "bull"], ewd: ["Impulso bajista (Elliott)", "bear"] };
+  function zigzag(B, L) {
+    const hi = M.pivots(B.map(b => b.high), L, L, true), lo = M.pivots(B.map(b => b.low), L, L, false), P = [];
+    for (let i = 0; i < B.length; i++) [hi[i] ? { i, v: B[i].high, h: true } : null, lo[i] ? { i, v: B[i].low, h: false } : null].forEach(c => {
+      if (!c) return; const p = P[P.length - 1]; if (!p || p.h !== c.h) P.push(c); else if (c.h ? c.v > p.v : c.v < p.v) P[P.length - 1] = c; });
+    return P;
+  }
+  const fitLine = pts => { const n = pts.length, mx = pts.reduce((s, p) => s + p.i, 0) / n, my = pts.reduce((s, p) => s + p.v, 0) / n; let sxy = 0, sxx = 0; pts.forEach(p => { sxy += (p.i - mx) * (p.v - my); sxx += (p.i - mx) ** 2; }); const m = sxx ? sxy / sxx : 0; return { m, at: i => my + m * (i - mx) }; };
+  function patterns(B, I) {
+    const n = B.length, P = zigzag(B, Math.max(2, Math.round(I.len))), tol = Math.max(1, I.err) / 100, flat = Math.max(1, I.flat) / 100, atr = M.atr(B, 14), out = [];
+    const after = (from, test) => { for (let k = from + 1; k < n; k++) if (test(B[k].close, k)) return k; return -1; };
+    const add = (t, pts, o) => out.push(Object.assign({ t, pts, end: pts[pts.length - 1].i, beg: pts[0].i }, o));
+    const big = (ht, i) => ht >= 1.5 * (atr[i] || 0);
+    for (let j = 2; j < P.length; j++) {
+      const a = P[j - 2], b = P[j - 1], c = P[j];
+      if (I.dbl && !b.h === !!a.h && a.h === c.h) { // dos techos (o suelos) parecidos con un valle (o pico) en medio
+        const ht = a.h ? Math.max(a.v, c.v) - b.v : b.v - Math.min(a.v, c.v);
+        if (ht > 0 && big(ht, c.i) && Math.abs(a.v - c.v) <= tol * ht) { const br = after(c.i, v => a.h ? v < b.v : v > b.v); add(a.h ? "dt" : "db", [a, b, c], { lines: [[b.i, b.v, br > 0 ? br : Math.min(n - 1, c.i + (c.i - a.i) / 2), b.v, 1]], brk: br }); }
+      }
+      if (j < 4) continue;
+      const q = P.slice(j - 4, j + 1), [p0, p1, p2, p3, p4] = q;
+      if (p0.h === p2.h && p2.h === p4.h && p1.h === p3.h && p0.h !== p1.h) {
+        const up = p0.h, ext = [p0, p2, p4].map(x => x.v), nk = fitLine([p1, p3]), ht = up ? Math.max(...ext) - Math.max(p1.v, p3.v) : Math.min(p1.v, p3.v) - Math.min(...ext);
+        if (ht > 0 && big(ht, p4.i)) {
+          const head = up ? p2.v - Math.max(p0.v, p4.v) : Math.min(p0.v, p4.v) - p2.v;
+          if (I.hs && head >= tol * ht && Math.abs(p0.v - p4.v) <= 1.5 * tol * ht) { const br = after(p4.i, (v, k) => up ? v < nk.at(k) : v > nk.at(k)), e = br > 0 ? br : Math.min(n - 1, p4.i + Math.round((p4.i - p0.i) / 3)); add(up ? "hs" : "ihs", q, { lines: [[p1.i, nk.at(p1.i), e, nk.at(e), 1]], brk: br, head: p2 }); }
+          else if (I.tri3 && Math.max(...ext) - Math.min(...ext) <= tol * ht && Math.abs(p1.v - p3.v) <= tol * ht) { /* los valles (o picos) de en medio, también a la par */ const lv = up ? Math.min(p1.v, p3.v) : Math.max(p1.v, p3.v), br = after(p4.i, v => up ? v < lv : v > lv); add(up ? "tt" : "tb", q, { lines: [[p1.i, lv, br > 0 ? br : Math.min(n - 1, p4.i + 5), lv, 1]], brk: br }); }
+        }
+      }
+      if (j >= 5 && I.ew) { // impulso: 0-1-2-3-4-5 alternos, la 2 no pasa del 0, la 3 no es la más corta, la 4 no entra en la zona de la 1
+        const w = P.slice(j - 5, j + 1), up = !w[0].h, s = up ? 1 : -1, L1 = s * (w[1].v - w[0].v), L3 = s * (w[3].v - w[2].v), L5 = s * (w[5].v - w[4].v);
+        const pre = P[j - 6], corr = pre && s * (w[0].v - pre.v) < 0 && Math.abs(w[0].v - pre.v) > 1.2 * Math.abs(w[5].v - w[0].v); // tras un movimiento mayor en contra, es una corrección (bandera), no un impulso
+        if (!corr && L1 > 0 && L3 > 0 && L5 > 0 && s * (w[2].v - w[0].v) > 0 && s * (w[4].v - w[1].v) > 0 && s * (w[3].v - w[1].v) > 0 && s * (w[5].v - w[3].v) > 0 && L3 >= Math.min(L1, L5) && big(s * (w[5].v - w[0].v), w[5].i)) add(up ? "ewu" : "ewd", w, { ew: true, brk: -1 });
+      }
+      /* figuras de dos líneas: 5 o 6 pivotes alternos */
+      for (const len of [6, 5]) {
+        if (j < len - 1) continue; const w = P.slice(j - len + 1, j + 1), H = w.filter(x => x.h), Lo = w.filter(x => !x.h); if (H.length < 2 || Lo.length < 2) continue;
+        const u = fitLine(H), d = fitLine(Lo), i0 = w[0].i, i1 = w[w.length - 1].i, W = i1 - i0, h0 = u.at(i0) - d.at(i0), h1 = u.at(i1) - d.at(i1), hm = (h0 + h1) / 2;
+        if (!(h0 > 0 && h1 > 0) || !big(hm, i1) || W < 8) continue;
+        if (H.some(x => Math.abs(x.v - u.at(x.i)) > tol * hm) || Lo.some(x => Math.abs(x.v - d.at(x.i)) > tol * hm)) continue;
+        const su = u.m * W / hm, sd = d.m * W / hm, fu = Math.abs(su) < flat, fd = Math.abs(sd) < flat, conv = h1 < .75 * h0, dv = h1 > 1.33 * h0;
+        let t = null;
+        if (conv) t = fu && sd > 0 ? (I.tri ? "at" : null) : fd && su < 0 ? (I.tri ? "dtr" : null) : su < 0 && sd > 0 ? (I.tri ? "str" : null) : su > 0 && sd > 0 ? (I.wed ? "rw" : null) : su < 0 && sd < 0 ? (I.wed ? "fw" : null) : null;
+        else if (dv) t = I.chn ? "brd" : null;
+        else t = !I.chn ? null : fu && fd ? "rect" : su > 0 && sd > 0 ? "cu" : su < 0 && sd < 0 ? "cd" : null;
+        /* bandera o banderín: antes, un mástil fuerte en contra de la inclinación (o recto) */
+        const pole = P[j - len], pole0 = P[j - len - 1];
+        if (I.flag && pole && pole0 && (t === "cu" || t === "cd" || t === "rect" || t === "str" || t === "rw" || t === "fw")) {
+          const mv = pole.v - pole0.v, pm = Math.abs(mv);
+          if (pm >= 2.5 * hm && pm >= 3 * (atr[pole.i] || 0) && pole.i - pole0.i <= W * 1.5) {
+            const bull = mv > 0, cnt = bull ? su <= flat && sd <= flat : su >= -flat && sd >= -flat;
+            if (cnt) t = conv ? (bull ? "bp" : "bep") : (bull ? "bf" : "bef");
+          }
+        }
+        if (!t) continue;
+        const e = Math.min(n - 1, i1 + Math.max(3, Math.round(W / 4))), br = after(i1, (v, k) => v > u.at(k) || v < d.at(k));
+        add(t, w, { lines: [[i0, u.at(i0), br > 0 ? br : e, u.at(br > 0 ? br : e)], [i0, d.at(i0), br > 0 ? br : e, d.at(br > 0 ? br : e)]], brk: br, two: true, pole: t[0] === "b" && t !== "brd" ? [pole0, pole] : null });
+        break;
+      }
+    }
+    /* sin repetir: los que comparten pivotes se quedan con el más completo (o el más reciente) */
+    const rank = t => ({ hs: 6, ihs: 6, tt: 5, tb: 5, ewu: 5, ewd: 5, bf: 4, bef: 4, bp: 4, bep: 4, at: 3, dtr: 3, str: 3, rw: 3, fw: 3, cu: 2, cd: 2, rect: 2, brd: 2, dt: 1, db: 1 })[t] || 0;
+    out.sort((x, y) => rank(y.t) - rank(x.t) || y.end - x.end);
+    const keep = [], used = new Set();
+    out.forEach(p => { const ids = p.pts.map(x => x.i); if (ids.filter(i => used.has(i)).length > 1) return; keep.push(p); ids.forEach(i => used.add(i)); });
+    let res = keep;
+    if (I.last) { const seen = new Set(); res = keep.sort((x, y) => y.end - x.end).filter(p => { const k = PATN[p.t][0]; if (seen.has(k)) return false; seen.add(k); return true; }); }
+    if (!I.forming) res = res.filter(p => p.brk > 0 || p.ew);
+    return res.sort((x, y) => x.beg - y.beg);
+  }
+  def("AUTOPAT", { tfable: false, noScale: true, name: "Patrones automáticos", short: "Patrones", cat: "Niveles", ov: true, prec: "price",
+    desc: "Busca solo dobles y triples techos y suelos, hombro-cabeza-hombro, triángulos, cuñas, canales, banderas y el impulso de Elliott.",
+    inputs: [In.g("Búsqueda"), In.i("len", "Longitud de los pivotes", 5, { max: 50 }), In.f("err", "Margen de error (%)", 15, { min: 1, max: 50, step: 1 }), In.f("flat", "Plano si se inclina menos de (%)", 20, { min: 1, max: 60, step: 1, sl: false }),
+      In.b("last", "Solo el último de cada tipo", true), In.b("forming", "También los que aún no han roto", true),
+      In.g("Patrones"), In.b("dbl", "Dobles techos y suelos", true), In.b("tri3", "Triples techos y suelos", true), In.b("hs", "Hombro-cabeza-hombro", true), In.b("tri", "Triángulos", true),
+      In.b("wed", "Cuñas", true), In.b("chn", "Canales, rectángulos y ensanchamientos", true), In.b("flag", "Banderas y banderines", true), In.b("ew", "Ondas de Elliott (impulso de 5)", true)],
+    shapes: [{ id: "bull", t: "Alcistas", c: "#089981" }, { id: "bear", t: "Bajistas", c: "#F23645" }, { id: "neu", t: "Neutrales", c: "#2962FF" }, { id: "lab", t: "Nombres", c: "#787B86" }],
+    calc: (B, I) => ({ $pat: patterns(B, I) }),
+    paint: (ctx, P) => {
+      const { R, st, X, Y, from, to } = P, C = id => st.sh[id] && st.sh[id].on ? col(st.sh[id].c.c, st.sh[id].c.op) : null, showLab = st.sh.lab && st.sh.lab.on;
+      (R.$pat || []).forEach(p => {
+        const e2 = p.lines ? Math.max(p.end, ...p.lines.map(l => l[2])) : p.end; if (e2 < from || p.beg > to) return;
+        const dir = PATN[p.t][1], c = C(dir); if (!c) return; const done = p.brk > 0 || p.ew;
+        ctx.strokeStyle = c; ctx.fillStyle = c; ctx.lineWidth = 1.6; ctx.setLineDash([]);
+        if (p.pole) { ctx.beginPath(); ctx.moveTo(X(p.pole[0].i), Y(p.pole[0].v)); ctx.lineTo(X(p.pole[1].i), Y(p.pole[1].v)); ctx.stroke(); }
+        if (!p.two || p.ew) { ctx.beginPath(); p.pts.forEach((q, k) => { const x = X(q.i), y = Y(q.v); if (k) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke(); }
+        (p.lines || []).forEach(l => { ctx.setLineDash(done ? [] : [5, 4]); ctx.lineWidth = l[4] ? 1.2 : 1.6; ctx.beginPath(); ctx.moveTo(X(l[0]), Y(l[1])); ctx.lineTo(X(l[2]), Y(l[3])); ctx.stroke(); });
+        ctx.setLineDash([]);
+        if (p.two && !p.ew) { ctx.globalAlpha = .07; ctx.beginPath(); const [u, d] = p.lines; ctx.moveTo(X(u[0]), Y(u[1])); ctx.lineTo(X(u[2]), Y(u[3])); ctx.lineTo(X(d[2]), Y(d[3])); ctx.lineTo(X(d[0]), Y(d[1])); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1; }
+        if (p.ew) { ctx.font = "600 11px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; p.pts.forEach((q, k) => { if (!k) return; ctx.textBaseline = q.h ? "bottom" : "top"; ctx.fillText(String(k), X(q.i), Y(q.v) + (q.h ? -4 : 4)); }); }
+        if (p.brk > 0) { const b = P.chart.getDataList()[p.brk]; if (b) { const x = X(p.brk), yb = Y(b.close), d = dir === "bear" ? 1 : -1; ctx.beginPath(); ctx.moveTo(x, yb + d * 14); ctx.lineTo(x - 5, yb + d * 22); ctx.lineTo(x + 5, yb + d * 22); ctx.closePath(); ctx.fill(); } }
+        if (showLab) {
+          const top = dir !== "bull", ref = p.pts.reduce((m, q) => top ? (q.v > m.v ? q : m) : (q.v < m.v ? q : m), p.pts[0]), txt = PATN[p.t][0] + (done ? "" : " (formándose)");
+          ctx.font = "600 11px Inter, system-ui, sans-serif"; const tw = ctx.measureText(txt).width + 12, x = X((p.beg + p.end) / 2) - tw / 2, y = Y(ref.v) + (top ? -30 : 12);
+          ctx.globalAlpha = .92; ctx.fillStyle = c; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, tw, 18, 4); else ctx.rect(x, y, tw, 18); ctx.fill(); ctx.globalAlpha = 1;
+          ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.fillText(txt, x + 6, y + 9);
+        }
+      });
+    } });
+
   /* ======================= cálculo y pintado ======================= */
   const CACHE = new Map(); // id del indicador → { R, I, n }
   const KEY = S => "TV_" + S.id;
@@ -744,9 +852,24 @@
     if (Rh.$sh) { R.$sh = {}; Object.keys(Rh.$sh).forEach(id => { R.$sh[id] = Rh.$sh[id].map(z => { const i = J.indexOf(z.i); return i >= 0 ? Object.assign({}, z, { i }) : null; }).filter(Boolean); }); }
     return R;
   }
+  /* indicador sobre indicador: la «Fuente» puede ser «ind:<id>:<línea>» (la línea de otro indicador del gráfico, con sus entradas) */
+  const isRef = v => typeof v === "string" && v.startsWith("ind:");
+  const refOf = (S, I) => { for (const q of S.inputs) if (q.t === "src" && isRef(I[q.id])) return I[q.id]; return null; };
+  function srcSeries(ref, list, e, depth) {
+    const [, id, plot] = ref.split(":"), all = e.list ? e.list() : [], sx = all.find(y => y.id === id); if (!sx || depth > 4) return null;
+    const SS = SPECS[sx.n]; if (!SS) return null;
+    const I2 = resolveSrc(SS, inputsOf(SS, sx), list, e, depth + 1); let R = {};
+    try { R = SS.calc(list, I2, { tf: e.tf }) || {}; } catch (er) { return null; }
+    const a = R[plot]; if (!Array.isArray(a)) return null; const P = SS.plots.find(p => p.id === plot), o = P ? offOf(P, I2) : 0;
+    return list.map((_, i) => { const j = i - o; return j >= 0 && j < a.length && ok(a[j]) ? a[j] : null; });
+  }
+  function resolveSrc(S, I, list, e, depth) {
+    let out = I; S.inputs.forEach(q => { if (q.t === "src" && isRef(I[q.id])) out = Object.assign({}, out, { [q.id]: srcSeries(I[q.id], list, e, depth || 0) || "close" }); });
+    return out;
+  }
   function calcFor(S, list, ind) {
-    const e = ind.extendData || {}, I = inputsOf(S, e.x);
-    if (I.__tf && e.fetch && (U.TF_MS[I.__tf] || 0) > (U.TF_MS[e.tf] || 0)) return (async () => {
+    const e = ind.extendData || {}, I0 = inputsOf(S, e.x), I = refOf(S, I0) ? resolveSrc(S, I0, list, e) : I0;
+    if (I.__tf && e.fetch && !refOf(S, I0) && (U.TF_MS[I.__tf] || 0) > (U.TF_MS[e.tf] || 0)) return (async () => {
       let HB = await htfBars(e, I.__tf); const lastT = list.length ? list[list.length - 1].timestamp : Infinity; HB = HB.filter(b => b.timestamp <= lastT); // en la repetición, nada del futuro
       let Rh = {}; try { Rh = S.calc(HB, I, { tf: I.__tf }) || {}; } catch (er) { console.error("indicador", S.id, er); }
       return finish(S, list, ind, I, mapHTF(S, Rh, HB, list, I, e), true);
@@ -879,6 +1002,18 @@
     if (k >= 0) U.IND[k] = meta; else U.IND.push(meta); U.IND_BY[S.id] = meta;
   });
   const has = n => !!SPECS[n];
+  const REG = new Map(); // id → indicador (para el nombre de la fuente en la leyenda)
+  /* las líneas que se ven y tienen valores (sin el suavizado apagado ni las divergencias) */
+  function livePlots(S, x) { const sty = styleOf(S, x), I = inputsOf(S, x), sm = I.maType && I.maType !== "None";
+    return S.plots.filter(p => sty.p[p.id] && sty.p[p.id].on && !(p.c == null && p.cols && p.cols.length === 1) && (p.id === "sm" ? sm : p.id === "bbu" || p.id === "bbl" ? I.maType === "SMA + Bollinger Bands" : true)); }
+  /* las líneas de los demás indicadores del gráfico que pueden ser fuente (sin crear un círculo) */
+  const dependsOn = (all, y, id, d) => { if (d > 6) return true; const SY = SPECS[y.n]; if (!SY) return false; const r = refOf(SY, inputsOf(SY, y)); if (!r) return false; const sid = r.split(":")[1]; if (sid === id) return true; const z = all.find(w => w.id === sid); return z ? dependsOn(all, z, id, d + 1) : false; };
+  function srcOpts(X, x) {
+    const all = X.activeInd(), out = [];
+    all.forEach(y => { if (!y.id || y.id === x.id || !has(y.n) || dependsOn(all, y, x.id, 0)) return; const SY = SPECS[y.n]; if (SY.noScale) return; const lab = label(y) || SY.short;
+      livePlots(SY, y).forEach(p => out.push(["ind:" + y.id + ":" + p.id, lab + ": " + p.t])); });
+    return out;
+  }
   const newId = () => "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   /* deja cada indicador en el formato nuevo: id propio, entradas y estilo (los de antes se pasan solos; una EMA 20, 50, 200 pasa a tres EMA) */
   function migrate(a) {
@@ -901,16 +1036,20 @@
   function digitsFor(S, d) { return S.prec === "price" ? d : S.prec === "price+" ? Math.min(8, d + 1) : S.prec; }
   function create(ch, x, o) {
     const S = SPECS[x.n]; if (!S) return false; const st = styleOf(S, x);
-    const v = { id: "tvi_" + x.id, name: KEY(S), extendData: { x, tf: o.tf, sym: o.sym, fetch: o.fetch }, calcParams: [o.tf, o.sym], precision: st.prec !== "def" ? +st.prec : digitsFor(S, o.digits) };
+    const v = { id: "tvi_" + x.id, name: KEY(S), extendData: { x, tf: o.tf, sym: o.sym, fetch: o.fetch, list: o.list }, calcParams: [o.tf, o.sym], precision: st.prec !== "def" ? +st.prec : digitsFor(S, o.digits) };
     if (x.h || (x.tfs && x.tfs.length && !x.tfs.includes(o.tf))) v.visible = false;
-    if (S.ov || x.ov) { v.paneId = "candle_pane"; ch.createIndicator(v, true); } else if (x.pane) { v.paneId = x.pane; ch.createIndicator(v, true); } else ch.createIndicator(v, false);
+    REG.set(x.id, x);
+    const ref = refOf(S, inputsOf(S, x)), si = ref ? ch.getIndicators({ id: "tvi_" + ref.split(":")[1] })[0] : null;
+    if (si && si.paneId && si.paneId !== "candle_pane") { v.paneId = si.paneId; ch.createIndicator(v, true); } // sobre un oscilador: en su panel, como TradingView
+    else if (S.ov || x.ov) { v.paneId = "candle_pane"; ch.createIndicator(v, true); } else if (x.pane) { v.paneId = x.pane; ch.createIndicator(v, true); } else ch.createIndicator(v, false);
     return true;
   }
   /* lo que sale en la línea de estado y en la ventana de datos */
   const nfmt = (v, d, big) => { if (!ok(v)) return "∅"; if (big && Math.abs(v) >= 1e3) { const u = Math.abs(v) >= 1e9 ? [1e9, " B"] : Math.abs(v) >= 1e6 ? [1e6, " M"] : [1e3, " K"]; return (v / u[0]).toLocaleString("es-ES", { maximumFractionDigits: 2 }) + u[1]; } return v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d }); };
+  const srcName = v => { const sx = REG.get(v.split(":")[1]), SY = sx && SPECS[sx.n]; if (!SY) return "?"; const P = SY.plots.find(p => p.id === v.split(":")[2]); return SY.short + (P && P.t !== SY.short && SY.plots.length > 1 && P !== SY.plots[0] ? " · " + P.t : ""); };
   function label(x) {
     const S = SPECS[x.n]; if (!S) return null; const st = styleOf(S, x); if (!st.stIn) return S.short;
-    const I = inputsOf(S, x), parts = S.inputs.filter(q => q.id && q.sl !== false && q.t !== "bool" && !(q.t === "tf" && !I[q.id])).map(q => { const v = I[q.id]; return q.t === "float" ? String(v).replace(".", ",") : q.t === "tf" ? ((U.TF_SHORT || {})[v] || v) : q.t === "sel" ? ((q.opts.find(o => o[0] === v) || [v, v])[1]) : v; });
+    const I = inputsOf(S, x), parts = S.inputs.filter(q => q.id && q.sl !== false && q.t !== "bool" && !(q.t === "tf" && !I[q.id])).map(q => { const v = I[q.id]; return q.t === "float" ? String(v).replace(".", ",") : q.t === "tf" ? ((U.TF_SHORT || {})[v] || v) : q.t === "sel" ? ((q.opts.find(o => o[0] === v) || [v, v])[1]) : q.t === "src" && isRef(v) ? srcName(v) : v; });
     return S.short + (parts.length ? " " + parts.join(" ") : "");
   }
   function values(ch, x, i) { // [{ t, v (texto), c }]
@@ -947,7 +1086,7 @@
           if (q.g) { h += `<div class="tvd-sub">${esc(q.g)}</div>`; return; }
           const v = I[q.id];
           if (q.t === "bool") h += ROW(CHK(`data-in="${q.id}"`, !!v, esc(q.l)), "");
-          else if (q.t === "src") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, SRC, 130));
+          else if (q.t === "src") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, SRC.concat(srcOpts(X, x)), 170));
           else if (q.t === "sel") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, q.opts, 170));
           else if (q.t === "tf") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, [["", "Gráfico"]].concat((U.TFS || []).filter(t => !U.tfKind || U.tfKind(t[0]) === "time").map(t => [t[0], t[1]])), 170));
           else h += ROW(esc(q.l), `<input type="number" class="tvd-num" style="width:110px" data-in="${q.id}" value="${esc(v)}" step="${q.step || (q.t === "int" ? 1 : "any")}"${q.min != null ? ` min="${q.min}"` : ""}${q.max != null ? ` max="${q.max}"` : ""}>`);
@@ -1048,5 +1187,10 @@
     return true;
   }
 
-  window.TkInd = { SPECS, M, has, migrate, create, label, values, dialog, styleOf, inputsOf };
+  /* las líneas de un indicador vela a vela, con su desplazamiento (para exportar a CSV) */
+  function series(ch, x) {
+    const S = SPECS[x.n]; if (!S) return []; const ind = ch.getIndicators({ id: "tvi_" + x.id })[0], C = ind && CACHE.get(ind.id); if (!C) return [];
+    return S.plots.filter(p => C.st.p[p.id] && C.st.p[p.id].on && Array.isArray(C.R[p.id])).map(p => { const o = offOf(p, C.I), a = C.R[p.id], out = new Array(C.n).fill(null); for (let i = 0; i < C.n; i++) { const j = i - o; if (j >= 0 && j < a.length && ok(a[j])) out[i] = a[j]; } return { t: p.t, a: out }; });
+  }
+  window.TkInd = { SPECS, M, has, migrate, create, label, values, series, dialog, styleOf, inputsOf, livePlots };
 })();

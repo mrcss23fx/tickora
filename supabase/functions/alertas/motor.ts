@@ -60,7 +60,7 @@ export function htfOf(o: Operand | undefined, tf: string): string | null {
   return t && tfMs(t) > tfMs(tf) ? t : null;
 }
 
-type Ctx = { eng: Engine | null; tf: string; bars: Bar[]; other: (tf: string) => Bar[] | undefined; memo: Map<string, unknown> };
+type Ctx = { eng: Engine | null; tf: string; bars: Bar[]; other: (tf: string) => Bar[] | undefined; memo: Map<string, unknown>; depth?: number };
 const field = (b: Bar, f: string) => f === "open" ? b.open : f === "high" ? b.high : f === "low" ? b.low : f === "volume" ? b.volume
   : f === "hl2" ? (b.high + b.low) / 2 : f === "hlc3" ? (b.high + b.low + b.close) / 3 : f === "ohlc4" ? (b.open + b.high + b.low + b.close) / 4
   : f === "hlcc4" ? (b.high + b.low + 2 * b.close) / 4 : b.close;
@@ -102,9 +102,13 @@ function series(o: Operand | undefined, c: Ctx): (number | null)[] {
     let rows = c.memo.get(key) as Record<string, number>[] | undefined; if (!rows) { rows = L.calc(c.bars, p); c.memo.set(key, rows); }
     return rows.map(r => ok(r[o.p]) ? r[o.p] : null);
   }
-  const I = c.eng!.inputsOf(S, { i: o.i || {} }), htf = htfOf(o, c.tf), B = htf ? c.other(htf) : c.bars;
+  const I0 = c.eng!.inputsOf(S, { i: o.i || {} }), I: Record<string, any> = { ...I0 };
+  /* indicador sobre indicador: una «Fuente» que es la línea de otro indicador ({n, i, p}) se calcula antes, vela a vela */
+  let onInd = false;
+  for (const q of S.inputs || []) { const r = I[q.id]; if (q.t === "src" && r && typeof r === "object" && !Array.isArray(r)) { onInd = true; I[q.id] = (c.depth || 0) > 4 ? "close" : series({ k: "ind", n: String(r.n), i: r.i || {}, p: String(r.p) }, { ...c, depth: (c.depth || 0) + 1 }); } }
+  const htf = onInd ? null : htfOf(o, c.tf), B = htf ? c.other(htf) : c.bars;
   if (!B) throw new Error("Faltan las velas de " + htf);
-  const key = "I|" + o.n + "|" + JSON.stringify(I) + "|" + (htf || c.tf) + "|" + B.length + "|" + (B.length ? B[B.length - 1].timestamp : 0);
+  const key = "I|" + o.n + "|" + JSON.stringify(I0) + "|" + (htf || c.tf) + "|" + B.length + "|" + (B.length ? B[B.length - 1].timestamp : 0);
   let R = c.memo.get(key) as Record<string, (number | null)[]> | undefined;
   if (!R) { R = (S.calc(B, I, { tf: htf || c.tf }) || {}) as Record<string, (number | null)[]>; c.memo.set(key, R); }
   const a = R[o.p]; if (!Array.isArray(a)) return new Array(n).fill(null);

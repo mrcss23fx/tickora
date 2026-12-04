@@ -1337,6 +1337,8 @@
     redo: "<path d=\"M13 5l4 4-4 4\"/><path d=\"M17 9H8a5 5 0 0 0 0 10h3\"/>",
     gear: "<path d=\"M10 2.5l1.3 2.1 2.4-.5.5 2.4 2.1 1.3-1.2 2.2 1.2 2.2-2.1 1.3-.5 2.4-2.4-.5L10 17.5l-1.3-2.1-2.4.5-.5-2.4-2.1-1.3L4.9 10 3.7 7.8l2.1-1.3.5-2.4 2.4.5z\"/><circle cx=\"10\" cy=\"10\" r=\"2.6\"/>",
     camera: "<path d=\"M3 6.5h3l1.5-2h5l1.5 2h3v9.5H3z\"/><circle cx=\"10\" cy=\"11\" r=\"3\"/>",
+    copyI: "<rect x=\"6.5\" y=\"6.5\" width=\"10\" height=\"10\" rx=\"1.5\"/><path d=\"M13.5 6.5V4.5A1.5 1.5 0 0 0 12 3H4.5A1.5 1.5 0 0 0 3 4.5V12a1.5 1.5 0 0 0 1.5 1.5h2\"/>",
+    downloadI: "<path d=\"M10 3v10M6 9.5l4 4 4-4M4 16.5h12\"/>",
     full: "<path d=\"M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5\"/>",
     cut: "<circle cx=\"5.5\" cy=\"15\" r=\"2.5\"/><circle cx=\"14.5\" cy=\"15\" r=\"2.5\"/><path d=\"M7 13L15 2M13 13L5 2\"/>",
     replay: "<path d=\"M4 10a6 6 0 1 0 6-6H6\"/><path d=\"M7.5 1.5L5 4l2.5 2.5\"/><path d=\"M9 8v4l3-2z\" fill=\"currentColor\"/>",
@@ -1586,6 +1588,50 @@
       stop() { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; q.length = 0; }
     };
   }
+  /* gráficos de spread (como TradingView): una fórmula entre mercados, p. ej. EURUSD/GBPUSD, XAUUSD/XAGUSD o (US500+US100)*0.5.
+     Cada vela se calcula con las de cada mercado a la misma hora (apertura, máximo, mínimo y cierre por separado; el máximo y el
+     mínimo, los extremos). Solo para analizar: en un spread no se opera ni se ponen alertas. */
+  const isExpr = s => { const t = String(s || ""); return /[\/*+()^]/.test(t) || /^[A-Z][A-Z0-9._!]*-[A-Z0-9(.]/i.test(t); };
+  function exprParse(s) {
+    const t = String(s).toUpperCase().replace(/\s+/g, ""), toks = t.match(/\d+(?:\.\d+)?|[A-Z][A-Z0-9._!]*|[-+*\/^()]/g);
+    if (!toks || toks.join("") !== t) throw new Error("fórmula no válida");
+    const out = [], ops = [], P = { "+": 1, "-": 1, "*": 2, "/": 2, "^": 3, "~": 4 }; let prev = null;
+    for (const k of toks) {
+      if (/^\d/.test(k)) out.push({ n: +k }); else if (/^[A-Z]/.test(k)) out.push({ s: k });
+      else if (k === "(") ops.push(k);
+      else if (k === ")") { while (ops.length && ops[ops.length - 1] !== "(") out.push({ o: ops.pop() }); if (!ops.length) throw new Error("sobra un paréntesis"); ops.pop(); }
+      else { const o = k === "-" && (prev == null || /^[-+*\/^(]$/.test(prev)) ? "~" : k; // «-» al principio o tras otro signo: cambio de signo
+        while (ops.length && ops[ops.length - 1] !== "(" && (P[ops[ops.length - 1]] > P[o] || (P[ops[ops.length - 1]] === P[o] && o !== "^" && o !== "~"))) out.push({ o: ops.pop() }); ops.push(o); }
+      prev = k;
+    }
+    while (ops.length) { const o = ops.pop(); if (o === "(") throw new Error("falta cerrar un paréntesis"); out.push({ o }); }
+    const syms = Array.from(new Set(out.filter(x => x.s).map(x => x.s))); if (!syms.length || syms.length > 6) throw new Error("hace falta de 1 a 6 mercados");
+    const f = v => { const st = []; for (const x of out) { if (x.n != null) st.push(x.n); else if (x.s) st.push(v[x.s]); else if (x.o === "~") st.push(-st.pop()); else { const b = st.pop(), a = st.pop(); st.push(x.o === "+" ? a + b : x.o === "-" ? a - b : x.o === "*" ? a * b : x.o === "/" ? a / b : Math.pow(a, b)); } } return st.length === 1 ? st[0] : NaN; };
+    if (!isFinite(f(Object.fromEntries(syms.map(x => [x, 1.37]))))) throw new Error("fórmula no válida");
+    return { e: t, syms, f };
+  }
+  function spreadBar(E, bs) {
+    const v = k => { const o = {}; E.syms.forEach((s, i) => { o[s] = bs[i][k]; }); return E.f(o); }, o = v("open"), c = v("close"), h = v("high"), l = v("low");
+    return [o, c, h, l].every(isFinite) ? { timestamp: bs[0].timestamp, open: o, high: Math.max(o, c, h, l), low: Math.min(o, c, h, l), close: c, volume: 0 } : null;
+  }
+  function spread(mk) {
+    const legs = {}, leg = s => legs[s] || (legs[s] = mk(s));
+    return {
+      id: "spread", label: "Spread · fórmula entre mercados", native: [], spread: true,
+      async bars(sym, tf, to) {
+        if (tfKind(tf) !== "time" || (TF_MS[tf] || 0) < 6e4) throw new Error("no disponible: los spreads funcionan con marcos de 1 minuto o más");
+        const E = exprParse(sym), R = await Promise.all(E.syms.map(s => leg(s).bars(s, tf, to))), maps = R.map(r => new Map(((r && r.bars) || []).map(b => [b.timestamp, b])));
+        const ts = Array.from(maps[0].keys()).filter(t => maps.every(m => m.has(t))).sort((a, b) => a - b);
+        return { bars: ts.map(t => spreadBar(E, maps.map(m => m.get(t)))).filter(Boolean), more: R.every(r => r && r.more), delayed: R.some(r => r && r.delayed) };
+      },
+      subscribe(sym, tf, cb) {
+        let E; try { E = exprParse(sym); } catch (e) { return () => {}; }
+        const last = {}, uns = E.syms.map(s => leg(s).subscribe(s, tf, b => { last[s] = b; if (!E.syms.every(x => last[x])) return; const T = Math.max(...E.syms.map(x => last[x].timestamp));
+          const c = spreadBar(E, E.syms.map(x => last[x].timestamp === T ? last[x] : { timestamp: T, open: last[x].close, high: last[x].close, low: last[x].close, close: last[x].close })); if (c) cb(c); })); // el que no ha cambiado de vela sigue con su último precio
+        return () => uns.forEach(u => { try { u && u(); } catch (e) { /* nada */ } });
+      }
+    };
+  }
   function publico(invoke, digits, live) {
     let delayed = false, deep = false, flowAt = 0;
     const round = v => +(+v).toFixed(digits);
@@ -1784,9 +1830,10 @@
     const msg = t => { const m = $(".gx-msg"); m.hidden = !t; m.textContent = t || ""; };
     const hint = t => { const m = $(".gx-hint"); m.hidden = !t; m.textContent = t || ""; };
     const setSrc = () => { $(".gx-src").textContent = R.on ? "Práctica · " + (st.prov ? st.prov.label.split(" · ")[0] : "") : (st.prov ? st.prov.label : ""); };
-    const digits = () => { const v = opts.digits && opts.digits(st.sym); return v != null && isFinite(v) ? v : guessDigits(st.sym); };
+    const digits = () => { if (isExpr(st.sym)) { const c = Math.abs((st.lastBar && st.lastBar.close) || 1); return c >= 1000 ? 2 : c >= 10 ? 3 : c >= 1 ? 4 : 5; } const v = opts.digits && opts.digits(st.sym); return v != null && isFinite(v) ? v : guessDigits(st.sym); };
     const curColor = () => st.color || pal().cob;
     function pickProv() {
+      if (isExpr(st.sym)) return wd(spread(s => binSym(s) ? binance() : publico(opts.invoke, guessDigits(s), opts.ticks)));
       if (opts.mt5 && opts.mt5.has(st.sym)) return wd(opts.mt5.provider(st.sym));
       if (binSym(st.sym)) return wd(binance());
       return wd(publico(opts.invoke, digits(), opts.ticks));
@@ -1821,10 +1868,11 @@
             st.limTold = st.tf; const d = { "1m": "un mes", "3m": "un mes", "5m": "dos meses", "15m": "dos meses", "30m": "dos meses", "45m": "dos meses", "1h": "dos años", "2h": "dos años", "4h": "dos años" }[st.tf];
             if (d) { hint(`El precio público solo guarda ${d} de velas de ${tfName(st.tf)}. Para ver más atrás, usa un marco mayor o conecta tu MT5.`); setTimeout(() => hint(""), 6000); }
           }
-          if (type === "init" && r.bars.length) { st.lastBar = r.bars[r.bars.length - 1]; HK.onData && HK.onData(); if (CFG.type === "footprint") setTimeout(fpLoad, 120); st.price = r.bars[r.bars.length - 1].close; opts.onPrice && opts.onPrice(st.price, st.sym); }
+          if (type === "init" && r.bars.length) { st.lastBar = r.bars[r.bars.length - 1]; HK.onData && HK.onData(); if (CFG.type === "footprint") setTimeout(fpLoad, 120); if (isExpr(st.sym)) setTimeout(applyLook, 0); /* spreads: decimales según el valor */ st.price = r.bars[r.bars.length - 1].close; opts.onPrice && opts.onPrice(st.price, st.sym); }
           setSrc();
         } catch (e) {
-          if (type === "init") msg("No se pudieron cargar los precios de " + st.sym + ". " + (/no disponible/i.test(e.message) ? "Este mercado o marco aún no tiene precios públicos." : "Prueba otra vez en un momento."));
+          if (type === "init") msg(isExpr(st.sym) ? "La fórmula «" + st.sym + "» no se puede dibujar: " + (/no disponible/i.test(e.message) ? e.message.replace(/^no disponible: /, "") : /fórmula|paréntesis|mercados/.test(e.message) ? e.message : "algún mercado no tiene precios ahora") + ". Ejemplos: EURUSD/GBPUSD, XAUUSD/XAGUSD, (US500+US100)/2."
+            : "No se pudieron cargar los precios de " + st.sym + ". " + (/no disponible/i.test(e.message) ? "Este mercado o marco aún no tiene precios públicos." : "Prueba otra vez en un momento."));
           callback([], false);
         }
       },
@@ -1916,7 +1964,7 @@
       ch.removeIndicator();
       const def = IND_COLORS();
       activeInd().forEach(x => {
-        if (window.TkInd && TkInd.has(x.n)) { try { TkInd.create(ch, x, { tf: st.tf, digits: digits(), sym: st.sym, fetch: tf => st.prov ? st.prov.bars(st.sym, tf, null) : Promise.resolve([]) }); } catch (e) { console.error("indicador", x.n, e); } return; }
+        if (window.TkInd && TkInd.has(x.n)) { try { TkInd.create(ch, x, { tf: st.tf, digits: digits(), sym: st.sym, fetch: tf => st.prov ? st.prov.bars(st.sym, tf, null) : Promise.resolve([]), list: () => activeInd() }); } catch (e) { console.error("indicador", x.n, e); } return; }
         const meta = IND_BY[x.n], v = { name: x.n, calcParams: x.p && x.p.length ? x.p : meta[5] };
         if (["RSI", "MACD", "KDJ", "STOCHRSI", "CCI", "WR", "DMI", "PSY", "BIAS", "VR", "BRAR", "CR", "TRIX", "ROC"].includes(x.n)) v.precision = 2;
         if (["ATR", "MA", "EMA", "WMA", "VWAP", "BOLL", "SAR", "BBI", "ICHIMOKU", "SUPERTREND", "KELTNER", "DONCHIAN"].includes(x.n)) v.precision = digits();
@@ -2580,7 +2628,7 @@
       const items = [].concat(
         [["Buscar un mercado", "Mercado", () => openSearch()], ["Comparar con otro mercado", "Acción", click(".g3-cmpb")], ["Crear una alerta", "Acción", click("[data-alr]")],
          [R.on ? "Salir de la reproducción" : "Reproducción (backtesting)", "Acción", () => { if (R.on) exitReplay(); else enterReplay(); }], ["Ajustes del gráfico", "Acción", () => modalSettings()],
-         ["Pantalla completa", "Acción", () => toggleFull()], ["Captura del gráfico", "Acción", () => shot()], ["Deshacer", "Acción", () => undo()], ["Rehacer", "Acción", () => redo()],
+         ["Pantalla completa", "Acción", () => toggleFull()], ["Captura del gráfico", "Acción", () => shot()], ["Exportar los datos del gráfico (CSV)", "Acción", () => modalCsv()], ["Deshacer", "Acción", () => undo()], ["Rehacer", "Acción", () => redo()],
          ["Operar: posiciones y órdenes", "Acción", () => me.X && me.X.bpToggle && me.X.bpToggle(true)], ["Lista de dibujos", "Acción", () => modalTree()], ["Atajos de teclado", "Acción", () => modalKeys()],
          ["Ir a una fecha", "Acción", click('[data-g3="goto"]')], ["Ventana de datos", "Acción", click('[data-g3="dw"]')]],
         TFS.map(([k, l]) => [l, "Marco", () => setTf(k)]),
@@ -2606,8 +2654,11 @@
        ↑ ↓ e Intro también funcionan. En el móvil, los tipos pasan a una fila de botones encima de la lista. */
     const IND_ICON = { Favoritos: "star", "En el gráfico": "candles", Todos: "fx", Tendencia: "segment", Osciladores: "tkSine", Volatilidad: "tkPriceRange", Volumen: "bars", Niveles: "fibonacciLine" };
     let IND_TAB = "Todos";
-    function modalInd(tab) {
+    function modalInd(tab, onRef) {
       if (tab) IND_TAB = tab;
+      let ON = onRef || ""; // «Sobre»: lo que se añada usa como fuente esta línea de otro indicador (como «Añadir indicador sobre…» de TradingView)
+      const onOpts = () => { const out = [["", "El precio"]]; if (!window.TkInd) return out; activeInd().forEach(y => { if (!y.id || !TkInd.has(y.n)) return; const SY = TkInd.SPECS[y.n]; if (SY.noScale) return; const lab = TkInd.label(y) || SY.short;
+        (TkInd.livePlots ? TkInd.livePlots(SY, y) : SY.plots).forEach((p, j) => out.push(["ind:" + y.id + ":" + p.id, j === 0 && p.t === SY.short ? lab : lab + " · " + p.t])); }); return out; };
       const TV = n => !!(window.TkInd && TkInd.has(n));
       const favs = () => (Array.isArray(CFG.indFav) ? CFG.indFav : []).filter(k => IND_BY[k]);
       let q = "", hi = -1, msgT = 0;
@@ -2644,9 +2695,12 @@
       const say = t => { const m = DLG.querySelector(".gxi-msg"); if (!m) return; m.textContent = t; m.classList.add("on"); clearTimeout(msgT); msgT = setTimeout(() => m.classList.remove("on"), 2400); };
       const add = n => { const m = IND_BY[n]; if (!m) return; const a = activeInd();
         if (!TV(n) && a.some(x => x.n === n)) { say(`${m[1]} ya está en el gráfico: cámbialo en «En el gráfico».`); return; }
-        a.push({ n, p: m[5].slice(), c: null }); saveInd(a); paint(true); say(`Añadido: ${m[2]} (${m[1]})`); };
+        const srcIn = ON && TV(n) ? (TkInd.SPECS[n].inputs.find(q => q.t === "src") || null) : null;
+        a.push(srcIn ? { n, p: [], c: null, i: { [srcIn.id]: ON } } : { n, p: m[5].slice(), c: null }); saveInd(a); paint(true);
+        say(ON && !srcIn ? `Añadido sobre el precio: ${m[1]} no tiene «Fuente».` : `Añadido: ${m[2]} (${m[1]})${srcIn ? " sobre " + ((onOpts().find(o => o[0] === ON) || [0, ""])[1]) : ""}`); };
       openModal(`<div class="gx-dh gxi-dh"><h3>Indicadores</h3><button type="button" class="gx-tb gx-ic" data-close aria-label="Cerrar">${icon("x", 18)}</button></div>
-        <label class="gx-search gxi-search">${icon("search", 16)}<input type="search" placeholder="Buscar: RSI, medias, Fibonacci…" aria-label="Buscar indicador" autocomplete="off"></label>
+        <div class="gxi-top"><label class="gx-search gxi-search">${icon("search", 16)}<input type="search" placeholder="Buscar: RSI, medias, Fibonacci…" aria-label="Buscar indicador" autocomplete="off"></label>
+        ${onOpts().length > 1 ? `<label class="gxi-on" title="Los indicadores que añadas usarán esta línea como fuente">Sobre <select class="gx-in" data-on>${onOpts().map(([v, l]) => `<option value="${esc(v)}"${v === ON ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></label>` : ""}</div>
         <div class="gxi-body"><nav class="gxi-side" aria-label="Tipos de indicador"></nav><div class="gxi-list" role="listbox" aria-label="Indicadores"></div></div>
         <div class="gxi-foot"><span class="gxi-msg" role="status" aria-live="polite"></span><span class="gxi-tip">Pulsa un indicador para añadirlo · ↑ ↓ e Intro desde el buscador</span></div>`, () => {
         DLG.classList.add("gxi-dlg"); paint();
@@ -2670,6 +2724,7 @@
         };
         DLG.onchange = e => {
           const t = e.target, a = activeInd();
+          if (t.dataset.on != null) { ON = t.value; say(ON ? "Lo que añadas usará esa línea como fuente." : "Lo que añadas irá sobre el precio."); return; }
           if (t.dataset.par != null) { const v = t.value.split(/[;,\s]+/).map(Number).filter(x => isFinite(x) && x > 0); if (v.length) { a[+t.dataset.par].p = v; saveInd(a); } }
           if (t.dataset.col != null) { a[+t.dataset.col].c = t.value; saveInd(a); }
         };
@@ -2846,6 +2901,42 @@
           cfgSave(); restyleAll(); applyRight(); modalSettings(true);
         };
       });
+    }
+    async function shotCopy() {
+      try { const url = ch.getConvertPictureUrl(true, "png", CFG.bg || pal().card), blob = await (await fetch(url)).blob(); await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); hint("Imagen copiada."); }
+      catch (e) { hint("Este navegador no deja copiar imágenes: usa «Descargar la imagen»."); }
+      setTimeout(() => hint(""), 2500);
+    }
+    /* exportar los datos (como «Exportar datos del gráfico» de TradingView): velas cargadas y las líneas de cada indicador */
+    function modalCsv() {
+      const f = { fmt: ls.get("tk-csvfmt", "es"), time: ls.get("tk-csvtime", "local") }, n = ch.getDataList().length;
+      const paint = () => openModal(`<div class="gx-dh"><h3>Exportar los datos del gráfico</h3><button type="button" class="gx-tb gx-ic" data-x aria-label="Cerrar">${icon("x", 18)}</button></div>
+        <div class="gx-ot"><div class="gx-og"><label>Formato<select class="gx-in" data-cf="fmt"><option value="es"${f.fmt === "es" ? " selected" : ""}>Excel en español (punto y coma, coma decimal)</option><option value="std"${f.fmt === "std" ? " selected" : ""}>Estándar, como TradingView (coma, punto decimal)</option></select></label>
+          <label>Hora<select class="gx-in" data-cf="time"><option value="local"${f.time === "local" ? " selected" : ""}>Fecha y hora local</option><option value="iso"${f.time === "iso" ? " selected" : ""}>ISO (UTC)</option><option value="unix"${f.time === "unix" ? " selected" : ""}>UNIX (segundos)</option></select></label></div>
+          <p class="gx-muted" style="margin:0">${esc(st.sym)} · ${esc(TF_SHORT[st.tf] || st.tf)} · ${n.toLocaleString("es-ES")} velas cargadas (si quieres más historial, ve hacia atrás en el gráfico antes de exportar), con apertura, máximo, mínimo, cierre, volumen y las líneas de los indicadores.</p>
+          <div class="gx-dact"><button type="button" class="gx-btn" data-x>Cancelar</button><button type="button" class="gx-btn gx-pri" data-csvgo>Exportar</button></div></div>`, () => {
+        DLG.onchange = e => { const k = e.target.dataset.cf; if (k) { f[k] = e.target.value; ls.set(k === "fmt" ? "tk-csvfmt" : "tk-csvtime", f[k]); } };
+        DLG.onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x != null) { closeModal(); return; } if (b.dataset.csvgo != null) { exportCsv(f.fmt, f.time); closeModal(); } }; });
+      paint();
+    }
+    function exportCsv(fmt, timeFmt) {
+      const list = ch.getDataList(); if (!list.length) { hint("Aún no hay velas."); setTimeout(() => hint(""), 2000); return; }
+      const es = fmt === "es", sep = es ? ";" : ",", clean = v => v == null || !isFinite(v) ? "" : String(+(+v).toPrecision(12)), num = v => es ? clean(v).replace(".", ",") : clean(v);
+      const p2 = x => String(x).padStart(2, "0"), when = t => { if (timeFmt === "unix") return String(Math.floor(t / 1000)); if (timeFmt === "iso") return new Date(t).toISOString().replace(".000", ""); const d = new Date(t); return `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()} ${p2(d.getHours())}:${p2(d.getMinutes())}${d.getSeconds() ? ":" + p2(d.getSeconds()) : ""}`; };
+      const cols = [["time", null], ["open", list.map(b => b.open)], ["high", list.map(b => b.high)], ["low", list.map(b => b.low)], ["close", list.map(b => b.close)]];
+      if (list.some(b => +b.volume > 0)) cols.push(["Volume", list.map(b => b.volume)]);
+      const objs = (() => { try { return ch.getIndicators() || []; } catch (e) { return []; } })();
+      activeInd().forEach(x => {
+        if (window.TkInd && TkInd.has(x.n)) { const lab = TkInd.label(x) || x.n; (TkInd.series ? TkInd.series(ch, x) : []).forEach(sr => cols.push([lab + ": " + sr.t, sr.a])); }
+        else { const o = objs.find(y => y.name === x.n); if (o && o.result) (o.figures || []).forEach(fg => cols.push([x.n + ": " + String(fg.title || fg.key).replace(/:\s*$/, ""), list.map((_, i) => (o.result[i] || {})[fg.key])])); }
+      });
+      const q = v => /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+      const lines = [cols.map(c => q(c[0])).join(sep)];
+      for (let i = 0; i < list.length; i++) lines.push(cols.map((c, k) => k === 0 ? q(when(list[i].timestamp)) : num(c[1][i])).join(sep));
+      const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = `tickora-${st.sym.replace(/[^\w.!-]+/g, "_")}-${TF_SHORT[st.tf] || st.tf}-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      hint(`Exportadas ${list.length.toLocaleString("es-ES")} velas y ${cols.length - 1} columnas.`); setTimeout(() => hint(""), 2500);
     }
     function shot() {
       try {
@@ -3109,7 +3200,8 @@
       if (a === "symbol") { openSearch(); return; }
       if (a === "ind") { modalInd(); return; }
       if (a === "settings") { modalSettings(); return; }
-      if (a === "shot") { shot(); return; }
+      if (a === "shot") { openPop(t, [["png", "Descargar la imagen", "camera"], ["copy", "Copiar la imagen", "copyI"], ["csv", "Exportar los datos (CSV)…", "downloadI"]].map(([k, l, i]) => `<button type="button" class="gx-mi" data-pick="${k}">${icon(i, 18)}<span>${l}</span></button>`).join(""),
+          k => { closePop(); if (k === "png") shot(); else if (k === "copy") shotCopy(); else modalCsv(); }); return; } // como TradingView: imagen o datos
       if (a === "undo") { undo(); return; }
       if (a === "redo") { redo(); return; }
       if (t.dataset.mode) { if (R.on) exitReplay(); else enterReplay(); return; }
@@ -3273,5 +3365,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

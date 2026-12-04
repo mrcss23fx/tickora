@@ -19,6 +19,7 @@
     eye: '<path d="M2.5 10s3-5.5 7.5-5.5S17.5 10 17.5 10s-3 5.5-7.5 5.5S2.5 10 2.5 10z"/><circle cx="10" cy="10" r="2.2"/>',
     eyeOff: '<path d="M3 3l14 14"/><path d="M8.2 5a8 8 0 0 1 1.8-.2c4.5 0 7.5 5.2 7.5 5.2a13 13 0 0 1-2.2 2.8M5.5 6.4A13 13 0 0 0 2.5 10s3 5.5 7.5 5.5a7.6 7.6 0 0 0 3.2-.7"/>',
     gear: '<circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2M10 15.5v2M17.5 10h-2M4.5 10h-2M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4M15.3 15.3l-1.4-1.4M6.1 6.1L4.7 4.7"/>',
+    onInd: '<rect x="3.5" y="3.5" width="13" height="13" rx="2.5"/><path d="M10 7v6M7 10h6"/>',
     x: '<path d="M5 5l10 10M15 5L5 15"/>', up: '<path d="M5 12l5-5 5 5"/>', down: '<path d="M5 8l5 5 5-5"/>',
     ticket: '<rect x="3" y="4.5" width="14" height="11" rx="2"/><path d="M7 8h6M7 11.5h4"/>', bell: '<path d="M6 8a4 4 0 0 1 8 0c0 4 1.5 5.5 1.5 5.5h-11S6 12 6 8z"/><path d="M8.5 16a1.6 1.6 0 0 0 3 0"/>'
   };
@@ -180,6 +181,7 @@
     const fmtP = v => v == null || !isFinite(v) ? "—" : nf(v, (X.pp || X.digits)());
     function provLabel() {
       const p = st.prov || {}; if (R.on) return "Práctica · " + ((p.label || "").split(" · ")[0] || "");
+      if (p.id === "spread") return "Spread · fórmula entre mercados";
       if (/binance/i.test(p.id || p.label || "")) return "Binance · en vivo";
       if (/mt5/i.test(p.id || "") || /MT5/.test(p.label || "")) return "Tu MT5 · en vivo";
       return p.delayed ? "Precio público · 10–15 min de retraso" : p.live ? "Precio público · en vivo" : "Precio público · al momento";
@@ -214,7 +216,7 @@
         if (tv) vals = (TkInd.values(ch, x, i) || []).map(z => `<i style="color:${esc(z.c)}">${esc(z.v)}</i>`).join("");
         else if (o && o.result && o.result[i]) vals = (o.figures || []).filter(f => o.result[i][f.key] != null).slice(0, 4).map((f, j) => `<i style="color:${(x.c && j === 0) ? x.c : (U.CDARK ? ["#86a9ff", "#e0a33a", "#c6cee0", "#4fbf8f", "#d6336c", "#0e9aa7"] : ["#2443c7", "#b7791f", "#556079", "#2f8f67", "#c2412f", "#0e9aa7"])[j % 6]}">${nf(o.result[i][f.key], o.precision != null ? Math.min(o.precision, 6) : 2)}</i>`).join("");
         const hid = x.h || (x.tfs && x.tfs.length && !x.tfs.includes(st.tf));
-        return `<div class="gx-lgr${hid ? " off" : ""}"><span class="n">${esc(indLabel(x))}</span>${hid ? "" : vals}<span class="a"><button type="button" data-lgi="eye" data-k="${k}" title="${x.h ? "Mostrar" : "Ocultar"}" aria-label="${x.h ? "Mostrar" : "Ocultar"} ${esc(indLabel(x))}">${I(x.h ? IC.eyeOff : IC.eye, 14)}</button>${HK.alertDialog && alertable(x) ? `<button type="button" data-lgi="alr" data-k="${k}" title="Crear una alerta en ${esc(indLabel(x))}" aria-label="Crear una alerta en ${esc(indLabel(x))}">${I(IC.bell, 14)}</button>` : ""}<button type="button" data-lgi="set" data-k="${k}" title="Ajustes" aria-label="Ajustes de ${esc(indLabel(x))}">${I(IC.gear, 14)}</button><button type="button" data-lgi="del" data-k="${k}" title="Quitar" aria-label="Quitar ${esc(indLabel(x))}">${I(IC.x, 14)}</button></span></div>`;
+        return `<div class="gx-lgr${hid ? " off" : ""}"><span class="n">${esc(indLabel(x))}</span>${hid ? "" : vals}<span class="a"><button type="button" data-lgi="eye" data-k="${k}" title="${x.h ? "Mostrar" : "Ocultar"}" aria-label="${x.h ? "Mostrar" : "Ocultar"} ${esc(indLabel(x))}">${I(x.h ? IC.eyeOff : IC.eye, 14)}</button>${window.TkInd && TkInd.has(x.n) && !TkInd.SPECS[x.n].noScale && x.id ? `<button type="button" data-lgi="on" data-k="${k}" title="Añadir un indicador sobre ${esc(indLabel(x))}" aria-label="Añadir un indicador sobre ${esc(indLabel(x))}">${I(IC.onInd, 14)}</button>` : ""}${HK.alertDialog && alertable(x) ? `<button type="button" data-lgi="alr" data-k="${k}" title="Crear una alerta en ${esc(indLabel(x))}" aria-label="Crear una alerta en ${esc(indLabel(x))}">${I(IC.bell, 14)}</button>` : ""}<button type="button" data-lgi="set" data-k="${k}" title="Ajustes" aria-label="Ajustes de ${esc(indLabel(x))}">${I(IC.gear, 14)}</button><button type="button" data-lgi="del" data-k="${k}" title="Quitar" aria-label="Quitar ${esc(indLabel(x))}">${I(IC.x, 14)}</button></span></div>`;
       }).join("");
       const nw = (HK.news || []).find(e => Math.abs(e.ts - b.timestamp) <= Math.max(15 * 6e4, (TF_MS[st.tf] || 3e5)));
       const fold = ls.get("tk-lgfold", false);
@@ -240,6 +242,7 @@
       if (t === "del") { a.splice(k, 1); X.saveInd(a); }
       if (t === "set") { indDialog(k); return; }
       if (t === "alr") { HK.alertDialog && HK.alertDialog({ ind: k }); return; }
+      if (t === "on") { const x = a[k], S = TkInd.SPECS[x.n], sty = TkInd.styleOf(S, x), p = S.plots.find(q => sty.p[q.id] && sty.p[q.id].on) || S.plots[0]; if (p && X.modalInd) X.modalInd(null, "ind:" + x.id + ":" + p.id); return; }
       paintLegend();
     });
 
@@ -311,6 +314,7 @@
     function redrawAll() { P.sel = null; Object.keys(P.ov).forEach(id => { try { ch.removeOverlay({ id: P.ov[id] }); } catch (e) { /* nada */ } }); P.ov = {}; if ((U.CFG || {}).showPos === false) return; P.list.filter(p => (p.mode === "replay") === !!R.on).forEach(drawPos); }
     function liveR(p) { const px = nowPrice(); if (px == null || !p.risk) return 0; return Math.round((px - p.entry) / p.risk * (p.side === "buy" ? 1 : -1) * 100) / 100; }
     function place(o) {
+      if (U.isExpr && U.isExpr(st.sym)) return; // en un spread no se opera
       const a = acct(), px = nowPrice(); if (px == null) return null;
       if (a.ch && a.ch.blocked) { X.hint(a.ch.blocked); setTimeout(() => X.hint(""), 4000); return null; }
       const buy = o.side === "buy", kind = o.kind || "mkt", e0 = kind === "mkt" ? rd(px + (buy ? 1 : -1) * slipPx()) : rd(o.price);
@@ -421,6 +425,7 @@
     }
     function paintQo() {
       if (!qo) return; qo.hidden = (U.CFG || {}).qoShow === false;
+      if (U.isExpr && U.isExpr(st.sym)) { qo.innerHTML = `<span class="gx-qi">Spread: solo para analizar, no se opera.</span>`; return; }
       if (HK.qoReal && HK.qoReal.on() && !R.on) { const h = HK.qoReal.html(); if (h != null) { if (qo.innerHTML !== h) qo.innerHTML = h; return; } }
       const px = nowPrice(), a = acct(); if (px == null) { qo.innerHTML = ""; return; }
       const d = (atrNow() || px * 0.002) * 1.5, rm = a.bal * a.riskPct / 100, lots = lotsFor(px, px - d, rm), sp = slipPx();

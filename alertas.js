@@ -145,6 +145,10 @@
     const selLine = () => { if (!st.sel) return null; const o = ch.getOverlays({ id: st.sel })[0]; return o && LINES.includes(o.name) && o.points.length ? o : null; };
 
     /* ===== lo que se puede vigilar en este gráfico ===== */
+    /* indicador sobre indicador: la fuente «ind:<id>:<línea>» viaja al servidor con lo que necesita para calcularla */
+    const deref = (I, S, depth) => { const o = Object.assign({}, I); (S.inputs || []).forEach(q => { const v = o[q.id]; if (q.t !== "src" || typeof v !== "string" || !v.startsWith("ind:")) return;
+      const [, id, plot] = v.split(":"), y = (X.activeInd() || []).find(z => z.id === id); if (!y || !window.TkInd || !TkInd.has(y.n) || depth > 3) { o[q.id] = "close"; return; }
+      const SY = TkInd.SPECS[y.n]; o[q.id] = { n: y.n, i: deref(TkInd.inputsOf(SY, y), SY, depth + 1), p: plot }; }); return o; };
     function sources(extra) {
       const src = new Map(), groups = [];
       const add = (g, key, label, op, more) => { src.set(key, Object.assign({ label, op }, more || {})); g.items.push(key); };
@@ -154,7 +158,7 @@
       (X.activeInd() || []).forEach((x, k) => {
         if (window.TkInd && TkInd.has(x.n)) {
           const S = TkInd.SPECS[x.n]; if (!S || S.noScale) return;
-          const sty = TkInd.styleOf(S, x), inp = TkInd.inputsOf(S, x), lab = TkInd.label(x) || S.short, pr = !!(S.ov || x.ov) || S.prec === "price" || S.prec === "price+";
+          const sty = TkInd.styleOf(S, x), inp = deref(TkInd.inputsOf(S, x), S, 0), lab = TkInd.label(x) || S.short, pr = !!(S.ov || x.ov) || S.prec === "price" || S.prec === "price+";
           const smooth = inp.maType && inp.maType !== "None", plots = S.plots.filter(p => sty.p[p.id] && sty.p[p.id].on && !(p.c == null && p.cols && p.cols.length === 1) && (p.id === "sm" ? smooth : p.id === "bbu" || p.id === "bbl" ? inp.maType === "SMA + Bollinger Bands" : true)); if (!plots.length) return;
           const g = { name: lab, items: [], k, levels: S.hlines.filter(h => sty.h[h.id] && sty.h[h.id].on).map(h => [h.t, +sty.h[h.id].v]) }; groups.push(g);
           plots.forEach((p, j) => { const t = plots.length === 1 || p.t === S.short || (j === 0 && !plots.some(q => q.t === S.short)) ? lab : lab + " · " + p.t; add(g, "i:" + x.id + ":" + p.id, t, { k: "ind", n: x.n, i: inp, p: p.id, l: t, pr }, { pr, k }); });
@@ -174,6 +178,7 @@
     /* ===== la ventana ===== */
     function dialog(o) {
       o = o || {}; const edit = o.edit || null, px = st.price || (st.lastBar && st.lastBar.close) || 0;
+      if (!edit && U.isExpr && U.isExpr(st.sym)) { X.hint("Las alertas no funcionan con spreads: ponla en uno de sus mercados."); setTimeout(() => X.hint(""), 3500); return; }
       let ln = o.fromSel ? selLine() : null;
       if (o.fromSel && !ln) { X.hint("Elige antes una línea (tendencia, horizontal o rayo) para ponerle una alerta."); setTimeout(() => X.hint(""), 3000); return; }
       const extra = [];

@@ -160,17 +160,25 @@ function operand(o: any, eng: Engine | null): Operand {
     if (!eng) throw new Later("indicadores sin cargar");
     const S = eng.SPECS[n]; if (!S || S.noScale) throw new Error("el indicador " + n + " no admite alertas");
     if (!(S.plots || []).some((q: any) => q.id === p)) throw new Error("línea no válida en " + n);
-    const i: Record<string, unknown> = {};
-    if (o.i && typeof o.i === "object") for (const q of S.inputs || []) {
-      if (!q.id || o.i[q.id] == null) continue; let v = o.i[q.id];
-      if (typeof v === "number") { if (!isFinite(v)) continue; v = Math.max(q.min ?? -5000, Math.min(q.max ?? 5000, v)); if (q.t === "int") v = Math.round(v as number); }
-      else if (typeof v === "string") { if (v.length > 40) continue; } else if (typeof v !== "boolean") continue;
-      i[q.id] = v;
-    }
-    if (i.__tf && !tfMs(String(i.__tf))) delete i.__tf;
-    return { k: "ind", n, i, p, l, pr: !!o.pr };
+    return { k: "ind", n, i: inputs(S, o.i, eng, 0), p, l, pr: !!o.pr };
   }
   throw new Error("tipo de valor no válido");
+}
+/* entradas de un indicador: números dentro de sus límites, textos cortos, sí/no y, en «Fuente», la línea de otro indicador {n, i, p} */
+function inputs(S: any, raw: any, eng: Engine, depth: number): Record<string, unknown> {
+  const i: Record<string, unknown> = {};
+  if (raw && typeof raw === "object") for (const q of S.inputs || []) {
+    if (!q.id || raw[q.id] == null) continue; let v = raw[q.id];
+    if (typeof v === "number") { if (!isFinite(v)) continue; v = Math.max(q.min ?? -5000, Math.min(q.max ?? 5000, v)); if (q.t === "int") v = Math.round(v as number); }
+    else if (typeof v === "string") { if (v.length > 40) continue; }
+    else if (q.t === "src" && typeof v === "object" && !Array.isArray(v) && depth < 4) {
+      const SN = eng.SPECS[String(v.n || "")]; if (!SN || SN.noScale || !(SN.plots || []).some((p: any) => p.id === String(v.p))) continue;
+      v = { n: String(v.n), i: inputs(SN, v.i, eng, depth + 1), p: String(v.p) };
+    } else if (typeof v !== "boolean") continue;
+    i[q.id] = v;
+  }
+  if (i.__tf && !tfMs(String(i.__tf))) delete i.__tf;
+  return i;
 }
 function cleanConds(x: unknown, eng: Engine | null): Cond[] {
   if (!Array.isArray(x) || !x.length || x.length > 5) throw new Error("hacen falta de 1 a 5 condiciones");

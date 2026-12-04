@@ -310,7 +310,7 @@
   /* ---------- la ventana del buscador ---------- */
   let D = null;
   function badge(m) {
-    let t = m.c === "fut" ? m.s.replace(/1!$/, "") : m.c === "idx" || m.c === "bnd" ? (m.cc || m.s.slice(0, 2)) : m.c === "cry" ? m.s.replace(/(USDT|USDC|FDUSD|USD)$/, "").slice(0, 4)
+    let t = m.c === "spr" ? "f(x)" : m.c === "fut" ? m.s.replace(/1!$/, "") : m.c === "idx" || m.c === "bnd" ? (m.cc || m.s.slice(0, 2)) : m.c === "cry" ? m.s.replace(/(USDT|USDC|FDUSD|USD)$/, "").slice(0, 4)
       : m.c === "stk" || m.c === "etf" ? m.t.slice(0, 4) : ({ USOIL: "WTI", UKOIL: "BRN", NATGAS: "GAS", DIESEL: "GO", COPPER: "CU" })[m.s] || m.s.replace(/[^A-Z0-9]/gi, "").slice(0, 3);
     t = String(t).toUpperCase();
     return `<span class="mk-b c-${esc(m.c)}${t.length > 3 ? " l4" : ""}" aria-hidden="true">${esc(t)}</span>`;
@@ -323,7 +323,7 @@
     return (CATN[m.c] || "Mercado") + (m.cc && CC[m.cc] ? " · " + CC[m.cc] : "");
   }
   function rowHtml(m, extra, i) {
-    const o = D.o, fav = isFav(m.s), q = Q.get(m.s) || (o.cached && o.cached(m.s)), d = digits(m.s);
+    const o = D.o, fav = isFav(m.s), q = m.c === "spr" ? null : Q.get(m.s) || (o.cached && o.cached(m.s)), d = digits(m.s);
     const added = D.added.has(m.s), cur = m.s === o.current;
     return `<div class="mk-row" data-s="${esc(m.s)}"${cur ? ' aria-current="true"' : ""}>
       <button type="button" class="mk-open" id="mk-o${i}" data-mk-open="${esc(m.s)}" aria-label="${esc((o.mode === "add" ? (o.addVerb ? o.addVerb.charAt(0).toUpperCase() + o.addVerb.slice(1) + " " : "Añadir ") : "Abrir ") + m.s + (m.n ? ", " + m.n : ""))}">${badge(m)}
@@ -350,6 +350,10 @@
         if (rel.length) sec.push({ title: "Acciones de " + CC[top.cc], rows: rows(rel.map(m => m.s)) });
       }
       const raw = q.toUpperCase().replace(/\s+/g, "");
+      if (o.mode !== "add" && /[\/*+()^]/.test(raw) && /^[-+*\/^().0-9A-Z_!]+$/.test(raw) && /[A-Z]/.test(raw)) { // fórmula entre mercados: gráfico de spread
+        const syms = Array.from(new Set(raw.match(/[A-Z][A-Z0-9._!]*/g) || []));
+        sec.unshift({ title: "Gráfico de spread", rows: [[{ s: raw, t: raw, c: "spr", g: "", cc: "", n: "Fórmula con " + syms.join(", "), d: null, fs: "", ft: "", r: 0 }, "Spread · solo para analizar"]] });
+      }
       if (/^[A-Z0-9][A-Z0-9._-]{1,23}$/.test(raw) && (!res.length || /[0-9._-]/.test(raw)) && !M.has(raw) && !res.some(m => m.s === raw)) sec.push({ title: "Tal cual lo escribes", rows: [[info(raw), "Tu bróker o MT5"]] });
       return sec;
     }
@@ -400,7 +404,7 @@
     qT = setTimeout(async () => {
       if (!D) return;
       const box = D.list.getBoundingClientRect();
-      const syms = Array.from(new Set(rowsEls().filter(r => { const b = r.getBoundingClientRect(); return b.bottom > box.top - 40 && b.top < box.bottom + 160; }).map(r => r.dataset.s))).slice(0, 30);
+      const syms = Array.from(new Set(rowsEls().filter(r => { const b = r.getBoundingClientRect(); return b.bottom > box.top - 40 && b.top < box.bottom + 160; }).map(r => r.dataset.s))).filter(s => !/[\/*+()^]/.test(s)).slice(0, 30);
       if (!syms.length) return;
       const r = await quotes(syms, { cached: D.o.cached, invoke: D.o.invoke });
       paintQuotes(r);
