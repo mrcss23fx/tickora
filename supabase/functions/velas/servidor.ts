@@ -1,4 +1,8 @@
-// Velas públicas (respaldo cuando MT5 está cerrado).
+// Velas públicas (respaldo cuando MT5 está cerrado). Se publica con index.ts, que importa este archivo del repositorio en una
+// versión fija (así no hay que copiar todo el código en cada publicación).
+// v12 (4-dic-2026): huella de volumen ({tf:"fp", bt, fromMs, toMs, step}): compras y ventas por nivel de precio dentro de cada
+// vela. Con marcos de hasta 5 min, los ticks de Dukascopy (cada tick cuenta como compra si sube y como venta si baja: en divisas no
+// hay volumen central); con marcos mayores, velas de 1 min, 5 min o 1 h (la que sube, compra; la que baja, venta).
 // v10 (4-dic-2026): marcos de segundos (velas de 1 s y 10 s de Dukascopy, completadas con los últimos ticks), velas de ticks
 // («100T»: una vela cada 100 ticks) y de rangos («100R»: cada vela recorre 100 pasos de precio), y ticks sueltos desde un
 // momento ({tf:"ticks", after}) para rellenar cortes de los ticks en vivo. Las velas de ticks y rangos se arman igual que
@@ -166,6 +170,43 @@ async function fromDukaFine(sym: string, tf: string, toMs: number | null, last: 
   }
   return null;
 }
+/* ---------- huella de volumen ---------- */
+async function fromDukaFp(sym: string, bt: string, n: number, toMs: number | null, fromMs: number | null, step: number) {
+  const d = dukaOf(sym); if (!d) return null;
+  const m = /^(\d{1,3})(m|h)$/.exec(bt), ms = bt === "1d" ? 864e5 : m ? +m[1] * (m[2] === "m" ? 6e4 : 36e5) : 0;
+  if (!ms || ms < 6e4 || !(step > 0) || !isFinite(step)) return null;
+  const nowMs = Date.now(), end = toMs ? Math.min(toMs, nowMs) : nowMs, key = (t: number) => ms >= 864e5 ? Math.floor(t / 864e5) * 864e5 : dayB(t, ms);
+  const start = Math.max(fromMs ? key(fromMs) : key(end - 1) - (Math.max(1, Math.min(300, n)) - 1) * ms, key(end - 1) - 600 * ms);
+  const rows = new Map<number, Map<number, number[]>>();
+  const add = (t: number, lo: number, hi: number, buy: number, sell: number) => {
+    if (t < start || t >= end) return; const k = key(t); let mm = rows.get(k); if (!mm) { mm = new Map(); rows.set(k, mm); }
+    const a = Math.floor(lo / step + 1e-9), z = Math.max(a, Math.floor(hi / step + 1e-9)); if (z - a > 2000) return; const nr = z - a + 1;
+    for (let r = a; r <= z; r++) { const c = mm.get(r) || [0, 0]; c[0] += buy / nr; c[1] += sell / nr; mm.set(r, c); }
+  };
+  const codes = [d.code, ...d.alt]; let src = "";
+  if (ms <= 5 * 6e4) { // ticks: sube → compra, baja → venta, igual → como el anterior (volumen = número de ticks)
+    let T: number[][] = [], code = d.code;
+    for (const c of codes) { T = await dukaTicks(c, end, 100000).catch(() => [] as number[][]); if (T.length) { code = c; break; } }
+    if (T.length && T[0][0] > start) { const older = (await dukaTicks(code, T[0][0] - 1, 100000).catch(() => [] as number[][])).filter(t => t[0] < T[0][0]); T = older.concat(T); }
+    let prev = NaN, dir = 1;
+    for (const t of T) { const p = t[1]; if (p > prev) dir = 1; else if (p < prev) dir = -1; prev = p; add(t[0], p, p, dir > 0 ? 1 : 0, dir < 0 ? 1 : 0); }
+    src = "ticks";
+  } else { // velas pequeñas: la que sube cuenta como compra, la que baja como venta, repartidas entre su máximo y su mínimo
+    const [lm, iv] = ms <= 30 * 6e4 ? [6e4, "1MIN"] : ms <= 4 * 36e5 ? [3e5, "5MIN"] : [36e5, "1HOUR"];
+    const need = Math.ceil((end - start) / lm) + 5; let B: number[][] = [], code = d.code;
+    for (const c of codes) { B = await duka(c, iv, end, Math.min(1500, need)).catch(() => [] as number[][]); if (B.length) { code = c; break; } }
+    for (let g = 0; g < 2 && B.length && B[0][0] > start && need > B.length; g++) { const older = (await duka(code, iv, B[0][0] - 1, Math.min(1500, need - B.length)).catch(() => [] as number[][])).filter(b => b[0] < B[0][0]); if (!older.length) break; B = older.concat(B); }
+    for (const b of B) { const v = b[5] || 0; if (!(v > 0)) continue; const u = b[4] > b[1], dn = b[4] < b[1]; add(b[0], b[3], b[2], u ? v : dn ? 0 : v / 2, dn ? v : u ? 0 : v / 2); }
+    src = iv;
+  }
+  const r2 = (v: number) => v >= 100 ? Math.round(v) : +v.toFixed(2);
+  const bars = [...rows.entries()].sort((a, b) => a[0] - b[0]).map(([t, mm]) => {
+    const ks = [...mm.keys()], r0 = Math.min(...ks), r1 = Math.max(...ks), buy: number[] = [], sell: number[] = [];
+    for (let r = r0; r <= r1; r++) { const c = mm.get(r) || [0, 0]; buy.push(r2(c[0])); sell.push(r2(c[1])); }
+    return [t, r0, buy, sell];
+  });
+  return { step, src, bars };
+}
 const weekOf = (t: number) => { const d = Math.floor(t / 864e5) * 864e5; return d - ((new Date(d).getUTCDay() + 6) % 7) * 864e5; };
 async function fromDuka(sym: string, tf: string, toSec: number | null, last: boolean) {
   const d = dukaOf(sym), cfg = DTF[tf]; if (!d || !cfg) return null;
@@ -297,6 +338,14 @@ Deno.serve(async (req) => {
     return json({ q: out });
   }
   const sym = String(q.sym || "").slice(0, 32), tf = String(q.tf || "5m");
+  if (tf === "fp") { // huella de volumen
+    if (futOf(sym)) return json({ error: "La huella no está disponible en los futuros de la fuente pública", sym }, 400);
+    try {
+      const D = await fromDukaFp(sym, String(q.bt || ""), Number(q.n) || 60, Number(q.toMs) > 0 ? Number(q.toMs) : null, Number(q.fromMs) > 0 ? Number(q.fromMs) : null, Number(q.step));
+      if (!D) return json({ error: "Mercado o marco no disponible", sym }, 400);
+      return json({ sym, ...D }, 200, 0);
+    } catch (_e) { return json({ error: "La fuente pública no respondió" }, 502); }
+  }
   if (tf === "ticks" || SEC.test(tf) || TCK.test(tf) || RNG.test(tf)) { // segundos, ticks y rangos: solo con los ticks de Dukascopy
     if (futOf(sym)) return json({ error: "Mercado o marco no disponible: los futuros de la fuente pública no tienen ticks", sym, tf }, 400);
     try {

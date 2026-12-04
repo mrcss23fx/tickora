@@ -165,7 +165,8 @@
     plusBtn: true, prevDay: "off", prevDayCol: null, xDow: true, xDate: "dmy", xH12: false, keepLeft: false, zoomOut: false,
     gridColV: null, gridColH: null, gridStyleV: null, gridStyleH: null, axLine: null, navBtns: "hover",
     ethBg: true, ethCol: null, sessBreak: false, sessCol: null, sessStyle: "dashed", alertCol: null, alertActive: true, alertAutoHide: true, newsWarn: 0,
-    rkMode: "atr", rkAtr: 14, rkBox: null, rkPct: 1, kgMode: "atr", kgAtr: 14, kgRev: null, kgPct: 1, pfMode: "atr", pfAtr: 14, pfBox: null, pfPct: 1, pfRev: 3, pfSrc: "close", lbN: 3 };
+    rkMode: "atr", rkAtr: 14, rkBox: null, rkPct: 1, kgMode: "atr", kgAtr: 14, kgRev: null, kgPct: 1, pfMode: "atr", pfAtr: 14, pfBox: null, pfPct: 1, pfRev: 3, pfSrc: "close", lbN: 3,
+    fpMode: "bs", fpRows: 0, fpImb: 300, fpPoc: true, fpSum: true };
   let CFG = Object.assign({}, CFG_DEF, ls.get("tk-cfg", {}));
   if (CFG.grid === false) { CFG.gridV = false; CFG.gridH = false; CFG.grid = true; } // antes había un interruptor general de la cuadrícula
   /* ¿el fondo del gráfico es oscuro? Con un fondo propio (Ajustes › Lienzo) manda ese color y no el tema de Tickora,
@@ -178,7 +179,8 @@
   }
   const upC = () => CFG.up || pal().cob, downC = () => CFG.down || (CDK() ? "#c6cee0" : "#14213a");
   /* tipos de gráfico propios: los de línea se dibujan con un indicador sobre el precio; Heikin Ashi, Renko y ruptura de líneas transforman las velas */
-  const DRAWN = ["line", "linemk", "step", "base", "cols", "hl", "hlc", "vcandle", "kagi", "pnf"], XFORM = ["ha", "renko", "lbreak", "kagi", "pnf"];
+  const DRAWN = ["line", "linemk", "step", "base", "cols", "hl", "hlc", "vcandle", "kagi", "pnf", "footprint"], XFORM = ["ha", "renko", "lbreak", "kagi", "pnf"];
+  const TRADE_HOOKS = new Set(); // huella de volumen: cada operación de Binance (mercado, hora, precio, cantidad, ¿agresor vendedor?)
   const NOTIME = ["renko", "lbreak", "kagi", "pnf"]; // sin tiempo fijo: se rehacen con las velas de debajo
   const haList = (list, prev) => { const out = []; let p = prev || null; for (const b of list) { const c = (b.open + b.high + b.low + b.close) / 4, o = p ? (p.open + p.close) / 2 : (b.open + b.close) / 2; p = { timestamp: b.timestamp, open: o, high: Math.max(b.high, o, c), low: Math.min(b.low, o, c), close: c, volume: b.volume }; out.push(p); } return out; };
   function boxOf(list, len) { const n = Math.min(Math.max(2, +len || 14), list.length - 1); if (n < 2) return null; let a = 0; for (let i = list.length - n; i < list.length; i++) { const c = list[i], pc = list[i - 1].close; a += Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc)); } return a / n; }
@@ -281,6 +283,40 @@
           if (w < 4 || ch < 3) { ctx.beginPath(); ctx.moveTo(x, Y(k.high)); ctx.lineTo(x, Y(k.low)); ctx.stroke(); continue; }
           for (let j = 0; j < n; j++) { const yb = Y(k.low + j * g.box), yt = Y(k.low + (j + 1) * g.box), cy = (yb + yt) / 2, r = Math.min(w, Math.abs(yb - yt)) * .38;
             ctx.beginPath(); if (g.x) { ctx.moveTo(x - r, cy - r); ctx.lineTo(x + r, cy + r); ctx.moveTo(x + r, cy - r); ctx.lineTo(x - r, cy + r); } else ctx.arc(x, cy, r, 0, Math.PI * 2); ctx.stroke(); } } }
+      if (t === "footprint") { // huella de volumen: compras y ventas por nivel dentro de cada vela (los datos, en fp; ver fpLoad)
+        const F = chart.__tkfp, step = F && F.step, mode = CFG.fpMode || "bs", imb = Math.max(1.01, (+CFG.fpImb || 300) / 100), bw = Math.max(3, bs.bar), half = bw / 2;
+        const ref = list[Math.max(0, to - 1)] || list[list.length - 1], rowH = step ? Math.abs(Y(ref.close) - Y(ref.close + step)) : 0;
+        const cell = (d, r) => d.m.get(r) || [0, 0];
+        let mx = 0;
+        if (step) for (let i = from; i < to; i++) { const d = F.bars.get(list[i].timestamp); if (!d) continue; for (let r = d.lo; r <= d.hi; r++) { const [b, sl] = cell(d, r); mx = Math.max(mx, mode === "delta" ? Math.abs(b - sl) : mode === "vol" ? b + sl : Math.max(b, sl)); } }
+        const txt = bw >= 56 && rowH >= 9, fs = Math.max(8, Math.min(12, Math.floor(rowH) - 1)), mono = w => `${w} ${fs}px "JetBrains Mono", ui-monospace, monospace`;
+        const fmtV = v => { v = Math.abs(v); return v >= 1e6 ? (v / 1e6).toFixed(1) + "M" : v >= 1e4 ? Math.round(v / 1e3) + "K" : v >= 1e3 ? (v / 1e3).toFixed(1) + "K" : v >= 100 ? String(Math.round(v)) : v >= 10 ? String(+v.toFixed(1)) : v >= 1 ? String(+v.toFixed(2)) : v > 0 ? String(+v.toPrecision(2)) : "0"; };
+        for (let i = from; i < to; i++) {
+          const k = list[i], x = X(i), d = step && F.bars.get(k.timestamp), col = k.close >= k.open ? up : down, xc = x - half + 1.5, yo = Y(k.open), yc = Y(k.close);
+          ctx.fillStyle = col; ctx.fillRect(Math.round(xc) - .5, Y(k.high), 1, Math.max(1, Y(k.low) - Y(k.high))); ctx.fillRect(xc - 1.5, Math.min(yo, yc), 3, Math.max(1, Math.abs(yc - yo))); // la vela, fina, a la izquierda
+          if (!d) continue;
+          const x0 = x - half + 5, w = Math.max(2, bw - 6), cx = x0 + w / 2;
+          let poc = d.lo, pv = -1, tb = 0, ts = 0; for (let r = d.lo; r <= d.hi; r++) { const [b, sl] = cell(d, r); tb += b; ts += sl; if (b + sl > pv) { pv = b + sl; poc = r; } }
+          for (let r = d.lo; r <= d.hi; r++) {
+            const [b, sl] = cell(d, r); if (!b && !sl) continue;
+            const yt = Y((r + 1) * step), yb = Y(r * step), top = Math.min(yt, yb), h = Math.max(1, Math.abs(yb - yt) - (rowH > 4 ? 1 : 0)), dl = b - sl;
+            if (txt) {
+              const a = mx ? Math.min(1, (mode === "vol" ? b + sl : mode === "delta" ? Math.abs(dl) : Math.max(b, sl)) / mx) : 0;
+              ctx.fillStyle = alpha(mode === "vol" ? p.cob : dl >= 0 ? up : down, .07 + a * .33); ctx.fillRect(x0, top, w, h);
+              ctx.textBaseline = "middle"; const ym = top + h / 2;
+              if (mode === "bs") {
+                const bel = cell(d, r - 1)[1], abv = cell(d, r + 1)[0], bi = b > 0 && bel > 0 && b >= imb * bel, si = sl > 0 && abv > 0 && sl >= imb * abv;
+                ctx.textAlign = "right"; ctx.font = mono(si ? 700 : 500); ctx.fillStyle = si ? down : p.tinta; ctx.fillText(fmtV(sl), cx - 3, ym);
+                ctx.textAlign = "left"; ctx.font = mono(bi ? 700 : 500); ctx.fillStyle = bi ? up : p.tinta; ctx.fillText(fmtV(b), cx + 3, ym);
+              } else { ctx.textAlign = "center"; ctx.font = mono(500); ctx.fillStyle = p.tinta; ctx.fillText(mode === "delta" ? (dl > 0 ? "+" : dl < 0 ? "−" : "") + fmtV(dl) : fmtV(b + sl), cx, ym); }
+            } else if (mode === "bs") { const ls = mx ? (w / 2) * sl / mx : 0, lb = mx ? (w / 2) * b / mx : 0; ctx.fillStyle = alpha(down, .7); ctx.fillRect(cx - ls, top, ls, h); ctx.fillStyle = alpha(up, .7); ctx.fillRect(cx, top, lb, h); }
+            else { const v = mode === "delta" ? dl : b + sl, l = mx ? w * Math.abs(v) / mx : 0; ctx.fillStyle = alpha(mode === "vol" ? p.cob : v >= 0 ? up : down, .7); ctx.fillRect(x0, top, l, h); }
+          }
+          if (CFG.fpPoc !== false && pv > 0 && rowH >= 3) { const yt = Y((poc + 1) * step), yb = Y(poc * step); ctx.strokeStyle = p.tinta; ctx.lineWidth = 1; ctx.strokeRect(x0 + .5, Math.min(yt, yb) + .5, Math.max(1, w - 1), Math.max(1, Math.abs(yb - yt) - 1)); }
+          if (CFG.fpSum !== false && bw >= 40) { const dl = tb - ts, yl = Y(Math.min(k.low, d.lo * step)) + 5; ctx.font = "500 10px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "top"; ctx.fillStyle = dl >= 0 ? up : down; ctx.fillText((dl > 0 ? "+" : dl < 0 ? "−" : "") + fmtV(dl), cx, yl); ctx.fillStyle = p.suave; ctx.fillText(fmtV(tb + ts), cx, yl + 12); }
+        }
+        if (F && F.note) { ctx.font = "500 11px Inter, system-ui, sans-serif"; ctx.fillStyle = p.suave; ctx.textAlign = "left"; ctx.textBaseline = "bottom"; ctx.fillText(F.note, 10, bounding.height - 8); }
+      }
       ctx.restore(); return true;
     }
   });
@@ -1309,6 +1345,7 @@
     qsearch: "<circle cx=\"8.5\" cy=\"8.5\" r=\"5.5\"/><path d=\"M12.5 12.5L17.5 17.5\"/><path d=\"M9.4 5.4L7.3 8.9h2.6l-2 3.4\"/>",
     candles: "<path d=\"M6 3v14M14 5v12\"/><rect x=\"4\" y=\"6\" width=\"4\" height=\"7\" rx=\".6\" fill=\"currentColor\"/><rect x=\"12\" y=\"8\" width=\"4\" height=\"6\" rx=\".6\"/>",
     candlesH: "<path d=\"M6 3v14M14 5v12\"/><rect x=\"4\" y=\"6\" width=\"4\" height=\"7\" rx=\".6\"/><rect x=\"12\" y=\"8\" width=\"4\" height=\"6\" rx=\".6\"/>",
+    footprint: "<rect x=\"4.5\" y=\"3\" width=\"11\" height=\"14\" rx=\"1\"/><path d=\"M10 3v14M4.5 7.7h11M4.5 12.3h11\"/>",
     vcandles: "<path d=\"M5 4v12M14 3v14\"/><rect x=\"4\" y=\"7\" width=\"2\" height=\"5\" rx=\".5\" fill=\"currentColor\"/><rect x=\"11\" y=\"6\" width=\"6\" height=\"8\" rx=\".6\"/>",
     kagi: "<path d=\"M3 15V8h5v6h4V4h5\"/><path d=\"M12 4v6\" stroke-width=\"2.6\"/>",
     pnf: "<path d=\"M3 4l3 3M6 4L3 7M3 9l3 3M6 9l-3 3\"/><circle cx=\"10\" cy=\"8\" r=\"1.6\"/><circle cx=\"10\" cy=\"12.5\" r=\"1.6\"/><path d=\"M14 9l3 3M17 9l-3 3M14 14l3 3M17 14l-3 3\"/>",
@@ -1428,6 +1465,7 @@
                 if (k > cur.timestamp) cur = { timestamp: k, open: pr, high: pr, low: pr, close: pr, volume: qn };
                 else { cur.high = Math.max(cur.high, pr); cur.low = Math.min(cur.low, pr); cur.close = pr; cur.volume += qn; }
                 lastT = Math.max(lastT, d.T); kick();
+                if (TRADE_HOOKS.size) TRADE_HOOKS.forEach(f => { try { f(sym, +d.T, pr, qn, !!d.m); } catch (e) { /* nada */ } });
               }
             } catch (e) { /* mensaje raro */ }
           };
@@ -1783,7 +1821,7 @@
             st.limTold = st.tf; const d = { "1m": "un mes", "3m": "un mes", "5m": "dos meses", "15m": "dos meses", "30m": "dos meses", "45m": "dos meses", "1h": "dos años", "2h": "dos años", "4h": "dos años" }[st.tf];
             if (d) { hint(`El precio público solo guarda ${d} de velas de ${tfName(st.tf)}. Para ver más atrás, usa un marco mayor o conecta tu MT5.`); setTimeout(() => hint(""), 6000); }
           }
-          if (type === "init" && r.bars.length) { st.lastBar = r.bars[r.bars.length - 1]; HK.onData && HK.onData(); st.price = r.bars[r.bars.length - 1].close; opts.onPrice && opts.onPrice(st.price, st.sym); }
+          if (type === "init" && r.bars.length) { st.lastBar = r.bars[r.bars.length - 1]; HK.onData && HK.onData(); if (CFG.type === "footprint") setTimeout(fpLoad, 120); st.price = r.bars[r.bars.length - 1].close; opts.onPrice && opts.onPrice(st.price, st.sym); }
           setSrc();
         } catch (e) {
           if (type === "init") msg("No se pudieron cargar los precios de " + st.sym + ". " + (/no disponible/i.test(e.message) ? "Este mercado o marco aún no tiene precios públicos." : "Prueba otra vez en un momento."));
@@ -1891,10 +1929,84 @@
       applyType();
       HK.afterInd && HK.afterInd();
     }
-    function applyType() { try { ch.removeIndicator({ name: "TKTYPE" }); } catch (e) { /* no estaba */ } if (DRAWN.includes(CFG.type)) ch.createIndicator({ name: "TKTYPE", paneId: "candle_pane", extendData: { t: CFG.type } }, true); }
+    function applyType() { try { ch.removeIndicator({ name: "TKTYPE" }); } catch (e) { /* no estaba */ } if (DRAWN.includes(CFG.type)) ch.createIndicator({ name: "TKTYPE", paneId: "candle_pane", extendData: { t: CFG.type } }, true); if (CFG.type === "footprint") setTimeout(fpLoad, 50); else if (FP.key) fpReset(); fpZoom(); }
+    /* la huella necesita velas anchas para leer los números: hasta 240 px (con velas, 50 como siempre) */
+    function fpZoom() {
+      const on = CFG.type === "footprint", bsp = ch.getBarSpace(), cur = bsp && bsp.bar ? bsp.bar : 8;
+      try { ch.setLayoutOptions({ barSpaceLimit: { max: on ? 240 : 50 } }); } catch (e) { /* versión sin límites */ }
+      if (on && !FP.zoomed && cur < 40) { FP.zoomed = true; try { ch.setBarSpace(90); applyRight(); ch.scrollToRealTime(); } catch (e) { /* nada */ } }
+      if (!on) { FP.zoomed = false; if (cur > 50) try { ch.setBarSpace(12); } catch (e) { /* nada */ } }
+    }
+    /* ===== huella de volumen: compras y ventas por nivel de precio dentro de cada vela =====
+       Cripto: volumen real de Binance (de cada segundo o minuto, con lo que compró y vendió el agresor) y, en vivo, cada operación.
+       Resto: función «velas» (fp) con los ticks de Dukascopy; como en divisas no hay volumen central, cada tick cuenta como compra
+       si sube y como venta si baja (aproximado, y así se dice en el gráfico). La vela de ahora se pide de nuevo cada 15 s. */
+    const FP = { key: "", step: 0, bars: new Map(), have: new Set(), busy: false, note: "", ver: 0, poll: 0, hook: null, histEnd: 0, liveFrom: 0, kick: 0, err: 0 };
+    const fpOk = () => CFG.type === "footprint" && tfKind(st.tf) === "time" && (TF_MS[st.tf] || 0) >= 6e4;
+    ch.__tkfp = FP; // el dibujo (TKTYPE) lee la huella de aquí: lo que va en extendData se copia
+    function fpRepaint() { if (CFG.type !== "footprint") return; try { ch.overrideIndicator({ name: "TKTYPE", extendData: { t: "footprint", v: ++FP.ver } }); } catch (e) { /* nada */ } }
+    function fpReset() { FP.bars.clear(); FP.have.clear(); FP.key = ""; FP.note = ""; FP.histEnd = 0; FP.liveFrom = 0; FP.err = 0; if (FP.poll) { clearInterval(FP.poll); FP.poll = 0; } if (FP.hook) { TRADE_HOOKS.delete(FP.hook); FP.hook = null; } }
+    function fpStepOf(list) { // filas: «ticks por fila» o, en automático, unas 10 filas en una vela normal (1, 2 o 5 ticks por potencia de 10)
+      const dg = digits(), tick = Math.pow(10, -dg), n = Math.round(+CFG.fpRows || 0);
+      if (n > 0) return +(n * tick).toFixed(dg + 2);
+      const rg = list.slice(-150).map(b => b.high - b.low).filter(v => v > 0).sort((a, b) => a - b), med = rg[Math.floor(rg.length / 2)] || tick * 10;
+      const raw = Math.max(1, med / 10 / tick), e = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / e;
+      return +(tick * (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e).toFixed(dg + 2);
+    }
+    function fpAdd(t, lo, hi, buy, sell) { // reparte entre las filas que tocó
+      const s = FP.step, a = Math.floor(lo / s + 1e-9), z = Math.max(a, Math.floor(hi / s + 1e-9)), n = z - a + 1; let d = FP.bars.get(t);
+      if (!d) { d = { m: new Map(), lo: a, hi: z }; FP.bars.set(t, d); }
+      for (let r = a; r <= z; r++) { const c = d.m.get(r) || [0, 0]; c[0] += buy / n; c[1] += sell / n; d.m.set(r, c); }
+      d.lo = Math.min(d.lo, a); d.hi = Math.max(d.hi, z);
+    }
+    function fpSet(t, r0, b, sl) { const d = { m: new Map(), lo: r0, hi: r0 + b.length - 1 }; b.forEach((v, j) => { if (v || sl[j]) d.m.set(r0 + j, [v, sl[j]]); }); FP.bars.set(t, d); }
+    function fpKick() { if (FP.kick) return; FP.kick = setTimeout(() => { FP.kick = 0; fpRepaint(); }, 250); }
+    function fpLive() {
+      if (R.on) return; FP.liveFrom = barKey(Date.now(), st.tf);
+      if (binSym(st.sym)) { FP.hook = (sym, T, pr, q, sellAgg) => { if (sym !== st.sym || T <= FP.histEnd || !FP.step) return; const t = barKey(T, st.tf); fpAdd(t, pr, pr, sellAgg ? 0 : q, sellAgg ? q : 0); FP.have.add(t); fpKick(); }; TRADE_HOOKS.add(FP.hook); return; }
+      FP.poll = setInterval(async () => {
+        if (CFG.type !== "footprint" || document.hidden || !FP.step) return;
+        try { const { data } = await opts.invoke("velas", { sym: st.sym, tf: "fp", bt: st.tf, n: 2, step: FP.step }); ((data && data.bars) || []).forEach(([t, r0, b, sl]) => { fpSet(t, r0, b, sl); FP.have.add(t); }); fpRepaint(); } catch (e) { /* la siguiente */ }
+      }, 15000);
+    }
+    async function fpLoad() {
+      if (CFG.type !== "footprint" || FP.busy) return;
+      if (!fpOk()) { FP.note = "La huella de volumen necesita un marco de tiempo de 1 minuto o más."; fpRepaint(); return; }
+      const list = ch.getDataList(); if (!list.length) return;
+      const key = st.sym + "|" + st.tf + "|" + Math.round(+CFG.fpRows || 0) + "|" + (R.on ? "r" : "v");
+      if (FP.key !== key) { fpReset(); FP.key = key; FP.step = fpStepOf(list); fpLive(); }
+      const vr = ch.getVisibleRange(), ms = TF_MS[st.tf], a = Math.max(0, Math.floor(vr.from) - 3), b = Math.min(list.length - 1, Math.ceil(vr.to));
+      const want = []; for (let i = a; i <= b; i++) { const t = list[i].timestamp; if (!FP.have.has(t) && !(FP.liveFrom && t > FP.liveFrom && binSym(st.sym))) want.push(t); }
+      if (!want.length || FP.err > 3) return;
+      FP.busy = true; const k0 = FP.key;
+      try {
+        const from = want[0], to = Math.min(Date.now(), want[want.length - 1] + ms);
+        if (binSym(st.sym)) { // velas pequeñas con lo que compró el agresor (columna 9 de Binance)
+          const L = [[1e3, "1s"], [6e4, "1m"], [3e5, "5m"], [9e5, "15m"], [36e5, "1h"]].find(([m]) => m < ms && (to - from) / m <= 12000) || [36e5, "1h"];
+          let t = from, n = 0; const bs = binSym(st.sym);
+          while (t < to && n < 14) {
+            const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${bs}&interval=${L[1]}&startTime=${t}&endTime=${to - 1}&limit=1000`); if (!r.ok) throw new Error("Binance " + r.status);
+            const j = await r.json(); if (FP.key !== k0) return; if (!Array.isArray(j) || !j.length) break;
+            j.forEach(k => { const v = +k[5], bv = +k[9]; fpAdd(barKey(+k[0], st.tf), +k[3], +k[2], bv, Math.max(0, v - bv)); });
+            t = +j[j.length - 1][0] + L[0]; n++;
+          }
+          if (to >= Date.now() - ms) FP.histEnd = Math.max(FP.histEnd, Date.now());
+          FP.note = "Huella con el volumen real de Binance (" + (L[0] === 1e3 ? "segundo a segundo" : "vela de " + L[1]) + "; en vivo, cada operación).";
+        } else {
+          const { data, error } = await opts.invoke("velas", { sym: st.sym, tf: "fp", bt: st.tf, n: Math.min(300, want.length + 1), fromMs: from, toMs: to, step: FP.step });
+          if (FP.key !== k0) return; if (error || !data || !Array.isArray(data.bars)) throw new Error((data && data.error) || "sin respuesta");
+          data.bars.forEach(([t, r0, bb, sl]) => fpSet(t, r0, bb, sl));
+          FP.note = "Huella aproximada" + (data.src === "ticks" ? ": en divisas no hay volumen central; cada tick cuenta como compra si sube y como venta si baja." : " con velas de " + String(data.src || "").replace("MIN", " min").replace("HOUR", " h").toLowerCase() + ": la que sube cuenta como compra y la que baja como venta.") + (/mt5/i.test((st.prov || {}).id || "") ? " Con el precio público." : "");
+        }
+        want.forEach(t => FP.have.add(t)); FP.err = 0;
+      } catch (e) { FP.err++; FP.note = "No se pudo cargar la huella: " + (e.message || e); }
+      finally { FP.busy = false; }
+      fpRepaint();
+    }
+    { let tm = 0; ch.subscribeAction("onVisibleRangeChange", () => { if (CFG.type !== "footprint") return; clearTimeout(tm); tm = setTimeout(fpLoad, 350); }); }
     function saveInd(a) { ls.set("tk-ind2", a); applyInd(); }
     function applyScale() { try { ch.overrideYAxis({ paneId: "candle_pane", name: (HK.scaleName && HK.scaleName()) || CFG.scale || "normal", reverse: !!CFG.inv, position: CFG.pos === "left" ? "left" : "right", gap: { top: (+CFG.mTop >= 0 ? +CFG.mTop : 20) / 100, bottom: (+CFG.mBot >= 0 ? +CFG.mBot : 10) / 100 } }); } catch (e) { /* versión sin ejes propios */ } }
-    function applyRight() { try { const bs = ch.getBarSpace(); ch.setOffsetRightDistance(Math.max(0, +CFG.mRight || 0) * ((bs && bs.bar) || 8)); } catch (e) { /* nada */ } }
+    function applyRight() { try { const bs = ch.getBarSpace(), w = (bs && bs.bar) || 8; ch.setOffsetRightDistance(Math.max(0, +CFG.mRight || 0) * w * (CFG.type === "footprint" && w > 40 ? .25 : 1)); } catch (e) { /* nada */ } } // con la huella (velas anchas), menos hueco a la derecha
 
     /* ---------- dibujos ---------- */
     /* Mayús al dibujar o al mover un punto: líneas a 0°, 45° o 90°; rectángulos y elipses perfectos */
@@ -2297,7 +2409,7 @@
     function closePop() { POP.hidden = true; POP.innerHTML = ""; delete POP.dataset.kind; delete POP.dataset.grp; }
     function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg"); DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
     function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg"); }
-    function typeIcon(t) { return { vcandle: "vcandles", kagi: "kagi", pnf: "pnf", hlc: "hlcArea", renko: "renkoI" }[t] || (t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"); }
+    function typeIcon(t) { return { vcandle: "vcandles", kagi: "kagi", pnf: "pnf", hlc: "hlcArea", renko: "renkoI", footprint: "footprint" }[t] || (t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"); }
     st.tfFav = ls.get("tk-tffav", []); // como TradingView: solo el marco actual; los que marques con la estrella salen al lado
     /* en backtesting con el precio público, los marcos pequeños solo existen para fechas recientes */
     const PUB_DAYS = { "1m": 29, "3m": 29, "5m": 59, "15m": 59, "30m": 59, "45m": 59, "1h": 729, "2h": 729, "4h": 729 };
@@ -2378,7 +2490,7 @@
       return false;
     }
     function menuType(btn) {
-      const t = [["Velas", [["ohlc", "Barras", "bars"], ["candle_solid", "Velas", "candles"], ["candle_stroke", "Velas huecas", "candlesH"], ["candle_up_stroke", "Velas huecas alcistas", "candlesH"], ["vcandle", "Velas de volumen", "vcandles"], ["ha", "Heikin Ashi", "candles"], ["hl", "Alto y bajo", "bars"]]],
+      const t = [["Velas", [["ohlc", "Barras", "bars"], ["candle_solid", "Velas", "candles"], ["candle_stroke", "Velas huecas", "candlesH"], ["candle_up_stroke", "Velas huecas alcistas", "candlesH"], ["vcandle", "Velas de volumen", "vcandles"], ["footprint", "Huella de volumen", "footprint"], ["ha", "Heikin Ashi", "candles"], ["hl", "Alto y bajo", "bars"]]],
         ["Líneas", [["line", "Línea", "area"], ["linemk", "Línea con puntos", "area"], ["step", "Escalones", "area"], ["area", "Área", "area"], ["hlc", "Área HLC", "hlcArea"], ["base", "Línea base", "area"], ["cols", "Columnas", "bars"]]],
         ["Sin tiempo fijo", [["renko", "Renko", "renkoI"], ["lbreak", "Ruptura de líneas", "bars"], ["kagi", "Kagi", "kagi"], ["pnf", "Punto y figura", "pnf"]]]];
       openPop(btn, t.map(([g, l]) => `<div class="gx-mh">${g}</div>` + l.map(([k, n, i]) => `<button type="button" class="gx-mi${R.on && NOTIME.includes(k) ? " off" : ""}" data-pick="${k}" aria-pressed="${k === CFG.type}"${R.on && NOTIME.includes(k) ? ' aria-disabled="true" title="No disponible en backtesting"' : ""}>${icon(i, 18)}<span>${n}</span></button>`).join("")).join("") + `<div class="gx-muted" style="padding:6px 10px 4px;font-size:12px">El tamaño de las cajas de Renko, Kagi y punto y figura está en Ajustes → Símbolo.</div>`, k => {
@@ -2598,7 +2710,11 @@
       /* Renko, Kagi, punto y figura y ruptura de líneas: sus cajas, como en TradingView (solo los del tipo que se ve) */
       const numF = (k, l, ph) => `<label class="gx-srow"><span class="gx-sl">${l}</span><span class="gx-snum"><input class="gx-in" type="number" step="any" min="0" max="1000000000" data-cfg="${k}" value="${esc(CFG[k] ?? "")}" placeholder="${esc(ph || "")}"></span></label>`;
       const boxSec = () => {
-        const T = CFG.type; if (!NOTIME.includes(T)) return "";
+        const T = CFG.type;
+        if (T === "footprint") return sec("Huella de volumen") + sel("fpMode", [["bs", "Compras y ventas"], ["delta", "Delta"], ["vol", "Volumen"]], "Tipo") + num("fpRows", "Ticks por fila (0 = automático)", 0, 100000)
+          + num("fpImb", "Desequilibrio (%)", 101, 2000) + chk("fpPoc", "Resaltar el POC de cada vela") + chk("fpSum", "Delta y volumen debajo de cada vela")
+          + desc((FP.note ? FP.note + " " : "") + "Acerca el gráfico para ver los números: de lejos se ven barras de compras (derecha) y ventas (izquierda). En negrita, los desequilibrios: compras de una fila frente a las ventas de la fila de debajo, y al revés.");
+        if (!NOTIME.includes(T)) return "";
         const pre = { renko: "rk", kagi: "kg", pnf: "pf" }[T], mode = pre ? CFG[pre + "Mode"] || "atr" : null, base = st.xfBase || [], sug = base.length ? boxOf(base, CFG[pre + "Atr"]) : null, dg = pp();
         let h = sec({ renko: "Renko", kagi: "Kagi", pnf: "Punto y figura", lbreak: "Ruptura de líneas" }[T]);
         if (T === "lbreak") return h + num("lbN", "Número de líneas", 2, 10) + desc("Una línea nueva sale cuando el cierre supera el máximo o el mínimo de las últimas líneas.");
@@ -3120,15 +3236,15 @@
       get replayTs() { return R.on && !R.picking && bar() ? bar().timestamp : null; },
       setSymbol(sym) { if (sym === st.sym) return; flushRemote(); const was = R.on; if (R.on) exitReplay(); st.sym = sym; F.hidden = true; load(); restore(); if (was) enterReplay(); },
       setTheme(dark) { DARK = !!dark; cd0 = CDK(); ch.setStyles(styles()); applyInd(); paintBg(); applyCursor(); HK.onRestyle && HK.onRestyle(); },
-      restyle() { ch.setStyles(styles()); paintBg(); applyScale(); applyLook(); { const cd = CDK(); if (cd !== cd0) { cd0 = cd; applyInd(); } }
+      restyle() { ch.setStyles(styles()); paintBg(); applyScale(); applyLook(); { const cd = CDK(); if (cd !== cd0) { cd0 = cd; applyInd(); } } if (CFG.type === "footprint") { fpLoad(); fpRepaint(); }
         { const xk = CFG.type + "|" + (NOTIME.includes(CFG.type) ? ["rkMode", "rkAtr", "rkBox", "rkPct", "kgMode", "kgAtr", "kgRev", "kgPct", "pfMode", "pfAtr", "pfBox", "pfPct", "pfRev", "pfSrc", "lbN"].map(k => CFG[k]).join(",") : ""); if (st.xfK && st.xfK !== xk && !R.on) { const was = st.xfK.split("|")[0]; applyType(); if (XFORM.includes(was) || XFORM.includes(CFG.type)) ch.resetData(); } st.xfK = xk; } try { $(".gx-typeic").innerHTML = icon(typeIcon(CFG.type), 18); } catch (e) { /* nada */ } HK.onRestyle && HK.onRestyle(); },
       price: () => st.price,
       reloadDraw(list) { build(list); st.hist.push(JSON.stringify(serial())); },
       get drawKey() { return dk(); }, reloadDrawings() { flushRemote(); restore(); },
-      stop() { pause(); if (st.unsub) { st.unsub(); st.unsub = null; } }
+      stop() { pause(); fpReset(); if (st.unsub) { st.unsub(); st.unsub = null; } }
     };
     me.hk = HK;
-    me.X = { st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, live, replayLoader, pause, step, get MODE() { return MODE; },
+    me.X = { st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
       TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, TPL_KEYS, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));

@@ -599,10 +599,129 @@
     S.plots.forEach(p => { const u = pick("p", p.id); r.p[p.id] = { on: u.on != null ? u.on : !p.off, w: u.w || p.w, type: u.type || p.type, pl: !!u.pl, cs: (p.cols || [[p.t, p.c]]).map(([, c], k) => u.cs && u.cs[k] ? u.cs[k] : parseC(c)) }; });
     S.hlines.forEach(h => { const u = pick("h", h.id); r.h[h.id] = { on: u.on != null ? u.on : true, v: u.v != null ? u.v : h.v, s: u.s || h.s, w: u.w || h.w, c: u.c || parseC(h.c) }; });
     S.fills.forEach(f => { const u = pick("f", f.id); r.f[f.id] = { on: u.on != null ? u.on : !f.off, cs: (f.cols || [[f.t, f.c]]).map(([, c], k) => u.cs && u.cs[k] ? u.cs[k] : parseC(c)) }; });
-    S.shapes.forEach(q => { const u = pick("sh", q.id); r.sh[q.id] = { on: u.on != null ? u.on : true, c: u.c || parseC(q.c) }; });
+    S.shapes.forEach(q => { const u = pick("sh", q.id); r.sh[q.id] = { on: u.on != null ? u.on : !q.off, c: u.c || parseC(q.c) }; });
     return r;
   }
   const offOf = (p, I) => I && I.__tf && I.__htf ? 0 : p.offFn ? p.offFn(I) : p.offKey ? (+I[p.offKey] || 0) : 0;
+
+  /* ----- perfiles (4-dic-2026): volumen por sesión o por periodo y TPO, como los de TradingView ----- */
+  const tickOf = B => { let d = 0; for (let i = Math.max(0, B.length - 80); i < B.length; i++) { const t = String(B[i].close), k = t.indexOf("."); if (k >= 0 && !/e/i.test(t)) d = Math.max(d, t.length - k - 1); } return Math.pow(10, -Math.min(8, d)); };
+  const PERK = { Session: t => anchorKey(t, "Session"), Week: t => anchorKey(t, "Week"), Month: t => anchorKey(t, "Month"), "4H": t => Math.floor(t / 144e5), "1H": t => Math.floor(t / 36e5) };
+  const groupsOf = (B, per) => { const f = PERK[per] || PERK.Session, G = []; B.forEach((b, i) => { const k = f(b.timestamp), g = G[G.length - 1]; if (g && g.k === k) g.i1 = i; else G.push({ k, i0: i, i1: i }); }); return G; };
+  /* filas de precio: «número de filas» o «ticks por fila» (paso mínimo sacado de los decimales del precio) */
+  function rowsOf(lo, hi, I, tick) {
+    if (!(hi > lo)) hi = lo + tick;
+    if (I.layout === "Auto" && I.__step) { const step = I.__step, l0 = Math.floor(lo / step + 1e-9) * step; return { lo: l0, step, N: Math.max(1, Math.min(500, Math.ceil((hi - l0) / step - 1e-9))) }; }
+    if (I.layout === "Ticks Per Row") { const step = Math.max(tick, I.rows * tick), l0 = Math.floor(lo / step + 1e-9) * step; return { lo: l0, step, N: Math.max(1, Math.min(500, Math.ceil((hi - l0) / step - 1e-9))) }; }
+    const N = Math.max(1, Math.min(500, Math.round(I.rows))); return { lo, step: (hi - lo) / N, N };
+  }
+  /* zona de valor: desde el POC se añade la fila vecina con más volumen hasta llegar al % */
+  function valueArea(tot, poc, pct) {
+    let a = poc, b = poc, acc = tot[poc] || 0; const all = tot.reduce((x, y) => x + y, 0), N = tot.length;
+    while (acc < all * pct / 100 && (a > 0 || b < N - 1)) { const dn = a > 0 ? tot[a - 1] : -1, up = b < N - 1 ? tot[b + 1] : -1; if (up >= dn) acc += tot[++b]; else acc += tot[--a]; }
+    return [a, b];
+  }
+  const VP_IN = () => [In.g("Configuración"), In.o("layout", "Disposición de las filas", "Number Of Rows", [["Number Of Rows", "Número de filas"], ["Ticks Per Row", "Ticks por fila"]]),
+    In.i("rows", "Tamaño de las filas", 24, { max: 500 }), In.o("vol", "Volumen", "Up/Down", [["Up/Down", "Alcista/bajista"], ["Total", "Total"], ["Delta", "Delta"]]),
+    In.i("va", "Volumen de la zona de valor (%)", 70, { max: 100 }), In.g("Aspecto"), In.i("width", "Ancho (% del periodo)", 70, { max: 100, sl: false }),
+    In.o("place", "Colocación", "Left", [["Left", "Izquierda"], ["Right", "Derecha"]], { sl: false }), In.b("extPoc", "Extender el POC a la derecha", false), In.b("vals", "Mostrar los valores del POC y la zona de valor", false)];
+  const VP_SH = [{ id: "up", t: "Volumen alcista", c: "rgba(33,150,243,0.3)" }, { id: "dn", t: "Volumen bajista", c: "rgba(251,192,45,0.3)" },
+    { id: "vaUp", t: "Zona de valor alcista", c: "rgba(33,150,243,0.7)" }, { id: "vaDn", t: "Zona de valor bajista", c: "rgba(251,192,45,0.7)" },
+    { id: "poc", t: "POC", c: "#FF0000" }, { id: "vah", t: "Máximo de la zona de valor (VAH)", c: "#2196F3", off: true }, { id: "val", t: "Mínimo de la zona de valor (VAL)", c: "#2196F3", off: true }];
+  function vpCalc(B, I) {
+    const tick = tickOf(B), V = M.vol(B), out = [];
+    groupsOf(B, I.per || "Session").forEach(g => {
+      let hi = -Infinity, lo = Infinity; for (let i = g.i0; i <= g.i1; i++) { hi = Math.max(hi, B[i].high); lo = Math.min(lo, B[i].low); }
+      if (!isFinite(hi) || !isFinite(lo)) return; const r = rowsOf(lo, hi, I, tick), up = new Array(r.N).fill(0), dn = new Array(r.N).fill(0);
+      for (let i = g.i0; i <= g.i1; i++) { const b = B[i], a = Math.max(0, Math.min(r.N - 1, Math.floor((b.low - r.lo) / r.step + 1e-9))), z = Math.max(0, Math.min(r.N - 1, Math.floor((b.high - r.lo) / r.step - 1e-9))), each = V[i] / (Math.max(a, z) - a + 1), A = b.close >= b.open ? up : dn; for (let k = a; k <= Math.max(a, z); k++) A[k] += each; }
+      const tot = up.map((u, k) => u + dn[k]); let poc = 0; tot.forEach((v, k) => { if (v > tot[poc]) poc = k; });
+      const [va0, va1] = valueArea(tot, poc, I.va); out.push(Object.assign({}, g, r, { up, dn, tot, poc, va0, va1 }));
+    });
+    return { $vp: out };
+  }
+  function vpPaint(ctx, P) {
+    const { R, I, st, X, Y, from, to, bs, W } = P, L = R.$vp || [], half = Math.max(1, (bs.bar || 6) / 2);
+    const C = id => st.sh[id] && st.sh[id].on ? col(st.sh[id].c.c, st.sh[id].c.op) : null;
+    L.forEach((g, gi) => {
+      if (g.i1 < from || g.i0 > to) return;
+      const xa = X(g.i0) - half, x1 = X(g.i1) + half, w = Math.max(3, (x1 - xa) * Math.max(5, Math.min(100, I.width)) / 100), right = I.place === "Right";
+      const x0 = right ? xa : Math.max(xa, Math.min(4, x1 - w)); // la sesión de ahora sigue a la vista aunque empiece fuera de la pantalla
+      const del = g.up.map((u, k) => u - g.dn[k]), mx = I.vol === "Delta" ? Math.max(...del.map(Math.abs)) || 1 : Math.max(...g.tot) || 1;
+      for (let k = 0; k < g.N; k++) {
+        const yt = Y(g.lo + (k + 1) * g.step), yb = Y(g.lo + k * g.step), top = Math.min(yt, yb), hh = Math.abs(yb - yt), h = Math.max(1, hh > 3 ? hh - 1 : hh), inVa = k >= g.va0 && k <= g.va1;
+        const parts = I.vol === "Delta" ? [[Math.abs(del[k]), del[k] >= 0 ? (inVa ? "vaUp" : "up") : (inVa ? "vaDn" : "dn")]] : I.vol === "Total" ? [[g.tot[k], inVa ? "vaUp" : "up"]] : [[g.up[k], inVa ? "vaUp" : "up"], [g.dn[k], inVa ? "vaDn" : "dn"]];
+        let x = right ? x1 : x0;
+        parts.forEach(([v, id]) => { const ww = v / mx * w, c = C(id); if (!c || ww <= 0) { if (!right) x += ww; else x -= ww; return; } ctx.fillStyle = c; if (right) { x -= ww; ctx.fillRect(x, top, ww, h); } else { ctx.fillRect(x, top, ww, h); x += ww; } });
+      }
+      const line = (id, v, x2, dash) => { const c = C(id); if (!c) return; const y = Math.round(Y(v)) + .5; ctx.strokeStyle = c; ctx.lineWidth = id === "poc" ? 1.5 : 1; ctx.setLineDash(dash ? [4, 3] : []); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x2, y); ctx.stroke(); ctx.setLineDash([]);
+        if (I.vals) { ctx.font = "500 10.5px Inter, system-ui, sans-serif"; ctx.fillStyle = c; ctx.textAlign = "right"; ctx.textBaseline = "bottom"; ctx.fillText((id === "poc" ? "POC " : id === "vah" ? "VAH " : "VAL ") + nfmt(v, P.indicator.precision != null ? P.indicator.precision : 2), x1 - 2, y - 2); } };
+      const nx = L[gi + 1] ? X(L[gi + 1].i0) - half : W;
+      line("poc", g.lo + (g.poc + .5) * g.step, I.extPoc ? nx : x1, false); line("vah", g.lo + (g.va1 + 1) * g.step, x1, true); line("val", g.lo + g.va0 * g.step, x1, true);
+    });
+  }
+  def("SVP", { tfable: false, noScale: true, name: "Perfil de volumen de sesión", short: "SVP", cat: "Volumen", ov: true, prec: "price", desc: "El volumen de cada sesión por niveles de precio, con su POC y su zona de valor.",
+    inputs: VP_IN(), shapes: VP_SH, calc: (B, I) => vpCalc(B, Object.assign({}, I, { per: "Session" })), paint: vpPaint });
+  def("PVP", { tfable: false, noScale: true, name: "Perfil de volumen periódico", short: "PVP", cat: "Volumen", ov: true, prec: "price", desc: "Un perfil de volumen por cada hora, 4 horas, día, semana o mes.",
+    inputs: [In.g("Periodo"), In.o("per", "Periodo", "Session", [["1H", "1 hora"], ["4H", "4 horas"], ["Session", "1 día"], ["Week", "1 semana"], ["Month", "1 mes"]])].concat(VP_IN()), shapes: VP_SH,
+    calc: (B, I) => vpCalc(B, I), paint: vpPaint });
+
+  /* TPO (perfil de mercado): cada periodo (30 min) es una letra en los niveles de precio que tocó */
+  const TPO_L = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+  def("TPO", { tfable: false, noScale: true, name: "Perfil de mercado (TPO)", short: "TPO", cat: "Volumen", ov: true, prec: "price", desc: "Cuánto tiempo pasa el precio en cada nivel: una letra por cada periodo de 30 minutos, con POC, zona de valor y rango inicial.",
+    inputs: [In.g("Configuración"), In.o("per", "Sesión", "Session", [["Session", "Diaria"], ["Week", "Semanal"]]), In.i("tpo", "Minutos de cada TPO", 30, { max: 240 }),
+      In.o("layout", "Disposición de las filas", "Auto", [["Auto", "Automática"], ["Ticks Per Row", "Ticks por fila"], ["Number Of Rows", "Número de filas"]]), In.i("rows", "Tamaño de las filas", 10, { max: 500, sl: false }),
+      In.i("va", "Zona de valor (%)", 70, { max: 100 }), In.i("ib", "Periodos del rango inicial", 2, { max: 10 }), In.g("Aspecto"),
+      In.o("show", "Mostrar", "Letters", [["Letters", "Letras"], ["Blocks", "Bloques"]], { sl: false }), In.b("ext", "Extender el POC a la derecha", false)],
+    shapes: [{ id: "let", t: "Letras", c: "#787B86" }, { id: "va", t: "Zona de valor", c: "#2962FF" }, { id: "poc", t: "POC", c: "#FF0000" }, { id: "ibr", t: "Rango inicial", c: "#9C27B0" },
+      { id: "sp", t: "Prints únicos", c: "rgba(255,235,59,0.35)" }, { id: "op", t: "Apertura y cierre", c: "#2962FF" }],
+    calc: (B, I, C) => {
+      const ms = U.TF_MS[C.tf] || 0, pm = Math.max(1, I.tpo) * 6e4, R = { $tpo: [] };
+      if (!ms || ms > pm) { R.$msg = "El TPO necesita velas de " + I.tpo + " minutos o menos: cambia el marco del gráfico."; return R; }
+      const tick = tickOf(B), G = groupsOf(B, I.per), I2 = Object.assign({}, I);
+      if (I.layout === "Auto") { // unas 30 filas en una sesión normal (la mediana), redondeado a 1, 2 o 5 ticks por potencia de 10
+        const rg = G.map(g => { let h = -Infinity, l = Infinity; for (let i = g.i0; i <= g.i1; i++) { h = Math.max(h, B[i].high); l = Math.min(l, B[i].low); } return h - l; }).filter(v => v > 0).sort((a, b) => a - b);
+        const raw = Math.max(tick, (rg[Math.floor(rg.length / 2)] || tick * 30) / 30 / tick), e = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / e;
+        I2.__step = tick * (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e;
+      }
+      G.forEach(g => {
+        let hi = -Infinity, lo = Infinity; for (let i = g.i0; i <= g.i1; i++) { hi = Math.max(hi, B[i].high); lo = Math.min(lo, B[i].low); }
+        if (!isFinite(hi)) return; const r = rowsOf(lo, hi, I2, tick), rows = Array.from({ length: r.N }, () => []), t0 = I.per === "Week" ? +String(g.k).slice(1) : Math.floor(B[g.i0].timestamp / 864e5) * 864e5;
+        let p0 = null, ibHi = -Infinity, ibLo = Infinity;
+        for (let i = g.i0; i <= g.i1; i++) {
+          const b = B[i], p = Math.floor((b.timestamp - t0) / pm); if (p0 == null) p0 = p; const q = p - p0;
+          const a = Math.max(0, Math.min(r.N - 1, Math.floor((b.low - r.lo) / r.step + 1e-9))), z = Math.max(a, Math.min(r.N - 1, Math.floor((b.high - r.lo) / r.step - 1e-9)));
+          for (let k = a; k <= z; k++) { const L = rows[k]; if (L[L.length - 1] !== q) L.push(q); }
+          if (q < I.ib) { ibHi = Math.max(ibHi, b.high); ibLo = Math.min(ibLo, b.low); }
+        }
+        const tot = rows.map(L => L.length); let poc = 0; tot.forEach((v, k) => { if (v > tot[poc] || (v === tot[poc] && Math.abs(k - r.N / 2) < Math.abs(poc - r.N / 2))) poc = k; });
+        const [va0, va1] = valueArea(tot, poc, I.va), rowOf = v => Math.max(0, Math.min(r.N - 1, Math.floor((v - r.lo) / r.step + 1e-9)));
+        R.$tpo.push(Object.assign({}, g, r, { rows, tot, poc, va0, va1, ibHi, ibLo, op: rowOf(B[g.i0].open), cl: rowOf(B[g.i1].close) }));
+      });
+      return R;
+    },
+    paint: (ctx, P) => {
+      const { R, I, st, X, Y, from, to, bs, W } = P, half = Math.max(1, (bs.bar || 6) / 2), C = id => st.sh[id] && st.sh[id].on ? col(st.sh[id].c.c, st.sh[id].c.op) : null;
+      if (R.$msg) { ctx.font = "500 12px Inter, system-ui, sans-serif"; ctx.fillStyle = C("let") || "#787B86"; ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.fillText(R.$msg, 12, 54); return; }
+      const L = R.$tpo || [];
+      L.forEach((g, gi) => {
+        if (g.i1 < from || g.i0 > to) return;
+        const rh = Math.abs(Y(g.lo) - Y(g.lo + g.step)), letters = I.show !== "Blocks" && rh >= 7, fs = Math.max(7, Math.min(13, Math.floor(rh) - 1));
+        ctx.font = `500 ${fs}px "JetBrains Mono", ui-monospace, monospace`; const cw = letters ? ctx.measureText("M").width + 1 : Math.max(2, Math.min(9, rh * .9));
+        const xa = X(g.i0) - half + 4, xe = X(g.i1) + half, wid = Math.max(...g.tot) * cw + 12, x0 = Math.max(xa, Math.min(14, xe - wid)); // a la vista aunque la sesión empiece fuera
+        const sp = C("sp");
+        for (let k = 0; k < g.N; k++) {
+          const yc = Y(g.lo + (k + .5) * g.step), list = g.rows[k]; if (!list.length) continue;
+          if (sp && list.length === 1 && k > 0 && k < g.N - 1) { ctx.fillStyle = sp; ctx.fillRect(x0 - 3, yc - rh / 2, cw + 3, rh); }
+          const c = k === g.poc ? C("poc") : k >= g.va0 && k <= g.va1 ? C("va") : C("let"); if (!c) continue; ctx.fillStyle = c;
+          ctx.textAlign = "left"; ctx.textBaseline = "middle";
+          list.forEach((q, j) => { const x = x0 + j * cw; if (letters) ctx.fillText(TPO_L[q % 52], x, yc); else ctx.fillRect(x, yc - rh * .4, cw - 1, Math.max(1, rh * .8)); });
+        }
+        const ib = C("ibr"); if (ib && isFinite(g.ibHi)) { ctx.strokeStyle = ib; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0 - 3, Y(g.ibHi)); ctx.lineTo(x0 - 3, Y(g.ibLo)); ctx.stroke(); }
+        const oc = C("op"); if (oc) { ctx.fillStyle = oc; const yo = Y(g.lo + (g.op + .5) * g.step); ctx.beginPath(); ctx.moveTo(x0 - 9, yo - 4); ctx.lineTo(x0 - 4, yo); ctx.lineTo(x0 - 9, yo + 4); ctx.closePath(); ctx.fill();
+          const yc = Y(g.lo + (g.cl + .5) * g.step), xc = x0 + g.rows[g.cl].length * cw + 2; ctx.beginPath(); ctx.moveTo(xc + 5, yc - 4); ctx.lineTo(xc, yc); ctx.lineTo(xc + 5, yc + 4); ctx.closePath(); ctx.fill(); }
+        const pc = C("poc"); if (pc && I.ext) { const y = Math.round(Y(g.lo + (g.poc + .5) * g.step)) + .5, nx = L[gi + 1] ? X(L[gi + 1].i0) - half : W; ctx.strokeStyle = pc; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(nx, y); ctx.stroke(); ctx.setLineDash([]); }
+      });
+    } });
 
   /* ======================= cálculo y pintado ======================= */
   const CACHE = new Map(); // id del indicador → { R, I, n }
@@ -734,6 +853,7 @@
         }
       });
     });
+    if (S.paint) { try { S.paint(ctx, { R, I, st, X, Y, from, to, bs, W, Hh, chart, indicator, n }); } catch (e) { console.error("indicador", S.id, e); } } // perfiles y TPO: pintado propio
     ctx.restore();
     return true;
   }
