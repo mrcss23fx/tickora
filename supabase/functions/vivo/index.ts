@@ -8,6 +8,9 @@
 // v7 (4-dic-2026): una petición lenta ya no frena las demás: hasta 2 a la vez, pero sin pasar de una cada 625 ms (el mismo ritmo
 // que v6, 1,6 por segundo). Antes, cada respuesta que tardaba hasta 2,5 s dejaba el mercado sin ticks ese rato y, con varias seguidas,
 // minutos enteros sin moverse. Espera como mucho 2 s por respuesta. El registro cuenta también las respuestas sin ticks nuevos.
+// Además, la primera vez se cuentan «los últimos 4 s» desde el tick más nuevo de Dukascopy y no desde la hora de aquí: a veces
+// publica los ticks con 14 s o más de retraso (medido el 4-dic) y entonces ninguno parecía nuevo y no se repartía nada en
+// todo el minuto. El registro dice también el retraso mediano de Dukascopy (edad_ms del tick más nuevo de cada respuesta).
 // v6 (26-nov-2026): Dukascopy respondió 429 con ~2,5 peticiones por segundo (7 mercados). Ahora de una en una y como
 // mucho 1,6 por segundo en total (con 1 mercado, v4 hizo ~1,6/s durante minutos sin un solo fallo).
 // v5 (26-nov-2026): dos peticiones a la vez como mucho (Dukascopy tarda ~0,6 s en responder desde aquí y, de una en una,
@@ -49,7 +52,7 @@ async function broadcast(messages: unknown[]) {
 async function run(sb: any, owner: string) {
   const end = (Math.floor(Date.now() / 60000) + 1) * 60000 + 1500; // hasta 1,5 s después del minuto siguiente
   const last = new Map<string, number>(), code = new Map<string, string>(), next = new Map<string, number>();
-  const out: unknown[] = [], ages: number[] = []; // mensajes listos para repartir · ms entre el tick más nuevo y repartirlo
+  const out: unknown[] = [], ages: number[] = [], feed: number[] = []; // mensajes listos para repartir · ms entre el tick más nuevo y repartirlo
   const fails: Record<string, number> = {}, stat = { ok: 0, vacias: 0, viejas: 0, lentas: 0 }; // respuestas: con ticks nuevos, sin ticks, sin ticks nuevos, de más de 1 s
   let syms: string[] = [], idle = 0, sent = 0, done = false, have = false, pause = 0, backoff = 10000, rr = 0;
   // turno y mercados que se miran, cada 2 s
@@ -86,7 +89,8 @@ async function run(sb: any, owner: string) {
     if (!tk.length && sc === 200) stat.vacias++;
     if (tk.length && have) {
       code.set(s, c);
-      const lt = last.get(s) ?? (Date.now() - 4000); // la primera vez, solo los últimos segundos
+      const newest = tk[tk.length - 1][0]; if (feed.length < 4000) feed.push(Date.now() - newest);
+      const lt = last.get(s) ?? (newest - 4000); // la primera vez, solo los últimos 4 s de lo que tenga Dukascopy (aunque vaya con retraso)
       const fresh = tk.filter(x => x[0] > lt);
       if (!fresh.length) stat.viejas++; else stat.ok++;
       if (fresh.length) {
@@ -110,7 +114,7 @@ async function run(sb: any, owner: string) {
   done = true; await lease; await flusher;
   if (have) await sb.rpc("vivo_release", { p_owner: owner });
   ages.sort((a, b) => a - b);
-  console.log("vivo: fin", owner, "mensajes", sent, "mercados", syms.length, "retraso_ms", ages.length ? ages[Math.floor(ages.length / 2)] : "-", "fallos", JSON.stringify(fails), "respuestas", JSON.stringify(stat));
+  console.log("vivo: fin", owner, "mensajes", sent, "mercados", syms.length, "retraso_ms", ages.length ? ages[Math.floor(ages.length / 2)] : "-", "fallos", JSON.stringify(fails), "respuestas", JSON.stringify(stat), "edad_ms", feed.length ? feed.sort((a, b) => a - b)[Math.floor(feed.length / 2)] : "-");
 }
 
 Deno.serve(async (req) => {
