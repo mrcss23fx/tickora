@@ -176,7 +176,7 @@ export function opText(o: Operand | undefined, digits: number, pl: boolean): str
 export function describe(c: Cond, digits: number): string {
   const pa = priceLike(c.a), pl = pa || priceLike(c.b), A = opText(c.a, digits, pa), Bt = opText(c.b, digits, pl), tf = c.tf ? " (" + c.tf + ")" : "";
   if (CHAN.has(c.op)) return `${A}${tf} ${OP_TXT[c.op]} ${Bt} – ${opText(c.b2, digits, pl)}`;
-  if (MOVE.has(c.op)) { const n = Math.max(1, Math.round(+(c.n || 1))); return `${A}${tf} ${OP_TXT[c.op]} ${c.op.endsWith("p") ? fmtEs(+(c.b as any)?.v, 2) + " %" : opText(c.b, digits, pa)} en ${n} ${n === 1 ? "vela" : "velas"}`; }
+  if (MOVE.has(c.op)) { const n = Math.max(1, Math.round(+(c.n || 1))); return `${A}${tf} ${OP_TXT[c.op]} ${c.op === "mupp" || c.op === "mdnp" ? fmtEs(+(c.b as any)?.v, 2) + " %" : opText(c.b, digits, pa)} en ${n} ${n === 1 ? "vela" : "velas"}`; }
   return `${A}${tf} ${OP_TXT[c.op] || c.op} ${Bt}`;
 }
 

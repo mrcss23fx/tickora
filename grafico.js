@@ -2295,8 +2295,8 @@
       POP.onclick = e => { const fv = e.target.closest("[data-fav]"); if (fv) { const on = toggleFav(fv.dataset.fav); fv.setAttribute("aria-pressed", String(on)); fv.innerHTML = icon(on ? "starOn" : "star", 15); return; } const b = e.target.closest("[data-pick]"); if (b) { onPick(b.dataset.pick); closePop(); } };
     }
     function closePop() { POP.hidden = true; POP.innerHTML = ""; delete POP.dataset.kind; delete POP.dataset.grp; }
-    function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.classList.remove("gxi-dlg"); DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
-    function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; DLG.classList.remove("gxi-dlg"); }
+    function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg"); DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
+    function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg"); }
     function typeIcon(t) { return { vcandle: "vcandles", kagi: "kagi", pnf: "pnf", hlc: "hlcArea", renko: "renkoI" }[t] || (t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"); }
     st.tfFav = ls.get("tk-tffav", []); // como TradingView: solo el marco actual; los que marques con la estrella salen al lado
     /* en backtesting con el precio público, los marcos pequeños solo existen para fechas recientes */

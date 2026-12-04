@@ -36,13 +36,24 @@
     box.appendChild(it); while (box.children.length > 4) box.firstChild.remove();
   }
   window.tkSticky = sticky;
+  /* sonido de las alertas que lo piden: dos notas cortas (el navegador solo deja sonar si ya has tocado la página) */
+  let AC = null;
+  function beep() {
+    try {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume();
+      [[880, 0], [1320, 0.16]].forEach(([hz, at]) => { const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + at;
+        o.type = "sine"; o.frequency.value = hz; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+        o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + 0.16); });
+    } catch (e) { /* sin sonido */ }
+  }
   /* en la app: al momento */
   let ch = null;
   function listen() {
     if (ch || !S.user) return;
     ch = sb.channel("alertas-" + S.user.id).on("postgres_changes", { event: "INSERT", schema: "public", table: "alert_events", filter: "user_id=eq." + S.user.id }, p => {
-      const x = p.new || {}, txt = "Alerta · " + (x.msg || x.sym || "");
-      if (window.TkChart && TkChart.U && TkChart.U.CFG && TkChart.U.CFG.alertAutoHide === false) sticky(txt); else toast(txt);
+      const x = p.new || {}, inf = x.info || {}, txt = "Alerta · " + (x.msg || x.sym || "");
+      if (inf.toast !== false) { if (window.TkChart && TkChart.U && TkChart.U.CFG && TkChart.U.CFG.alertAutoHide === false) sticky(txt); else toast(txt); }
+      if (inf.sound) beep();
       if (document.hidden && "Notification" in window && Notification.permission === "granted" && !on) { try { new Notification("Alerta · " + (x.sym || ""), { body: x.msg || "", icon: "icon-192.png" }); } catch (e) { /* sin notificaciones */ } }
       window.tkAlertsChanged && window.tkAlertsChanged();
     }).subscribe();

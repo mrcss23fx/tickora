@@ -12,7 +12,7 @@
 // Precios: Dukascopy (los mismos que el gráfico con el precio público), Binance (cripto) y Yahoo de respaldo (futuros).
 // Este archivo no importa nada de npm: index.ts le pasa supabase-js y web-push (así se puede publicar desde el repositorio,
 // con una versión fija, sin copiar todo el código en cada publicación).
-import { dukaOf, binOf, clean as cleanSym, futOf } from "./mercados.ts";
+import { dukaOf, binOf, clean as cleanSym, futOf, digitsFor } from "./mercados.ts";
 import { loadEngine, evaluate, describe, render, tfMs, needOf, htfOf, bucketOf, weekOf, fmtEs, priceLike, OPS, type Bar, type Cond, type Engine, type Operand } from "./motor.ts";
 import { LEGACY } from "./legacy.ts";
 
@@ -246,7 +246,7 @@ const autoDigits = (v: number) => { const x = Math.abs(v || 0); return x >= 1000
 const digitsOf = (a: any, sym: string, price: number) => {
   const k = dukaOf(sym), d = Number(a.p1?.d), mine = Number.isInteger(d) && d >= 0 && d <= 8;
   if (mine && !(Array.isArray(a.syms) && a.syms.length)) return d;
-  return k && k.digits != null ? k.digits : mine && !binOf(sym) ? d : autoDigits(price);
+  return k && k.digits != null ? k.digits : k && /^[A-Z]{3}\/[A-Z]{3}$/.test(k.code) ? digitsFor(price, true) : mine && !binOf(sym) ? d : autoDigits(price);
 };
 const plain = (v: number | null | undefined, d: number) => v == null || !isFinite(v) ? "" : String(+v.toFixed(Math.min(10, d)));
 async function one(a: any, X: Ctx) {
@@ -326,7 +326,10 @@ async function fire(a: any, X: Ctx, sym: string, conds: Cond[], r: ReturnType<ty
     } catch (_e) { /* sin líneas */ }
   }
   const vars: Record<string, string> = { ticker: sym, exchange: X.D.src.get(sym) || "", interval: mainTf, open: plain(bar.open, dg), high: plain(bar.high, dg), low: plain(bar.low, dg), close: plain(bar.close, dg), volume: plain(bar.volume, 2), time: iso(bar.timestamp), timenow: iso(now) };
-  const msg = (N.msg ? render(String(N.msg), vars, plots) : text).slice(0, 4000), appMsg = (N.msg ? msg : text) + (a.note ? " · " + a.note : "");
+  /* el mensaje propio va a todos los avisos; si es JSON (para un bot), el webhook lo recibe tal cual y la app, la notificación y el correo llevan el texto normal */
+  const custom = N.msg ? render(String(N.msg), vars, plots).slice(0, 4000) : "";
+  let isJson = false; if (custom) { try { JSON.parse(custom); isJson = true; } catch (_e) { /* texto */ } }
+  const msg = custom || text, appMsg = (custom && !isJson ? custom : text) + (a.note ? " · " + a.note : "");
   const info: Record<string, unknown> = { toast: N.toast !== false, sound: !!N.sound };
   const id = await (async () => { if (X.dry) { X.out.push({ sym, msg: appMsg, hookBody: N.webhook ? msg : undefined, info }); return null; }
     const { data: e } = await X.sb.from("alert_events").insert({ user_id: a.user_id, alert_id: a.id, sym, msg: appMsg.slice(0, 1000), price: bar.close, info }).select("id").single(); return e ? e.id : null; })();

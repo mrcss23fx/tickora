@@ -159,84 +159,7 @@
     top.appendChild(b); let on = false; try { on = !!localStorage.getItem("tk-penon"); } catch (e) { /* nada */ } if (on) set(true);
   }]);
 
-  /* ---------- alertas (se comprueban en el servidor cada minuto) ---------- */
-  KC.registerOverlay({
-    name: "tkAlertLine", totalStep: 1, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates: c, bounding: b, overlay: o }) => { if (!c.length) return []; const y = c[0].y, dark = U.CDARK, off = o.extendData && o.extendData.off, col = off ? (dark ? "#6b7280" : "#9aa1ad") : ((U.CFG || {}).alertCol || (dark ? "#5fd4c0" : "#0e8f7e")), t = (o.extendData && o.extendData.t) || "Alerta";
-      return [{ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: 0, y }, { x: b.width, y }] }, styles: { color: col, size: 1, style: "dashed", dashedValue: [2, 4] } },
-        { type: "text", ignoreEvent: true, attrs: { x: b.width - 8, y, text: t, align: "right", baseline: "middle" }, styles: { color: col, size: 10.5, family: "Inter, sans-serif", backgroundColor: dark ? "#16161d" : "#ffffff", borderColor: col, borderSize: 1, borderRadius: 4, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 } }]; }
-  });
-  const ALR = { list: null, ev: [], loading: false, subs: new Set() };
-  async function loadAlerts(force) {
-    const A = APP(); if (!A || !A.S.user || (ALR.loading && !force)) return; ALR.loading = true;
-    try { const [a, e] = await Promise.all([A.sb.from("alerts").select("*").order("created_at", { ascending: false }).limit(200), A.sb.from("alert_events").select("*").order("created_at", { ascending: false }).limit(30)]);
-      if (!a.error) ALR.list = a.data || []; if (!e.error) ALR.ev = e.data || []; } catch (er) { /* sin conexión */ }
-    ALR.loading = false; ALR.subs.forEach(f => { try { f(); } catch (er) { /* gráfico cerrado */ } });
-  }
-  window.tkAlertsChanged = () => loadAlerts(true);
-  const COND = [["cross", "Cruza"], ["up", "Sube por encima de"], ["down", "Baja por debajo de"], ["above", "Está por encima de"], ["below", "Está por debajo de"]];
-  const LINES = ["segment", "rayLine", "straightLine", "horizontalStraightLine", "horizontalRayLine", "priceLine", "tkInfoLine", "tkArrow"];
-  window.TkChartExt2 = (window.TkChartExt2 || []).concat([(me, X, HK) => {
-    const { st, ch, $ } = X, A = APP(); if (!A) return;
-    const top = $(".gx-top"), sp = top && top.querySelector(".gx-sp");
-    if (sp) { const b = document.createElement("button"); b.type = "button"; b.className = "gx-tb"; b.dataset.alr = "1"; b.title = "Crear una alerta (Alt + A)"; b.innerHTML = I(IC.bell, 17) + "<span>Alerta</span>"; top.insertBefore(b, top.querySelector(".gx-alslot") || sp); b.addEventListener("click", e => { e.stopPropagation(); dialog(); }); }
-    const F = $(".gx-float"); if (F) { const b = document.createElement("button"); b.type = "button"; b.className = "gx-tb gx-ic"; b.title = "Alerta en este dibujo"; b.setAttribute("aria-label", "Alerta en este dibujo"); b.innerHTML = I(IC.bell, 17); const del = F.querySelector('[data-fa="del"]'); F.insertBefore(b, del); b.addEventListener("click", e => { e.stopPropagation(); dialog({ fromSel: true }); }); }
-    const fmtP = v => v == null || !isFinite(v) ? "—" : nf(v, X.digits());
-    function paintLines() {
-      try { ch.removeOverlay({ groupId: "alerts" }); } catch (e) { /* nada */ }
-      if ((U.CFG || {}).showAlerts === false) return;
-      const allA = (U.CFG || {}).alertActive === false;
-      (ALR.list || []).filter(a => (a.active || allA) && a.sym === st.sym && a.kind !== "ind").forEach(a => {
-        let v = a.value != null ? +a.value : null; if (a.kind === "line" && a.p1 && a.p1.t1 && a.p1.t2 && a.p1.t1 !== a.p1.t2) v = +a.p1.v1 + (+a.p1.v2 - +a.p1.v1) * (Date.now() - a.p1.t1) / (a.p1.t2 - a.p1.t1);
-        if (v == null || !isFinite(v)) return; const l = ch.getDataList(); if (!l.length) return;
-        try { ch.createOverlay({ name: "tkAlertLine", groupId: "alerts", lock: true, points: [{ timestamp: l[l.length - 1].timestamp, value: v }], extendData: { t: (a.active ? "Alerta " : "Saltó ") + fmtP(v) + (a.kind === "line" ? " · línea" : ""), off: !a.active } }); } catch (e) { /* fuera */ }
-      });
-    }
-    const paintAll = () => { paintLines(); HK.repaint && HK.repaint(); };
-    { const pr = HK.onRestyle; HK.onRestyle = () => { pr && pr(); paintLines(); }; }
-    ALR.subs.add(paintAll);
-    const prevDestroy = HK.destroy; HK.destroy = () => { ALR.subs.delete(paintAll); prevDestroy && prevDestroy(); };
-    const prevData = HK.onData; HK.onData = () => { prevData && prevData(); setTimeout(paintLines, 200); };
-    if (ALR.list === null) loadAlerts(); else setTimeout(paintLines, 500);
-    const selLine = () => { if (!st.sel) return null; const o = ch.getOverlays({ id: st.sel })[0]; if (!o || !LINES.includes(o.name) || !o.points.length) return null; return o; };
-    function dialog(o) {
-      o = o || {}; const px = st.price || (st.lastBar && st.lastBar.close) || 0, ln = o.fromSel ? selLine() : null;
-      const f = { kind: ln ? (ln.points.length > 1 && ln.points[0].value !== ln.points[1].value && !/^horizontal|priceLine/.test(ln.name) ? "line" : "price") : (o.kind || "price"), cond: "cross", value: ln ? ln.points[ln.points.length > 1 && /^horizontal|priceLine/.test(ln.name) ? 0 : 0].value : (o.value || px), len: 14, level: 70, tf: ["1m", "5m", "15m", "30m", "1h", "4h", "1d"].includes(st.tf) ? st.tf : "15m", freq: "once", note: "" };
-      if (o.fromSel && !ln) { X.hint("Elige antes una línea (tendencia, horizontal o rayo) para ponerle una alerta."); setTimeout(() => X.hint(""), 3000); return; }
-      const paint = () => X.openModal(`<div class="gx-dh"><h3>Nueva alerta · ${esc(st.sym)}</h3><button type="button" class="gx-tb gx-ic" data-x aria-label="Cerrar">${I(IC.x, 18)}</button></div>
-        <div class="gx-ot"><div class="gx-seg">${[["price", "Precio"], ["line", "Línea dibujada"], ["ind", "RSI"]].map(([k, l]) => `<button type="button" data-ak="${k}" aria-pressed="${f.kind === k}" ${k === "line" && !ln ? "disabled title=\"Elige antes una línea en el gráfico y pulsa la campana de su barra\"" : ""}>${l}</button>`).join("")}</div>
-          <div class="gx-og"><label>Cuando<select class="gx-in" data-af="cond">${COND.map(([k, l]) => `<option value="${k}" ${f.cond === k ? "selected" : ""}>${l}</option>`).join("")}</select></label>
-          ${f.kind === "price" ? `<label>Precio<input class="gx-in" data-af="value" inputmode="decimal" value="${fmtP(f.value)}"></label>` : f.kind === "line" ? `<label>Tu línea<input class="gx-in" disabled value="${ln ? "Sigue la línea en el tiempo" : "—"}"></label>` : `<label>Nivel del RSI<input class="gx-in" data-af="level" inputmode="decimal" value="${f.level}"></label><label>Longitud<input class="gx-in" data-af="len" inputmode="numeric" value="${f.len}"></label><label>Marco<select class="gx-in" data-af="tf">${["1m", "5m", "15m", "30m", "1h", "4h", "1d"].map(k => `<option value="${k}" ${f.tf === k ? "selected" : ""}>${U.TF_SHORT[k]}</option>`).join("")}</select></label>`}
-          <label>Avisar<select class="gx-in" data-af="freq"><option value="once" ${f.freq === "once" ? "selected" : ""}>Solo una vez</option><option value="bar" ${f.freq === "bar" ? "selected" : ""}>Cada vez (como mucho una por vela)</option></select></label></div>
-          <label style="display:grid;gap:4px;font-size:12px;color:var(--suave)">Nota (opcional)<input class="gx-in" data-af="note" maxlength="120" placeholder="Ej.: mira si rompe con fuerza antes de entrar" value="${esc(f.note)}"></label>
-          <p class="gx-muted" style="margin:0">Se comprueba cada minuto en el servidor, aunque cierres Tickora. Te avisamos aquí y, si lo activas, con una notificación en este dispositivo.${/publico/.test((st.prov || {}).id || "") ? " Usa el precio público de contado (el mismo que ves en el gráfico)." : ""}</p>
-          <div class="gx-dact"><button type="button" class="gx-btn" data-x>Cancelar</button><button type="button" class="gx-btn gx-pri" data-ago>Crear alerta</button></div></div>`, () => { const D = $(".gx-dlg"); D.onclick = onClick; D.onchange = onChange; });
-      const onChange = e => { const k = e.target.dataset.af; if (!k) return; let v = e.target.value; if (["value", "level", "len"].includes(k)) { v = parseFloat(String(v).replace(",", ".")); if (!isFinite(v)) return; } f[k] = v; };
-      const onClick = async e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x != null) { X.closeModal(); return; } if (b.dataset.ak && !b.disabled) { f.kind = b.dataset.ak; paint(); return; }
-        if (b.dataset.ago != null) { b.disabled = true;
-          const row = { sym: st.sym, kind: f.kind, cond: f.cond, freq: f.freq, note: f.note || null, tf: f.kind === "ind" ? f.tf : null, p1: {}, value: null, last_price: f.kind === "ind" ? null : px || null };
-          if (f.kind === "price") row.value = +f.value; if (f.kind === "ind") { row.value = +f.level; row.p1 = { len: Math.max(2, Math.min(100, Math.round(f.len))) }; }
-          if (f.kind === "line" && ln) { const a = ln.points[0], c = ln.points[1] || ln.points[0]; row.p1 = { t1: a.timestamp, v1: a.value, t2: c.timestamp, v2: c.value }; row.value = a.value; }
-          if (row.value == null || !isFinite(row.value)) { X.hint("Falta el valor de la alerta."); b.disabled = false; return; }
-          const { error } = await A.sb.from("alerts").insert(row); if (error) { X.hint("No se pudo crear la alerta: " + error.message); b.disabled = false; return; }
-          X.closeModal(); X.hint("Alerta creada. Se comprueba cada minuto."); setTimeout(() => X.hint(""), 3000); loadAlerts(true); window.tkPushOffer && window.tkPushOffer(); } };
-      paint();
-    }
-    HK.alertDialog = dialog;
-    document.addEventListener("keydown", e => { if (!document.body.contains(me.el) || TK.current !== me) return; if (e.altKey && (e.key === "a" || e.key === "A" || e.code === "KeyA") && !e.target.matches("input,textarea,select")) { e.preventDefault(); dialog(); } });
-    if (me.key === "main") {
-      HK.alertTab = () => { const n = (ALR.list || []).filter(a => a.active).length; return "Alertas" + (n ? " (" + n + ")" : ""); };
-      HK.alertBody = () => { const L = ALR.list || [], ev = ALR.ev || [];
-        const push = window.tkPushState ? window.tkPushState() : "";
-        return `<div class="gx-alr"><div class="gx-alrh"><button type="button" class="gx-btn gx-pri" data-pa="newalert">${I(IC.bell, 14)} Nueva alerta</button>${push}</div>
-          ${L.length ? `<table><tr><th>Mercado</th><th>Condición</th><th>Avisar</th><th>Estado</th><th></th></tr>${L.map(a => `<tr><td><b>${esc(a.sym)}</b></td><td>${a.kind === "ind" ? `RSI ${esc((a.p1 || {}).len || 14)} (${esc(a.tf || "")}) ` : a.kind === "line" ? "Tu línea: " : ""}${esc((COND.find(c => c[0] === a.cond) || [0, ""])[1].toLowerCase())} ${a.kind === "line" ? "" : esc(a.kind === "ind" ? String(a.value) : nf(+a.value, X.digits()))}${a.note ? `<small class="gx-muted"> · ${esc(a.note)}</small>` : ""}</td><td>${a.freq === "bar" ? "Cada vez" : "Una vez"}</td><td>${a.active ? "Activa" : a.fired ? "Saltó " + new Date(a.last_fired).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Pausada"}</td><td class="gx-pa"><button type="button" data-alt="${a.id}">${a.active ? "Pausar" : "Activar"}</button><button type="button" data-ald="${a.id}">Borrar</button></td></tr>`).join("")}</table>` : `<p class="gx-bpe">Aún no tienes alertas. Pulsa «Nueva alerta», la campana de arriba, Alt + A, o la campana de la barra de una línea dibujada.</p>`}
-          ${ev.length ? `<div class="gx-mh" style="padding:10px 12px 4px">Últimos avisos</div>${ev.slice(0, 8).map(x => `<div class="gx-alre"><span>${new Date(x.created_at).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>${esc(x.msg)}</div>`).join("")}` : ""}</div>`; };
-      HK.afterPanel = (bp) => { bp.querySelectorAll("[data-alt]").forEach(b => b.onclick = async e => { e.stopPropagation(); const a = (ALR.list || []).find(x => x.id === b.dataset.alt); if (!a) return; await A.sb.from("alerts").update({ active: !a.active, last_price: st.price || a.last_price }).eq("id", a.id); loadAlerts(true); });
-        bp.querySelectorAll("[data-ald]").forEach(b => b.onclick = async e => { e.stopPropagation(); await A.sb.from("alerts").delete().eq("id", b.dataset.ald); loadAlerts(true); });
-        const n = bp.querySelector('[data-pa="newalert"]'); if (n) n.onclick = e => { e.stopPropagation(); dialog(); };
-        bp.querySelectorAll("[data-push]").forEach(b => b.onclick = e => { e.stopPropagation(); window.tkPushOn && window.tkPushOn().then(() => HK.repaint && HK.repaint()); }); };
-    }
-  }]);
+  /* las alertas (crear, editar, panel y líneas en el gráfico) están en alertas.js */
 
   /* ---------- la extensión de cada gráfico ---------- */
   function ext(me, X, HK) {
@@ -285,12 +208,13 @@
       const i = cross && cross.dataIndex != null ? Math.max(0, Math.min(list.length - 1, cross.dataIndex)) : list.length - 1, b = list[i], pb = list[i - 1];
       const chg = pb ? b.close - pb.close : b.close - b.open, pct = pb && pb.close ? chg / pb.close * 100 : 0, cls = chg >= 0 ? "up" : "dn";
       const inds = X.activeInd(), objs = ch.getIndicators();
+      const alertable = x => window.TkInd && TkInd.has(x.n) ? !TkInd.SPECS[x.n].noScale : ["BBI", "KDJ", "BIAS", "PSY", "BRAR", "CR", "VR"].includes(x.n);
       const rows = inds.map((x, k) => {
         const tv = window.TkInd && TkInd.has(x.n), o = tv ? null : objs.find(y => y.name === x.n); let vals = "";
         if (tv) vals = (TkInd.values(ch, x, i) || []).map(z => `<i style="color:${esc(z.c)}">${esc(z.v)}</i>`).join("");
         else if (o && o.result && o.result[i]) vals = (o.figures || []).filter(f => o.result[i][f.key] != null).slice(0, 4).map((f, j) => `<i style="color:${(x.c && j === 0) ? x.c : (U.CDARK ? ["#86a9ff", "#e0a33a", "#c6cee0", "#4fbf8f", "#d6336c", "#0e9aa7"] : ["#2443c7", "#b7791f", "#556079", "#2f8f67", "#c2412f", "#0e9aa7"])[j % 6]}">${nf(o.result[i][f.key], o.precision != null ? Math.min(o.precision, 6) : 2)}</i>`).join("");
         const hid = x.h || (x.tfs && x.tfs.length && !x.tfs.includes(st.tf));
-        return `<div class="gx-lgr${hid ? " off" : ""}"><span class="n">${esc(indLabel(x))}</span>${hid ? "" : vals}<span class="a"><button type="button" data-lgi="eye" data-k="${k}" title="${x.h ? "Mostrar" : "Ocultar"}" aria-label="${x.h ? "Mostrar" : "Ocultar"} ${esc(indLabel(x))}">${I(x.h ? IC.eyeOff : IC.eye, 14)}</button><button type="button" data-lgi="set" data-k="${k}" title="Ajustes" aria-label="Ajustes de ${esc(indLabel(x))}">${I(IC.gear, 14)}</button><button type="button" data-lgi="del" data-k="${k}" title="Quitar" aria-label="Quitar ${esc(indLabel(x))}">${I(IC.x, 14)}</button></span></div>`;
+        return `<div class="gx-lgr${hid ? " off" : ""}"><span class="n">${esc(indLabel(x))}</span>${hid ? "" : vals}<span class="a"><button type="button" data-lgi="eye" data-k="${k}" title="${x.h ? "Mostrar" : "Ocultar"}" aria-label="${x.h ? "Mostrar" : "Ocultar"} ${esc(indLabel(x))}">${I(x.h ? IC.eyeOff : IC.eye, 14)}</button>${HK.alertDialog && alertable(x) ? `<button type="button" data-lgi="alr" data-k="${k}" title="Crear una alerta en ${esc(indLabel(x))}" aria-label="Crear una alerta en ${esc(indLabel(x))}">${I(IC.bell, 14)}</button>` : ""}<button type="button" data-lgi="set" data-k="${k}" title="Ajustes" aria-label="Ajustes de ${esc(indLabel(x))}">${I(IC.gear, 14)}</button><button type="button" data-lgi="del" data-k="${k}" title="Quitar" aria-label="Quitar ${esc(indLabel(x))}">${I(IC.x, 14)}</button></span></div>`;
       }).join("");
       const nw = (HK.news || []).find(e => Math.abs(e.ts - b.timestamp) <= Math.max(15 * 6e4, (TF_MS[st.tf] || 3e5)));
       const fold = ls.get("tk-lgfold", false);
@@ -315,6 +239,7 @@
       if (t === "eye") { a[k].h = a[k].h ? 0 : 1; X.saveInd(a); }
       if (t === "del") { a.splice(k, 1); X.saveInd(a); }
       if (t === "set") { indDialog(k); return; }
+      if (t === "alr") { HK.alertDialog && HK.alertDialog({ ind: k }); return; }
       paintLegend();
     });
 

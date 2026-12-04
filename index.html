@@ -954,13 +954,14 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=61"></script>
-<script src="grafico2.js?v=21"></script>
+<script src="grafico.js?v=62"></script>
+<script src="grafico2.js?v=22"></script>
 <script src="grafico3.js?v=14"></script>
 <script src="grafico4.js?v=3"></script>
 <script src="grafico5.js?v=13"></script>
 <script src="grafico6.js?v=3"></script>
 <script src="indicadores.js?v=7"></script>
+<script src="alertas.js?v=1"></script>
 <script src="mercados.js?v=4"></script>
 </head>
 <body>
@@ -1754,6 +1755,7 @@ function layState(){if(!S.lay){S.lay=Object.assign({k:"1",syms:["EURUSD","XAUUSD
 function saveLay(){const L=layState();lsSet("tk-lay",{k:L.k,syms:L.syms,sync:L.sync})}
 window.TkSync=()=>(layState().sync||{});
 function watchState(){if(!S.watch){const mine=symbolsInfo().map(x=>x.s).slice(0,4);S.watch=Object.assign({open:false,list:Array.from(new Set(mine.concat(["EURUSD","GBPUSD","XAUUSD","NAS100","US500","BTCUSD"])))},lsGet("tk-watch",{}))}return S.watch}
+window.tkWatchList=()=>watchState().list.slice();
 const isNarrow=()=>window.matchMedia("(max-width:1023px)").matches;
 function paneCount(){const k=isNarrow()?"1":layState().k;return PANES[k]||1}
 function wlRows(){const w=watchState(),cur=window.TkChart&&TkChart.current?TkChart.current.sym:S.an&&S.an.sym;
@@ -1820,7 +1822,7 @@ function syncBoleto(){
 }
 function bindWatch(){
   document.querySelectorAll("[data-wl]").forEach(b=>b.onclick=()=>setPaneSym(TkChart.current,b.dataset.wl));
-  document.querySelectorAll("[data-wl-del]").forEach(b=>b.onclick=()=>{const w=watchState();w.list=w.list.filter(x=>x!==b.dataset.wlDel);lsSet("tk-watch",{open:w.open,list:w.list});document.getElementById("wlList").innerHTML=wlRows();bindWatch()});
+  document.querySelectorAll("[data-wl-del]").forEach(b=>b.onclick=()=>{const w=watchState();w.list=w.list.filter(x=>x!==b.dataset.wlDel);lsSet("tk-watch",{open:w.open,list:w.list});window.tkAlertsWatch&&window.tkAlertsWatch();document.getElementById("wlList").innerHTML=wlRows();bindWatch()});
 }
 function bindLayout(){
   const w=watchState(),wl=document.getElementById("wl");if(!wl)return;
@@ -1841,7 +1843,7 @@ function bindLayout(){
   const all=()=>{const mine=symbolsInfo().map(x=>x.s);return Array.from(new Set(mine.concat(MARKETS.flatMap(g=>g[1]))))};
   const paint=()=>{const v=q.value.trim().toUpperCase(),l=all().filter(x=>!w.list.includes(x)&&(!v||x.includes(v))).slice(0,30);if(v&&/^[A-Z0-9.]{2,15}$/.test(v)&&!l.includes(v)&&!w.list.includes(v))l.unshift(v);
     res.innerHTML=l.map(x=>`<button type="button" data-wl-add="${esc(x)}">${esc(x)}</button>`).join("")||`<div class="small muted" style="padding:8px">Ya tienes todos.</div>`;
-    res.querySelectorAll("[data-wl-add]").forEach(b=>b.onclick=()=>{w.list.push(b.dataset.wlAdd);lsSet("tk-watch",{open:w.open,list:w.list});document.getElementById("wlList").innerHTML=wlRows();bindWatch();paint();refreshQuotes()})};
+    res.querySelectorAll("[data-wl-add]").forEach(b=>b.onclick=()=>{w.list.push(b.dataset.wlAdd);lsSet("tk-watch",{open:w.open,list:w.list});window.tkAlertsWatch&&window.tkAlertsWatch();document.getElementById("wlList").innerHTML=wlRows();bindWatch();paint();refreshQuotes()})};
   addB.onclick=()=>{if(window.TkMarkets){TkMarkets.open({mode:"add",invoke:(n,b)=>sb.functions.invoke(n,{body:b}),mt5:()=>symbolsInfo().map(x=>x.s),traded:tradedSyms,cached:s=>(S.quotes||{})[s],onAdd:addWatch});return}add.hidden=!add.hidden;if(!add.hidden){q.value="";paint();q.focus()}};
   q.oninput=paint;q.onkeydown=e=>{if(e.key==="Enter"){const b=res.querySelector("[data-wl-add]");if(b)b.click()}if(e.key==="Escape"){add.hidden=true}};
   bindWatch();
@@ -1880,7 +1882,7 @@ function bindLayNamed(){
 }
 /* mercados que operas (últimos 90 días, de tu diario) y añadir a la lista de seguimiento desde el buscador */
 function tradedSyms(){const from=Date.now()-90*864e5,c={};(S.trades||[]).forEach(t=>{const ts=new Date(t.open_time||t.close_time||0).getTime();if(t.symbol&&ts>=from)c[t.symbol]=(c[t.symbol]||0)+1});return Object.entries(c).sort((a,b)=>b[1]-a[1])}
-function addWatch(sym){const w=watchState();if(!sym||w.list.includes(sym))return;w.list.push(sym);lsSet("tk-watch",{open:w.open,list:w.list});const el=document.getElementById("wlList");if(el){el.innerHTML=wlRows();bindWatch()}refreshQuotes();if(!(window.TkMarkets&&TkMarkets.isOpen))toast(sym+" añadido a tu lista")}
+function addWatch(sym){const w=watchState();if(!sym||w.list.includes(sym))return;w.list.push(sym);lsSet("tk-watch",{open:w.open,list:w.list});window.tkAlertsWatch&&window.tkAlertsWatch();const el=document.getElementById("wlList");if(el){el.innerHTML=wlRows();bindWatch()}refreshQuotes();if(!(window.TkMarkets&&TkMarkets.isOpen))toast(sym+" añadido a tu lista")}
 function marketsCloud(){if(!window.TkMarkets||S.mkCloud||!S.user)return;S.mkCloud=1;TkMarkets.load((n,b)=>sb.functions.invoke(n,{body:b}));TkMarkets.setCloud({load:async()=>{const {data}=await sb.from("docs").select("data").eq("col","prefs").eq("id","mercados").maybeSingle();return data&&data.data},save:d=>sb.from("docs").upsert({user_id:S.user.id,col:"prefs",id:"mercados",data:d,updated_at:new Date().toISOString()}).then(()=>{},()=>{})})}
 function symbolsInfo(){return ((S.bridge&&S.bridge.last_info&&S.bridge.last_info.symbols)||[]).filter(x=>x&&x.s)}
 function viewAnalizar(){
@@ -2532,7 +2534,7 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1168">
+<link rel="stylesheet" href="extra2.css?v=1169">
 <script src="extra.js?v=29"></script>
 <script src="extra2.js?v=86"></script>
 <script src="extra3.js?v=8"></script>
@@ -2544,7 +2546,7 @@ window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS
 <script src="extra9.js?v=12"></script>
 <script src="extra10.js?v=2"></script>
 <script src="extra11.js?v=1"></script>
-<script src="extra12.js?v=2"></script>
+<script src="extra12.js?v=3"></script>
 <script src="extra13.js?v=2"></script>
 <script src="reglas.js?v=2"></script>
 <script src="retos.js?v=3"></script>
