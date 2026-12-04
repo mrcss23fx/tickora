@@ -227,7 +227,7 @@
   const IND_COLORS = () => CDK() ? ["#7b93ff", "#e0a33a", "#c6cee0", "#4fbf8f", "#d6336c", "#0e9aa7"] : ["#2443c7", "#d9822b", "#14213a", "#2f8f67", "#d6336c", "#0e9aa7"];
 
   /* ---------- estilo de cada dibujo ---------- */
-  const sty = o => { const ed = o.extendData || {}; return { color: ed.color || pal().cob, width: ed.width || 1.5, dash: ed.dash || "solid", text: ed.text || "", size: ed.size || 14, fill: ed.fill !== false, bold: !!ed.bold, italic: !!ed.italic, tcolor: ed.tcolor || "", th: ed.th || "", tv: ed.tv || "", op: ed.op == null ? 100 : ed.op, fc: ed.fc || "", fop: ed.fop == null ? 14 : ed.fop, fopSet: ed.fop != null, tbg: ed.tbg || "", tbd: ed.tbd || "", lsz: ed.size || 0 }; };
+  const sty = o => { const ed = o.extendData || {}; return { oid: o.id, color: ed.color || pal().cob, width: ed.width || 1.5, dash: ed.dash || "solid", text: ed.text || "", size: ed.size || 14, fill: ed.fill !== false, bold: !!ed.bold, italic: !!ed.italic, tcolor: ed.tcolor || "", th: ed.th || "", tv: ed.tv || "", op: ed.op == null ? 100 : ed.op, fc: ed.fc || "", fop: ed.fop == null ? 14 : ed.fop, fopSet: ed.fop != null, tbg: ed.tbg || "", tbd: ed.tbd || "", lsz: ed.size || 0 }; };
   const fillCol = s => alpha(s.fc || s.color, (s.fop == null ? 14 : s.fop) / 100);
   const lineSt = s => ({ color: s.op != null && s.op < 100 ? alpha(s.color, s.op / 100) : s.color, size: s.width, style: s.dash === "solid" ? "solid" : "dashed", dashedValue: s.dash === "dotted" ? [2, 3] : [6, 4] });
   const textSt = (s, x) => {
@@ -238,15 +238,61 @@
   };
   const labelSt = (s, x) => textSt(s, Object.assign({ color: "#ffffff", backgroundColor: s.color, size: 12, family: NUMF, paddingLeft: 6, paddingRight: 6, paddingTop: 4, paddingBottom: 4 }, x || {}));
   /* ---------- texto en las líneas: va pegado a la línea, girado con ella y nunca boca abajo ---------- */
+  /* Texto de los dibujos que se está escribiendo ahí mismo (grafico5.js): su texto no se pinta en el lienzo (lo enseña el
+     cuadro de escritura, encima), pero sí su fondo. TXR guarda dónde se pintó por última vez el texto de cada dibujo
+     (para saber si se ha pulsado encima y colocar el cuadro de escritura exactamente en su sitio). */
+  const TXR = new Map(), TXE = { id: null }, LHK = 1.25;
+  const lineH = size => Math.round((size || 12) * LHK);
   KC.registerFigure({
     name: "tkRotText", checkEventOn: () => false,
     draw: (ctx, a, st0) => {
+      const size = st0.size || 13, lines = String(a.text == null ? "" : a.text).split("\n"), n = lines.length, lh = lineH(size), dy = a.dy || 0, bl = a.baseline || "middle";
       ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.angle || 0);
-      ctx.font = `${st0.weight || 500} ${st0.size || 13}px ${st0.family || "Inter, sans-serif"}`; ctx.textAlign = a.align || "center"; ctx.textBaseline = a.baseline || "middle";
-      if (a.bg) { const w = ctx.measureText(a.text).width, x0 = a.align === "left" ? 0 : a.align === "right" ? -w : -w / 2, h = (st0.size || 13) + 6; ctx.fillStyle = a.bg; ctx.fillRect(x0 - 5, -h / 2 + (a.dy || 0), w + 10, h); }
-      ctx.fillStyle = st0.color; ctx.fillText(a.text, 0, a.dy || 0); ctx.restore();
+      ctx.font = `${st0.weight || 500} ${size}px ${st0.family || "Inter, sans-serif"}`; ctx.textAlign = a.align || "center"; ctx.textBaseline = bl;
+      const ws = lines.map(l => ctx.measureText(l).width), w = Math.max(0, ...ws);
+      const yOf = k => bl === "bottom" ? dy - (n - 1 - k) * lh : bl === "top" ? dy + k * lh : dy + (k - (n - 1) / 2) * lh;
+      if (a.bg) { const x0 = a.align === "left" ? 0 : a.align === "right" ? -w : -w / 2, h = size + 6 + (n - 1) * lh, y0 = bl === "bottom" ? dy - (n - 1) * lh : bl === "top" ? dy : dy - (n - 1) * lh / 2; ctx.fillStyle = a.bg; ctx.fillRect(x0 - 5, -(size + 6) / 2 + y0, w + 10, h); }
+      if (a.__oid) TXR.set(a.__oid, { kind: "rot", x: a.x, y: a.y, ang: a.angle || 0, align: a.align || "center", bl, dy, w, n, lh, size, weight: st0.weight || 500, family: st0.family || "Inter, sans-serif", color: st0.color });
+      if (!(a.__oid && a.__oid === TXE.id)) { ctx.fillStyle = st0.color; lines.forEach((l, k) => ctx.fillText(l, 0, yOf(k))); }
+      ctx.restore();
     }
   });
+  /* El texto de la librería, con varias líneas (Intro al escribir): cada línea debajo de la anterior, alineadas a la
+     izquierda, al centro o a la derecha según el texto. Con una sola línea se pinta igual que siempre. */
+  (() => {
+    const C0 = KC.getFigureClass && KC.getFigureClass("text"), R0 = KC.getFigureClass && KC.getFigureClass("rect"); if (!C0 || !R0) return;
+    const T0 = new C0({ attrs: null, styles: null }), B0 = new R0({ attrs: null, styles: null });
+    let MC = null;
+    const fnt = s => `${s.weight != null ? s.weight : "normal"} ${s.size != null ? s.size : 12}px ${s.family != null ? s.family : "Helvetica Neue"}`;
+    const multi = t => t && typeof t.text === "string" && t.text.indexOf("\n") >= 0;
+    const box = (t, s) => {
+      const lines = String(t.text == null ? "" : t.text).split("\n"), size = s.size != null ? s.size : 12, pl = s.paddingLeft || 0, pr = s.paddingRight || 0, pt = s.paddingTop || 0, pb = s.paddingBottom || 0, lh = lineH(size);
+      MC = MC || document.createElement("canvas").getContext("2d"); MC.font = fnt(s);
+      const ws = lines.map(l => Math.round(MC.measureText(l).width)), tw = Math.max(0, ...ws);
+      const w = t.width != null ? t.width : pl + tw + pr, h = t.height != null ? t.height : pt + size + (lines.length - 1) * lh + pb, al = t.align || "left", bl = t.baseline || "top";
+      const x = al === "left" || al === "start" ? t.x : al === "right" || al === "end" ? t.x - w : t.x - w / 2;
+      const y = bl === "top" || bl === "hanging" ? t.y : bl === "bottom" || bl === "ideographic" || bl === "alphabetic" ? t.y - h : t.y - h / 2;
+      return { x, y, w, h, lines, ws, lh, size, pl, pr, pt, pb, al };
+    };
+    KC.registerFigure({
+      name: "text",
+      checkEventOn: (c, attrs, s) => { const A = [].concat(attrs); if (!A.some(multi)) return T0.setAttrs(attrs).setStyles(s).checkEventOn(c); return A.some(t => { const r = box(t, s); return c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.h; }); },
+      draw: (ctx, attrs, s) => {
+        const A = [].concat(attrs);
+        if (!A.some(t => t && (t.__oid || multi(t)))) { T0.setAttrs(attrs).setStyles(s).draw(ctx); return; }
+        const R = A.map(t => box(t, s));
+        B0.setAttrs(R.map(r => ({ x: r.x, y: r.y, width: r.w, height: r.h }))).setStyles(Object.assign({}, s, { color: s.backgroundColor })).draw(ctx);
+        ctx.textAlign = "left"; ctx.textBaseline = "top"; ctx.font = fnt(s); ctx.fillStyle = s.color != null ? s.color : "currentColor";
+        A.forEach((t, i) => {
+          const r = R[i], inner = r.w - r.pl - r.pr;
+          if (t.__oid) TXR.set(t.__oid, { kind: "box", x: r.x, y: r.y, w: r.w, h: r.h, pl: r.pl, pr: r.pr, pt: r.pt, pb: r.pb, al: r.al, n: r.lines.length, lh: r.lh, size: r.size, weight: s.weight != null ? s.weight : "normal", family: s.family || "Helvetica Neue", color: s.color });
+          if (t.__oid && t.__oid === TXE.id) return;
+          if (r.lines.length === 1) { ctx.fillText(r.lines[0], r.x + r.pl, r.y + r.pt, inner); return; }
+          r.lines.forEach((l, k) => { const dx = r.al === "center" ? (inner - r.ws[k]) / 2 : r.al === "right" || r.al === "end" ? inner - r.ws[k] : 0; ctx.fillText(l, r.x + r.pl + dx, r.y + r.pt + k * r.lh); });
+        });
+      }
+    });
+  })();
   /* Texto en una línea, como TradingView: sin cuadro alrededor, girado con la línea y nunca boca abajo.
      Arriba / En el medio / Abajo (tv: t, m, b) e Izquierda / Centro / Derecha (th: l, c, r).
      En el medio, la línea se corta detrás del texto: si se pasan las figuras del dibujo (f), sus tramos de línea
@@ -276,10 +322,10 @@
     if (h === "l") { x += ux * pad; y += uy * pad; } if (h === "r") { x -= ux * pad; y -= uy * pad; }
     const ts = textSt(s, { size: s.size || 13 });
     if (v === "m" && Array.isArray(f)) {
-      const w = textW(s.text, ts), gp = 6, u0 = h === "l" ? -pad - 2 : h === "r" ? -w - gp : -w / 2 - gp, u1 = h === "l" ? w + gp : h === "r" ? pad + 2 : w / 2 + gp; // a la izquierda o a la derecha, sin el trocito de línea del extremo
+      const w = Math.max(0, ...String(s.text).split("\n").map(l => textW(l, ts))), gp = 6, u0 = h === "l" ? -pad - 2 : h === "r" ? -w - gp : -w / 2 - gp, u1 = h === "l" ? w + gp : h === "r" ? pad + 2 : w / 2 + gp; // a la izquierda o a la derecha, sin el trocito de línea del extremo
       cutLines(f, { x, y, ang, u0, u1 });
     }
-    return [{ type: "tkRotText", ignoreEvent: true, attrs: { x, y, angle: ang, text: s.text, align: h === "l" ? "left" : h === "r" ? "right" : "center", baseline: v === "t" ? "bottom" : v === "b" ? "top" : "middle", dy: v === "t" ? -4 : v === "b" ? 4 : 0, bg: "" }, styles: { color: ts.color, size: ts.size, weight: ts.weight, family: ts.family } }];
+    return [{ type: "tkRotText", ignoreEvent: true, attrs: { __oid: s.oid, x, y, angle: ang, text: s.text, align: h === "l" ? "left" : h === "r" ? "right" : "center", baseline: v === "t" ? "bottom" : v === "b" ? "top" : "middle", dy: v === "t" ? -4 : v === "b" ? 4 : 0, bg: "" }, styles: { color: ts.color, size: ts.size, weight: ts.weight, family: ts.family } }];
   }
   /* las líneas de la librería, con su texto (se envuelven las originales para no cambiar cómo se dibujan) */
   const LINE_TEXT = ["segment", "rayLine", "straightLine", "horizontalStraightLine", "horizontalRayLine", "verticalStraightLine", "priceLine", "tkArrow"];
@@ -306,15 +352,17 @@
   const fmtP = v => nf(v, CUR_DIGITS);
   /* texto dentro de una forma, en la posición elegida (arriba, centro, abajo · izquierda, centro, derecha) */
   const boxText = (x, y, w, h, s) => { const H = s.th || "c", Vv = s.tv || "m", p = 6;
-    return { type: "text", ignoreEvent: true, attrs: { x: H === "l" ? x + p : H === "r" ? x + w - p : x + w / 2, y: Vv === "to" ? y - 4 : Vv === "bo" ? y + h + 4 : Vv === "t" ? y + p : Vv === "b" ? y + h - p : y + h / 2, text: s.text, align: H === "l" ? "left" : H === "r" ? "right" : "center", baseline: Vv === "t" || Vv === "bo" ? "top" : Vv === "b" || Vv === "to" ? "bottom" : "middle" }, styles: textSt(s, { color: pal().tinta }) }; };
+    return { type: "text", ignoreEvent: true, attrs: { __oid: s.oid, x: H === "l" ? x + p : H === "r" ? x + w - p : x + w / 2, y: Vv === "to" ? y - 4 : Vv === "bo" ? y + h + 4 : Vv === "t" ? y + p : Vv === "b" ? y + h - p : y + h / 2, text: s.text, align: H === "l" ? "left" : H === "r" ? "right" : "center", baseline: Vv === "t" || Vv === "bo" ? "top" : Vv === "b" || Vv === "to" ? "bottom" : "middle" }, styles: textSt(s, { color: pal().tinta }) }; };
   /* Retoques comunes a las figuras de los dibujos (también los usa grafico6.js):
      - «Borde» desactivado (extendData.bd === false): las figuras cerradas se quedan solo con el fondo;
      - asas en el centro de cada lado de las cajas (SIDE_BOX) con el dibujo elegido, para hacerlas más anchas,
        estrechas, altas o bajas sin moverlas (las mueve sideMove desde los eventos de evs). */
   const SIDE_BOX = ["tkRect"];
   function isSelOv(p) { try { const ci = p.chart.getChartStore().getClickOverlayInfo(); return !!(ci && ci.overlay && ci.overlay.id === p.overlay.id); } catch (e) { return TkChart.__sel === p.overlay.id; } }
+  const TXT_TAG = ["tkText", "tkCallout", "tkPriceLabel", "tkNote", "tkPriceNote", "tkSignpost", "tkComment", "tkFlag", "tkArrowUp", "tkArrowDown", "tkPin"];
   function postFig(p, f) {
     const o = p.overlay, ex = (o && o.extendData) || {};
+    if (o && TXT_TAG.includes(o.name)) { const want = ex.text || ""; let done = false; f.forEach(g => { if (done || !g || g.type !== "text" || !g.attrs) return; [].concat(g.attrs).forEach(a => { if (!done && a && (want ? a.text === want : true)) { a.__oid = o.id; done = true; } }); }); }
     if (ex.bd === false) f.forEach(g => {
       if (!g || !g.styles || !/^(rect|polygon|circle)$/.test(g.type)) return;
       if (g.styles.style === "stroke_fill") g.styles = Object.assign({}, g.styles, { style: "fill" });
@@ -1183,6 +1231,7 @@
   const TOOL_NAME = Object.fromEntries(GROUPS.flatMap(g => g[2]).filter(x => x[0] !== "#"));
   const CURSORS = ["cursor", "cursorDot", "cursorArrow", "cursorDemo", "eraser"], FREE = ["tkBrush", "tkHighlighter", "tkPath", "tkPolyline"];
   const EMOJIS = "😀 😂 😍 🤔 😎 😴 😡 😱 🥳 🤑 👍 👎 👀 🙏 💪 🔥 🚀 💰 💸 📈 📉 ⚠️ ✅ ❌ ⭐ 🎯 ⏰ 🧠 💡 🔔 🏁 🛑 ⬆️ ⬇️ ➡️ ⬅️ 🐂 🐻 💎 🌙".split(" ");
+  const TEXT_NEW = ["tkText", "tkNote", "tkCallout", "tkComment", "tkSignpost"]; // al colocarlos se empieza a escribir encima
   const TEXTABLE = ["tkRect", "tkCircle", "tkText", "tkCallout", "tkPriceLabel", "tkNote", "tkPriceNote", "tkSignpost", "tkComment", "tkFlag", "tkArrowUp", "tkArrowDown", "tkEmoji", "tkPin", "tkTable"];
   const FILLABLE = ["tkRect", "tkCircle", "tkTriangle", "tkRotRect", "tkEllipse", "tkPolyline", "tkSector"];
   const BUILTIN = ["segment", "rayLine", "straightLine", "horizontalStraightLine", "horizontalRayLine", "verticalStraightLine", "priceLine", "parallelStraightLine", "priceChannelLine", "fibonacciLine"];
@@ -1413,7 +1462,7 @@
             <span class="gx-vs"></span>
             <label class="gx-fl"><span class="sr">Grosor</span><select data-f="width">${[1, 1.5, 2, 3, 4].map(w => `<option value="${w}">${String(w).replace(".", ",")} px</option>`).join("")}</select></label>
             <label class="gx-fl"><span class="sr">Estilo de línea</span><select data-f="dash"><option value="solid">Continua</option><option value="dashed">Discontinua</option><option value="dotted">Punteada</option></select></label>
-            <span class="gx-ftext"><span class="gx-vs"></span><input type="text" data-f="text" placeholder="Escribe un texto…" aria-label="Texto del dibujo" maxlength="300">
+            <span class="gx-ftext"><span class="gx-vs"></span><textarea data-f="text" rows="1" placeholder="Escribe un texto…" aria-label="Texto del dibujo" maxlength="500"></textarea>
               <label class="gx-fl"><span class="sr">Tamaño del texto</span><select data-f="size">${[11, 12, 14, 16, 20, 24, 32].map(s => `<option value="${s}">${s}</option>`).join("")}</select></label></span>
             <label class="gx-fill"><input type="checkbox" data-f="fill"> Relleno</label>
             <button type="button" class="gx-tb gx-ic" data-fa="txt" title="Opciones de texto: tamaño, negrita, cursiva, color y posición" aria-label="Opciones de texto">${icon("textOpt", 17)}</button>
@@ -1634,7 +1683,10 @@
     } : {};
     let SIDE = null; // asa de lado que se está arrastrando (sideMove)
     const evs = name => Object.assign({
-      onDrawEnd: e => { const k = st.tool; afterDraw(e.overlay); save(); doneTool(k); if (!st.stay) showFloat(e.overlay.id, TEXTABLE.includes(e.overlay.name) && e.overlay.name !== "tkEmoji"); },
+      onDrawEnd: e => { const k = st.tool, n = e.overlay.name, id = e.overlay.id; afterDraw(e.overlay); save(); doneTool(k);
+        if (st.stay) return;
+        if (HK.textEdit && TEXT_NEW.includes(n)) { showFloat(id, false); setTimeout(() => { if (getOv(id)) HK.textEdit(id, { all: true }); }, 40); return; } // como en TradingView: se escribe ahí mismo
+        showFloat(id, TEXTABLE.includes(n) && n !== "tkEmoji"); },
       onPressedMoveEnd: e => { st.dragging = false; SIDE = null; afterDraw(e.overlay); save(); },
       onRemoved: () => { if (!st.quiet) queueSave(); },
       onRightClick: e => { const o = e.overlay; if (HK.ovMenu && o && o.groupId === "draw" && !(o.isDrawing && o.isDrawing())) { try { e.preventDefault && e.preventDefault(); } catch (x) { /* nada */ } HK.ovMenu(o, e); return true; } removeSel(o.id); return true; }, // botón derecho: menú del dibujo (grafico3.js)
@@ -1862,7 +1914,7 @@
       F.querySelector('[data-fa="txt"]').hidden = !tx; F.querySelector('[data-fa="tpl"]').hidden = o.name === "tkPos";
       F.querySelector('[data-f="text"]').placeholder = LINE_TEXT.includes(o.name) ? "Texto en la línea…" : "Escribe un texto…";
       F.querySelector(".gx-ftext").hidden = !(tx || o.name === "tkEmoji");
-      F.querySelector('[data-f="text"]').value = s.text;
+      F.querySelector('[data-f="text"]').value = s.text; fitTa(F.querySelector('[data-f="text"]'));
       const sz = F.querySelector('[data-f="size"]'); if (![...sz.options].some(x => x.value === String(s.size))) sz.add(new Option(String(s.size), String(s.size))); sz.value = String(s.size);
       F.querySelector(".gx-fill").hidden = !fl; F.querySelector('[data-f="fill"]').checked = s.fill;
       F.querySelector('[data-f="width"]').parentNode.hidden = noLine; F.querySelector('[data-f="dash"]').parentNode.hidden = noLine;
@@ -1870,6 +1922,8 @@
       F.querySelector('[data-fa="lock"]').setAttribute("aria-pressed", String(!!o.lock));
       if (focusText && tx) setTimeout(() => { const i = F.querySelector('[data-f="text"]'); i.focus(); i.select(); }, 30);
     }
+    /* los cuadros de texto crecen con las líneas que se escriben (Intro hace una línea nueva), hasta 4 */
+    function fitTa(t) { if (t && t.tagName === "TEXTAREA") t.rows = Math.min(4, Math.max(1, t.value.split("\n").length)); }
     function hideFloat() { if (F.contains(document.activeElement)) document.activeElement.blur(); F.hidden = true; st.sel = null; if (POP.dataset.kind === "sel") closePop(); }
     /* ---------- opciones de texto del dibujo elegido ---------- */
     const hex6 = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#2443c7";
@@ -1879,7 +1933,7 @@
       if (!sizes.includes(s.size)) sizes.push(s.size); sizes.sort((a, b) => a - b);
       const seg = (attr, cur, list) => `<div class="gx-seg" role="group">${list.map(([k, l]) => `<button type="button" data-${attr}="${k}" aria-pressed="${cur === k}">${l}</button>`).join("")}</div>`;
       openPop(btn, `<div class="gx-mh">Texto</div><div class="gx-tpo">
-        <input type="text" data-f="text" value="${esc(s.text)}" placeholder="${isLine ? "Texto en la línea…" : "Escribe un texto…"}" maxlength="300" aria-label="Texto">
+        <textarea data-f="text" rows="${Math.min(4, Math.max(1, String(s.text).split("\n").length))}" placeholder="${isLine ? "Texto en la línea…" : "Escribe un texto…"}" maxlength="500" aria-label="Texto">${esc(s.text)}</textarea>
         <div class="gx-tpr"><label class="gx-cc" title="Color del texto"><input type="color" data-f="tcolor" value="${hex6(s.tcolor || (box ? pal().tinta : s.color))}" aria-label="Color del texto"></label>
           <select data-f="size" aria-label="Tamaño del texto">${sizes.map(z => `<option value="${z}" ${z === s.size ? "selected" : ""}>${z}</option>`).join("")}</select>
           <button type="button" class="gx-tbb" data-tb="bold" aria-pressed="${s.bold}" aria-label="Negrita" title="Negrita"><b>N</b></button>
@@ -2002,8 +2056,8 @@
       POP.onclick = e => { const fv = e.target.closest("[data-fav]"); if (fv) { const on = toggleFav(fv.dataset.fav); fv.setAttribute("aria-pressed", String(on)); fv.innerHTML = icon(on ? "starOn" : "star", 15); return; } const b = e.target.closest("[data-pick]"); if (b) { onPick(b.dataset.pick); closePop(); } };
     }
     function closePop() { POP.hidden = true; POP.innerHTML = ""; delete POP.dataset.kind; delete POP.dataset.grp; }
-    function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
-    function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; }
+    function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.classList.remove("gxi-dlg"); DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
+    function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; DLG.classList.remove("gxi-dlg"); }
     function typeIcon(t) { return t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "renko" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"; }
     st.tfFav = ls.get("tk-tffav", []); // como TradingView: solo el marco actual; los que marques con la estrella salen al lado
     /* en backtesting con el precio público, los marcos pequeños solo existen para fechas recientes */
@@ -2160,28 +2214,73 @@
         DLG.onclick = e => { if (e.target.closest("[data-close]")) { closeModal(); return; } const b = e.target.closest("[data-qi]"); if (b) run(+b.dataset.qi); };
       });
     }
+    /* ---------- ventana de indicadores, ordenada como en TradingView ----------
+       Izquierda: «Favoritos» y «En el gráfico» (lo tuyo) y los tipos de indicador; a la derecha, la lista: cada fila es
+       el indicador (nombre, para qué sirve y su abreviatura), con la estrella para guardarlo en favoritos. Pulsar una
+       fila lo añade y la ventana sigue abierta (se puede añadir el mismo varias veces). El buscador busca en todos;
+       ↑ ↓ e Intro también funcionan. En el móvil, los tipos pasan a una fila de botones encima de la lista. */
+    const IND_ICON = { Favoritos: "star", "En el gráfico": "candles", Todos: "fx", Tendencia: "segment", Osciladores: "tkSine", Volatilidad: "tkPriceRange", Volumen: "bars", Niveles: "fibonacciLine" };
+    let IND_TAB = "Todos";
     function modalInd(tab) {
-      tab = tab || "Todos";
-      const act = activeInd(), on = new Set(act.map(x => x.n));
+      if (tab) IND_TAB = tab;
       const TV = n => !!(window.TkInd && TkInd.has(n));
-      const row = m => `<div class="gx-row gx-irow"><span class="gx-badge">${esc(m[1])}</span><span class="gx-in2"><b>${esc(m[2])}</b><span>${esc(m[6])}</span></span>${on.has(m[0]) && !TV(m[0]) ? `<button type="button" class="gx-btn" data-del="${m[0]}">Quitar</button>` : `<button type="button" class="gx-btn gx-add" data-add="${m[0]}">Añadir</button>`}</div>`;
-      const mine = () => act.length ? act.map((x, i) => { const m = IND_BY[x.n]; return `<div class="gx-row gx-irow"><span class="gx-badge">${esc(m[1])}</span><span class="gx-in2"><b>${esc(m[2])}</b>
-          <span class="gx-pr">${TV(x.n) ? `<span class="gx-muted">${esc((TkInd.label(x) || "").replace(m[1], "").trim())}</span>` : ""}${!TV(x.n) && m[5].length ? `<label>Valores <input class="gx-in" data-par="${i}" value="${esc((x.p && x.p.length ? x.p : m[5]).join(", "))}" inputmode="decimal"></label>` : ""}${TV(x.n) ? "" : `<label>Color <input type="color" data-col="${i}" value="${x.c || IND_COLORS()[0]}"></label>`}</span></span>
-          <button type="button" class="gx-btn" data-iset="${i}">Ajustes</button><button type="button" class="gx-btn" ${TV(x.n) ? `data-deli="${i}"` : `data-del="${x.n}"`}>Quitar</button></div>`; }).join("") : `<div class="gx-empty">Aún no tienes indicadores. Añádelos desde las otras pestañas.</div>`;
-      const body = q => tab === "En el gráfico" ? mine() : IND.filter(m => (tab === "Todos" || m[3] === tab) && (!q || (m[1] + " " + m[2] + " " + m[0]).toLowerCase().includes(q))).map(row).join("") || `<div class="gx-empty">Ningún indicador con ese nombre.</div>`;
-      openModal(`<div class="gx-dh"><h3>Indicadores</h3><button type="button" class="gx-tb gx-ic" data-close aria-label="Cerrar">${icon("x", 18)}</button></div>
-        <label class="gx-search">${icon("search", 16)}<input type="search" placeholder="Buscar: RSI, medias, Fibonacci…" aria-label="Buscar indicador" autocomplete="off"></label>
-        <div class="gx-tabs" role="tablist">${["Todos"].concat(CATS, ["En el gráfico"]).map(t => `<button type="button" role="tab" data-tab="${t}" aria-selected="${t === tab}">${t}${t === "En el gráfico" && act.length ? " (" + act.length + ")" : ""}</button>`).join("")}</div>
-        <div class="gx-list">${body("")}</div>`, () => {
-        const i = DLG.querySelector('input[type="search"]'), L = DLG.querySelector(".gx-list");
-        i.oninput = () => { L.innerHTML = body(i.value.trim().toLowerCase()); };
+      const favs = () => (Array.isArray(CFG.indFav) ? CFG.indFav : []).filter(k => IND_BY[k]);
+      let q = "", hi = -1, msgT = 0;
+      const count = tb => tb === "Favoritos" ? favs().length : tb === "En el gráfico" ? activeInd().length : tb === "Todos" ? IND.length : IND.filter(m => m[3] === tb).length;
+      const side = () => `<div class="gxi-sh">Lo tuyo</div>${["Favoritos", "En el gráfico"].map(sideBtn).join("")}<div class="gxi-sh">Indicadores técnicos</div>${["Todos"].concat(CATS).map(sideBtn).join("")}`;
+      const sideBtn = tb => `<button type="button" class="gxi-sb" data-tab="${esc(tb)}" aria-current="${!q && tb === IND_TAB}">${icon(IND_ICON[tb] || "fx", 16)}<span>${esc(tb)}</span><i>${count(tb) || ""}</i></button>`;
+      const onCount = n => activeInd().filter(x => x.n === n).length;
+      const row = m => { const f = favs().includes(m[0]), k = onCount(m[0]);
+        return `<div class="gxi-row${k ? " on" : ""}"><button type="button" class="gxi-add" data-add="${m[0]}" title="Añadir al gráfico"><span class="gxi-t"><b>${esc(m[2])}</b><small>${esc(m[6])}</small></span>${k ? `<span class="gxi-on" title="${k === 1 ? "Ya está en el gráfico" : `Está ${k} veces en el gráfico`}">${icon("check", 13)}${k > 1 ? k : ""}</span>` : ""}<span class="gxi-code">${esc(m[1])}</span></button>
+          <button type="button" class="gxi-star" data-fav="${m[0]}" aria-pressed="${f}" aria-label="${f ? "Quitar de favoritos" : "Añadir a favoritos"}" title="${f ? "Quitar de favoritos" : "Añadir a favoritos"}">${icon(f ? "starOn" : "star", 16)}</button></div>`; };
+      const mine = () => { const act = activeInd(); return act.length ? act.map((x, i) => { const m = IND_BY[x.n]; if (!m) return ""; const tv = TV(x.n), lab = tv ? (TkInd.label(x) || "").replace(m[1], "").trim() : "";
+          return `<div class="gxi-row gxi-mine"><span class="gxi-t"><b>${esc(m[2])}</b><small>${esc(m[1])}${lab ? " · " + esc(lab) : ""}</small></span>
+            ${!tv && m[5].length ? `<label class="gxi-par">Valores <input class="gx-in" data-par="${i}" value="${esc((x.p && x.p.length ? x.p : m[5]).join(", "))}" inputmode="decimal"></label>` : ""}${tv ? "" : `<label class="gxi-col" title="Color"><input type="color" data-col="${i}" value="${x.c || IND_COLORS()[0]}" aria-label="Color"></label>`}
+            <button type="button" class="gxi-ib" data-iset="${i}" title="Ajustes" aria-label="Ajustes de ${esc(m[2])}">${icon("gear", 16)}</button><button type="button" class="gxi-ib" ${tv ? `data-deli="${i}"` : `data-del="${x.n}"`} title="Quitar" aria-label="Quitar ${esc(m[2])}">${icon("trash", 16)}</button></div>`; }).join("")
+        : `<div class="gxi-empty"><b>Aún no hay indicadores en el gráfico</b><span>Pulsa cualquiera de la lista para añadirlo.</span></div>`; };
+      const items = () => {
+        const qq = q.toLowerCase();
+        if (qq) return IND.filter(m => (m[1] + " " + m[2] + " " + m[0] + " " + m[3]).toLowerCase().includes(qq));
+        if (IND_TAB === "Favoritos") return favs().map(k => IND_BY[k]);
+        return IND.filter(m => IND_TAB === "Todos" || m[3] === IND_TAB);
+      };
+      const list = () => {
+        if (!q && IND_TAB === "En el gráfico") return `<div class="gxi-lh">En el gráfico</div>${mine()}`;
+        const L = items();
+        const head = q ? `Resultados · ${L.length}` : IND_TAB === "Todos" ? `Todos los indicadores · ${L.length}` : `${IND_TAB} · ${L.length}`;
+        if (!L.length) return `<div class="gxi-lh">${esc(head)}</div><div class="gxi-empty">${q ? `<b>Ningún indicador con «${esc(q)}»</b><span>Prueba con su abreviatura (RSI, MACD, EMA…) o con lo que mide.</span>` : `<b>Aún no tienes favoritos</b><span>Pulsa la estrella de un indicador y saldrá aquí.</span>`}</div>`;
+        return `<div class="gxi-lh">${esc(head)}</div>${L.map(row).join("")}`;
+      };
+      const paint = keep => {
+        const S = DLG.querySelector(".gxi-side"), L = DLG.querySelector(".gxi-list"); if (!S || !L) return;
+        const top = L.scrollTop; S.innerHTML = side(); L.innerHTML = list(); if (keep) L.scrollTop = top; else L.scrollTop = 0;
+        hi = -1; const c = S.querySelector('[aria-current="true"]'); if (c && c.scrollIntoView && matchMedia("(max-width: 760px)").matches) c.scrollIntoView({ block: "nearest", inline: "nearest" });
+      };
+      const say = t => { const m = DLG.querySelector(".gxi-msg"); if (!m) return; m.textContent = t; m.classList.add("on"); clearTimeout(msgT); msgT = setTimeout(() => m.classList.remove("on"), 2400); };
+      const add = n => { const m = IND_BY[n]; if (!m) return; const a = activeInd();
+        if (!TV(n) && a.some(x => x.n === n)) { say(`${m[1]} ya está en el gráfico: cámbialo en «En el gráfico».`); return; }
+        a.push({ n, p: m[5].slice(), c: null }); saveInd(a); paint(true); say(`Añadido: ${m[2]} (${m[1]})`); };
+      openModal(`<div class="gx-dh gxi-dh"><h3>Indicadores</h3><button type="button" class="gx-tb gx-ic" data-close aria-label="Cerrar">${icon("x", 18)}</button></div>
+        <label class="gx-search gxi-search">${icon("search", 16)}<input type="search" placeholder="Buscar: RSI, medias, Fibonacci…" aria-label="Buscar indicador" autocomplete="off"></label>
+        <div class="gxi-body"><nav class="gxi-side" aria-label="Tipos de indicador"></nav><div class="gxi-list" role="listbox" aria-label="Indicadores"></div></div>
+        <div class="gxi-foot"><span class="gxi-msg" role="status" aria-live="polite"></span><span class="gxi-tip">Pulsa un indicador para añadirlo · ↑ ↓ e Intro desde el buscador</span></div>`, () => {
+        DLG.classList.add("gxi-dlg"); paint();
+        const i = DLG.querySelector('input[type="search"]'), L = DLG.querySelector(".gxi-list");
+        setTimeout(() => { if (!DLG.contains(i)) return; if (matchMedia("(hover: hover)").matches) i.focus(); else if (DLG.contains(document.activeElement)) document.activeElement.blur(); }, 0); // con ratón, se escribe ya en el buscador; en el móvil no sale el teclado
+        const move = d => { const R = [...L.querySelectorAll(".gxi-add")]; if (!R.length) return; hi = (hi + d + R.length) % R.length; if (hi < 0) hi = 0; R.forEach((b, k) => b.classList.toggle("hi", k === hi)); R[hi].scrollIntoView({ block: "nearest" }); };
+        i.oninput = () => { q = i.value.trim(); paint(); };
+        i.onkeydown = e => {
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); move(e.key === "ArrowDown" ? 1 : -1); }
+          else if (e.key === "Enter") { e.preventDefault(); const R = [...L.querySelectorAll(".gxi-add")], b = R[hi >= 0 ? hi : 0]; if (b && (q || hi >= 0)) add(b.dataset.add); }
+        };
         DLG.onclick = e => {
-          const t = e.target.closest("[data-tab],[data-add],[data-del],[data-deli],[data-close],[data-iset]"); if (!t) return;
-          if (t.dataset.deli != null) { const a = activeInd(); a.splice(+t.dataset.deli, 1); saveInd(a); return modalInd(tab); }
+          const t = e.target.closest("[data-tab],[data-add],[data-del],[data-deli],[data-close],[data-iset],[data-fav]"); if (!t) return;
+          if (t.dataset.fav) { const f = favs(), k = t.dataset.fav, on = f.includes(k); CFG.indFav = on ? f.filter(x => x !== k) : f.concat(k); cfgSave(); paint(true); say(on ? "Quitado de favoritos." : "Guardado en favoritos."); return; }
+          if (t.dataset.deli != null) { const a = activeInd(); a.splice(+t.dataset.deli, 1); saveInd(a); paint(true); return; }
           if (t.dataset.iset != null && HK.indDialog) { closeModal(); HK.indDialog(+t.dataset.iset); return; }
-          if (t.dataset.tab) return modalInd(t.dataset.tab);
-          if (t.dataset.add) { const a = activeInd(); a.push({ n: t.dataset.add, p: IND_BY[t.dataset.add][5].slice(), c: null }); saveInd(a); return modalInd(tab); }
-          if (t.dataset.del) { saveInd(activeInd().filter(x => x.n !== t.dataset.del)); return modalInd(tab); }
+          if (t.dataset.tab) { IND_TAB = t.dataset.tab; if (q) { q = ""; i.value = ""; } paint(); return; }
+          if (t.dataset.add) { add(t.dataset.add); return; }
+          if (t.dataset.del) { saveInd(activeInd().filter(x => x.n !== t.dataset.del)); paint(true); return; }
           if (t.hasAttribute("data-close")) closeModal();
         };
         DLG.onchange = e => {
@@ -2316,7 +2415,7 @@
         DLG.onchange = e => {
           const t = e.target;
           if (t.dataset.tpl != null) { const v = t.value, T = ls.get("tk-cfgtpl", {}); if (v === "save") { const n = (prompt("Nombre de la plantilla:") || "").trim().slice(0, 40); if (n) { const c = Object.assign({}, CFG); delete c.t; T[n] = c; ls.set("tk-cfgtpl", T); cfgSave(); } }
-            else if (v.startsWith("a:") && T[v.slice(2)]) { const keep = CFG.type; Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, T[v.slice(2)]); if (!CFG.type) CFG.type = keep; cfgSave(); restyleAll(); }
+            else if (v.startsWith("a:") && T[v.slice(2)]) { const keep = CFG.type, fv = CFG.indFav; Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, T[v.slice(2)]); if (!CFG.type) CFG.type = keep; if (fv) CFG.indFav = fv; cfgSave(); restyleAll(); }
             else if (v.startsWith("d:")) { delete T[v.slice(2)]; ls.set("tk-cfgtpl", T); cfgSave(); }
             modalSettings(true); return; }
           const k = t.dataset.cfg; if (!k) return;
@@ -2340,7 +2439,7 @@
           if (q === "clasica") Object.assign(CFG, { up: "#26a69a", down: "#ef5350", bUp: null, bDown: null, wUp: null, wDown: null, body: true, border: true, wick: true });
           if (q === "mono") Object.assign(CFG, { up: CDK() ? "#e9edf6" : "#ffffff", down: CDK() ? "#5e6a85" : "#14213a", bUp: CDK() ? "#e9edf6" : "#14213a", bDown: CDK() ? "#5e6a85" : "#14213a", wUp: CDK() ? "#e9edf6" : "#14213a", wDown: CDK() ? "#5e6a85" : "#14213a", body: true, border: true, wick: true });
           if (q === "hueca") Object.assign(CFG, { body: false, border: true, wick: true });
-          if (q === "reset") { if (!confirm("¿Volver a los ajustes de siempre en todos los gráficos?")) return; Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF); }
+          if (q === "reset") { if (!confirm("¿Volver a los ajustes de siempre en todos los gráficos?")) return; const fv = CFG.indFav; Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF); if (fv) CFG.indFav = fv; } // los favoritos de indicadores no son un ajuste del gráfico
           cfgSave(); restyleAll(); applyRight(); modalSettings(true);
         };
       });
@@ -2634,7 +2733,7 @@
       if (a === "closesim") { if (HK.closeAll) HK.closeAll(); else if (R.pos) closeSim(bar().close, bar()); return; }
       if (a === "godate") { const v = $(".gx-date input").value; if (v) startAt(new Date(v).getTime()); return; }
     });
-    el.addEventListener("input", e => { const f = e.target.dataset.f; if (f === "text") { patchSel({ text: e.target.value }); const other = [...el.querySelectorAll('[data-f="text"]')].find(x => x !== e.target); if (other) other.value = e.target.value; } if (e.target.classList.contains("gx-range")) jumpTo(+e.target.value); });
+    el.addEventListener("input", e => { const f = e.target.dataset.f; if (f === "text") { patchSel({ text: e.target.value }); fitTa(e.target); const other = [...el.querySelectorAll('[data-f="text"]')].find(x => x !== e.target); if (other) { other.value = e.target.value; fitTa(other); } } if (e.target.classList.contains("gx-range")) jumpTo(+e.target.value); });
     el.addEventListener("change", e => {
       const t = e.target, f = t.dataset.f;
       if (f === "color") patchSel({ color: t.value });
@@ -2767,5 +2866,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

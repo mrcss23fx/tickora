@@ -3746,8 +3746,8 @@ select::-ms-expand{display:none}
 .tvat.box{transform-origin:50% 50%}
 .tvat:hover,.tvat:focus-visible{opacity:1;outline:0}
 .tvat[hidden]{display:none}
-.tvat-in{position:absolute;z-index:31;transform-origin:0 0;background:transparent;border:0;outline:0;padding:0 2px;margin:0;font-family:Inter,system-ui,sans-serif;font-weight:500;line-height:1.2;text-align:center;min-width:3ch}
-.tvat-in.box{transform-origin:50% 50%}
+.tvat-in{position:absolute;z-index:31;transform-origin:0 0;box-sizing:content-box;background:transparent;border:0;outline:1px dashed color-mix(in srgb,currentColor 35%,transparent);outline-offset:3px;border-radius:2px;padding:0;margin:0;font-family:Inter,system-ui,sans-serif;font-weight:500;white-space:pre;overflow:hidden;resize:none;text-align:center;box-shadow:none;-webkit-appearance:none;appearance:none}
+.tvat-in::selection{background:color-mix(in srgb,currentColor 22%,transparent)}
 .tvat-in::placeholder{color:currentColor;opacity:.45}
 /* ajustes de los indicadores como TradingView (indicadores.js) */
 .tvi .tvd-row .tvd-c{gap:8px}
@@ -3770,3 +3770,64 @@ select::-ms-expand{display:none}
   .tvi .tvd-row.tvi-ind>.tvd-c{display:none}
 }
 .tvi .tvd-b>*{flex-shrink:0}
+/* ---------- Ventana de indicadores (como TradingView: tipos a la izquierda, lista a la derecha) ---------- */
+.gx-dlg.gxi-dlg{width:min(880px,100%);height:min(660px,calc(100% - 20px));max-height:none}
+.gxi-dh{padding:16px 18px 4px}
+.gxi-search{margin:8px 18px 12px}
+.gxi-body{flex:1;min-height:0;display:grid;grid-template-columns:212px minmax(0,1fr);border-top:1px solid var(--linea)}
+.gxi-side{overflow:auto;padding:6px 10px 12px;border-right:1px solid var(--linea);display:flex;flex-direction:column;gap:2px;scrollbar-width:thin}
+.gxi-sh{font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--suave);padding:12px 10px 5px}
+.gxi-sb{display:flex;align-items:center;gap:10px;width:100%;height:36px;padding:0 10px;border:0;border-radius:9px;background:transparent;color:var(--tinta);font:inherit;font-size:13.5px;text-align:left;cursor:pointer;white-space:nowrap}
+.gxi-sb svg{flex:none;color:var(--suave)}
+.gxi-sb span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.gxi-sb i{font-style:normal;font-size:11.5px;color:var(--suave);font-variant-numeric:tabular-nums}
+.gxi-sb:hover{background:var(--sub)}
+.gxi-sb[aria-current="true"]{background:var(--cobaltoC);color:var(--cobalto);font-weight:600}
+.gxi-sb[aria-current="true"] svg,.gxi-sb[aria-current="true"] i{color:var(--cobalto)}
+.gxi-list{overflow:auto;padding:0 10px 12px;scrollbar-width:thin}
+.gxi-lh{position:sticky;top:0;z-index:2;background:var(--card);font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--suave);padding:12px 12px 7px}
+.gxi-row{position:relative;display:flex;align-items:center;gap:8px;border-radius:10px}
+.gxi-row+.gxi-row{margin-top:1px}
+.gxi-add{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:8px 12px 8px 42px;border:0;border-radius:10px;background:transparent;color:var(--tinta);font:inherit;text-align:left;cursor:pointer}
+.gxi-row:hover .gxi-add,.gxi-add.hi,.gxi-add:focus-visible{background:var(--sub);outline:0}
+.gxi-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.gxi-t b{font-family:var(--sans);font-size:13.5px;font-weight:500;color:var(--tinta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gxi-t small{font-size:12px;line-height:1.35;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gxi-code{flex:none;max-width:118px;padding:3px 7px;border-radius:6px;background:var(--sub);color:var(--tinta2,var(--suave));font-family:var(--mono);font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gxi-row:hover .gxi-code,.gxi-add.hi .gxi-code{background:var(--card)}
+.gxi-on{flex:none;display:inline-flex;align-items:center;gap:2px;color:var(--cobalto);font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.gxi-star{position:absolute;left:7px;top:50%;transform:translateY(-50%);z-index:1;width:28px;height:28px;display:flex;align-items:center;justify-content:center;border:0;border-radius:7px;background:transparent;color:var(--suave);cursor:pointer;opacity:0;transition:opacity .12s}
+.gxi-row:hover .gxi-star,.gxi-add.hi+.gxi-star,.gxi-star:focus-visible,.gxi-star[aria-pressed="true"]{opacity:1}
+.gxi-star:hover{color:var(--tinta)}
+.gxi-star[aria-pressed="true"]{color:var(--cobalto)}
+.gxi-mine{padding:8px 6px 8px 12px}
+.gxi-mine:hover{background:var(--sub)}
+.gxi-par{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--suave);flex:none}
+.gxi-par .gx-in{width:96px;height:30px}
+.gxi-col input[type=color]{width:30px;height:30px;padding:2px;border:1px solid var(--linea);border-radius:7px;background:var(--card);cursor:pointer}
+.gxi-ib{flex:none;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border:0;border-radius:8px;background:transparent;color:var(--suave);cursor:pointer}
+.gxi-ib:hover{background:var(--card);color:var(--tinta)}
+.gxi-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:48px 20px;text-align:center;color:var(--suave);font-size:13px}
+.gxi-empty b{color:var(--tinta);font-size:14px;font-weight:600}
+.gxi-foot{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px;padding:8px 18px;border-top:1px solid var(--linea);font-size:12px;color:var(--suave)}
+.gxi-msg{color:var(--tinta);font-weight:500;opacity:0;transition:opacity .15s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gxi-msg.on{opacity:1}
+.gxi-tip{margin-left:auto;white-space:nowrap}
+@media (hover:none){.gxi-star{opacity:1}}
+@media (max-width:760px){
+  .gx-dlg.gxi-dlg{width:100%;height:100%}
+  .gxi-dh{padding:14px 14px 2px}
+  .gxi-search{margin:6px 14px 10px}
+  .gxi-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+  .gxi-side{flex-direction:row;overflow-x:auto;overflow-y:hidden;padding:8px 14px;gap:6px;border-right:0;border-bottom:1px solid var(--linea);scrollbar-width:none}
+  .gxi-side::-webkit-scrollbar{display:none}
+  .gxi-sh{display:none}
+  .gxi-sb{flex:none;width:auto;height:34px;padding:0 12px;gap:7px;border:1px solid var(--borde);border-radius:999px;font-size:13px}
+  .gxi-sb[aria-current="true"]{border-color:transparent;background:var(--tinta);color:var(--card)}
+  .gxi-sb[aria-current="true"] svg,.gxi-sb[aria-current="true"] i{color:var(--card)}
+  .gxi-list{padding:0 6px 12px}
+  .gxi-add{padding:10px 10px 10px 42px}
+  .gxi-code{max-width:84px}
+  .gxi-mine{flex-wrap:wrap}
+  .gxi-tip{display:none}
+}

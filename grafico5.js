@@ -650,25 +650,93 @@
     });
     if (atHost) atHost.addEventListener("mouseleave", atHide);
     HINT.addEventListener("pointerdown", e => e.stopPropagation());
-    HINT.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); if (atA) atEdit(atA.id, atA.a); });
+    HINT.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); if (atA) txEdit(atA.id, { at: atA.a }); });
     if (chartBox) chartBox.addEventListener("pointerdown", e => { if (e.target !== HINT) atHide(); }, true);
-    function atEdit(id, a) {
-      const o = X.getOv(id); if (!o) return; atHide();
-      const s = D.sty(o), inp = document.createElement("input");
-      inp.type = "text"; inp.className = "tvat-in" + (a.box ? " box" : ""); inp.maxLength = 500; inp.placeholder = "Escribe…"; inp.setAttribute("aria-label", "Texto del dibujo"); inp.dataset.menu = "tvb";
-      inp.style.color = s.tcolor || s.color; inp.style.caretColor = s.tcolor || s.color; inp.style.fontSize = (s.size || 14) + "px"; place(inp, a);
-      const fit = () => { inp.size = Math.max(8, inp.value.length + 2); }; fit();
-      let done = false;
-      const fin = ok => {
-        if (done) return; done = true; const t = inp.value.trim(); inp.remove(); atEd = null;
-        if (ok && t) { const o2 = X.getOv(id); if (o2) { ch.overrideOverlay({ id, extendData: Object.assign({}, o2.extendData || {}, { text: t }) }); X.save(); } }
+    /* ---------- escribir el texto de un dibujo ahí mismo, como en TradingView ----------
+       Sale un cuadro de escritura justo donde va el texto, con su letra, tamaño, color y giro:
+       - al pulsar «+ Añadir texto»;
+       - al pulsar encima del texto de un dibujo que ya está elegido;
+       - al colocar un texto, una nota, una leyenda, un comentario o una señal.
+       Intro hace una línea nueva; clic fuera, Esc o Ctrl+Intro lo terminan. El dibujo se va actualizando mientras se
+       escribe (su fondo y su tamaño), y su texto lo enseña el cuadro (grafico.js no lo pinta: D.TXE). */
+    const TX_EDIT = AT_LINES.concat(AT_BOX, ["tkText", "tkCallout", "tkPriceLabel", "tkNote", "tkPriceNote", "tkSignpost", "tkComment", "tkFlag", "tkArrowUp", "tkArrowDown", "tkPin"]);
+    const TX_NEED = ["tkText", "tkNote", "tkCallout", "tkComment", "tkSignpost"]; // sin texto no tienen sentido: si se borra todo, se queda el de antes
+    let MC2 = null;
+    const twd = (t, font) => { MC2 = MC2 || document.createElement("canvas").getContext("2d"); MC2.font = font; return MC2.measureText(t).width; };
+    const inRec = (r, x, y) => {
+      const pad = 4;
+      if (r.kind === "box") return x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
+      const dx = x - r.x, dy = y - r.y, c = Math.cos(r.ang), sn = Math.sin(r.ang), u = dx * c + dy * sn, v = -dx * sn + dy * c;
+      const u0 = r.align === "left" ? 0 : r.align === "right" ? -r.w : -r.w / 2, H = r.size + (r.n - 1) * r.lh, v0 = r.bl === "bottom" ? r.dy - H : r.bl === "top" ? r.dy : r.dy - H / 2;
+      return u >= u0 - pad && u <= u0 + r.w + pad && v >= v0 - pad && v <= v0 + H + pad;
+    };
+    function txEdit(id, opt) {
+      opt = opt || {}; const o = X.getOv(id); if (!o || atEd) return; atHide();
+      const orig = (o.extendData || {}).text || "", s = D.sty(o), a = opt.at || null;
+      const ta = document.createElement("textarea");
+      ta.className = "tvat-in"; ta.maxLength = 500; ta.rows = 1; ta.spellcheck = false; ta.wrap = "off"; ta.placeholder = "Escribe…"; ta.setAttribute("aria-label", "Texto del dibujo"); ta.dataset.menu = "tvb";
+      ta.value = orig; ta.style.opacity = "0";
+      let last = "";
+      /* mientras se escribe, un texto vacío es un espacio sin ancho: así el dibujo ya sabe dónde va el texto */
+      const ZW = "\u200b", setText = t => { const o2 = X.getOv(id); if (o2) ch.overrideOverlay({ id, extendData: Object.assign({}, o2.extendData || {}, { text: t }) }); };
+      const layout = () => {
+        const r = D.TXR.get(id) || null, isLine = !!(r ? r.kind === "rot" : a && !a.box);
+        const size = r ? r.size : (s.size || (isLine ? 13 : 14)), weight = r ? String(r.weight) : s.bold ? "700" : "500", fam = r ? r.family : "Inter, system-ui, sans-serif", lh = r ? r.lh : D.lineH(size);
+        const font = `${s.italic && !/italic/.test(weight) ? "italic " : ""}${weight} ${size}px ${fam}`;
+        const lines = (ta.value || ta.placeholder).split("\n"), W = Math.ceil(Math.max(8, ...lines.map(l => twd(l, font)))) + 3, H = lines.length * lh, half = (lh - size) / 2;
+        let x, y, ang = 0, tx, ty, al;
+        if (r && r.kind === "box") {
+          const inner = r.w - r.pl - r.pr; al = r.al === "center" ? "center" : r.al === "right" || r.al === "end" ? "right" : "left";
+          x = r.x + r.pl + (al === "center" ? inner / 2 : al === "right" ? inner : 0); y = r.y + r.pt; tx = al === "center" ? -W / 2 : al === "right" ? -W : 0; ty = -half;
+        } else if (r) {
+          al = r.align; x = r.x; y = r.y; ang = r.ang; tx = al === "left" ? 0 : al === "right" ? -W : -W / 2;
+          ty = r.bl === "bottom" ? r.dy + half - H : r.bl === "top" ? r.dy - half : r.dy - H / 2;
+        } else if (a) {
+          al = "center"; x = a.x; y = a.y; ang = a.ang || 0; tx = -W / 2; ty = a.box ? -H / 2 : -4 + half - H;
+        } else return;
+        const off = atOff(), tf = `rotate(${ang}rad) translate(${tx}px, ${ty}px)`, sig = [x, y, tf, W, H, font, al].join("|");
+        if (sig === last) return; last = sig;
+        ta.style.font = font; ta.style.lineHeight = lh + "px"; ta.style.textAlign = al; ta.style.width = W + "px"; ta.style.height = H + "px";
+        ta.style.left = (off.x + x) + "px"; ta.style.top = (off.y + y) + "px"; ta.style.transform = tf;
+        const col = (r && r.color) || s.tcolor || s.color; ta.style.color = col; ta.style.caretColor = col; ta.style.opacity = "";
       };
-      inp.addEventListener("input", fit);
-      inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); fin(true); } else if (e.key === "Escape") { e.preventDefault(); fin(false); } });
-      inp.addEventListener("keyup", e => e.stopPropagation());
-      inp.addEventListener("pointerdown", e => e.stopPropagation());
-      inp.addEventListener("blur", () => fin(true));
-      atHost.appendChild(inp); atEd = inp; setTimeout(() => inp.focus(), 0);
+      let done = false;
+      const fin = () => {
+        if (done) return; done = true; D.TXE.id = null;
+        let t = ta.value.replace(/\u200b/g, "").replace(/[ \t]+$/gm, "").replace(/^\n+|\n+$/g, "");
+        if (!t.trim()) t = TX_NEED.includes(o.name) ? orig : "";
+        ta.remove(); atEd = null; setText(t);
+        if (t !== orig) X.save();
+        el.querySelectorAll('[data-f="text"]').forEach(x => { if (x !== ta) x.value = t; });
+      };
+      ta.addEventListener("input", () => { setText(ta.value || ZW); layout(); });
+      ta.addEventListener("keydown", e => {
+        e.stopPropagation();
+        if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); ta.blur(); }
+      });
+      ta.addEventListener("keyup", e => e.stopPropagation());
+      ta.addEventListener("pointerdown", e => e.stopPropagation());
+      ta.addEventListener("wheel", e => e.stopPropagation(), { passive: true });
+      ta.addEventListener("blur", fin);
+      D.TXR.delete(id); D.TXE.id = id; setText(orig || ZW); // se repinta sin su texto: lo enseña el cuadro
+      atHost.appendChild(ta); atEd = ta; layout();
+      const follow = () => { if (atEd !== ta) return; layout(); requestAnimationFrame(follow); }; requestAnimationFrame(follow);
+      setTimeout(() => { if (atEd !== ta) return; ta.focus(); if (opt.all) ta.select(); else ta.setSelectionRange(ta.value.length, ta.value.length); }, 0);
+    }
+    HK.textEdit = (id, opt) => txEdit(id, opt);
+    /* pulsar encima del texto del dibujo elegido: se escribe ahí mismo (con doble clic se abre su configuración) */
+    let pdn = null, txT = 0;
+    if (chartBox) {
+      chartBox.addEventListener("pointerdown", e => { pdn = e.button === 0 && !atEd ? { x: e.clientX, y: e.clientY, t: performance.now(), sel: st.sel } : null; }, true);
+      chartBox.addEventListener("pointerup", e => {
+        const p = pdn; pdn = null; if (!p || atEd || !p.sel) return;
+        if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5 || performance.now() - p.t > 700) return;
+        if (st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool)) return;
+        const o = X.getOv(p.sel); if (!o || o.lock || o.groupId !== "draw" || o.visible === false || !TX_EDIT.includes(o.name)) return;
+        const r = D.TXR.get(o.id), cr = chartBox.getBoundingClientRect(); if (!r || !inRec(r, e.clientX - cr.left, e.clientY - cr.top)) return;
+        clearTimeout(txT); txT = setTimeout(() => { if (X.getOv(o.id) && !atEd) txEdit(o.id); }, 260);
+      }, true);
+      chartBox.addEventListener("dblclick", () => clearTimeout(txT), true);
     }
 
     if (chartBox) chartBox.addEventListener("dblclick", () => { if (st.sel && !st.dragging && X.getOv(st.sel) && !(st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool))) setTimeout(() => { if (st.sel) openSettings(st.sel); }, 0); });

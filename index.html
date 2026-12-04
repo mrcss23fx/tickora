@@ -743,8 +743,10 @@ html.an-lock,html.an-lock body{overflow:hidden;overscroll-behavior:none}
 .gx-c[aria-pressed="true"]{box-shadow:0 0 0 2px var(--tinta)}
 .gx-cc{width:22px;height:22px;border-radius:50%;overflow:hidden;background:conic-gradient(#c2412f,#e0a33a,#2f8f67,#0e9aa7,#2443c7,#7b4fd6,#d6336c,#c2412f);cursor:pointer;position:relative}
 .gx-cc input{opacity:0;width:100%;height:100%;cursor:pointer}
-.gx-fl select,.gx-float input[type="text"]{height:30px;border:1px solid var(--borde);border-radius:8px;background:var(--card);color:var(--tinta);font:inherit;font-size:12px;padding:0 6px}
-.gx-float input[type="text"]{width:170px;font-size:13px}
+.gx-fl select,.gx-float input[type="text"],.gx-float textarea[data-f="text"]{height:30px;border:1px solid var(--borde);border-radius:8px;background:var(--card);color:var(--tinta);font:inherit;font-size:12px;padding:0 6px}
+.gx-float input[type="text"],.gx-float textarea[data-f="text"]{width:170px;font-size:13px}
+.gx-float textarea[data-f="text"]{height:auto;min-height:30px;line-height:18px;padding:5px 6px;resize:none;overflow:hidden;white-space:pre;vertical-align:middle}
+.gx-float textarea[data-f="text"]:focus,.gx-tpo textarea:focus{outline:none;border-color:var(--cobalto)}
 .gx-ftext{display:inline-flex;align-items:center;gap:4px}
 .gx-fill{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:0 4px}
 .gx-pop{position:absolute;z-index:30;background:var(--card);border:1px solid var(--linea);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px;min-width:230px;max-height:70vh;overflow:auto}
@@ -754,6 +756,7 @@ html.an-lock,html.an-lock body{overflow:hidden;overscroll-behavior:none}
 .gx-msub{font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--suave);padding:10px 10px 4px}
 .gx-mrow{display:flex;align-items:center;gap:2px}
 .gx-tpo{display:flex;flex-direction:column;gap:9px;padding:4px 8px 8px;width:268px;max-width:calc(100vw - 32px)}
+.gx-tpo textarea{border:1px solid var(--borde);border-radius:9px;background:var(--card);color:var(--tinta);font:inherit;font-size:13px;line-height:19px;padding:7px 10px;min-width:0;resize:none;white-space:pre;overflow:auto}
 .gx-tpo input[type="text"],.gx-tpsave input{height:34px;border:1px solid var(--borde);border-radius:9px;background:var(--card);color:var(--tinta);font:inherit;font-size:13px;padding:0 10px;min-width:0}
 .gx-tpo input[type="text"]:focus,.gx-tpsave input:focus{outline:none;border-color:var(--cobalto)}
 .gx-tpr{display:flex;align-items:center;gap:6px}
@@ -911,7 +914,7 @@ body.bt-mode .live-only{display:none!important}
   .gx-src{display:none}
   .gx-rhelp{width:100%}
   .gx-float{top:6px;gap:3px}
-  .gx-float input[type="text"]{width:130px}
+  .gx-float input[type="text"],.gx-float textarea[data-f="text"]{width:130px}
   .gx-modal{padding:12px 8px}
   .tvcard{height:auto!important;min-height:0!important}
   .gx-canvas{flex:none;height:max(360px,calc(100vh - 330px))}
@@ -950,11 +953,11 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=55"></script>
+<script src="grafico.js?v=58"></script>
 <script src="grafico2.js?v=20"></script>
 <script src="grafico3.js?v=13"></script>
 <script src="grafico4.js?v=3"></script>
-<script src="grafico5.js?v=11"></script>
+<script src="grafico5.js?v=12"></script>
 <script src="grafico6.js?v=3"></script>
 <script src="indicadores.js?v=6"></script>
 <script src="mercados.js?v=4"></script>
@@ -2524,7 +2527,7 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1163">
+<link rel="stylesheet" href="extra2.css?v=1166">
 <script src="extra.js?v=29"></script>
 <script src="extra2.js?v=86"></script>
 <script src="extra3.js?v=8"></script>
