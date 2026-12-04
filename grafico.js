@@ -247,7 +247,27 @@
       ctx.fillStyle = st0.color; ctx.fillText(a.text, 0, a.dy || 0); ctx.restore();
     }
   });
-  function lineTextFigs(a, b, s) {
+  /* Texto en una línea, como TradingView: sin cuadro alrededor, girado con la línea y nunca boca abajo.
+     Arriba / En el medio / Abajo (tv: t, m, b) e Izquierda / Centro / Derecha (th: l, c, r).
+     En el medio, la línea se corta detrás del texto: si se pasan las figuras del dibujo (f), sus tramos de línea
+     que van por encima del texto se parten y dejan un hueco (se ve el gráfico, no una caja). */
+  let MCTX = null;
+  const textW = (t, ts) => { try { MCTX = MCTX || document.createElement("canvas").getContext("2d"); MCTX.font = `${ts.weight || 500} ${ts.size || 13}px ${ts.family || "Inter, sans-serif"}`; return MCTX.measureText(t).width; } catch (e) { return t.length * (ts.size || 13) * .56; } };
+  function cutLines(f, g) {
+    const cs = Math.cos(g.ang), sn = Math.sin(g.ang), P = u => ({ x: g.x + u * cs, y: g.y + u * sn });
+    const loc = q => ({ u: (q.x - g.x) * cs + (q.y - g.y) * sn, w: -(q.x - g.x) * sn + (q.y - g.y) * cs });
+    for (let i = f.length - 1; i >= 0; i--) {
+      const fg = f[i]; if (!fg || fg.type !== "line" || !fg.attrs || Array.isArray(fg.attrs)) continue;
+      const C = fg.attrs.coordinates; if (!C || C.length !== 2) continue;
+      const A = loc(C[0]), B = loc(C[1]); if (Math.abs(A.w) > 1.5 || Math.abs(B.w) > 1.5) continue;
+      const lo = Math.min(A.u, B.u), hi = Math.max(A.u, B.u); if (hi <= g.u0 || lo >= g.u1) continue;
+      const parts = [];
+      if (lo < g.u0) parts.push(Object.assign({}, fg, { attrs: Object.assign({}, fg.attrs, { coordinates: [P(lo), P(g.u0)] }) }));
+      if (hi > g.u1) parts.push(Object.assign({}, fg, { attrs: Object.assign({}, fg.attrs, { coordinates: [P(g.u1), P(hi)] }) }));
+      f.splice(i, 1, ...parts);
+    }
+  }
+  function lineTextFigs(a, b, s, f) {
     if (!s.text || !a || !b) return [];
     let ang = Math.atan2(b.y - a.y, b.x - a.x);
     if (ang > Math.PI / 2 + 1e-6 || ang < -Math.PI / 2 - 1e-6) { const t = a; a = b; b = t; ang = Math.atan2(b.y - a.y, b.x - a.x); }
@@ -255,7 +275,11 @@
     let x = a.x + (b.x - a.x) * k, y = a.y + (b.y - a.y) * k;
     if (h === "l") { x += ux * pad; y += uy * pad; } if (h === "r") { x -= ux * pad; y -= uy * pad; }
     const ts = textSt(s, { size: s.size || 13 });
-    return [{ type: "tkRotText", ignoreEvent: true, attrs: { x, y, angle: ang, text: s.text, align: h === "l" ? "left" : h === "r" ? "right" : "center", baseline: v === "t" ? "bottom" : v === "b" ? "top" : "middle", dy: v === "t" ? -4 : v === "b" ? 4 : 0, bg: v === "m" ? (BGC || pal().card) : "" }, styles: { color: ts.color, size: ts.size, weight: ts.weight, family: ts.family } }];
+    if (v === "m" && Array.isArray(f)) {
+      const w = textW(s.text, ts), gp = 6, u0 = h === "l" ? -pad - 2 : h === "r" ? -w - gp : -w / 2 - gp, u1 = h === "l" ? w + gp : h === "r" ? pad + 2 : w / 2 + gp; // a la izquierda o a la derecha, sin el trocito de línea del extremo
+      cutLines(f, { x, y, ang, u0, u1 });
+    }
+    return [{ type: "tkRotText", ignoreEvent: true, attrs: { x, y, angle: ang, text: s.text, align: h === "l" ? "left" : h === "r" ? "right" : "center", baseline: v === "t" ? "bottom" : v === "b" ? "top" : "middle", dy: v === "t" ? -4 : v === "b" ? 4 : 0, bg: "" }, styles: { color: ts.color, size: ts.size, weight: ts.weight, family: ts.family } }];
   }
   /* las líneas de la librería, con su texto (se envuelven las originales para no cambiar cómo se dibujan) */
   const LINE_TEXT = ["segment", "rayLine", "straightLine", "horizontalStraightLine", "horizontalRayLine", "verticalStraightLine", "priceLine", "tkArrow"];
@@ -272,14 +296,17 @@
         const C = KC.getOverlayClass && KC.getOverlayClass(n); if (!C) return; const b = new C(), orig = b.createPointFigures;
         KC.registerOverlay({ name: n, totalStep: b.totalStep, needDefaultPointFigure: b.needDefaultPointFigure, needDefaultXAxisFigure: b.needDefaultXAxisFigure, needDefaultYAxisFigure: b.needDefaultYAxisFigure,
           createXAxisFigures: b.createXAxisFigures, createYAxisFigures: b.createYAxisFigures, performEventPressedMove: b.performEventPressedMove, performEventMoveForDrawing: b.performEventMoveForDrawing,
-          createPointFigures: p => { let f = orig ? orig(p) : []; f = f ? (Array.isArray(f) ? f : [f]) : []; if (!p.coordinates.length) return f; const e = ends(n, p.coordinates, p.bounding); return e.length ? f.concat(lineTextFigs(e[0], e[1], sty(p.overlay))) : f; } });
+          createPointFigures: p => { let f = orig ? orig(p) : []; f = f ? (Array.isArray(f) ? f : [f]) : []; if (!p.coordinates.length) return f; const e = ends(n, p.coordinates, p.bounding); if (!e.length) return f;
+            const ed = p.overlay.extendData || {}, pt0 = (p.overlay.points || [])[0];
+            if ((n === "horizontalStraightLine" || n === "horizontalRayLine") && ed.plab !== false && pt0 && pt0.value != null && e[1].x > e[0].x && e[1].x >= p.bounding.width - 1) e[1] = { x: e[1].x - textW(fmtP(pt0.value), { size: 11, weight: 600, family: NUMF }) - 18, y: e[1].y }; // deja sitio a la etiqueta de precio
+            return f.concat(lineTextFigs(e[0], e[1], sty(p.overlay), f)); } });
       } catch (e) { /* si la librería cambia, la línea se queda sin texto */ }
     });
   })();
   const fmtP = v => nf(v, CUR_DIGITS);
   /* texto dentro de una forma, en la posición elegida (arriba, centro, abajo · izquierda, centro, derecha) */
   const boxText = (x, y, w, h, s) => { const H = s.th || "c", Vv = s.tv || "m", p = 6;
-    return { type: "text", ignoreEvent: true, attrs: { x: H === "l" ? x + p : H === "r" ? x + w - p : x + w / 2, y: Vv === "t" ? y + p : Vv === "b" ? y + h - p : y + h / 2, text: s.text, align: H === "l" ? "left" : H === "r" ? "right" : "center", baseline: Vv === "t" ? "top" : Vv === "b" ? "bottom" : "middle" }, styles: textSt(s, { color: pal().tinta }) }; };
+    return { type: "text", ignoreEvent: true, attrs: { x: H === "l" ? x + p : H === "r" ? x + w - p : x + w / 2, y: Vv === "to" ? y - 4 : Vv === "bo" ? y + h + 4 : Vv === "t" ? y + p : Vv === "b" ? y + h - p : y + h / 2, text: s.text, align: H === "l" ? "left" : H === "r" ? "right" : "center", baseline: Vv === "t" || Vv === "bo" ? "top" : Vv === "b" || Vv === "to" ? "bottom" : "middle" }, styles: textSt(s, { color: pal().tinta }) }; };
   /* Retoques comunes a las figuras de los dibujos (también los usa grafico6.js):
      - «Borde» desactivado (extendData.bd === false): las figuras cerradas se quedan solo con el fondo;
      - asas en el centro de cada lado de las cajas (SIDE_BOX) con el dibujo elegido, para hacerlas más anchas,
@@ -339,7 +366,8 @@
     if (c.length < 2) return [];
     const s = sty(o), a = Math.atan2(c[1].y - c[0].y, c[1].x - c[0].x), L = 10 + s.width * 2;
     const h1 = { x: c[1].x - L * Math.cos(a - 0.45), y: c[1].y - L * Math.sin(a - 0.45) }, h2 = { x: c[1].x - L * Math.cos(a + 0.45), y: c[1].y - L * Math.sin(a + 0.45) };
-    return [{ type: "line", attrs: { coordinates: [c[0], c[1]] }, styles: lineSt(s) }, { type: "polygon", attrs: { coordinates: [c[1], h1, h2] }, styles: { style: "fill", color: s.color } }].concat(lineTextFigs(c[0], c[1], s));
+    const f = [{ type: "line", attrs: { coordinates: [c[0], c[1]] }, styles: lineSt(s) }, { type: "polygon", attrs: { coordinates: [c[1], h1, h2] }, styles: { style: "fill", color: s.color } }];
+    return f.concat(lineTextFigs(c[0], c[1], s, f));
   });
   reg("tkText", 2, ({ coordinates: c, overlay: o }) => {
     const s = sty(o);
@@ -1578,6 +1606,8 @@
       onRightClick: e => { const o = e.overlay; if (HK.ovMenu && o && o.groupId === "draw" && !(o.isDrawing && o.isDrawing())) { try { e.preventDefault && e.preventDefault(); } catch (x) { /* nada */ } HK.ovMenu(o, e); return true; } removeSel(o.id); return true; }, // botón derecho: menú del dibujo (grafico3.js)
       onSelected: e => { if (st.tool === "eraser") { removeSel(e.overlay.id); return; } showFloat(e.overlay.id, false); },
       onDeselected: () => hideFloat(),
+      onMouseEnter: e => { if (HK.ovHover) HK.ovHover(e.overlay, true, e); },   // «+ Añadir texto» (grafico5.js)
+      onMouseLeave: e => { if (HK.ovHover) HK.ovHover(e.overlay, false, e); },
       onPressedMoveStart: e => { st.dragging = true; const k = e && e.figure && e.figure.key; SIDE = /^side(?=[TBLR])[TB]?[LR]?$/.test(k || "") ? { k, snap: e.overlay.points.map(q => Object.assign({}, q)) } : null; },
       onPressedMoving: e => { st.dragging = true; if (SIDE && e && e.overlay) sideMove(e.overlay, SIDE); }
     }, snapHooks(name));

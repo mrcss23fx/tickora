@@ -3741,3 +3741,12 @@ select::-ms-expand{display:none}
 .tvb-b{flex:none}
 .tvd-chks{display:flex;flex-wrap:wrap;gap:10px 18px}
 .tvd-mini{font-size:13.5px}
+/* «+ Añadir texto» sobre un dibujo y el texto que se escribe en él (grafico5.js) */
+.tvat{position:absolute;z-index:30;transform:translate(-50%,calc(-100% - 8px));display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 8px;border-radius:999px;border:1px solid var(--line,#2a2f3a);background:var(--card,#16181d);color:var(--ink,#e8ebf2);font:500 12px/1.4 Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.28)}
+.tvat.box{transform:translate(-50%,-50%)}
+.tvat span{font-weight:600;font-size:14px;line-height:1}
+.tvat:hover{border-color:var(--cob,#7b93ff)}
+.tvat[hidden]{display:none}
+.tvat-in{position:absolute;z-index:31;transform-origin:0 0;background:transparent;border:0;outline:0;padding:0 2px;margin:0;font-family:Inter,system-ui,sans-serif;font-weight:500;line-height:1.2;text-align:center;min-width:3ch}
+.tvat-in.box{transform-origin:50% 50%}
+.tvat-in::placeholder{color:currentColor;opacity:.45}

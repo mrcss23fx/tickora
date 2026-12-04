@@ -116,7 +116,7 @@
         const lh = 17, y0 = at.y - (lines.length - 1) * lh / 2;
         lines.forEach((t, i) => f.push({ type: "text", ignoreEvent: true, attrs: { x: at.x, y: y0 + i * lh, text: t, align: at.al, baseline: "middle" }, styles: { color: inkCol(), backgroundColor: D.alpha(cardBg(), .92), size: 11.5, family: "Inter, system-ui, sans-serif", weight: 500, paddingLeft: 6, paddingRight: 6, paddingTop: 2, paddingBottom: 2, borderRadius: 3, borderSize: 1, borderColor: D.alpha(col.indexOf("rgba") === 0 ? "#8a93a8" : col, .5) } }));
       }
-      return f.concat(D.lineTextFigs(a, z, s));
+      return f.concat(D.lineTextFigs(a, z, s, f));
     };
   }
   Object.keys(TREND).forEach(n => {
@@ -445,13 +445,14 @@
         const line = X.LINE_TEXT.includes(n) || isTrend(n);
         h += `<div class="tvd-trow"><button type="button" class="tvd-csw" data-tcsw style="background:${esc(s.tcolor || s.color)}" aria-label="Color del texto"></button>${SEL_("size", s.size, sizes.map(z => [z, z]))}<button type="button" class="tvd-tb" data-bi="bold" aria-pressed="${s.bold}" aria-label="Negrita"><b>N</b></button><button type="button" class="tvd-tb" data-bi="italic" aria-pressed="${s.italic}" aria-label="Cursiva"><i>K</i></button></div>`;
         h += `<textarea class="tvd-ta" data-k="text" rows="4" maxlength="500" placeholder="Añadir texto">${esc(s.text)}</textarea>`;
-        h += ROW("Alineación del texto", SEL_("tv", s.tv || (line ? "t" : "m"), line ? [["t", "Parte superior"], ["m", "En la línea"], ["b", "Parte inferior"]] : [["t", "Arriba"], ["m", "Centro"], ["b", "Abajo"]]) + SEL_("th", s.th || "c", [["l", "Izquierda"], ["c", "Centro"], ["r", "Derecha"]]));
+        h += ROW("Alineación del texto", SEL_("tv", s.tv || (line ? "t" : "m"), line ? [["t", "Encima de la línea"], ["m", "En la línea"], ["b", "Debajo de la línea"]] : n === "tkRect" ? [["to", "Encima, por fuera"], ["t", "Arriba, por dentro"], ["m", "En el medio"], ["b", "Abajo, por dentro"], ["bo", "Debajo, por fuera"]] : [["t", "Arriba"], ["m", "Centro"], ["b", "Abajo"]]) + SEL_("th", s.th || "c", [["l", "Izquierda"], ["c", "Centro"], ["r", "Derecha"]]));
       } else if (cur.tab === "co") {
         const dg = Math.max(0, Math.min(8, D.digits)), step = dg ? "0." + "0".repeat(dg - 1) + "1" : "1";
         const PN = n === "tkPos" ? ["Entrada", "Stop", "Objetivo"] : null;
         h += (o.points || []).map((p, i) => `<div class="tvd-sub">${PN && PN[i] ? PN[i] : "Punto " + (i + 1)}</div>${ROW("Precio", `<input type="number" class="tvd-num tvd-w" step="${step}" data-pv="${i}" value="${p.value == null ? "" : (+p.value).toFixed(dg)}" aria-label="Precio del punto ${i + 1}">`)}${ROW("Fecha y hora", `<input type="datetime-local" class="tvd-num tvd-w" data-pt="${i}" value="${dtLocal(p.timestamp)}" aria-label="Fecha del punto ${i + 1}">`)}`).join("");
       } else if (cur.tab === "vi") {
         const on = (st.tfsById || {})[cur.id] || [], all = !on.length;
+        h += ROW(CHK("zb", !!ed.zb, "Detrás de las velas"), "");
         h += `<div class="tvd-note">En qué marcos de tiempo se ve este dibujo.</div>`;
         h += tfGroups().map(g => {
           const sel2 = all ? g.tfs : g.tfs.filter(t => on.includes(t)), nums = g.tfs.map(tfNum);
@@ -606,6 +607,63 @@
 
     /* doble clic en el dibujo elegido: su configuración */
     const chartBox = el.querySelector(".gx-chart");
+    /* ---------- «+ Añadir texto» al pasar el ratón por una línea o una caja sin texto, como TradingView ----------
+       Al pulsarlo se escribe ahí mismo, sobre el dibujo (girado con la línea); Intro o clic fuera lo guarda y Esc lo deja como estaba. */
+    const AT_LINES = Object.keys(TREND).concat(X.LINE_TEXT), AT_BOX = ["tkRect", "tkCircle"];
+    const canHover = !!(window.matchMedia && matchMedia("(hover: hover)").matches);
+    const atHost = (F && F.parentNode) || chartBox;
+    const PILL = document.createElement("button"); PILL.type = "button"; PILL.className = "tvat"; PILL.hidden = true; PILL.dataset.menu = "tvb";
+    PILL.innerHTML = '<span aria-hidden="true">+</span>Añadir texto';
+    if (atHost && chartBox) atHost.appendChild(PILL);
+    let atO = null, atT = 0, atEd = null;
+    const atOff = () => { const a = chartBox.getBoundingClientRect(), b = atHost.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top }; };
+    const atAnchor = (o, ev) => {
+      const pts = ch.convertToPixel(o.points.map(q => ({ timestamp: q.timestamp, value: q.value })), { paneId: "candle_pane" }), n = o.name;
+      if (!pts || !pts[0]) return null;
+      if (AT_BOX.includes(n)) return n === "tkCircle" || !pts[1] ? { x: pts[0].x, y: pts[0].y, ang: 0, box: true } : { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2, ang: 0, box: true };
+      if (/^horizontal|^priceLine$/.test(n)) return { x: ev && ev.x != null ? ev.x : pts[0].x, y: pts[0].y, ang: 0 };
+      if (n === "verticalStraightLine") return { x: pts[0].x, y: ev && ev.y != null ? ev.y : pts[0].y, ang: -Math.PI / 2 };
+      if (!pts[1]) return { x: pts[0].x, y: pts[0].y, ang: 0 };
+      let ang = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+      return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2, ang };
+    };
+    const atHide = () => { PILL.hidden = true; atO = null; };
+    HK.ovHover = (o, on, ev) => {
+      if (!canHover || atEd || !chartBox) return;
+      clearTimeout(atT);
+      if (!on) { atT = setTimeout(() => { if (!PILL.matches(":hover")) atHide(); }, 380); return; }
+      if (!o || o.groupId !== "draw" || o.lock || st.dragging || (o.extendData && o.extendData.text) || !(AT_LINES.includes(o.name) || AT_BOX.includes(o.name))) return;
+      if (st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool)) return;
+      const a = atAnchor(o, ev); if (!a) return;
+      const d = atOff(); atO = { id: o.id, a };
+      PILL.style.left = (d.x + a.x) + "px"; PILL.style.top = (d.y + a.y) + "px"; PILL.classList.toggle("box", !!a.box); PILL.hidden = false;
+    };
+    PILL.addEventListener("mouseenter", () => clearTimeout(atT));
+    PILL.addEventListener("mouseleave", () => { clearTimeout(atT); atT = setTimeout(atHide, 250); });
+    PILL.addEventListener("pointerdown", e => e.stopPropagation());
+    PILL.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); if (atO) atEdit(atO.id, atO.a); });
+    if (chartBox) chartBox.addEventListener("pointerdown", () => { if (!PILL.hidden) atHide(); }, true);
+    function atEdit(id, a) {
+      const o = X.getOv(id); if (!o) return; atHide();
+      const s = D.sty(o), d = atOff(), inp = document.createElement("input");
+      inp.type = "text"; inp.className = "tvat-in" + (a.box ? " box" : ""); inp.maxLength = 500; inp.placeholder = "Escribe…"; inp.setAttribute("aria-label", "Texto del dibujo"); inp.dataset.menu = "tvb";
+      inp.style.left = (d.x + a.x) + "px"; inp.style.top = (d.y + a.y) + "px";
+      inp.style.color = s.tcolor || s.color; inp.style.caretColor = s.tcolor || s.color; inp.style.fontSize = (s.size || 14) + "px";
+      inp.style.transform = a.box ? "translate(-50%, -50%)" : `rotate(${a.ang}rad) translate(-50%, calc(-100% - 2px))`;
+      const fit = () => { inp.size = Math.max(8, inp.value.length + 2); }; fit();
+      let done = false;
+      const fin = ok => {
+        if (done) return; done = true; const t = inp.value.trim(); inp.remove(); atEd = null;
+        if (ok && t) { const o2 = X.getOv(id); if (o2) { ch.overrideOverlay({ id, extendData: Object.assign({}, o2.extendData || {}, { text: t }) }); X.save(); } }
+      };
+      inp.addEventListener("input", fit);
+      inp.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); fin(true); } else if (e.key === "Escape") { e.preventDefault(); fin(false); } });
+      inp.addEventListener("keyup", e => e.stopPropagation());
+      inp.addEventListener("pointerdown", e => e.stopPropagation());
+      inp.addEventListener("blur", () => fin(true));
+      atHost.appendChild(inp); atEd = inp; setTimeout(() => inp.focus(), 0);
+    }
+
     if (chartBox) chartBox.addEventListener("dblclick", () => { if (st.sel && !st.dragging && X.getOv(st.sel) && !(st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool))) setTimeout(() => { if (st.sel) openSettings(st.sel); }, 0); });
   };
   window.TkChartExt2 = (window.TkChartExt2 || []).concat([ext]);

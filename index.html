@@ -950,11 +950,11 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=49"></script>
+<script src="grafico.js?v=50"></script>
 <script src="grafico2.js?v=19"></script>
-<script src="grafico3.js?v=11"></script>
+<script src="grafico3.js?v=12"></script>
 <script src="grafico4.js?v=3"></script>
-<script src="grafico5.js?v=9"></script>
+<script src="grafico5.js?v=10"></script>
 <script src="grafico6.js?v=3"></script>
 <script src="mercados.js?v=4"></script>
 </head>
@@ -1801,7 +1801,7 @@ async function refreshQuotes(force){
 }
 function setPaneSym(inst,sym){
   if(!inst)return;
-  if(inst.key==="main"){const a=S.an;a.sym=sym;a.entry="";a.stop="";a.tp="";inst.setSymbol(sym);syncBoleto()}
+  if(inst.key==="main"){const a=S.an;a.sym=sym;lsSet("tk-ansym",sym);a.entry="";a.stop="";a.tp="";inst.setSymbol(sym);syncBoleto()}
   else{const L=layState(),i=+inst.key.slice(1);L.syms[i]=sym;saveLay();inst.setSymbol(sym)}
   if(layState().sync.sym&&!S.symSyncing){S.symSyncing=true;try{TkChart.all.filter(x=>x!==inst&&x.sym!==sym).forEach(x=>setPaneSym(x,sym))}finally{S.symSyncing=false}}
   const el=document.getElementById("wlList");if(el){el.innerHTML=wlRows();bindWatch()}
@@ -1880,8 +1880,9 @@ function marketsCloud(){if(!window.TkMarkets||S.mkCloud||!S.user)return;S.mkClou
 function symbolsInfo(){return ((S.bridge&&S.bridge.last_info&&S.bridge.last_info.symbols)||[]).filter(x=>x&&x.s)}
 function viewAnalizar(){
   const syms=symbolsInfo(), last=S.trades[0], p=S.plan;
-  let sel=S.an&&S.an.sym||(last&&last.symbol)||(syms[0]&&syms[0].s)||"EURUSD";
-  if(!S.an&&syms.length&&!syms.some(x=>x.s===sel))sel=syms[0].s;
+  const saved=lsGet("tk-ansym",""); // el último mercado que analizabas sigue al recargar o volver a abrir
+  let sel=S.an&&S.an.sym||saved||(last&&last.symbol)||(syms[0]&&syms[0].s)||"EURUSD";
+  if(!S.an&&!saved&&syms.length&&!syms.some(x=>x.s===sel))sel=syms[0].s;
   S.an=Object.assign({sym:sel,side:"buy",entry:"",stop:"",tp:"",strategy:false},S.an||{},{sym:sel});
   const mine=syms.map(x=>x.s);
   const chip=x=>`<button type="button" class="chip" data-mkt="${esc(x)}" aria-pressed="${x===sel}">${esc(x)}</button>`;
@@ -2403,10 +2404,10 @@ function bindView(r){
     const a=S.an;
     const prefill=()=>{const info=symbolsInfo().find(x=>x.s===a.sym);if(info&&info.p&&!a.entry){a.entry=String(info.p);const el=document.getElementById("anEntry");if(el)el.value=a.entry}};
     prefill();
-    document.getElementById("anSym").onchange=e=>{a.sym=e.target.value;a.entry="";a.stop="";a.tp="";["anEntry","anStop","anTp"].forEach(id=>document.getElementById(id).value="");prefill();if(window.TkChart){const m=TkChart.all.find(x=>x.key==="main");if(m)m.setSymbol(a.sym)}document.querySelectorAll("[data-mkt]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.mkt===a.sym)));paintAnalizar()};
+    document.getElementById("anSym").onchange=e=>{a.sym=e.target.value;lsSet("tk-ansym",a.sym);a.entry="";a.stop="";a.tp="";["anEntry","anStop","anTp"].forEach(id=>document.getElementById(id).value="");prefill();if(window.TkChart){const m=TkChart.all.find(x=>x.key==="main");if(m)m.setSymbol(a.sym)}document.querySelectorAll("[data-mkt]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.mkt===a.sym)));paintAnalizar()};
     [["anEntry","entry"],["anStop","stop"],["anTp","tp"]].forEach(([id,k])=>document.getElementById(id).oninput=e=>{a[k]=e.target.value;paintAnalizar()});
     document.querySelectorAll("[data-side]").forEach(b=>b.onclick=()=>{a.side=b.dataset.side;document.querySelectorAll("[data-side]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.side===a.side)));paintAnalizar()});
-    document.querySelectorAll("[data-mkt]").forEach(b=>b.onclick=()=>{a.sym=b.dataset.mkt;a.entry="";a.stop="";a.tp="";S.lastView=null;render()});
+    document.querySelectorAll("[data-mkt]").forEach(b=>b.onclick=()=>{a.sym=b.dataset.mkt;lsSet("tk-ansym",a.sym);a.entry="";a.stop="";a.tp="";S.lastView=null;render()});
     mountChart();paintAnalizar();bindLayout();if(window.tkSessionHooks)tkSessionHooks.bind();
   }
   if(r.view==="progreso"){document.querySelectorAll("[data-per]").forEach(b=>b.onclick=()=>{S.progP=b.dataset.per;S.lastView=null;render()})}
@@ -2522,7 +2523,7 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1156">
+<link rel="stylesheet" href="extra2.css?v=1157">
 <script src="extra.js?v=29"></script>
 <script src="extra2.js?v=86"></script>
 <script src="extra3.js?v=8"></script>

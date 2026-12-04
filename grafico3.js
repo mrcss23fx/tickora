@@ -156,7 +156,7 @@
     calc: list => list.map(() => ({})),
     draw: a => { const ed = a.indicator.extendData || {}, L = LAY[ed.key]; if (L && L[name]) { try { L[name](a); } catch (e) { /* nada */ } } return true; }
   });
-  layer("TKPDC"); layer("TKBRK", -1); layer("TKSESS", -1); layer("TKEXEC", 1); layer("TKPOSBG", -1);
+  layer("TKPDC"); layer("TKBRK", -1); layer("TKSESS", -1); layer("TKEXEC", 1); layer("TKPOSBG", -1); layer("TKDRAWBG", -1);
   /* horario normal de cada bolsa [zona, abre, cierra] en minutos del día */
   const SESS = { US: ["America/New_York", 570, 960], EU: ["Europe/Berlin", 540, 1050], GB: ["Europe/London", 480, 990], CH: ["Europe/Zurich", 540, 1050],
     JP: ["Asia/Tokyo", 540, 900], HK: ["Asia/Hong_Kong", 570, 960], AU: ["Australia/Sydney", 600, 960] };
@@ -676,6 +676,7 @@
         "-",
         { t: "Traer al frente", ic: "front", f: () => zOrder(id, "front") },
         { t: "Enviar al fondo", ic: "back", f: () => zOrder(id, "back") },
+        { t: "Detrás de las velas", on: !!(ov.extendData && ov.extendData.zb), ic: "back", f: () => { const o2 = X.getOv(id); if (!o2) return; if (me.__wrapZ) me.__wrapZ(o2); ch.overrideOverlay({ id, extendData: Object.assign({}, o2.extendData || {}, { zb: !(o2.extendData && o2.extendData.zb) }) }); X.save(); } },
         "-",
         (HK.drawSettings || fBtn("tfs")) && { t: "Marcos en los que se ve…", ic: "clock", f: () => { X.showFloat(id, false); if (HK.drawSettings) { HK.drawSettings(id, "vi"); return; } const b = fBtn("tfs"); b && b.click(); } },
         ov.name !== "tkPos" && { t: "Plantillas de estilo…", ic: "brush", f: () => { X.showFloat(id, false); setTimeout(() => { const b = (F && F.querySelector('.tvb [data-tv="tpl"]')) || fBtn("tpl"); b && b.click(); }, 30); } },
@@ -708,9 +709,46 @@
     const softCol = () => darkBg() ? "#8a93a8" : "#6b7385";
     { let rq = 0; const rp = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; try { ch.updatePane(0, "candle_pane"); } catch (e) { /* cerrado */ } }); };
       const ro = ch.removeOverlay.bind(ch), oo = ch.overrideOverlay.bind(ch);
-      ch.removeOverlay = f => { const r = ro(f); rp(); return r; }; ch.overrideOverlay = f => { const r = oo(f); rp(); return r; }; }
+      ch.removeOverlay = f => { const r = ro(f); rp(); return r; }; ch.overrideOverlay = f => { const r = oo(f); rp(); return r; };
+      /* Dibujos detrás de las velas (extendData.zb): delante quedan invisibles pero se pueden elegir y arrastrar igual
+         (sus asas sí se ven), y la capa TKDRAWBG los pinta en el panel de las velas, por detrás. */
+      const SIG = new Map(), TR = "rgba(0,0,0,0)";
+      const wrapZ = o => {
+        if (!o || o.__tkz || o.groupId !== "draw" || typeof o.createPointFigures !== "function") return;
+        const orig = o.createPointFigures; o.__tkz = orig;
+        o.createPointFigures = function (p) {
+          let f = orig.call(this, p) || []; f = Array.isArray(f) ? f : [f];
+          const ov = p.overlay || o, ed = ov.extendData || {};
+          const sig = ed.zb ? JSON.stringify([(ov.points || []).map(q => [q.timestamp, q.value]), ov.visible, ov.styles]) + "|" + Object.keys(ed).length : "";
+          if (SIG.get(ov.id) !== sig || (ed.zb && SIG.get(ov.id + "#") !== ed)) { SIG.set(ov.id, sig); SIG.set(ov.id + "#", ed); rp(); }
+          if (!ed.zb) return f;
+          return f.filter(g => g && (!g.ignoreEvent || /^side/.test(g.key || ""))).map(g => /^side/.test(g.key || "") ? g : Object.assign({}, g, { styles: Object.assign({}, g.styles || {}, { color: TR, borderColor: TR, backgroundColor: TR }) }));
+        };
+      };
+      const co = ch.createOverlay.bind(ch);
+      ch.createOverlay = v => { const r = co(v); try { [].concat(r).forEach(id => { if (typeof id === "string") (ch.getOverlays({ id }) || []).forEach(wrapZ); }); } catch (e) { /* nada */ } return r; };
+      try { (ch.getOverlays({ groupId: "draw" }) || []).forEach(wrapZ); } catch (e) { /* nada */ }
+      me.__wrapZ = wrapZ; }
     LAY[me.key] = {
       /* recorrido del precio de las posiciones larga y corta que lo tienen «detrás de las velas» (lo calcula posShade de grafico.js) */
+      TKDRAWBG: ({ ctx, chart, xAxis, yAxis, bounding }) => {
+        let DS = {}; try { DS = chart.getStyles().overlay || {}; } catch (e) { /* estilos por defecto */ }
+        const list = (ch.getOverlays({ groupId: "draw" }) || []).filter(o => o.extendData && o.extendData.zb && o.visible !== false && o.__tkz && (!o.paneId || o.paneId === "candle_pane"));
+        // se pinta por detrás de lo que ya hay (destination-over): de arriba abajo, para que se respete el orden de cada dibujo
+        for (let i = list.length - 1; i >= 0; i--) {
+          const o = list[i];
+          try {
+            const coordinates = o.points.map(q => ({ x: q.timestamp != null ? xAxis.convertTimestampToPixel(q.timestamp) : xAxis.convertToPixel(q.dataIndex), y: yAxis.convertToPixel(q.value) }));
+            let f = o.__tkz.call(o, { chart, overlay: o, coordinates, bounding, xAxis, yAxis }) || []; f = Array.isArray(f) ? f : [f];
+            for (let j = f.length - 1; j >= 0; j--) {
+              const g = f[j]; if (!g || /^side/.test(g.key || "")) continue;
+              const C = KC.getFigureClass(g.type); if (!C) continue;
+              const ss = Object.assign({}, DS[g.type] || {}, (o.styles || {})[g.type] || {}, g.styles || {});
+              [].concat(g.attrs).forEach(at => { try { new C({ name: g.type, attrs: at, styles: ss }).draw(ctx); } catch (e) { /* figura rara */ } });
+            }
+          } catch (e) { /* dibujo sin puntos */ }
+        }
+      },
       TKPOSBG: ({ ctx, chart, xAxis, yAxis }) => {
         const f = TkChart.U && TkChart.U.D && TkChart.U.D.posShade; if (!f) return;
         ch.getOverlays({ name: "tkPos" }).forEach(o => {
@@ -783,10 +821,10 @@
     function g3apply() {
       if (!alive) return;
       try { ch.setLayoutOptions({ barSpaceLimit: { min: CFG.zoomOut ? 0.12 : 0.5, max: 50 } }); } catch (e) { /* nada */ }
-      const want = { TKPOSBG: true, TKPDC: CFG.prevDay && CFG.prevDay !== "off" && intra(), TKBRK: !!CFG.sessBreak && intra(), TKSESS: CFG.ethBg !== false && !!sessOf(st.sym) && intra(), TKEXEC: CFG.execMk !== false };
+      const want = { TKDRAWBG: true, TKPOSBG: true, TKPDC: CFG.prevDay && CFG.prevDay !== "off" && intra(), TKBRK: !!CFG.sessBreak && intra(), TKSESS: CFG.ethBg !== false && !!sessOf(st.sym) && intra(), TKEXEC: CFG.execMk !== false };
       Object.keys(want).forEach(n => {
         const has = ch.getIndicators({ name: n }).length > 0;
-        if (want[n] && !has) { try { ch.createIndicator({ name: n, paneId: "candle_pane", zLevel: n === "TKBRK" || n === "TKSESS" || n === "TKPOSBG" ? -1 : 1, extendData: { key: me.key } }, true); } catch (e) { /* nada */ } }
+        if (want[n] && !has) { try { ch.createIndicator({ name: n, paneId: "candle_pane", zLevel: n === "TKBRK" || n === "TKSESS" || n === "TKPOSBG" || n === "TKDRAWBG" ? -1 : 1, extendData: { key: me.key } }, true); } catch (e) { /* nada */ } }
         else if (!want[n] && has) { try { ch.removeIndicator({ name: n }); } catch (e) { /* nada */ } }
       });
       nav.dataset.mode = CFG.navBtns || "hover";
