@@ -347,7 +347,7 @@
         h += ROW("Fondo del objetivo", cb('data-pcol="tpC"', ed.tpC || "#2f9e6e", "Color del objetivo") + `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="tpOp" value="${ed.tpOp == null ? 20 : ed.tpOp}" aria-label="Opacidad del objetivo"><b>${ed.tpOp == null ? 20 : ed.tpOp} %</b></span>`);
         h += ROW("Fondo del stop", cb('data-pcol="slC"', ed.slC || "#e5484d", "Color del stop") + `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="slOp" value="${ed.slOp == null ? 20 : ed.slOp}" aria-label="Opacidad del stop"><b>${ed.slOp == null ? 20 : ed.slOp} %</b></span>`);
         h += ROW("Texto", cb('data-pcol="tcolor"', ed.tcolor || inkCol(), "Color del texto") + SEL_("fs", ed.fs || 11, [10, 11, 12, 13, 14, 16].map(z => [z, z])));
-        h += ROW(CHK("shade", ed.shade !== false, "Oscurecer el recorrido del precio"), "");
+        h += ROW(CHK("shade", ed.shade !== false, "Oscurecer el recorrido del precio"), SEL_("shadeZ", ed.shadeZ || "front", [["front", "Delante de las velas"], ["back", "Detrás de las velas"]]));
         h += `<div class="tvd-sub">Carteles</div>`;
         h += ROW(CHK("lab", ed.lab !== false, "Mostrar los carteles"), "");
         h += ROW(CHK("statsAlw", ed.statsAlw !== false, "Siempre (si no, solo al elegir la posición)"), "");

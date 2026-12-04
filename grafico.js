@@ -741,6 +741,52 @@
      de entrada y el inicio; el stop y el objetivo, solo su precio; el borde derecho, solo el ancho. Arrastrar la caja la mueve entera.
      Los de práctica y backtesting siguen con 3 puntos (el ancho lo da el segundo). Ajustes en extendData: acc, lot, risk, riskU,
      tpC, slC, tpOp, slOp, lnC, compact, statsAlw, fs. */
+  /* Recorrido del precio dentro de una posición larga o corta, como TradingView:
+     - la posición entra cuando una vela llega al precio de entrada (o lo salta con un hueco); antes no se oscurece nada;
+     - desde la vela siguiente, se cierra en la primera que toca el stop (se mira primero) o el objetivo;
+     - si no, sigue abierta con el último cierre dentro de la caja (en la vela de ahora, el precio en vivo).
+     Devuelve la zona que se oscurece (de la entrada a ese punto, en la zona del objetivo si va ganando o en la del
+     stop si va perdiendo), la línea discontinua de la entrada a ese punto y el resultado en R.
+     La usan el dibujo (delante de las velas) y la capa TKPOSBG de grafico3.js (detrás). */
+  function posShade(o, chart, xAxis, yAxis) {
+    const pts = o.points, ex = o.extendData || {};
+    if (!pts || pts.length < 4 || !pts[2] || pts[2].value == null || pts[0].timestamp == null || pts[3].timestamp == null) return null;
+    const e = pts[0].value, s = pts[1].value, t = pts[2].value, buy = ex.side !== "sell", risk = Math.abs(e - s);
+    if (!risk) return null;
+    const L = chart.getDataList() || [], t0 = pts[0].timestamp, t1 = Math.max(t0, pts[3].timestamp);
+    let lo = 0, hi = L.length; while (lo < hi) { const m = (lo + hi) >> 1; if (L[m].timestamp < t0) lo = m + 1; else hi = m; }
+    let fill = -1, prev = lo > 0 ? L[lo - 1].close : null, end = null, hit = "";
+    for (let k = lo; k < L.length; k++) {
+      const b = L[k]; if (b.timestamp > t1) break;
+      if (fill < 0) {
+        if ((b.low <= e && b.high >= e) || (prev != null && ((prev < e && b.low > e) || (prev > e && b.high < e)))) { fill = k; end = { k, v: b.close }; }
+        prev = b.close; continue;
+      }
+      if (buy ? b.low <= s : b.high >= s) { end = { k, v: s }; hit = "sl"; break; }
+      if (buy ? b.high >= t : b.low <= t) { end = { k, v: t }; hit = "tp"; break; }
+      end = { k, v: b.close };
+    }
+    if (fill < 0) return { state: "pend" };
+    const r = (buy ? end.v - e : e - end.v) / risk, win = r >= 0;
+    if (!xAxis || !yAxis) return { state: hit || "open", r };
+    const bs = chart.getBarSpace ? chart.getBarSpace() : null, half = bs && bs.bar ? bs.bar / 2 : 3;
+    const xBox0 = xAxis.convertTimestampToPixel(t0), xBox1 = Math.max(xBox0 + 12, xAxis.convertTimestampToPixel(pts[3].timestamp));
+    const xs = fill === lo && L[lo].timestamp === t0 ? xBox0 : Math.max(xBox0, xAxis.convertToPixel(fill)), xc = xAxis.convertToPixel(end.k);
+    const xe = Math.min(xBox1, xc + half), ye = yAxis.convertToPixel(e), yv = yAxis.convertToPixel(end.v);
+    const op = win ? (ex.tpOp == null ? 20 : ex.tpOp) : (ex.slOp == null ? 20 : ex.slOp);
+    return { state: hit || "open", r, win, rect: xe > xs ? { x: xs, y: Math.min(ye, yv), w: xe - xs, h: Math.abs(yv - ye) } : null,
+      color: alpha(win ? (ex.tpC || "#2f9e6e") : (ex.slC || "#e5484d"), Math.min(.9, (op + 25) / 100)),
+      line: [{ x: xs, y: ye }, { x: Math.min(xBox1, xc), y: yv }] };
+  }
+  /* con el oscurecido detrás de las velas, la capa de abajo se vuelve a pintar cuando cambia una posición */
+  const POS_SIG = new Map(); let POS_RAF = 0; const POS_CH = new Set();
+  function posBackSync(o, chart) {
+    const ex = o.extendData || {}, back = ex.shade !== false && ex.shadeZ === "back";
+    const sig = back ? JSON.stringify([o.points.map(q => [q.timestamp, q.value]), ex.tpC, ex.slC, ex.tpOp, ex.slOp, ex.side, o.visible]) : "";
+    const was = POS_SIG.get(o.id) || ""; if (sig === was) return;
+    POS_SIG.set(o.id, sig); POS_CH.add(chart);
+    if (!POS_RAF) POS_RAF = requestAnimationFrame(() => { POS_RAF = 0; POS_CH.forEach(c2 => { try { c2.updatePane(0, "candle_pane"); } catch (x) { /* gráfico cerrado */ } }); POS_CH.clear(); });
+  }
   KC.registerOverlay({
     name: "tkPos", totalStep: 2, needDefaultPointFigure: true, needDefaultXAxisFigure: false, needDefaultYAxisFigure: true,
     performEventPressedMove: ({ points: P, performPointIndex: i }) => {
@@ -767,23 +813,12 @@
       const acc = ex.acc || (A && A.bal) || 10000, rk = ex.risk == null ? (A && A.riskPct != null ? A.riskPct : 1) : ex.risk, riskAmt = ex.riskU === "$" ? rk : acc * rk / 100, lot = ex.lot || 1;
       const qty = risk ? riskAmt / (risk * lot) : 0, money = v => nf(v, 2) + (A && A.cur ? " " + A.cur : "");
       const sel = TkChart.__sel === o.id, show = ex.lab !== false && (ex.statsAlw !== false || sel);
-      // recorrido del precio desde la entrada: la parte de la caja que ya ha cubierto el precio se oscurece (como TradingView)
-      let run = null;
-      if (four && t != null && risk && chart && xAxis && yAxis && ex.shade !== false) {
-        try {
-          const L = chart.getDataList(), t0 = pts[0].timestamp, t1 = pts[3].timestamp; let last = null, hit = "";
-          for (let k = 0; k < L.length; k++) {
-            const b = L[k]; if (b.timestamp <= t0) continue; if (b.timestamp > t1) break;
-            if (buy ? b.low <= s : b.high >= s) { last = { ts: b.timestamp, v: s }; hit = "sl"; break; }
-            if (buy ? b.high >= t : b.low <= t) { last = { ts: b.timestamp, v: t }; hit = "tp"; break; }
-            last = { ts: b.timestamp, v: b.close };
-          }
-          if (last) {
-            const xe = Math.min(x1, xAxis.convertTimestampToPixel(last.ts)), ye = yAxis.convertToPixel(last.v), win = buy ? last.v >= e : last.v <= e;
-            run = { r: (buy ? last.v - e : e - last.v) / risk, hit };
-            if (xe > x0) figs.push({ type: "rect", ignoreEvent: true, attrs: { x: x0, y: Math.min(c[0].y, ye), width: xe - x0, height: Math.abs(ye - c[0].y) }, styles: { style: "fill", color: alpha(win ? tpCol : slCol, Math.min(.9, ((win ? (ex.tpOp == null ? 20 : ex.tpOp) : (ex.slOp == null ? 20 : ex.slOp)) + 25) / 100)) } });
-          }
-        } catch (x) { /* sin velas */ }
+      // recorrido del precio desde la entrada (posShade): se oscurece la zona del objetivo si va ganando o la del stop si va perdiendo
+      const run = four && t != null && chart ? (() => { try { return posShade(o, chart, xAxis, yAxis); } catch (x) { return null; } })() : null;
+      if (four && chart) { try { posBackSync(o, chart); } catch (x) { /* nada */ } }
+      if (run && run.rect && ex.shade !== false) {
+        if (ex.shadeZ !== "back") figs.push({ type: "rect", ignoreEvent: true, attrs: { x: run.rect.x, y: run.rect.y, width: run.rect.w, height: run.rect.h }, styles: { style: "fill", color: run.color } });
+        figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: run.line }, styles: { color: alpha(ex.lnC || p.tinta, .75), size: 1, style: "dashed", dashedValue: [4, 3] } });
       }
       const on = k => ex[k] !== false; // qué piezas salen en cada cartel (ventana de configuración)
       const join = a => a.filter(Boolean).join(" · ");
@@ -796,7 +831,7 @@
       figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[1].y }, { x: x1, y: c[1].y }] }, styles: { color: four && !ex.noSl ? slCol : "transparent", size: 1 } });
       const head = ex.result != null ? label + " · " + fmtR(ex.result) : (ex.pend ? (ex.pend === "lim" ? "LÍMITE " : "STOP ") : "") + label + (ex.lots ? " " + nf(ex.lots, 2) : "") + (ex.sim && !ex.pend ? " · PRÁCTICA" : "") + (ex.real ? " · MT5" : "") + (ex.frac && ex.frac < 1 ? " · " + Math.round(ex.frac * 100) + " %" : "") + " · " + (ex.plTxt != null ? ex.plTxt : ex.live != null ? fmtR(ex.live) : fmtP(e));
       if (four) {
-        const pnl = run ? (run.hit === "tp" ? "Cerrada en objetivo: " : run.hit === "sl" ? "Cerrada en stop: " : "Abierta: ") + (run.r >= 0 ? "+" : "−") + nf(Math.abs(run.r), 2) + " R" : "";
+        const pnl = !run ? "" : run.state === "pend" ? "Sin entrar: el precio no ha llegado a la entrada" : (run.state === "tp" ? "Cerrada en objetivo: " : run.state === "sl" ? "Cerrada en stop: " : "Abierta: ") + (run.r >= 0 ? "+" : "−") + nf(Math.abs(run.r), 2) + " R";
         const cTxt = ex.compact ? join([on("lbSide") && label, on("lbEntry") && fmtP(e), on("lbRR") && rr != null && "R:B " + nf(rr, 2), on("lbPnl") && pnl]) : join([on("lbSide") && label, on("lbEntry") && "Entrada " + fmtP(e), on("lbQty") && "Cantidad: " + nf(qty, qty < 10 ? 2 : 0), on("lbRR") && rr != null && "Relación riesgo/beneficio: " + nf(rr, 2), on("lbPnl") && pnl]);
         if (show && on("labC") && cTxt) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[0].y, text: cTxt, align: "center", baseline: "middle" }, styles: Object.assign({}, txt, { backgroundColor: p.card, borderColor: ex.lnC || p.tinta, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 }) });
       } else {
@@ -1766,7 +1801,7 @@
       const i = POP.querySelector('[data-f="text"]'); setTimeout(() => { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 30);
     }
     /* ---------- plantillas: guardar el estilo de un dibujo y reutilizarlo ---------- */
-    const TPL_KEYS = ["acc", "lot", "risk", "riskU", "tpC", "slC", "tpOp", "slOp", "lnC", "compact", "lab", "labTp", "labSl", "labC", "lbDist", "lbPct", "lbR", "lbAmt", "lbSide", "lbEntry", "lbQty", "lbRR", "lbPnl", "shade", "fs", "color", "width", "dash", "size", "fill", "bold", "italic", "tcolor", "th", "tv", "bg", "op", "fc", "fop", "ext", "endL", "endR", "mid", "plab", "stats", "statsPos", "statsAlw", "lv", "one", "oneC", "bgOn", "bgOp", "rev", "prc", "lvOn", "lvMode", "labH", "labV", "fs", "log", "trOn", "trC", "trW", "trD", "lvW", "lvD"];
+    const TPL_KEYS = ["acc", "lot", "risk", "riskU", "tpC", "slC", "tpOp", "slOp", "lnC", "compact", "lab", "labTp", "labSl", "labC", "lbDist", "lbPct", "lbR", "lbAmt", "lbSide", "lbEntry", "lbQty", "lbRR", "lbPnl", "shade", "shadeZ", "fs", "color", "width", "dash", "size", "fill", "bold", "italic", "tcolor", "th", "tv", "bg", "op", "fc", "fop", "ext", "endL", "endR", "mid", "plab", "stats", "statsPos", "statsAlw", "lv", "one", "oneC", "bgOn", "bgOp", "rev", "prc", "lvOn", "lvMode", "labH", "labV", "fs", "log", "trOn", "trC", "trW", "trD", "lvW", "lvD"];
     const pickStyle = ed => { const r = {}; TPL_KEYS.forEach(k => { if (ed && ed[k] !== undefined && ed[k] !== "") r[k] = ed[k]; }); return r; };
     const tplAll = () => { if (!TPLS.data) { const l = ls.get("tk-tpl", null); TPLS.data = (l && l.data) || {}; TPLS.t = (l && l.t) || 0; } return TPLS.data; };
     function tplPush() { TPLS.t = Date.now(); ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); try { opts.saveDrawings && opts.saveDrawings("__plantillas", TPLS.data, TPLS.t); } catch (e) { /* queda en este navegador */ } }
@@ -2632,5 +2667,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { posShade, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

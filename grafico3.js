@@ -156,7 +156,7 @@
     calc: list => list.map(() => ({})),
     draw: a => { const ed = a.indicator.extendData || {}, L = LAY[ed.key]; if (L && L[name]) { try { L[name](a); } catch (e) { /* nada */ } } return true; }
   });
-  layer("TKPDC"); layer("TKBRK", -1); layer("TKSESS", -1); layer("TKEXEC", 1);
+  layer("TKPDC"); layer("TKBRK", -1); layer("TKSESS", -1); layer("TKEXEC", 1); layer("TKPOSBG", -1);
   /* horario normal de cada bolsa [zona, abre, cierra] en minutos del día */
   const SESS = { US: ["America/New_York", 570, 960], EU: ["Europe/Berlin", 540, 1050], GB: ["Europe/London", 480, 990], CH: ["Europe/Zurich", 540, 1050],
     JP: ["Asia/Tokyo", 540, 900], HK: ["Asia/Hong_Kong", 570, 960], AU: ["Australia/Sydney", 600, 960] };
@@ -706,7 +706,19 @@
     /* el fondo del gráfico puede ser claro aunque Tickora esté en modo oscuro (o al revés): los colores se eligen según el fondo de verdad */
     const darkBg = () => !!U.CDARK;
     const softCol = () => darkBg() ? "#8a93a8" : "#6b7385";
+    { let rq = 0; const rp = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; try { ch.updatePane(0, "candle_pane"); } catch (e) { /* cerrado */ } }); };
+      const ro = ch.removeOverlay.bind(ch), oo = ch.overrideOverlay.bind(ch);
+      ch.removeOverlay = f => { const r = ro(f); rp(); return r; }; ch.overrideOverlay = f => { const r = oo(f); rp(); return r; }; }
     LAY[me.key] = {
+      /* recorrido del precio de las posiciones larga y corta que lo tienen «detrás de las velas» (lo calcula posShade de grafico.js) */
+      TKPOSBG: ({ ctx, chart, xAxis, yAxis }) => {
+        const f = TkChart.U && TkChart.U.D && TkChart.U.D.posShade; if (!f) return;
+        ch.getOverlays({ name: "tkPos" }).forEach(o => {
+          const ed = o.extendData || {}; if (o.visible === false || ed.shade === false || ed.shadeZ !== "back") return;
+          const g = f(o, chart, xAxis, yAxis); if (!g || !g.rect) return;
+          ctx.fillStyle = g.color; ctx.fillRect(g.rect.x, g.rect.y, g.rect.w, g.rect.h);
+        });
+      },
       TKPDC: ({ ctx, bounding: b, yAxis }) => {
         const v = HK.prevDayClose && HK.prevDayClose(); if (v == null || !isFinite(v)) return;
         const y = yAxis.convertToPixel(v); if (!isFinite(y) || y < 0 || y > b.height) return;
@@ -771,10 +783,10 @@
     function g3apply() {
       if (!alive) return;
       try { ch.setLayoutOptions({ barSpaceLimit: { min: CFG.zoomOut ? 0.12 : 0.5, max: 50 } }); } catch (e) { /* nada */ }
-      const want = { TKPDC: CFG.prevDay && CFG.prevDay !== "off" && intra(), TKBRK: !!CFG.sessBreak && intra(), TKSESS: CFG.ethBg !== false && !!sessOf(st.sym) && intra(), TKEXEC: CFG.execMk !== false };
+      const want = { TKPOSBG: true, TKPDC: CFG.prevDay && CFG.prevDay !== "off" && intra(), TKBRK: !!CFG.sessBreak && intra(), TKSESS: CFG.ethBg !== false && !!sessOf(st.sym) && intra(), TKEXEC: CFG.execMk !== false };
       Object.keys(want).forEach(n => {
         const has = ch.getIndicators({ name: n }).length > 0;
-        if (want[n] && !has) { try { ch.createIndicator({ name: n, paneId: "candle_pane", zLevel: n === "TKBRK" || n === "TKSESS" ? -1 : 1, extendData: { key: me.key } }, true); } catch (e) { /* nada */ } }
+        if (want[n] && !has) { try { ch.createIndicator({ name: n, paneId: "candle_pane", zLevel: n === "TKBRK" || n === "TKSESS" || n === "TKPOSBG" ? -1 : 1, extendData: { key: me.key } }, true); } catch (e) { /* nada */ } }
         else if (!want[n] && has) { try { ch.removeIndicator({ name: n }); } catch (e) { /* nada */ } }
       });
       nav.dataset.mode = CFG.navBtns || "hover";
