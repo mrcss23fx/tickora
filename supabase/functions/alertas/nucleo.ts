@@ -18,14 +18,14 @@ import { LEGACY } from "./legacy.ts";
 
 /* indicadores.js de esta versión del repositorio (público): así el servidor calcula igual que el gráfico de esa versión.
    Se puede cambiar sin volver a publicar la función con la clave «ind_rev» de app_secrets. */
-const IND_REV = "f1539a46d8097c5dd0aaa0a4aaf19433379e5a27";
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+export const IND_REV = "f1539a46d8097c5dd0aaa0a4aaf19433379e5a27";
+export const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 const iso = (t: number) => new Date(t).toISOString();
 const MAX_LIST = 50, BUDGET = 40e3;
 
 let ENG: Engine | null = null, ENG_REV = "";
-async function engine(rev: string): Promise<Engine> {
+export async function engine(rev: string): Promise<Engine> {
   if (ENG && ENG_REV === rev) return ENG;
   if (!/^[0-9a-f]{40}$/.test(rev)) throw new Error("versión de indicadores no válida");
   const r = await fetch(`https://raw.githubusercontent.com/mrcss23fx/tickora/${rev}/indicadores.js`);
@@ -73,19 +73,33 @@ function yahooSym(sym: string): string | null {
   if (YMAP[c]) return YMAP[c]; for (const k of Object.keys(YMAP)) if (c.startsWith(k)) return YMAP[k];
   return /^[A-Z]{6}$/.test(c) ? c + "=X" : null;
 }
+/* caché entre peticiones (solo el analizador de mercados, «shared»): una serie de velas cerradas vale hasta que cierra la vela
+   siguiente (más 45 s, lo que tarda Dukascopy en publicarla); las de 1 minuto, 30 s; lo ya agrupado, 15 s. Lo que falla no se guarda. */
+const SH_ROWS = new Map<string, { n: number; p: Promise<Row[]>; exp: number }>(), SH_BARS = new Map<string, { n: number; p: Promise<Bar[]>; exp: number; src?: string }>();
+const IV_MS: Record<string, number> = { "1MIN": 6e4, "5MIN": 3e5, "10MIN": 6e5, "15MIN": 9e5, "30MIN": 18e5, "1HOUR": 36e5, "4HOUR": 144e5, "1DAY": 864e5, "1WEEK": 6048e5 };
+const ttlOf = (iv: string, now: number) => { const ms = IV_MS[iv] || 6e4; if (ms <= 6e4) return 30e3; return Math.min(30 * 6e4, Math.max(30e3, (Math.floor(now / ms) + 1) * ms - now + 45e3)); };
+const trim = (m: Map<string, unknown>, max: number) => { if (m.size <= max) return; let k = m.size - Math.floor(max * 0.8); for (const key of m.keys()) { if (k-- <= 0) break; m.delete(key); } };
 /* lo que se descarga en una pasada se reutiliza (varias alertas del mismo mercado y marco) */
-class Data {
+export class Data {
   rows = new Map<string, { n: number; p: Promise<Row[]> }>(); bars = new Map<string, { n: number; p: Promise<Bar[]> }>(); src = new Map<string, string>(); memos = new Map<string, Map<string, unknown>>();
+  constructor(readonly shared = false) { }
   raw(code: string, iv: string, lim: number, now: number): Promise<Row[]> {
     const k = code + "|" + iv, c = this.rows.get(k);
     if (c && c.n >= lim) return c.p.then(r => r.slice(-lim));
-    const p = dukaRows(code, iv, now, lim).catch(() => [] as Row[]); this.rows.set(k, { n: lim, p }); return p;
+    if (this.shared) { const s = SH_ROWS.get(k); if (s && s.n >= lim && s.exp > now) { this.rows.set(k, s); return s.p.then(r => r.slice(-lim)); } }
+    const p = dukaRows(code, iv, now, lim).catch(() => { if (this.shared) SH_ROWS.delete(k); return [] as Row[]; }); this.rows.set(k, { n: lim, p });
+    if (this.shared) { SH_ROWS.set(k, { n: lim, p, exp: now + ttlOf(iv, now) }); trim(SH_ROWS, 4000); }
+    return p;
   }
   memo(sym: string) { let m = this.memos.get(sym); if (!m) { m = new Map(); this.memos.set(sym, m); } return m; }
   get(sym: string, tf: string, need: number): Promise<Bar[]> {
     const nb = need <= 300 ? 300 : need <= 800 ? 800 : 1500, k = sym + "|" + tf, c = this.bars.get(k);
     if (c && c.n >= nb) return c.p;
-    const p = this.load(sym, tf, nb).catch(() => [] as Bar[]); this.bars.set(k, { n: nb, p }); return p;
+    const now = Date.now();
+    if (this.shared) { const s = SH_BARS.get(k); if (s && s.n >= nb && s.exp > now) { this.bars.set(k, s); if (s.src) this.src.set(sym, s.src); return s.p; } }
+    const p = this.load(sym, tf, nb).catch(() => [] as Bar[]); this.bars.set(k, { n: nb, p });
+    if (this.shared) { const e = { n: nb, p, exp: now + 15e3, src: undefined as string | undefined }; SH_BARS.set(k, e); trim(SH_BARS, 2000); p.then(b => { e.src = this.src.get(sym); if (!b.length) SH_BARS.delete(k); }); }
+    return p;
   }
   async load(sym: string, tf: string, need: number): Promise<Bar[]> {
     const ms = tfMs(tf); if (!ms) return [];
@@ -165,7 +179,7 @@ function operand(o: any, eng: Engine | null): Operand {
   throw new Error("tipo de valor no válido");
 }
 /* entradas de un indicador: números dentro de sus límites, textos cortos, sí/no y, en «Fuente», la línea de otro indicador {n, i, p} */
-function inputs(S: any, raw: any, eng: Engine, depth: number): Record<string, unknown> {
+export function inputs(S: any, raw: any, eng: Engine, depth: number): Record<string, unknown> {
   const i: Record<string, unknown> = {};
   if (raw && typeof raw === "object") for (const q of S.inputs || []) {
     if (!q.id || raw[q.id] == null) continue; let v = raw[q.id];
@@ -200,7 +214,7 @@ function condsOf(a: any, eng: Engine | null): Cond[] {
   return [{ tf: "1m", a: pr, op, b: { k: "num", v: +a.value } }];
 }
 const usesTk = (a: any) => a.kind === "ind" || (a.kind === "pro" && Array.isArray(a.conds) && a.conds.some((c: any) => [c?.a, c?.b, c?.b2].some((o: any) => o && o.k === "ind" && !Array.isArray(o.lp))));
-const symOk = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9._!\/-]{1,24}$/.test(s);
+export const symOk = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9._!\/-]{1,24}$/.test(s);
 
 /* ---------- avisos ---------- */
 async function sendEmail(S: Record<string, string>, to: string, subject: string, text: string): Promise<string> {
@@ -249,7 +263,7 @@ async function sendHook(url: string, body: string): Promise<string> {
 
 /* ---------- una alerta ---------- */
 type Ctx = { sb: any; S: Record<string, string>; D: Data; eng: Engine | null; dry: boolean; out: unknown[]; hooks: Map<string, number>; mails: Map<string, string> };
-const autoDigits = (v: number) => { const x = Math.abs(v || 0); return x >= 1000 ? 2 : x >= 1 ? 4 : x >= 0.01 ? 5 : 8; };
+export const autoDigits = (v: number) => { const x = Math.abs(v || 0); return x >= 1000 ? 2 : x >= 1 ? 4 : x >= 0.01 ? 5 : 8; };
 /* decimales del precio: los del gráfico en que se creó (alertas de un mercado) o los del mercado (listas) */
 const digitsOf = (a: any, sym: string, price: number) => {
   const k = dukaOf(sym), d = Number(a.p1?.d), mine = Number.isInteger(d) && d >= 0 && d <= 8;
@@ -368,7 +382,7 @@ async function fire(a: any, X: Ctx, sym: string, conds: Cond[], r: ReturnType<ty
 
 /* ---------- peticiones de la app ---------- */
 const RL = new Map<string, number[]>();
-function limited(k: string, n: number, per: number) { const t = Date.now(), a = (RL.get(k) || []).filter(x => t - x < per); if (a.length >= n) return true; a.push(t); RL.set(k, a); if (RL.size > 5000) RL.clear(); return false; }
+export function limited(k: string, n: number, per: number) { const t = Date.now(), a = (RL.get(k) || []).filter(x => t - x < per); if (a.length >= n) return true; a.push(t); RL.set(k, a); if (RL.size > 5000) RL.clear(); return false; }
 async function probe(p: any, eng: Engine | null) {
   const conds = cleanConds(p.conds, eng), tf = p.tf && tfMs(p.tf) ? String(p.tf) : conds[0].tf || "15m", D = new Data(), now = Date.now();
   const syms = (Array.isArray(p.syms) && p.syms.length ? p.syms : [p.sym]).filter(symOk).slice(0, 10) as string[], res = [];
@@ -378,7 +392,7 @@ async function probe(p: any, eng: Engine | null) {
   }
   return res;
 }
-async function secrets(sb: any): Promise<Record<string, string>> { const { data } = await sb.from("app_secrets").select("k,v"); return Object.fromEntries((data || []).map((x: any) => [x.k, x.v])); }
+export async function secrets(sb: any): Promise<Record<string, string>> { const { data } = await sb.from("app_secrets").select("k,v"); return Object.fromEntries((data || []).map((x: any) => [x.k, x.v])); }
 
 // deno-lint-ignore no-explicit-any
 let webpush: any = null;

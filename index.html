@@ -962,7 +962,7 @@ body.bt-mode .live-only{display:none!important}
 <script src="grafico6.js?v=3"></script>
 <script src="indicadores.js?v=9"></script>
 <script src="alertas.js?v=2"></script>
-<script src="mercados.js?v=5"></script>
+<script src="mercados.js?v=6"></script>
 </head>
 <body>
 <div id="app" aria-live="polite"></div>
@@ -1082,6 +1082,7 @@ const ICON={
  resultados:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
  tu:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
  btanalisis:'<path d="M4 19V9M10 19V5M16 19v-6M3 19h18"/><circle cx="18" cy="6" r="2.5"/>',
+ analizador:'<path d="M4 6h11M4 11h7M4 16h5"/><circle cx="16.5" cy="15" r="3.5"/><path d="M19 17.5l2.5 2.5"/>',
  btops:'<path d="M4 6h16M4 12h16M4 18h10"/><circle cx="19" cy="18" r="2"/>',
  btcal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M9 15l2 2 4-4"/>',
  btnotas:'<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h7M9 16h5"/>',
@@ -1102,7 +1103,7 @@ const OSDEF=(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?"ma
 const APP_DEFS=[
  ["inicio","Inicio",[["inicio","Inicio"]]],
  ["hoy","Hoy",[["hoy","Mi día"],["noticias","Noticias"]]],
- ["analizar","Gráfico",[["analizar","Gráfico"]]],
+ ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"]]],
  ["backtest","Backtesting",[["backtest","Sesiones"],["btanalisis","Análisis"],["btops","Operaciones simuladas"],["btnotas","Cuaderno"]]],
  ["resultados","Psicología",[["ahorro","Lo que te ahorras"],["comofuncionas","Cómo funcionas tú"],["rendimiento","Rendimiento"],["progreso","Disciplina"],["emociones","Emociones"]]],
  ["diario","Diario",[["diario","Diario"]]],
@@ -1114,7 +1115,7 @@ const APP_DEFS=[
  ["ajustes","Ajustes",[["ajustes","Ajustes"]]]];
 const NAV_APPS=NAV_SIMPLE?[
  ["hoy","Hoy",[["inicio","Inicio"],["hoy","Mi día"],["noticias","Noticias"]]],
- ["analizar","Gráfico",[["analizar","Gráfico"],["backtest","Backtesting"],["btanalisis","Análisis del backtesting"],["btops","Operaciones simuladas"],["btnotas","Cuaderno de práctica"]]],
+ ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"],["backtest","Backtesting"],["btanalisis","Análisis del backtesting"],["btops","Operaciones simuladas"],["btnotas","Cuaderno de práctica"]]],
  ["diario","Diario",[["historial","Operaciones"],["calendario","Calendario"],["diario","Notas"]]],
  ["resultados","Progreso",[["comofuncionas","Cómo funcionas tú"],["progreso","Disciplina"],["rendimiento","Rendimiento"],["emociones","Emociones"],["ahorro","Lo que te ahorras"],["aprender","Tus decisiones"],["errores","Tus errores"]]],
  ["plan","Plan",[["plan","Reglas"],["estrategias","Estrategias"],["cuentas","Cuentas"],["finanzas","Finanzas"]]],
@@ -1785,6 +1786,7 @@ function anLayout(side){
         <div class="laymenu" id="layMenu" hidden role="menu">${LAYS.map(([key,l,ic])=>`<button type="button" role="menuitemradio" data-lay="${key}" aria-checked="${L.k===key}">${SVG(ic,18)}<span>${l}</span></button>`).join("")}
           <div class="lay-h">Sincronizar entre gráficos</div>${[["sym","Mercado"],["tf","Marco de tiempo"],["cross","Cursor"],["range","Fechas que se ven"],["draw","Dibujos (del mismo mercado)"]].map(([k,l])=>`<label class="lay-c"><input type="checkbox" data-sync="${k}" ${k==="draw"?(L.sync&&L.sync.draw===0?"":"checked"):L.sync&&L.sync[k]?"checked":""}> ${l}</label>`).join("")}
           <div class="lay-h">Mis diseños</div><div id="layNamed">${layNamedRows()}</div><button type="button" class="lay-save" id="laySave">${SVG('<path d="M10 4v12M4 10h12"/>',15,2)} Guardar este diseño</button></div></div>
+      <button type="button" onclick="location.hash='#analizador'" title="Analizador de mercados" aria-label="Analizador de mercados">${SVG('<path d="M3.5 5h9M3.5 9.5h6M3.5 14h4"/><circle cx="13.8" cy="12.6" r="3"/><path d="M16 14.8l2 2"/>',18)}</button>
       <button type="button" id="fullBtn" aria-pressed="false" title="Pantalla completa" aria-label="Pantalla completa">${SVG('<path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/>',18)}</button>
     </nav></div>`;
 }
@@ -1882,6 +1884,7 @@ function bindLayNamed(){
 }
 /* mercados que operas (últimos 90 días, de tu diario) y añadir a la lista de seguimiento desde el buscador */
 function tradedSyms(){const from=Date.now()-90*864e5,c={};(S.trades||[]).forEach(t=>{const ts=new Date(t.open_time||t.close_time||0).getTime();if(t.symbol&&ts>=from)c[t.symbol]=(c[t.symbol]||0)+1});return Object.entries(c).sort((a,b)=>b[1]-a[1])}
+function delWatch(sym){const w=watchState();if(!w.list.includes(sym))return;w.list=w.list.filter(x=>x!==sym);lsSet("tk-watch",{open:w.open,list:w.list});window.tkAlertsWatch&&window.tkAlertsWatch();const el=document.getElementById("wlList");if(el){el.innerHTML=wlRows();bindWatch()}}
 function addWatch(sym){const w=watchState();if(!sym||w.list.includes(sym))return;w.list.push(sym);lsSet("tk-watch",{open:w.open,list:w.list});window.tkAlertsWatch&&window.tkAlertsWatch();const el=document.getElementById("wlList");if(el){el.innerHTML=wlRows();bindWatch()}refreshQuotes();if(!(window.TkMarkets&&TkMarkets.isOpen))toast(sym+" añadido a tu lista")}
 function marketsCloud(){if(!window.TkMarkets||S.mkCloud||!S.user)return;S.mkCloud=1;TkMarkets.load((n,b)=>sb.functions.invoke(n,{body:b}));TkMarkets.setCloud({load:async()=>{const {data}=await sb.from("docs").select("data").eq("col","prefs").eq("id","mercados").maybeSingle();return data&&data.data},save:d=>sb.from("docs").upsert({user_id:S.user.id,col:"prefs",id:"mercados",data:d,updated_at:new Date().toISOString()}).then(()=>{},()=>{})})}
 function symbolsInfo(){return ((S.bridge&&S.bridge.last_info&&S.bridge.last_info.symbols)||[]).filter(x=>x&&x.s)}
@@ -2296,7 +2299,7 @@ function render(){
   document.documentElement.classList.toggle("an-lock",r.view==="analizar");   // en el gráfico la página no se desplaza
   if(r.view!=="analizar"&&window.TkChart&&TkChart.current){TkChart.destroy();document.body.style.overflow=""}
   const XV=window.TK_VIEWS&&TK_VIEWS[r.view];
-  const NEWV=["app","backtest","historial","emociones","diario","noticias","asistente","inicio","btanalisis","btops","btcal","btnotas","rendimiento","calendario","informe","finanzas","aprender","errores","comofuncionas","bienvenida","ahorro"];
+  const NEWV=["app","analizador","backtest","historial","emociones","diario","noticias","asistente","inicio","btanalisis","btops","btcal","btnotas","rendimiento","calendario","informe","finanzas","aprender","errores","comofuncionas","bienvenida","ahorro"];
   if(NEWV.includes(r.view)&&!XV&&document.readyState==="complete"&&!S.loadWarn){S.loadWarn=setTimeout(()=>{S.lastView=null;render()},2500)}
   const content=(window.tkCrumb&&!["analizar","inicio","app"].includes(r.view)?tkCrumb(r.view):"")+(XV?XV.view(r):NEWV.includes(r.view)?`<div class="stack" style="gap:12px;max-width:520px;padding:40px 0"><div class="muted">Cargando…</div>${document.readyState==="complete"?`<div class="small muted">Si tarda mucho, recarga la página sin caché: Ctrl + F5 (en Mac, ⌘ + Mayús + R).</div><button type="button" class="btn" onclick="location.replace(location.pathname+'?r='+Date.now()+location.hash)" style="height:40px;align-self:flex-start">Recargar ahora</button>`:""}</div>`:r.view==="mas"?viewMas():r.view==="op"?viewOp(r.id):r.view==="analizar"?viewAnalizar():r.view==="progreso"?viewProgreso():r.view==="plan"?viewPlan("plan"):r.view==="ajustes"?viewPlan("ajustes"):r.view==="cuentas"?viewCuentas():
     r.view==="grupo"?viewSoon("Grupo","Los grupos nuevos, donde solo se comparte disciplina y nunca dinero, llegan en el último paso de esta versión. Mientras tanto, tus grupos siguen en la versión anterior."):
@@ -2531,10 +2534,10 @@ if(SB_OK){
   sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>onSession(session,event),0)});
   sb.auth.getSession().then(({data})=>onSession(data.session,"INIT"));
 }else render();
-window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
+window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1170">
+<link rel="stylesheet" href="extra2.css?v=1171">
 <script src="extra.js?v=29"></script>
 <script src="extra2.js?v=86"></script>
 <script src="extra3.js?v=8"></script>
@@ -2553,5 +2556,6 @@ window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS
 <script src="fondo.js?v=7" defer></script>
 <script src="extra14.js?v=1"></script>
 <script src="extra15.js?v=5"></script>
+<script src="analizador.js?v=1"></script>
 </body>
 </html>

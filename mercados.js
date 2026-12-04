@@ -512,5 +512,6 @@
     return { close };
   }
 
-  window.TkMarkets = { load, open, close, search, info, digits, learn, quotes, binSym, setCloud, isFav, toggleFav, addRecent, on: f => listeners.add(f), get ready() { return ready; }, get isOpen() { return !!D; }, fmtP, fmtC, CC, CATN, POP };
+  window.TkMarkets = { load, open, close, search, info, digits, learn, quotes, binSym, setCloud, isFav, toggleFav, addRecent, on: f => listeners.add(f), get ready() { return ready; }, get isOpen() { return !!D; }, fmtP, fmtC, CC, CATN, POP,
+    all: () => Array.from(M.values()), favs: () => P.fav.slice() }; // el analizador de mercados lee el catálogo entero y tus favoritos
 })();

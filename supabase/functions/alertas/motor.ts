@@ -12,7 +12,8 @@ export type Operand =
   | { k: "price"; f?: string; l?: string }
   | { k: "num"; v: number; l?: string }
   | { k: "ind"; n: string; i?: Record<string, unknown>; lp?: number[]; p: string; l?: string; pr?: boolean }
-  | { k: "line"; t1: number; v1: number; t2: number; v2: number; l?: string };
+  | { k: "line"; t1: number; v1: number; t2: number; v2: number; l?: string }
+  | { k: "fld"; f: string; l?: string }; // datos del analizador de mercados (cambio, rendimiento, volumen relativo…)
 export type Cond = { tf?: string; a: Operand; op: string; b?: Operand; b2?: Operand; n?: number };
 export type Engine = { SPECS: Record<string, any>; inputsOf: (S: any, x: any) => Record<string, any> };
 export type CondOut = { ok: boolean; a: number | null; b: number | null; b2?: number | null; t: number | null; tf: string };
@@ -45,14 +46,15 @@ export function loadEngine(code: string): Engine {
 
 /* cuántas velas hacen falta para que los indicadores salgan como en el gráfico (las medias necesitan calentar) */
 export function needOf(c: Cond): number {
-  let mx = 0;
+  let mx = 0, fix = 0;
   const look = (o?: Operand) => {
+    if (o && o.k === "fld") { fix = Math.max(fix, ["p1y", "pytd", "h52", "l52"].includes(o.f) ? 400 : 0); return; } // un año de velas diarias
     if (!o || o.k !== "ind") return;
     if (o.lp) o.lp.forEach(v => { if (ok(+v)) mx = Math.max(mx, +v); });
     if (o.i) Object.entries(o.i).forEach(([k, v]) => { if (k !== "off" && typeof v === "number" && v > 0 && v <= 1000 && Number.isInteger(v)) mx = Math.max(mx, v); });
   };
   look(c.a); look(c.b); look(c.b2);
-  return Math.max(300, Math.min(1500, mx * 4 + 60 + (MOVE.has(c.op) ? (c.n || 1) : 0)));
+  return Math.max(300, fix, Math.min(1500, mx * 4 + 60 + (MOVE.has(c.op) ? (c.n || 1) : 0)));
 }
 /* marco mayor que pide algún indicador («Marco temporal» de sus entradas) */
 export function htfOf(o: Operand | undefined, tf: string): string | null {
@@ -82,10 +84,53 @@ function mapHTF(H: Bar[], h: (number | null)[], B: Bar[], mh: number, mb: number
     return j >= 0 && ok(h[j]) ? h[j] : null;
   });
 }
+/* datos del analizador de mercados, vela a vela (como las columnas de TradingView: cambio, hueco, volatilidad, volumen relativo,
+   rendimiento y máximos y mínimos de 52 semanas). El rendimiento y las 52 semanas se miden en el tiempo de cada vela. */
+export const FIELDS = ["chg", "chga", "chgo", "gap", "rng", "rvol", "avgv", "p1w", "p1m", "p3m", "p6m", "pytd", "p1y", "h52", "l52"];
+function fieldSeries(f: string, B: Bar[]): (number | null)[] {
+  const n = B.length, C = B.map(b => b.close), pct = (a: number, b: number) => b ? (a - b) / Math.abs(b) * 100 : null;
+  if (f === "chg") return B.map((b, i) => i ? pct(b.close, C[i - 1]) : null);
+  if (f === "chga") return B.map((b, i) => i ? b.close - C[i - 1] : null);
+  if (f === "chgo") return B.map(b => pct(b.close, b.open));
+  if (f === "gap") return B.map((b, i) => i ? pct(b.open, C[i - 1]) : null);
+  if (f === "rng") return B.map(b => b.low > 0 ? (b.high - b.low) / b.low * 100 : null);
+  if (f === "rvol" || f === "avgv") return B.map((b, i) => { if (i < 10) return null; let s = 0; for (let j = i - 10; j < i; j++) s += B[j].volume || 0; const m = s / 10; return f === "avgv" ? m : m > 0 ? (b.volume || 0) / m : null; });
+  /* la última vela con hora <= t (búsqueda binaria) */
+  const idx = (t: number) => { let lo = 0, hi = n - 1, r = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (B[m].timestamp <= t) { r = m; lo = m + 1; } else hi = m - 1; } return r; };
+  const back = (t: number, months: number, days: number) => { const d = new Date(t); if (months) d.setUTCMonth(d.getUTCMonth() - months); return d.getTime() - days * 864e5; };
+  if (f === "p1w" || f === "p1m" || f === "p3m" || f === "p6m" || f === "p1y" || f === "pytd") {
+    const first = n ? B[0].timestamp : 0;
+    return B.map((b, i) => {
+      const t = f === "p1w" ? back(b.timestamp, 0, 7) : f === "p1m" ? back(b.timestamp, 1, 0) : f === "p3m" ? back(b.timestamp, 3, 0) : f === "p6m" ? back(b.timestamp, 6, 0)
+        : f === "p1y" ? back(b.timestamp, 12, 0) : Date.UTC(new Date(b.timestamp).getUTCFullYear(), 0, 1) - 1;
+      if (t < first) return null; // no hay historial para tanto tiempo
+      const j = idx(t); return j >= 0 && j < i ? pct(b.close, C[j]) : null;
+    });
+  }
+  if (f === "h52" || f === "l52") {
+    const out: (number | null)[] = []; const first = n ? B[0].timestamp : 0;
+    for (let i = 0; i < n; i++) { const t0 = B[i].timestamp - 365 * 864e5; if (t0 < first - 7 * 864e5) { out.push(null); continue; } let v = f === "h52" ? -Infinity : Infinity; for (let j = i; j >= 0 && B[j].timestamp > t0; j--) v = f === "h52" ? Math.max(v, B[j].high) : Math.min(v, B[j].low); out.push(isFinite(v) ? v : null); }
+    return out;
+  }
+  return new Array(n).fill(null);
+}
+/* niveles de los perfiles (volumen de sesión o periódico y TPO): POC, zona de valor y rango inicial de cada sesión, vela a vela */
+const VIRT: Record<string, string[]> = { SVP: ["poc", "vah", "val"], PVP: ["poc", "vah", "val"], TPO: ["poc", "vah", "val", "ibh", "ibl"] };
+export const virtualPlots = (n: string) => VIRT[n] || null;
+function virtSeries(R: any, p: string, n: number): (number | null)[] {
+  const out: (number | null)[] = new Array(n).fill(null), L = (R && (R.$vp || R.$tpo)) || [];
+  for (const g of L) {
+    if (!g || !isFinite(g.lo) || !isFinite(g.step)) continue;
+    const v = p === "poc" ? g.lo + (g.poc + .5) * g.step : p === "vah" ? g.lo + (g.va1 + 1) * g.step : p === "val" ? g.lo + g.va0 * g.step : p === "ibh" ? g.ibHi : p === "ibl" ? g.ibLo : NaN;
+    if (!isFinite(v)) continue; for (let i = Math.max(0, g.i0); i <= Math.min(n - 1, g.i1); i++) out[i] = v;
+  }
+  return out;
+}
 function series(o: Operand | undefined, c: Ctx): (number | null)[] {
   const n = c.bars.length;
   if (!o) return new Array(n).fill(null);
   if (o.k === "num") return new Array(n).fill(ok(+o.v) ? +o.v : null);
+  if (o.k === "fld") return fieldSeries(o.f, c.bars);
   if (o.k === "price") return c.bars.map(b => field(b, o.f || "close"));
   if (o.k === "line") {
     const ms = tfMs(c.tf) || 6e4, t1 = +o.t1, t2 = +o.t2, v1 = +o.v1, v2 = +o.v2;
@@ -111,7 +156,8 @@ function series(o: Operand | undefined, c: Ctx): (number | null)[] {
   const key = "I|" + o.n + "|" + JSON.stringify(I0) + "|" + (htf || c.tf) + "|" + B.length + "|" + (B.length ? B[B.length - 1].timestamp : 0);
   let R = c.memo.get(key) as Record<string, (number | null)[]> | undefined;
   if (!R) { R = (S.calc(B, I, { tf: htf || c.tf }) || {}) as Record<string, (number | null)[]>; c.memo.set(key, R); }
-  const a = R[o.p]; if (!Array.isArray(a)) return new Array(n).fill(null);
+  let a = R[o.p]; if (!Array.isArray(a) && VIRT[o.n] && VIRT[o.n].includes(o.p)) { a = virtSeries(R, o.p, B.length); R[o.p] = a; }
+  if (!Array.isArray(a)) return new Array(n).fill(null);
   if (htf) return mapHTF(B, a, c.bars, tfMs(htf), tfMs(c.tf), !!I.__wait);
   const P = (S.plots || []).find((q: any) => q.id === o.p), off = !P ? 0 : P.offFn ? +P.offFn(I) || 0 : P.offKey ? (+I[P.offKey] || 0) : 0;
   return c.bars.map((_, i) => { const j = i - off; return j >= 0 && j < a.length && ok(a[j]) ? a[j] : null; });
@@ -175,6 +221,7 @@ export function opText(o: Operand | undefined, digits: number, pl: boolean): str
   if (o.k === "price") return PRICE_TXT[o.f || "close"] || "Precio";
   if (o.k === "num") return fmtEs(+o.v, pl ? digits : (Number.isInteger(+o.v) ? 0 : 2));
   if (o.k === "line") return "tu línea";
+  if (o.k === "fld") return o.f;
   return o.n + " · " + o.p;
 }
 export function describe(c: Cond, digits: number): string {
