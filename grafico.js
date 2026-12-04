@@ -1562,7 +1562,7 @@
       ch.removeIndicator();
       const def = IND_COLORS();
       activeInd().forEach(x => {
-        if (window.TkInd && TkInd.has(x.n)) { try { TkInd.create(ch, x, { tf: st.tf, digits: digits() }); } catch (e) { console.error("indicador", x.n, e); } return; }
+        if (window.TkInd && TkInd.has(x.n)) { try { TkInd.create(ch, x, { tf: st.tf, digits: digits(), sym: st.sym, fetch: tf => st.prov ? st.prov.bars(st.sym, tf, null) : Promise.resolve([]) }); } catch (e) { console.error("indicador", x.n, e); } return; }
         const meta = IND_BY[x.n], v = { name: x.n, calcParams: x.p && x.p.length ? x.p : meta[5] };
         if (["RSI", "MACD", "KDJ", "STOCHRSI", "CCI", "WR", "DMI", "PSY", "BIAS", "VR", "BRAR", "CR", "TRIX", "ROC"].includes(x.n)) v.precision = 2;
         if (["ATR", "MA", "EMA", "WMA", "VWAP", "BOLL", "SAR", "BBI", "ICHIMOKU", "SUPERTREND", "KELTNER", "DONCHIAN"].includes(x.n)) v.precision = digits();
