@@ -1606,8 +1606,6 @@
       onRightClick: e => { const o = e.overlay; if (HK.ovMenu && o && o.groupId === "draw" && !(o.isDrawing && o.isDrawing())) { try { e.preventDefault && e.preventDefault(); } catch (x) { /* nada */ } HK.ovMenu(o, e); return true; } removeSel(o.id); return true; }, // botón derecho: menú del dibujo (grafico3.js)
       onSelected: e => { if (st.tool === "eraser") { removeSel(e.overlay.id); return; } showFloat(e.overlay.id, false); },
       onDeselected: () => hideFloat(),
-      onMouseEnter: e => { if (HK.ovHover) HK.ovHover(e.overlay, true, e); },   // «+ Añadir texto» (grafico5.js)
-      onMouseLeave: e => { if (HK.ovHover) HK.ovHover(e.overlay, false, e); },
       onPressedMoveStart: e => { st.dragging = true; const k = e && e.figure && e.figure.key; SIDE = /^side(?=[TBLR])[TB]?[LR]?$/.test(k || "") ? { k, snap: e.overlay.points.map(q => Object.assign({}, q)) } : null; },
       onPressedMoving: e => { st.dragging = true; if (SIDE && e && e.overlay) sideMove(e.overlay, SIDE); }
     }, snapHooks(name));

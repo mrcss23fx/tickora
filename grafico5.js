@@ -607,49 +607,56 @@
 
     /* doble clic en el dibujo elegido: su configuración */
     const chartBox = el.querySelector(".gx-chart");
-    /* ---------- «+ Añadir texto» al pasar el ratón por una línea o una caja sin texto, como TradingView ----------
-       Al pulsarlo se escribe ahí mismo, sobre el dibujo (girado con la línea); Intro o clic fuera lo guarda y Esc lo deja como estaba. */
+    /* ---------- «+ Añadir texto», como TradingView ----------
+       Solo con el dibujo elegido (una línea o una caja sin texto): al pasar el ratón por la zona donde iría el texto
+       (encima de la mitad de la línea o en el centro de la caja) sale, discreto, «+ Añadir texto» con el color del dibujo.
+       Al pulsarlo se escribe ahí mismo, girado con la línea; Intro o clic fuera lo guarda y Esc lo deja como estaba. */
     const AT_LINES = Object.keys(TREND).concat(X.LINE_TEXT), AT_BOX = ["tkRect", "tkCircle"];
     const canHover = !!(window.matchMedia && matchMedia("(hover: hover)").matches);
     const atHost = (F && F.parentNode) || chartBox;
-    const PILL = document.createElement("button"); PILL.type = "button"; PILL.className = "tvat"; PILL.hidden = true; PILL.dataset.menu = "tvb";
-    PILL.innerHTML = '<span aria-hidden="true">+</span>Añadir texto';
-    if (atHost && chartBox) atHost.appendChild(PILL);
-    let atO = null, atT = 0, atEd = null;
+    const HINT = document.createElement("button"); HINT.type = "button"; HINT.className = "tvat"; HINT.hidden = true; HINT.dataset.menu = "tvb";
+    HINT.textContent = "+ Añadir texto";
+    if (atHost && chartBox) atHost.appendChild(HINT);
+    let atA = null, atEd = null;
     const atOff = () => { const a = chartBox.getBoundingClientRect(), b = atHost.getBoundingClientRect(); return { x: a.left - b.left, y: a.top - b.top }; };
-    const atAnchor = (o, ev) => {
+    const atAnchor = (o, m) => {
       const pts = ch.convertToPixel(o.points.map(q => ({ timestamp: q.timestamp, value: q.value })), { paneId: "candle_pane" }), n = o.name;
       if (!pts || !pts[0]) return null;
       if (AT_BOX.includes(n)) return n === "tkCircle" || !pts[1] ? { x: pts[0].x, y: pts[0].y, ang: 0, box: true } : { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2, ang: 0, box: true };
-      if (/^horizontal|^priceLine$/.test(n)) return { x: ev && ev.x != null ? ev.x : pts[0].x, y: pts[0].y, ang: 0 };
-      if (n === "verticalStraightLine") return { x: pts[0].x, y: ev && ev.y != null ? ev.y : pts[0].y, ang: -Math.PI / 2 };
+      if (/^horizontal|^priceLine$/.test(n)) return { x: m ? m.x : pts[0].x, y: pts[0].y, ang: 0 };
+      if (n === "verticalStraightLine") return { x: pts[0].x, y: m ? m.y : pts[0].y, ang: -Math.PI / 2 };
       if (!pts[1]) return { x: pts[0].x, y: pts[0].y, ang: 0 };
       let ang = Math.atan2(pts[1].y - pts[0].y, pts[1].x - pts[0].x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
       return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2, ang };
     };
-    const atHide = () => { PILL.hidden = true; atO = null; };
-    HK.ovHover = (o, on, ev) => {
-      if (!canHover || atEd || !chartBox) return;
-      clearTimeout(atT);
-      if (!on) { atT = setTimeout(() => { if (!PILL.matches(":hover")) atHide(); }, 380); return; }
-      if (!o || o.groupId !== "draw" || o.lock || st.dragging || (o.extendData && o.extendData.text) || !(AT_LINES.includes(o.name) || AT_BOX.includes(o.name))) return;
-      if (st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool)) return;
-      const a = atAnchor(o, ev); if (!a) return;
-      const d = atOff(); atO = { id: o.id, a };
-      PILL.style.left = (d.x + a.x) + "px"; PILL.style.top = (d.y + a.y) + "px"; PILL.classList.toggle("box", !!a.box); PILL.hidden = false;
+    const atHide = () => { if (!HINT.hidden) HINT.hidden = true; atA = null; };
+    const atCand = () => {
+      if (atEd || !st.sel || st.dragging) return null;
+      if (st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool)) return null;
+      const o = X.getOv(st.sel);
+      return o && o.groupId === "draw" && !o.lock && !(o.extendData && o.extendData.text) && (AT_LINES.includes(o.name) || AT_BOX.includes(o.name)) ? o : null;
     };
-    PILL.addEventListener("mouseenter", () => clearTimeout(atT));
-    PILL.addEventListener("mouseleave", () => { clearTimeout(atT); atT = setTimeout(atHide, 250); });
-    PILL.addEventListener("pointerdown", e => e.stopPropagation());
-    PILL.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); if (atO) atEdit(atO.id, atO.a); });
-    if (chartBox) chartBox.addEventListener("pointerdown", () => { if (!PILL.hidden) atHide(); }, true);
+    const place = (el2, a) => { const d = atOff(); el2.style.left = (d.x + a.x) + "px"; el2.style.top = (d.y + a.y) + "px"; el2.style.transform = a.box ? "translate(-50%, -50%)" : `rotate(${a.ang}rad) translate(-50%, calc(-100% - 3px))`; };
+    if (canHover && atHost && chartBox) atHost.addEventListener("mousemove", e => {
+      if (e.target === HINT) return;
+      const o = atCand(); if (!o) { atHide(); return; }
+      const cr = chartBox.getBoundingClientRect(), m = { x: e.clientX - cr.left, y: e.clientY - cr.top };
+      const a = atAnchor(o, m); if (!a) { atHide(); return; }
+      const dx = m.x - a.x, dy = m.y - a.y, u = dx * Math.cos(a.ang) + dy * Math.sin(a.ang), w = -dx * Math.sin(a.ang) + dy * Math.cos(a.ang);
+      const inZone = a.box ? Math.abs(dx) <= 75 && Math.abs(dy) <= 22 : Math.abs(u) <= 75 && w >= -30 && w <= 10; // donde iría el texto
+      if (!inZone) { atHide(); return; }
+      const s = D.sty(o); atA = { id: o.id, a };
+      HINT.style.color = s.tcolor || s.color; HINT.style.fontSize = Math.max(11, Math.min(16, s.size || 13)) + "px"; HINT.classList.toggle("box", !!a.box); place(HINT, a); HINT.hidden = false;
+    });
+    if (atHost) atHost.addEventListener("mouseleave", atHide);
+    HINT.addEventListener("pointerdown", e => e.stopPropagation());
+    HINT.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); if (atA) atEdit(atA.id, atA.a); });
+    if (chartBox) chartBox.addEventListener("pointerdown", e => { if (e.target !== HINT) atHide(); }, true);
     function atEdit(id, a) {
       const o = X.getOv(id); if (!o) return; atHide();
-      const s = D.sty(o), d = atOff(), inp = document.createElement("input");
+      const s = D.sty(o), inp = document.createElement("input");
       inp.type = "text"; inp.className = "tvat-in" + (a.box ? " box" : ""); inp.maxLength = 500; inp.placeholder = "Escribe…"; inp.setAttribute("aria-label", "Texto del dibujo"); inp.dataset.menu = "tvb";
-      inp.style.left = (d.x + a.x) + "px"; inp.style.top = (d.y + a.y) + "px";
-      inp.style.color = s.tcolor || s.color; inp.style.caretColor = s.tcolor || s.color; inp.style.fontSize = (s.size || 14) + "px";
-      inp.style.transform = a.box ? "translate(-50%, -50%)" : `rotate(${a.ang}rad) translate(-50%, calc(-100% - 2px))`;
+      inp.style.color = s.tcolor || s.color; inp.style.caretColor = s.tcolor || s.color; inp.style.fontSize = (s.size || 14) + "px"; place(inp, a);
       const fit = () => { inp.size = Math.max(8, inp.value.length + 2); }; fit();
       let done = false;
       const fin = ok => {
