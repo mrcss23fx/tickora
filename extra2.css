@@ -3749,3 +3749,24 @@ select::-ms-expand{display:none}
 .tvat-in{position:absolute;z-index:31;transform-origin:0 0;background:transparent;border:0;outline:0;padding:0 2px;margin:0;font-family:Inter,system-ui,sans-serif;font-weight:500;line-height:1.2;text-align:center;min-width:3ch}
 .tvat-in.box{transform-origin:50% 50%}
 .tvat-in::placeholder{color:currentColor;opacity:.45}
+/* ajustes de los indicadores como TradingView (indicadores.js) */
+.tvi .tvd-row .tvd-c{gap:8px}
+.tvi-sws{display:inline-flex;gap:4px;flex-wrap:wrap}
+.tvi-w{width:auto;padding:0 6px;color:var(--tinta)}
+.tvi-ind{padding-left:26px;min-height:30px}
+.tvi-ind .tvd-chk{font-size:13px;color:var(--suave)}
+.tvi .tvd-row{gap:10px}
+.tvi .tvd-row>.tvd-l{flex:1;min-width:0}
+.tvi .tvd-row>.tvd-c{flex:none;flex-wrap:nowrap}
+.tvi .tvd-chk span{line-height:1.25}
+.tvi-cols{display:flex;flex-wrap:wrap;gap:6px 14px;padding:0 0 8px 26px}
+.tvi-ci{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--suave)}
+.tvi-ci .tvd-csw{width:22px;height:22px}
+@media (max-width:640px){
+  .tvi .tvd-row{flex-wrap:wrap;row-gap:6px}
+  .tvi .tvd-row>.tvd-l{flex:1 1 100%}
+  .tvi .tvd-row>.tvd-c{flex:1 1 100%;justify-content:flex-start;padding-left:26px}
+  .tvi .tvd-row.tvi-ind{padding-left:26px}
+  .tvi .tvd-row.tvi-ind>.tvd-c{display:none}
+}
+.tvi .tvd-b>*{flex-shrink:0}

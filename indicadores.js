@@ -1,0 +1,749 @@
+/* Tickora · indicadores como TradingView
+   Cada indicador tiene las mismas entradas que el de TradingView (nombre, orden y valores por defecto), y en Estilo
+   cada línea (casilla, color con opacidad, grosor, tipo de trazo y línea de precio), los niveles, los fondos,
+   la precisión, las etiquetas en la escala y los valores en la línea de estado. Visibilidad por marcos de tiempo.
+   Se puede poner varias veces el mismo indicador (cada copia con su id).
+   Lo que se guarda de cada indicador (tk-ind2): { n, id, i: entradas, s: estilo, h, tfs, ov }.
+   Se calcula en `calc` (series con null donde no hay valor) y se pinta en `draw` con el lienzo del panel. */
+(() => {
+  "use strict";
+  if (!window.TkChart || !window.klinecharts) return;
+  const KC = window.klinecharts, U = TkChart.U;
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const ok = v => v != null && isFinite(v);
+  const NA = n => new Array(n).fill(null);
+
+  /* ======================= series (como las funciones ta.* de Pine) ======================= */
+  const M = {};
+  M.src = (B, k) => B.map(b => k === "open" ? b.open : k === "high" ? b.high : k === "low" ? b.low : k === "hl2" ? (b.high + b.low) / 2
+    : k === "hlc3" ? (b.high + b.low + b.close) / 3 : k === "ohlc4" ? (b.open + b.high + b.low + b.close) / 4 : k === "hlcc4" ? (b.high + b.low + 2 * b.close) / 4 : b.close);
+  M.vol = B => { const v = B.map(b => +b.volume || 0); return v.some(x => x > 0) ? v : v.map(() => 1); }; // sin volumen real, cada vela pesa igual
+  M.op = (a, b, f) => a.map((x, i) => { const y = typeof b === "number" ? b : b[i]; return ok(x) && ok(y) ? f(x, y) : null; });
+  M.map = (a, f) => a.map((x, i) => ok(x) ? f(x, i) : null);
+  M.shift = (a, k) => a.map((_, i) => i - k >= 0 && i - k < a.length && ok(a[i - k]) ? a[i - k] : null);
+  M.change = (a, k = 1) => a.map((x, i) => i >= k && ok(x) && ok(a[i - k]) ? x - a[i - k] : null);
+  M.nz = (a, d = 0) => a.map(x => ok(x) ? x : d);
+  M.cum = a => { let s = 0; return a.map(x => { if (ok(x)) s += x; return s; }); };
+  M.sum = (a, n) => { const r = NA(a.length); let s = 0, run = 0; for (let i = 0; i < a.length; i++) { const v = a[i]; if (!ok(v)) { s = 0; run = 0; continue; } s += v; run++; if (run > n) s -= a[i - n]; if (run >= n) r[i] = s; } return r; };
+  M.sma = (a, n) => M.map(M.sum(a, n), x => x / n);
+  M.ema = (a, n, al) => {
+    al = al || 2 / (n + 1); const r = NA(a.length); let prev = null, s = 0, run = 0;
+    for (let i = 0; i < a.length; i++) {
+      const v = a[i]; if (!ok(v)) { prev = null; s = 0; run = 0; continue; }
+      if (prev == null) { s += v; run++; if (run > n) s -= a[i - n]; if (run >= n) { prev = s / n; r[i] = prev; } } else { prev = al * v + (1 - al) * prev; r[i] = prev; }
+    }
+    return r;
+  };
+  M.rma = (a, n) => M.ema(a, n, 1 / n);
+  M.wma = (a, n) => { const r = NA(a.length), den = n * (n + 1) / 2; let run = 0; for (let i = 0; i < a.length; i++) { if (!ok(a[i])) { run = 0; continue; } run++; if (run < n) continue; let s = 0; for (let j = 0; j < n; j++) s += a[i - j] * (n - j); r[i] = s / den; } return r; };
+  M.vwma = (a, v, n) => M.op(M.sma(M.op(a, v, (x, y) => x * y), n), M.sma(v, n), (x, y) => y ? x / y : null);
+  M.hma = (a, n) => M.wma(M.op(M.wma(a, Math.max(1, Math.floor(n / 2))), M.wma(a, n), (x, y) => 2 * x - y), Math.max(1, Math.round(Math.sqrt(n))));
+  M.win = (a, n, f) => { const r = NA(a.length); let run = 0; for (let i = 0; i < a.length; i++) { if (!ok(a[i])) { run = 0; continue; } run++; if (run >= n) r[i] = f(i); } return r; };
+  M.stdev = (a, n) => M.win(a, n, i => { let s = 0; for (let j = 0; j < n; j++) s += a[i - j]; const m = s / n; let q = 0; for (let j = 0; j < n; j++) q += (a[i - j] - m) ** 2; return Math.sqrt(q / n); });
+  M.dev = (a, n) => M.win(a, n, i => { let s = 0; for (let j = 0; j < n; j++) s += a[i - j]; const m = s / n; let q = 0; for (let j = 0; j < n; j++) q += Math.abs(a[i - j] - m); return q / n; });
+  M.highest = (a, n) => M.win(a, n, i => { let m = -Infinity; for (let j = 0; j < n; j++) if (a[i - j] > m) m = a[i - j]; return m; });
+  M.lowest = (a, n) => M.win(a, n, i => { let m = Infinity; for (let j = 0; j < n; j++) if (a[i - j] < m) m = a[i - j]; return m; });
+  M.hbars = (a, n) => M.win(a, n, i => { let m = -Infinity, k = 0; for (let j = 0; j < n; j++) if (a[i - j] > m) { m = a[i - j]; k = -j; } return k; });
+  M.lbars = (a, n) => M.win(a, n, i => { let m = Infinity, k = 0; for (let j = 0; j < n; j++) if (a[i - j] < m) { m = a[i - j]; k = -j; } return k; });
+  M.tr = B => B.map((b, i) => i ? Math.max(b.high - b.low, Math.abs(b.high - B[i - 1].close), Math.abs(b.low - B[i - 1].close)) : b.high - b.low);
+  M.atr = (B, n) => M.rma(M.tr(B), n);
+  M.rsi = (a, n) => { const c = M.change(a), up = M.rma(M.map(c, x => Math.max(x, 0)), n), dn = M.rma(M.map(c, x => -Math.min(x, 0)), n); return M.op(up, dn, (u, d) => d === 0 ? 100 : u === 0 ? 0 : 100 - 100 / (1 + u / d)); };
+  M.stoch = (s, h, l, n) => { const hh = M.highest(h, n), ll = M.lowest(l, n); return s.map((x, i) => ok(x) && ok(hh[i]) && ok(ll[i]) ? (hh[i] - ll[i] ? 100 * (x - ll[i]) / (hh[i] - ll[i]) : null) : null); };
+  M.linreg = (a, n, off = 0) => M.win(a, n, i => { let sx = 0, sy = 0, sxy = 0, sxx = 0; for (let j = 0; j < n; j++) { const x = j, y = a[i - n + 1 + j]; sx += x; sy += y; sxy += x * y; sxx += x * x; } const sl = (n * sxy - sx * sy) / (n * sxx - sx * sx || 1), ic = (sy - sl * sx) / n; return ic + sl * (n - 1 - off); });
+  M.alma = (a, n, off, sig) => { const m = off * (n - 1), s = n / sig, w = []; let nm = 0; for (let j = 0; j < n; j++) { const x = Math.exp(-((j - m) ** 2) / (2 * s * s)); w.push(x); nm += x; } return M.win(a, n, i => { let t = 0; for (let j = 0; j < n; j++) t += a[i - (n - 1 - j)] * w[j]; return t / nm; }); };
+  M.swma = a => a.map((x, i) => i >= 3 && [x, a[i - 1], a[i - 2], a[i - 3]].every(ok) ? a[i - 3] / 6 + a[i - 2] * 2 / 6 + a[i - 1] * 2 / 6 + x / 6 : null);
+  M.ma = (t, a, n, B) => t === "EMA" ? M.ema(a, n) : t === "SMMA (RMA)" || t === "RMA" ? M.rma(a, n) : t === "WMA" ? M.wma(a, n) : t === "VWMA" ? M.vwma(a, M.vol(B), n) : t === "HMA" ? M.hma(a, n) : M.sma(a, n);
+  M.ad = B => { const v = M.vol(B); return B.map((b, i) => (b.close === b.high && b.close === b.low) || b.high === b.low ? 0 : ((2 * b.close - b.low - b.high) / (b.high - b.low)) * v[i]); };
+  M.pivots = (a, L, R, hi) => a.map((x, i) => { if (i < L || i + R >= a.length || !ok(x)) return false; for (let j = 1; j <= L; j++) if (!ok(a[i - j]) || (hi ? a[i - j] > x : a[i - j] < x)) return false; for (let j = 1; j <= R; j++) if (!ok(a[i + j]) || (hi ? a[i + j] >= x : a[i + j] <= x)) return false; return true; });
+
+  /* ======================= definiciones (como los indicadores integrados de TradingView) ======================= */
+  const SRC = [["close", "close"], ["open", "open"], ["high", "high"], ["low", "low"], ["hl2", "hl2"], ["hlc3", "hlc3"], ["ohlc4", "ohlc4"], ["hlcc4", "hlcc4"]];
+  const MA5 = ["SMA", "EMA", "SMMA (RMA)", "WMA", "VWMA"].map(x => [x, x]);
+  const SMOOTH = [["None", "Ninguno"], ["SMA", "SMA"], ["SMA + Bollinger Bands", "SMA + Bandas de Bollinger"], ["EMA", "EMA"], ["SMMA (RMA)", "SMMA (RMA)"], ["WMA", "WMA"], ["VWMA", "VWMA"]];
+  const In = {
+    i: (id, l, d, o) => Object.assign({ id, l, t: "int", d, min: 1 }, o), f: (id, l, d, o) => Object.assign({ id, l, t: "float", d }, o),
+    s: (id, l, d, o) => Object.assign({ id, l: l || "Fuente", t: "src", d: d || "close" }, o), b: (id, l, d, o) => Object.assign({ id, l, t: "bool", d: !!d, sl: false }, o),
+    o: (id, l, d, opts, o) => Object.assign({ id, l, t: "sel", d, opts }, o), g: l => ({ g: l }),
+    off: () => ({ id: "off", l: "Desplazamiento", t: "int", d: 0, min: -500, max: 500, sl: false })
+  };
+  const P = (id, t, c, o) => Object.assign({ id, t, c, w: 1, type: "line" }, o);
+  const H = (id, t, v, c, s) => ({ id, t, v, c: c || "#787B86", s: s || "dashed", w: 1 });
+  const FI = (id, t, a, b, c, o) => Object.assign({ id, t, a, b, c }, o);
+  const MID = "rgba(120,123,134,0.5)";
+  const smoothIn = (len, def) => [In.g("Suavizado"), In.o("maType", "Tipo", def || "None", SMOOTH, { sl: false }), In.i("maLen", "Longitud", len || 14, { sl: false }), In.f("bbMult", "Desv. est. de BB", 2, { min: 0.001, max: 50, step: 0.5, sl: false })];
+  const smoothPlots = base => [P("sm", "Media basada en " + base, "#FFEB3B"), P("bbu", "Banda superior de Bollinger", "#4CAF50"), P("bbl", "Banda inferior de Bollinger", "#4CAF50")];
+  const smoothFill = () => FI("bbf", "Relleno del fondo de las bandas de Bollinger", "bbu", "bbl", "rgba(76,175,80,0.1)");
+  const smoothCalc = (R, a, I, B) => {
+    if (I.maType === "None") return R; const isBB = I.maType === "SMA + Bollinger Bands";
+    R.sm = M.ma(isBB ? "SMA" : I.maType, a, I.maLen, B);
+    if (isBB) { const sd = M.stdev(a, I.maLen); R.bbu = M.op(R.sm, sd, (m, d) => m + d * I.bbMult); R.bbl = M.op(R.sm, sd, (m, d) => m - d * I.bbMult); }
+    return R;
+  };
+  const bands3 = (up, mid, dn, bg) => ({ hlines: [H("up", "Banda superior", up), H("mid", "Banda media", mid, MID), H("dn", "Banda inferior", dn)], fills: [FI("bg", "Fondo", "h:up", "h:dn", bg || "rgba(33,150,243,0.1)")] });
+
+  const SPECS = {};
+  const def = (id, s) => { s.id = id; s.inputs = s.inputs || []; s.plots = s.plots || []; s.hlines = s.hlines || []; s.fills = s.fills || []; s.shapes = s.shapes || []; SPECS[id] = s; };
+
+  /* ----- medias ----- */
+  const maSpec = (id, name, short, fn, len, extra) => def(id, Object.assign({
+    name, short, cat: "Tendencia", ov: true, prec: "price",
+    inputs: [In.i("len", "Longitud", len || 9), In.s("src"), In.off()].concat(smoothIn(14)),
+    plots: [P("ma", short === "SMA" ? "MA" : short, "#2962FF", { offKey: "off" })].concat(smoothPlots(short)), fills: [smoothFill()],
+    calc: (B, I) => { const a = M.src(B, I.src), ma = fn(a, I.len, B, I); return smoothCalc({ ma }, ma, I, B); },
+    mig: p => p && p.length ? p.map(n => ({ len: n })) : null
+  }, extra || {}));
+  maSpec("MA", "Media móvil simple", "SMA", (a, n) => M.sma(a, n), 9, { desc: "La media de los últimos cierres." });
+  maSpec("EMA", "Media móvil exponencial", "EMA", (a, n) => M.ema(a, n), 9, { desc: "Da más peso a los cierres recientes." });
+  def("WMA", { name: "Media móvil ponderada", short: "WMA", cat: "Tendencia", ov: true, prec: "price", desc: "Media que pesa más lo reciente, de forma lineal.",
+    inputs: [In.i("len", "Longitud", 9), In.s("src"), In.off()], plots: [P("ma", "WMA", "#2962FF", { offKey: "off" })],
+    calc: (B, I) => ({ ma: M.wma(M.src(B, I.src), I.len) }), mig: p => p && p.length ? p.map(n => ({ len: n })) : null });
+  def("HMA", { name: "Media móvil de Hull", short: "HMA", cat: "Tendencia", ov: true, prec: "price", desc: "Media rápida y suave que reacciona antes a los giros.",
+    inputs: [In.i("len", "Longitud", 9), In.s("src")], plots: [P("ma", "HMA", "#2962FF")],
+    calc: (B, I) => ({ ma: M.hma(M.src(B, I.src), I.len) }), mig: p => p && p.length ? [{ len: p[0] }] : null });
+  maSpec("VWMA", "Media móvil ponderada por volumen", "VWMA", (a, n, B) => M.vwma(a, M.vol(B), n), 20, { desc: "Pesa más las velas con más volumen." });
+  def("SMMA", { name: "Media móvil suavizada", short: "SMMA", cat: "Tendencia", ov: true, prec: "price", desc: "Media muy suave (la RMA de Wilder).",
+    inputs: [In.i("len", "Longitud", 7), In.s("src")], plots: [P("ma", "SMMA", "#673AB7")], calc: (B, I) => ({ ma: M.rma(M.src(B, I.src), I.len) }) });
+  def("DEMA", { name: "Media móvil exponencial doble", short: "DEMA", cat: "Tendencia", ov: true, prec: "price", desc: "EMA con menos retraso: 2 × EMA − EMA de la EMA.",
+    inputs: [In.i("len", "Longitud", 9), In.s("src")], plots: [P("ma", "DEMA", "#43A047")],
+    calc: (B, I) => { const e1 = M.ema(M.src(B, I.src), I.len), e2 = M.ema(e1, I.len); return { ma: M.op(e1, e2, (x, y) => 2 * x - y) }; } });
+  def("TEMA", { name: "Media móvil exponencial triple", short: "TEMA", cat: "Tendencia", ov: true, prec: "price", desc: "Triple EMA, aún menos retraso.",
+    inputs: [In.i("len", "Longitud", 9), In.s("src")], plots: [P("ma", "TEMA", "#2962FF")],
+    calc: (B, I) => { const e1 = M.ema(M.src(B, I.src), I.len), e2 = M.ema(e1, I.len), e3 = M.ema(e2, I.len); return { ma: e1.map((x, i) => ok(x) && ok(e2[i]) && ok(e3[i]) ? 3 * (x - e2[i]) + e3[i] : null) }; } });
+  def("ALMA", { name: "Media móvil de Arnaud Legoux", short: "ALMA", cat: "Tendencia", ov: true, prec: "price", desc: "Media con forma de campana: suave y con poco retraso.",
+    inputs: [In.i("len", "Tamaño de la ventana", 9), In.f("aoff", "Desplazamiento", 0.85, { step: 0.05 }), In.f("sig", "Sigma", 6), In.s("src")], plots: [P("ma", "ALMA", "#2962FF")],
+    calc: (B, I) => ({ ma: M.alma(M.src(B, I.src), I.len, I.aoff, I.sig) }) });
+  def("LSMA", { name: "Media móvil de mínimos cuadrados", short: "LSMA", cat: "Tendencia", ov: true, prec: "price", desc: "El final de la recta de regresión de los últimos precios.",
+    inputs: [In.i("len", "Longitud", 25), In.i("loff", "Desplazamiento", 0, { min: -500 }), In.s("src")], plots: [P("ma", "LSMA", "#2962FF")],
+    calc: (B, I) => ({ ma: M.linreg(M.src(B, I.src), I.len, I.loff) }) });
+  def("MCGINLEY", { name: "McGinley Dynamic", short: "McGinley", cat: "Tendencia", ov: true, prec: "price", desc: "Media que se ajusta sola a la velocidad del mercado.",
+    inputs: [In.i("len", "Longitud", 14), In.s("src")], plots: [P("ma", "McGinley Dynamic", "#2962FF")],
+    calc: (B, I) => { const a = M.src(B, I.src), e = M.ema(a, I.len), r = NA(a.length); for (let i = 0; i < a.length; i++) { const p = i ? r[i - 1] : null; r[i] = p == null ? e[i] : p + (a[i] - p) / (I.len * Math.pow(a[i] / p, 4)); } return { ma: r }; } });
+  def("MARIBBON", { name: "Cinta de medias móviles", short: "MA Ribbon", cat: "Tendencia", ov: true, prec: "price", desc: "Cuatro medias a la vez (20, 50, 100 y 200).",
+    inputs: [1, 2, 3, 4].flatMap((k, j) => [In.g("Media n.º " + k), In.b("on" + k, "Mostrar", true), In.o("t" + k, "Tipo", "SMA", MA5, { sl: false }), In.s("s" + k, "Fuente", "close", { sl: false }), In.i("l" + k, "Longitud", [20, 50, 100, 200][j])]),
+    plots: [["#F6C309", 1], ["#FB9800", 2], ["#FB6500", 3], ["#F60C0C", 4]].map(([c, k]) => P("m" + k, "Media n.º " + k, c)),
+    calc: (B, I) => { const R = {}; [1, 2, 3, 4].forEach(k => { R["m" + k] = I["on" + k] ? M.ma(I["t" + k], M.src(B, I["s" + k]), I["l" + k], B) : NA(B.length); }); return R; } });
+
+  /* ----- bandas y canales ----- */
+  def("BOLL", { name: "Bandas de Bollinger", short: "BB", cat: "Volatilidad", ov: true, prec: "price", desc: "Media con bandas a dos desviaciones.",
+    inputs: [In.i("len", "Longitud", 20), In.o("maType", "Tipo de media de la base", "SMA", MA5), In.s("src"), In.f("mult", "Desv. est.", 2, { min: 0.001, max: 50 }), In.off()],
+    plots: [P("basis", "Base", "#2962FF", { offKey: "off" }), P("upper", "Superior", "#F23645", { offKey: "off" }), P("lower", "Inferior", "#089981", { offKey: "off" })],
+    fills: [FI("bg", "Fondo", "upper", "lower", "rgba(33,150,243,0.05)")],
+    calc: (B, I) => { const a = M.src(B, I.src), b = M.ma(I.maType, a, I.len, B), d = M.stdev(a, I.len); return { basis: b, upper: M.op(b, d, (x, y) => x + I.mult * y), lower: M.op(b, d, (x, y) => x - I.mult * y) }; },
+    mig: p => p && p.length ? [{ len: p[0], mult: p[1] || 2 }] : null });
+  def("BBPB", { name: "Bandas de Bollinger %B", short: "BB %B", cat: "Volatilidad", ov: false, prec: 2, desc: "Dónde está el precio dentro de las bandas: 1 arriba, 0 abajo.",
+    inputs: [In.i("len", "Longitud", 20), In.s("src"), In.f("mult", "Desv. est.", 2, { min: 0.001, max: 50 })], plots: [P("b", "Bandas de Bollinger %B", "#26A69A")],
+    hlines: [H("up", "Sobrecompra", 1), H("mid", "Banda media", 0.5, MID), H("dn", "Sobreventa", 0)], fills: [FI("bg", "Fondo", "h:up", "h:dn", "rgba(38,166,154,0.1)")],
+    calc: (B, I) => { const a = M.src(B, I.src), b = M.sma(a, I.len), d = M.stdev(a, I.len); return { b: a.map((x, i) => ok(b[i]) && ok(d[i]) && d[i] ? (x - (b[i] - I.mult * d[i])) / (2 * I.mult * d[i]) : null) }; } });
+  def("BBW", { name: "Ancho de las bandas de Bollinger", short: "BBW", cat: "Volatilidad", ov: false, prec: 2, desc: "Lo separadas que están las bandas: bajo = compresión antes de un movimiento.",
+    inputs: [In.i("len", "Longitud", 20), In.s("src"), In.f("mult", "Desv. est.", 2, { min: 0.001, max: 50 }), In.i("hiLen", "Longitud de la expansión máxima", 125), In.i("loLen", "Longitud de la contracción mínima", 125)],
+    plots: [P("w", "Ancho de las bandas de Bollinger", "#2962FF"), P("hi", "Expansión máxima", "#F23645"), P("lo", "Contracción mínima", "#26A69A")],
+    calc: (B, I) => { const a = M.src(B, I.src), b = M.sma(a, I.len), d = M.stdev(a, I.len), w = M.op(b, d, (x, y) => x ? 2 * I.mult * y / x * 100 : null); return { w, hi: M.highest(w, I.hiLen), lo: M.lowest(w, I.loLen) }; } });
+  def("KELTNER", { name: "Canales de Keltner", short: "KC", cat: "Volatilidad", ov: true, prec: "price", desc: "Media con bandas según la volatilidad (ATR).",
+    inputs: [In.i("len", "Longitud", 20), In.f("mult", "Multiplicador", 2), In.s("src"), In.b("exp", "Usar media exponencial", true), In.o("bands", "Estilo de las bandas", "Average True Range", [["Average True Range", "Rango verdadero medio"], ["True Range", "Rango verdadero"], ["Range", "Rango"]], { sl: false }), In.i("atrLen", "Longitud del ATR", 10)],
+    plots: [P("upper", "Superior", "#2962FF"), P("basis", "Base", "#2962FF"), P("lower", "Inferior", "#2962FF")], fills: [FI("bg", "Fondo", "upper", "lower", "rgba(33,150,243,0.05)")],
+    calc: (B, I) => { const a = M.src(B, I.src), m = I.exp ? M.ema(a, I.len) : M.sma(a, I.len), rg = I.bands === "True Range" ? M.tr(B) : I.bands === "Average True Range" ? M.atr(B, I.atrLen) : M.rma(B.map(b => b.high - b.low), I.len);
+      return { basis: m, upper: M.op(m, rg, (x, y) => x + y * I.mult), lower: M.op(m, rg, (x, y) => x - y * I.mult) }; },
+    mig: p => p && p.length ? [{ len: p[0], mult: p[1] || 2 }] : null });
+  def("DONCHIAN", { name: "Canales de Donchian", short: "DC", cat: "Volatilidad", ov: true, prec: "price", desc: "Máximo y mínimo de los últimos periodos.",
+    inputs: [In.i("len", "Longitud", 20), In.off()], plots: [P("lower", "Inferior", "#2962FF", { offKey: "off" }), P("upper", "Superior", "#2962FF", { offKey: "off" }), P("basis", "Base", "#FF6D00", { offKey: "off" })],
+    fills: [FI("bg", "Fondo", "upper", "lower", "rgba(33,150,243,0.05)")],
+    calc: (B, I) => { const lo = M.lowest(B.map(b => b.low), I.len), hi = M.highest(B.map(b => b.high), I.len); return { lower: lo, upper: hi, basis: M.op(hi, lo, (x, y) => (x + y) / 2) }; },
+    mig: p => p && p.length ? [{ len: p[0] }] : null });
+  def("ENVELOPE", { name: "Envolvente", short: "Env", cat: "Volatilidad", ov: true, prec: "price", desc: "Media con bandas a un porcentaje fijo.",
+    inputs: [In.i("len", "Longitud", 20), In.f("pct", "Porcentaje", 10), In.s("src"), In.b("exp", "Exponencial", false)],
+    plots: [P("basis", "Base", "#FF6D00"), P("upper", "Superior", "#2962FF"), P("lower", "Inferior", "#2962FF")], fills: [FI("bg", "Fondo", "upper", "lower", "rgba(33,150,243,0.05)")],
+    calc: (B, I) => { const a = M.src(B, I.src), b = I.exp ? M.ema(a, I.len) : M.sma(a, I.len); return { basis: b, upper: M.map(b, x => x * (1 + I.pct / 100)), lower: M.map(b, x => x * (1 - I.pct / 100)) }; } });
+
+  /* ----- tendencia ----- */
+  const donch = (B, n) => { const hi = M.highest(B.map(b => b.high), n), lo = M.lowest(B.map(b => b.low), n); return M.op(hi, lo, (x, y) => (x + y) / 2); };
+  def("ICHIMOKU", { name: "Nube de Ichimoku", short: "Ichimoku", cat: "Tendencia", ov: true, prec: "price", desc: "Tendencia, soportes y resistencias en un vistazo.",
+    inputs: [In.i("conv", "Longitud de la línea de conversión", 9), In.i("base", "Longitud de la línea base", 26), In.i("spanB", "Longitud del tramo adelantado B", 52), In.i("disp", "Desplazamiento rezagado", 26)],
+    plots: [P("conv", "Línea de conversión", "#2962FF"), P("base", "Línea base", "#B71C1C"), P("lag", "Tramo rezagado", "#43A047", { offFn: I => -I.disp + 1 }),
+      P("spA", "Tramo adelantado A", "#A5D6A7", { offFn: I => I.disp - 1 }), P("spB", "Tramo adelantado B", "#EF9A9A", { offFn: I => I.disp - 1 })],
+    fills: [FI("cloud", "Relleno de la nube", "spA", "spB", null, { cols: [["Nube alcista", "rgba(67,160,71,0.1)"], ["Nube bajista", "rgba(244,67,54,0.1)"]] })],
+    calc: (B, I) => { const conv = donch(B, I.conv), base = donch(B, I.base), spA = M.op(conv, base, (x, y) => (x + y) / 2), spB = donch(B, I.spanB);
+      return { conv, base, lag: B.map(b => b.close), spA, spB, $fill: { cloud: spA.map((x, i) => ok(x) && ok(spB[i]) ? (x > spB[i] ? 0 : 1) : 0) } }; },
+    mig: p => p && p.length >= 3 ? [{ conv: p[0], base: p[1], spanB: p[2] }] : null });
+  def("SUPERTREND", { name: "Supertrend", short: "Supertrend", cat: "Tendencia", ov: true, prec: "price", desc: "Línea que sigue la tendencia con la volatilidad.",
+    inputs: [In.i("atrLen", "Longitud del ATR", 10), In.f("factor", "Factor", 3, { min: 0.01, step: 0.01 })],
+    plots: [P("mid", "Medio del cuerpo", "#787B86", { off: true }), P("up", "Tendencia alcista", "#4CAF50", { type: "linebr" }), P("dn", "Tendencia bajista", "#FF5252", { type: "linebr" })],
+    fills: [FI("upbg", "Fondo de la tendencia alcista", "mid", "up", "rgba(76,175,80,0.1)", { nogap: true }), FI("dnbg", "Fondo de la tendencia bajista", "mid", "dn", "rgba(255,82,82,0.1)", { nogap: true })],
+    calc: (B, I) => {
+      const atr = M.atr(B, I.atrLen), n = B.length, up = NA(n), dn = NA(n), mid = B.map((b, i) => i ? (b.open + b.close) / 2 : null);
+      let pl = null, pu = null, ps = null, dir = 1;
+      for (let i = 0; i < n; i++) {
+        const b = B[i], src = (b.high + b.low) / 2; if (!ok(atr[i])) continue;
+        let lo = src - I.factor * atr[i], hi = src + I.factor * atr[i];
+        const pc = i ? B[i - 1].close : b.close;
+        lo = pl == null ? lo : (lo > pl || pc < pl ? lo : pl); hi = pu == null ? hi : (hi < pu || pc > pu ? hi : pu);
+        if (!ok(atr[i - 1])) dir = 1; else if (ps === pu) dir = b.close > hi ? -1 : 1; else dir = b.close < lo ? 1 : -1;
+        const st = dir === -1 ? lo : hi; if (dir < 0) up[i] = st; else dn[i] = st;
+        pl = lo; pu = hi; ps = st;
+      }
+      return { mid, up, dn };
+    }, mig: p => p && p.length ? [{ atrLen: p[0], factor: p[1] || 3 }] : null });
+  def("SAR", { name: "SAR parabólico", short: "SAR", cat: "Tendencia", ov: true, prec: "price", desc: "Puntos que marcan posibles giros.",
+    inputs: [In.f("start", "Inicio", 0.02, { step: 0.01 }), In.f("inc", "Incremento", 0.02, { step: 0.01 }), In.f("max", "Valor máximo", 0.2, { step: 0.01 })],
+    plots: [P("sar", "SAR parabólico", "#2962FF", { type: "cross" })],
+    calc: (B, I) => {
+      const n = B.length, r = NA(n); if (n < 2) return { sar: r };
+      let up = B[1].close >= B[0].close, af = I.start, ep = up ? Math.max(B[0].high, B[1].high) : Math.min(B[0].low, B[1].low), sar = up ? Math.min(B[0].low, B[1].low) : Math.max(B[0].high, B[1].high);
+      r[1] = sar;
+      for (let i = 2; i < n; i++) {
+        const b = B[i]; sar = sar + af * (ep - sar);
+        if (up) { sar = Math.min(sar, B[i - 1].low, B[i - 2].low); if (b.low < sar) { up = false; sar = ep; ep = b.low; af = I.start; } else if (b.high > ep) { ep = b.high; af = Math.min(af + I.inc, I.max); } }
+        else { sar = Math.max(sar, B[i - 1].high, B[i - 2].high); if (b.high > sar) { up = true; sar = ep; ep = b.high; af = I.start; } else if (b.low < ep) { ep = b.low; af = Math.min(af + I.inc, I.max); } }
+        r[i] = sar;
+      }
+      return { sar: r };
+    }, mig: p => p && p.length >= 3 ? [{ start: p[0] / 100, inc: p[1] / 100, max: p[2] / 100 }] : null });
+  def("ALLIGATOR", { name: "Alligator de Williams", short: "Alligator", cat: "Tendencia", ov: true, prec: "price", desc: "Tres medias desplazadas: cuando se abren, hay tendencia.",
+    inputs: [In.i("jaw", "Longitud de la mandíbula", 13), In.i("teeth", "Longitud de los dientes", 8), In.i("lips", "Longitud de los labios", 5), In.i("jawOff", "Desplazamiento de la mandíbula", 8, { min: 0 }), In.i("teethOff", "Desplazamiento de los dientes", 5, { min: 0 }), In.i("lipsOff", "Desplazamiento de los labios", 3, { min: 0 })],
+    plots: [P("jaw", "Mandíbula", "#2962FF", { offKey: "jawOff" }), P("teeth", "Dientes", "#E91E63", { offKey: "teethOff" }), P("lips", "Labios", "#66BB6A", { offKey: "lipsOff" })],
+    calc: (B, I) => { const a = M.src(B, "hl2"); return { jaw: M.rma(a, I.jaw), teeth: M.rma(a, I.teeth), lips: M.rma(a, I.lips) }; } });
+  def("CKSTOP", { name: "Chande Kroll Stop", short: "CKS", cat: "Tendencia", ov: true, prec: "price", desc: "Dónde poner el stop según la volatilidad.",
+    inputs: [In.i("p", "Longitud del ATR", 10), In.f("x", "Multiplicador del ATR", 1), In.i("q", "Longitud del stop", 9)],
+    plots: [P("sl", "Stop largo", "#2962FF"), P("ss", "Stop corto", "#FF6D00")],
+    calc: (B, I) => { const atr = M.atr(B, I.p), hs = M.op(M.highest(B.map(b => b.high), I.p), atr, (h, a) => h - I.x * a), ls = M.op(M.lowest(B.map(b => b.low), I.p), atr, (l, a) => l + I.x * a); return { ss: M.highest(hs, I.q), sl: M.lowest(ls, I.q) }; } });
+  def("VSTOP", { name: "Stop de volatilidad", short: "VStop", cat: "Tendencia", ov: true, prec: "price", desc: "Stop que sigue al precio a una distancia de ATR.",
+    inputs: [In.i("len", "Longitud", 20), In.s("src"), In.f("mult", "Multiplicador", 2, { step: 0.1 })],
+    plots: [P("vs", "Stop de volatilidad", null, { type: "cross", cols: [["Tendencia alcista", "#009688"], ["Tendencia bajista", "#F44336"]] })],
+    calc: (B, I) => {
+      const a = M.src(B, I.src), atr = M.atr(B, I.len), tr = M.tr(B), n = B.length, r = NA(n), ci = NA(n);
+      let max = a[0], min = a[0], upT = true, stop = null;
+      for (let i = 0; i < n; i++) {
+        const atrM = (ok(atr[i]) ? atr[i] : tr[i]) * I.mult; max = Math.max(max, a[i]); min = Math.min(min, a[i]);
+        stop = stop == null ? a[i] - atrM : (upT ? Math.max(stop, max - atrM) : Math.min(stop, min + atrM));
+        const nu = a[i] - stop >= 0; if (nu !== upT) { max = a[i]; min = a[i]; stop = nu ? max - atrM : min + atrM; }
+        upT = nu; r[i] = stop; ci[i] = upT ? 0 : 1;
+      }
+      return { vs: r, $ci: { vs: ci } };
+    } });
+  def("AROON", { name: "Aroon", short: "Aroon", cat: "Tendencia", ov: false, prec: 2, desc: "Cuánto hace del último máximo y del último mínimo.",
+    inputs: [In.i("len", "Longitud", 14)], plots: [P("up", "Aroon alcista", "#FF6D00"), P("dn", "Aroon bajista", "#2962FF")],
+    calc: (B, I) => ({ up: M.map(M.hbars(B.map(b => b.high), I.len + 1), x => 100 * (x + I.len) / I.len), dn: M.map(M.lbars(B.map(b => b.low), I.len + 1), x => 100 * (x + I.len) / I.len) }) });
+  const dmi = (B, di, ax) => {
+    const n = B.length, pdm = NA(n), mdm = NA(n);
+    for (let i = 1; i < n; i++) { const u = B[i].high - B[i - 1].high, d = B[i - 1].low - B[i].low; pdm[i] = u > d && u > 0 ? u : 0; mdm[i] = d > u && d > 0 ? d : 0; }
+    const tr = M.rma(M.tr(B).map((x, i) => i ? x : null), di), plus = M.op(M.rma(pdm, di), tr, (x, t) => t ? 100 * x / t : null), minus = M.op(M.rma(mdm, di), tr, (x, t) => t ? 100 * x / t : null);
+    const adx = M.map(M.rma(M.op(plus, minus, (p, m) => Math.abs(p - m) / (p + m === 0 ? 1 : p + m)), ax), x => 100 * x);
+    return { plus, minus, adx };
+  };
+  def("ADX", { name: "Índice direccional medio", short: "ADX", cat: "Tendencia", ov: false, prec: 2, desc: "Fuerza de la tendencia, sin su dirección.",
+    inputs: [In.i("adxLen", "Suavizado del ADX", 14), In.i("diLen", "Longitud del DI", 14)], plots: [P("adx", "ADX", "#FF5252")],
+    calc: (B, I) => ({ adx: dmi(B, I.diLen, I.adxLen).adx }) });
+  def("DMI", { name: "Índice de movimiento direccional", short: "DMI", cat: "Tendencia", ov: false, prec: 2, desc: "Fuerza de la tendencia (ADX) y su dirección (+DI y −DI).",
+    inputs: [In.i("adxLen", "Suavizado del ADX", 14, { max: 50 }), In.i("diLen", "Longitud del DI", 14)], plots: [P("adx", "ADX", "#F50057"), P("plus", "+DI", "#2962FF"), P("minus", "−DI", "#FF6D00")],
+    calc: (B, I) => dmi(B, I.diLen, I.adxLen), mig: p => p && p.length ? [{ diLen: p[0], adxLen: p[1] && p[1] > 1 ? p[1] : 14 }] : null });
+  def("VORTEX", { name: "Indicador de vórtice", short: "VI", cat: "Tendencia", ov: false, prec: 4, desc: "Movimiento hacia arriba frente a hacia abajo.",
+    inputs: [In.i("len", "Longitud", 14, { min: 2 })], plots: [P("vip", "VI +", "#2962FF"), P("vim", "VI −", "#E91E63")],
+    calc: (B, I) => { const vp = B.map((b, i) => i ? Math.abs(b.high - B[i - 1].low) : null), vm = B.map((b, i) => i ? Math.abs(b.low - B[i - 1].high) : null), str = M.sum(M.tr(B).map((x, i) => i ? x : null), I.len);
+      return { vip: M.op(M.sum(vp, I.len), str, (x, s) => s ? x / s : null), vim: M.op(M.sum(vm, I.len), str, (x, s) => s ? x / s : null) }; } });
+
+  /* ----- osciladores ----- */
+  const zoneFills = (plot, hi, lo) => [FI("ob", "Relleno de degradado de sobrecompra", plot, null, "rgba(76,175,80,1)", { zone: { lv: hi.lv, ext: hi.ext } }),
+    FI("os", "Relleno de degradado de sobreventa", plot, null, "rgba(255,82,82,1)", { zone: { lv: lo.lv, ext: lo.ext } })];
+  def("RSI", { name: "Índice de fuerza relativa", short: "RSI", cat: "Osciladores", ov: false, prec: 2, desc: "Sobrecompra y sobreventa de 0 a 100.",
+    inputs: [In.g("Configuración del RSI"), In.i("len", "Longitud del RSI", 14), In.s("src"), In.b("div", "Calcular la divergencia", false)].concat(smoothIn(14, "SMA")),
+    plots: [P("rsi", "RSI", "#7E57C2")].concat(smoothPlots("RSI"), [P("bull", "Alcista regular", null, { w: 2, cols: [["Alcista regular", "#4CAF50"]] }), P("bear", "Bajista regular", null, { w: 2, cols: [["Bajista regular", "#FF5252"]] })]),
+    hlines: [H("up", "Banda superior del RSI", 70), H("mid", "Banda media del RSI", 50, MID), H("dn", "Banda inferior del RSI", 30)],
+    fills: [FI("bg", "Relleno del fondo del RSI", "h:up", "h:dn", "rgba(126,87,194,0.1)"), smoothFill()].concat(zoneFills("rsi", { lv: 70, ext: 100 }, { lv: 30, ext: 0 })),
+    shapes: [{ id: "bullL", t: "Etiqueta alcista regular", c: "#4CAF50", kind: "labelUp", text: "Alcista" }, { id: "bearL", t: "Etiqueta bajista regular", c: "#FF5252", kind: "labelDown", text: "Bajista" }],
+    calc: (B, I) => {
+      const a = M.src(B, I.src), rsi = M.rsi(a, I.len), R = smoothCalc({ rsi }, rsi, I, B);
+      if (I.div) Object.assign(R, divergence(B, rsi));
+      return R;
+    }, mig: p => p && p.length ? [{ len: p[0] }] : null });
+  function divergence(B, osc) { // como el RSI de TradingView: pivotes de 5 y 5 velas, entre 5 y 60 velas
+    const L = 5, Rr = 5, lo = 5, hi = 60, n = B.length, pl = M.pivots(osc, L, Rr, false), ph = M.pivots(osc, L, Rr, true);
+    const bull = NA(n), bear = NA(n), cb = NA(n), cs = NA(n), sh = { bullL: [], bearL: [] };
+    let lastL = null, lastH = null;
+    for (let i = 0; i < n; i++) {
+      if (pl[i]) { if (lastL != null && i - lastL >= lo && i - lastL <= hi && osc[i] > osc[lastL] && B[i].low < B[lastL].low) { bull[lastL] = osc[lastL]; cb[lastL] = -1; bull[i] = osc[i]; cb[i] = 0; sh.bullL.push({ i, v: osc[i] }); } else { bull[i] = osc[i]; cb[i] = -1; } lastL = i; }
+      if (ph[i]) { if (lastH != null && i - lastH >= lo && i - lastH <= hi && osc[i] < osc[lastH] && B[i].high > B[lastH].high) { bear[lastH] = osc[lastH]; cs[lastH] = -1; bear[i] = osc[i]; cs[i] = 0; sh.bearL.push({ i, v: osc[i] }); } else { bear[i] = osc[i]; cs[i] = -1; } lastH = i; }
+    }
+    return { bull, bear, $ci: { bull: cb, bear: cs }, $sh: sh };
+  }
+  def("MACD", { name: "MACD", short: "MACD", cat: "Osciladores", ov: false, prec: "price+", desc: "Cruce de medias y su histograma.",
+    inputs: [In.i("fast", "Longitud rápida", 12), In.i("slow", "Longitud lenta", 26), In.s("src"), In.i("sig", "Suavizado de la señal", 9, { max: 50 }), In.o("oscT", "Tipo de media del oscilador", "EMA", [["SMA", "SMA"], ["EMA", "EMA"]], { sl: false }), In.o("sigT", "Tipo de media de la señal", "EMA", [["SMA", "SMA"], ["EMA", "EMA"]], { sl: false })],
+    plots: [P("hist", "Histograma", null, { type: "cols", cols: [["Crece por encima", "#26A69A"], ["Cae por encima", "#B2DFDB"], ["Crece por debajo", "#FFCDD2"], ["Cae por debajo", "#FF5252"]] }), P("macd", "MACD", "#2962FF"), P("signal", "Señal", "#FF6D00")],
+    hlines: [H("zero", "Línea cero", 0, MID)],
+    calc: (B, I) => {
+      const a = M.src(B, I.src), f = I.oscT === "SMA" ? M.sma(a, I.fast) : M.ema(a, I.fast), s = I.oscT === "SMA" ? M.sma(a, I.slow) : M.ema(a, I.slow), macd = M.op(f, s, (x, y) => x - y);
+      const signal = I.sigT === "SMA" ? M.sma(macd, I.sig) : M.ema(macd, I.sig), hist = M.op(macd, signal, (x, y) => x - y);
+      return { macd, signal, hist, $ci: { hist: hist.map((h, i) => !ok(h) ? null : h >= 0 ? (ok(hist[i - 1]) && hist[i - 1] < h ? 0 : 1) : (ok(hist[i - 1]) && hist[i - 1] < h ? 2 : 3)) } };
+    }, mig: p => p && p.length >= 3 ? [{ fast: p[0], slow: p[1], sig: p[2] }] : null });
+  def("STOCH", { name: "Estocástico", short: "Stoch", cat: "Osciladores", ov: false, prec: 2, desc: "Dónde cierra el precio dentro de su rango (%K y %D).",
+    inputs: [In.i("k", "Longitud de %K", 14), In.i("sk", "Suavizado de %K", 1), In.i("d", "Suavizado de %D", 3)], plots: [P("k", "%K", "#2962FF"), P("d", "%D", "#FF6D00")], ...bands3(80, 50, 20),
+    calc: (B, I) => { const k = M.sma(M.stoch(B.map(b => b.close), B.map(b => b.high), B.map(b => b.low), I.k), I.sk); return { k, d: M.sma(k, I.d) }; } });
+  def("STOCHRSI", { name: "RSI estocástico", short: "Stoch RSI", cat: "Osciladores", ov: false, prec: 2, desc: "Estocástico aplicado al RSI.",
+    inputs: [In.i("k", "K", 3), In.i("d", "D", 3), In.i("rsiLen", "Longitud del RSI", 14), In.i("stLen", "Longitud del estocástico", 14), In.s("src", "Fuente del RSI")],
+    plots: [P("k", "K", "#2962FF"), P("d", "D", "#FF6D00")], ...bands3(80, 50, 20),
+    calc: (B, I) => { const r = M.rsi(M.src(B, I.src), I.rsiLen), k = M.sma(M.stoch(r, r, r, I.stLen), I.k); return { k, d: M.sma(k, I.d) }; },
+    mig: p => p && p.length >= 4 ? [{ rsiLen: p[0], stLen: p[1], k: p[2], d: p[3] }] : null });
+  def("CCI", { name: "Índice de canal de materias primas", short: "CCI", cat: "Osciladores", ov: false, prec: 2, desc: "Distancia del precio a su media.",
+    inputs: [In.i("len", "Longitud", 20), In.s("src", "Fuente", "hlc3"), In.g("Suavizado"), In.o("smT", "Tipo", "SMA", MA5, { sl: false }), In.i("smLen", "Longitud", 5, { sl: false })],
+    plots: [P("cci", "CCI", "#2962FF"), P("sm", "Línea de suavizado", "#F37F20", { off: true })], hlines: [H("up", "Banda superior", 100), H("mid", "Banda media", 0, MID), H("dn", "Banda inferior", -100)],
+    fills: [FI("bg", "Fondo", "h:up", "h:dn", "rgba(33,150,243,0.1)")],
+    calc: (B, I) => { const a = M.src(B, I.src), m = M.sma(a, I.len), d = M.dev(a, I.len), cci = a.map((x, i) => ok(m[i]) && d[i] ? (x - m[i]) / (0.015 * d[i]) : null); return { cci, sm: M.ma(I.smT, cci, I.smLen, B) }; },
+    mig: p => p && p.length ? [{ len: p[0] }] : null });
+  def("WR", { name: "Rango porcentual de Williams", short: "%R", cat: "Osciladores", ov: false, prec: 2, desc: "Sobrecompra y sobreventa de 0 a −100.",
+    inputs: [In.i("len", "Longitud", 14), In.s("src")], plots: [P("r", "%R", "#7E57C2")],
+    hlines: [H("up", "Banda superior", -20), H("mid", "Banda media", -50, MID), H("dn", "Banda inferior", -80)],
+    fills: [FI("bg", "Fondo", "h:up", "h:dn", "rgba(126,87,194,0.1)")].concat(zoneFills("r", { lv: -20, ext: 0 }, { lv: -80, ext: -100 })),
+    calc: (B, I) => { const a = M.src(B, I.src), hh = M.highest(B.map(b => b.high), I.len), ll = M.lowest(B.map(b => b.low), I.len); return { r: a.map((x, i) => ok(hh[i]) && hh[i] - ll[i] ? 100 * (x - hh[i]) / (hh[i] - ll[i]) : null) }; },
+    mig: p => p && p.length ? [{ len: p[0] }] : null });
+  def("AO", { name: "Oscilador asombroso", short: "AO", cat: "Osciladores", ov: false, prec: "price+", desc: "Diferencia entre dos medias del precio medio.",
+    plots: [P("ao", "AO", null, { type: "cols", cols: [["Crece", "#009688"], ["Cae", "#F44336"]] })], hlines: [H("zero", "Línea cero", 0, MID)],
+    calc: B => { const a = M.src(B, "hl2"), ao = M.op(M.sma(a, 5), M.sma(a, 34), (x, y) => x - y); return { ao, $ci: { ao: ao.map((x, i) => ok(x) ? (ok(ao[i - 1]) && x - ao[i - 1] <= 0 ? 1 : 0) : null) } }; } });
+  def("MTM", { name: "Momento", short: "Mom", cat: "Osciladores", ov: false, prec: "price+", desc: "Velocidad del cambio de precio.",
+    inputs: [In.i("len", "Longitud", 10), In.s("src")], plots: [P("m", "Momento", "#2962FF")], calc: (B, I) => ({ m: M.change(M.src(B, I.src), I.len) }), mig: p => p && p.length ? [{ len: p[0] }] : null });
+  def("ROC", { name: "Tasa de cambio", short: "ROC", cat: "Osciladores", ov: false, prec: 2, desc: "Cambio porcentual frente a hace n velas.",
+    inputs: [In.i("len", "Longitud", 9), In.s("src")], plots: [P("roc", "ROC", "#2962FF")], hlines: [H("zero", "Línea cero", 0)],
+    calc: (B, I) => { const a = M.src(B, I.src); return { roc: a.map((x, i) => i >= I.len && a[i - I.len] ? 100 * (x - a[i - I.len]) / a[i - I.len] : null) }; }, mig: p => p && p.length ? [{ len: p[0] }] : null });
+  def("TRIX", { name: "TRIX", short: "TRIX", cat: "Osciladores", ov: false, prec: 2, desc: "Triple media exponencial suavizada.",
+    inputs: [In.i("len", "Longitud", 18)], plots: [P("t", "TRIX", "#F44336")], hlines: [H("zero", "Cero", 0)],
+    calc: (B, I) => { const l = B.map(b => Math.log(b.close)), e = M.ema(M.ema(M.ema(l, I.len), I.len), I.len); return { t: M.map(M.change(e), x => x * 10000) }; }, mig: p => p && p.length ? [{ len: p[0] }] : null });
+  def("CMO", { name: "Oscilador de momento de Chande", short: "ChandeMO", cat: "Osciladores", ov: false, prec: 2, desc: "Momento de −100 a 100.",
+    inputs: [In.i("len", "Longitud", 9), In.s("src")], plots: [P("c", "Chande MO", "#2962FF")], hlines: [H("zero", "Línea cero", 0)],
+    calc: (B, I) => { const m = M.change(M.src(B, I.src)), a = M.sum(M.map(m, x => Math.max(x, 0)), I.len), b = M.sum(M.map(m, x => -Math.min(x, 0)), I.len); return { c: M.op(a, b, (x, y) => x + y ? 100 * (x - y) / (x + y) : 0) }; } });
+  def("CHOP", { name: "Índice de choppiness", short: "CHOP", cat: "Osciladores", ov: false, prec: 2, desc: "Si el mercado está en rango (alto) o en tendencia (bajo).",
+    inputs: [In.i("len", "Longitud", 14), In.off()], plots: [P("c", "CHOP", "#2962FF", { offKey: "off" })],
+    hlines: [H("up", "Banda superior", 61.8), H("mid", "Banda media", 50, MID), H("dn", "Banda inferior", 38.2)], fills: [FI("bg", "Fondo", "h:up", "h:dn", "rgba(33,150,243,0.1)")],
+    calc: (B, I) => { const s = M.sum(M.tr(B), I.len), hh = M.highest(B.map(b => b.high), I.len), ll = M.lowest(B.map(b => b.low), I.len); return { c: s.map((x, i) => ok(x) && hh[i] - ll[i] ? 100 * Math.log10(x / (hh[i] - ll[i])) / Math.log10(I.len) : null) }; } });
+  const rocA = (a, n) => a.map((x, i) => i >= n && a[i - n] ? 100 * (x - a[i - n]) / a[i - n] : null);
+  def("COPPOCK", { name: "Curva de Coppock", short: "Coppock", cat: "Osciladores", ov: false, prec: 2, desc: "Momento a largo plazo.",
+    inputs: [In.i("wma", "Longitud de la WMA", 10), In.i("lr", "Longitud del ROC largo", 14), In.i("sr", "Longitud del ROC corto", 11)], plots: [P("c", "Curva de Coppock", "#2962FF")], hlines: [H("zero", "Línea cero", 0)],
+    calc: (B, I) => { const a = B.map(b => b.close); return { c: M.wma(M.op(rocA(a, I.lr), rocA(a, I.sr), (x, y) => x + y), I.wma) }; } });
+  def("DPO", { name: "Oscilador de precio sin tendencia", short: "DPO", cat: "Osciladores", ov: false, prec: "price+", desc: "Quita la tendencia para ver los ciclos.",
+    inputs: [In.i("len", "Periodo", 21), In.b("cen", "Centrado", false)], plots: [P("d", "DPO", "#43A047", { offFn: I => I.cen ? -(Math.floor(I.len / 2) + 1) : 0 })], hlines: [H("zero", "Línea cero", 0)],
+    calc: (B, I) => { const c = B.map(b => b.close), bb = Math.floor(I.len / 2) + 1, m = M.sma(c, I.len); return { d: I.cen ? c.map((x, i) => i >= bb && ok(m[i]) ? c[i - bb] - m[i] : null) : c.map((x, i) => ok(m[i - bb]) ? x - m[i - bb] : null) }; } });
+  def("FISHER", { name: "Transformada de Fisher", short: "Fisher", cat: "Osciladores", ov: false, prec: 2, desc: "Convierte el precio en picos claros para ver los giros.",
+    inputs: [In.i("len", "Longitud", 9)], plots: [P("f", "Fisher", "#2962FF"), P("t", "Disparador", "#FF6D00")],
+    hlines: [H("h1", "1,5", 1.5, "#E91E63"), H("h2", "0,75", 0.75, "#787B86", "dotted"), H("h3", "0", 0, "#E91E63"), H("h4", "−0,75", -0.75, "#787B86", "dotted"), H("h5", "−1,5", -1.5, "#E91E63")],
+    calc: (B, I) => { const a = M.src(B, "hl2"), hh = M.highest(a, I.len), ll = M.lowest(a, I.len), n = a.length, f = NA(n), t = NA(n); let v = 0, f1 = 0;
+      for (let i = 0; i < n; i++) { if (!ok(hh[i])) continue; v = .66 * ((a[i] - ll[i]) / (hh[i] - ll[i] || 1) - .5) + .67 * v; v = v > .99 ? .999 : v < -.99 ? -.999 : v; const prev = f1; f1 = .5 * Math.log((1 + v) / (1 - v)) + .5 * f1; f[i] = f1; t[i] = prev; } return { f, t }; } });
+  def("KST", { name: "Know Sure Thing", short: "KST", cat: "Osciladores", ov: false, prec: 2, desc: "Momento combinado de cuatro plazos.",
+    inputs: [In.i("r1", "Longitud del ROC n.º 1", 10), In.i("r2", "Longitud del ROC n.º 2", 15), In.i("r3", "Longitud del ROC n.º 3", 20), In.i("r4", "Longitud del ROC n.º 4", 30), In.i("s1", "Longitud de la SMA n.º 1", 10), In.i("s2", "Longitud de la SMA n.º 2", 10), In.i("s3", "Longitud de la SMA n.º 3", 10), In.i("s4", "Longitud de la SMA n.º 4", 15), In.i("sig", "Longitud de la señal", 9)],
+    plots: [P("k", "KST", "#089981"), P("s", "Señal", "#F23645")], hlines: [H("zero", "Cero", 0)],
+    calc: (B, I) => { const c = B.map(b => b.close), sr = (r, s) => M.sma(rocA(c, r), s), a = [sr(I.r1, I.s1), sr(I.r2, I.s2), sr(I.r3, I.s3), sr(I.r4, I.s4)];
+      const k = c.map((_, i) => a.every(x => ok(x[i])) ? a[0][i] + 2 * a[1][i] + 3 * a[2][i] + 4 * a[3][i] : null); return { k, s: M.sma(k, I.sig) }; } });
+  def("PPO", { name: "Oscilador de precio", short: "PPO", cat: "Osciladores", ov: false, prec: 2, desc: "Diferencia en % entre una media corta y una larga.",
+    inputs: [In.i("short", "Longitud corta", 10), In.i("long", "Longitud larga", 21), In.s("src"), In.b("exp", "Exponencial", false)], plots: [P("o", "OSC", "#089981")], hlines: [H("zero", "Línea cero", 0)],
+    calc: (B, I) => { const a = M.src(B, I.src), f = I.exp ? M.ema : M.sma; return { o: M.op(f(a, I.short), f(a, I.long), (s, l) => l ? (s - l) / l * 100 : null) }; } });
+  def("RVGI", { name: "Índice de vigor relativo", short: "RVGI", cat: "Osciladores", ov: false, prec: 4, desc: "Si las velas cierran con fuerza respecto a su apertura.",
+    inputs: [In.i("len", "Longitud", 10)], plots: [P("r", "RVGI", "#008000"), P("s", "Señal", "#FF0000")],
+    calc: (B, I) => { const r = M.op(M.sum(M.swma(B.map(b => b.close - b.open)), I.len), M.sum(M.swma(B.map(b => b.high - b.low)), I.len), (x, y) => y ? x / y : null); return { r, s: M.swma(r) }; } });
+  def("RVI", { name: "Índice de volatilidad relativa", short: "RVI", cat: "Volatilidad", ov: false, prec: 2, desc: "Hacia dónde va la volatilidad, de 0 a 100.",
+    inputs: [In.i("len", "Longitud", 10), In.s("src"), In.off()], plots: [P("r", "RVI", "#7E57C2", { offKey: "off" })], ...bands3(80, 50, 20, "rgba(126,87,194,0.1)"),
+    calc: (B, I) => { const a = M.src(B, I.src), sd = M.stdev(a, I.len), ch = M.change(a), u = M.ema(sd.map((x, i) => ok(x) && ok(ch[i]) ? (ch[i] <= 0 ? 0 : x) : null), 14), d = M.ema(sd.map((x, i) => ok(x) && ok(ch[i]) ? (ch[i] > 0 ? 0 : x) : null), 14); return { r: M.op(u, d, (x, y) => x + y ? x / (x + y) * 100 : null) }; } });
+  def("SMI", { name: "Índice de momento estocástico", short: "SMI", cat: "Osciladores", ov: false, prec: 2, desc: "Estocástico centrado en cero, más suave.",
+    inputs: [In.i("k", "Longitud de %K", 10), In.i("d", "Longitud de %D", 3), In.i("e", "Longitud de la EMA", 3)], plots: [P("s", "SMI", "#2962FF"), P("e", "EMA basada en SMI", "#FF6D00")],
+    hlines: [H("up", "Banda superior", 40), H("dn", "Banda inferior", -40)], fills: [FI("bg", "Fondo", "h:up", "h:dn", "rgba(33,150,243,0.1)")],
+    calc: (B, I) => { const hh = M.highest(B.map(b => b.high), I.k), ll = M.lowest(B.map(b => b.low), I.k), ee = (a, n) => M.ema(M.ema(a, n), n);
+      const s = M.op(ee(B.map((b, i) => ok(hh[i]) ? b.close - (hh[i] + ll[i]) / 2 : null), I.d), ee(M.op(hh, ll, (x, y) => x - y), I.d), (x, y) => y ? 200 * (x / y) : null); return { s, e: M.ema(s, I.e) }; } });
+  def("TSI", { name: "Índice de fuerza verdadera", short: "TSI", cat: "Osciladores", ov: false, prec: 4, desc: "Momento doblemente suavizado con su señal.",
+    inputs: [In.i("long", "Longitud larga", 25), In.i("short", "Longitud corta", 13), In.i("sig", "Longitud de la señal", 13)], plots: [P("t", "Índice de fuerza verdadera", "#2962FF"), P("s", "Señal", "#E91E63")], hlines: [H("zero", "Cero", 0)],
+    calc: (B, I) => { const pc = M.change(B.map(b => b.close)), ds = a => M.ema(M.ema(a, I.long), I.short), t = M.op(ds(pc), ds(M.map(pc, Math.abs)), (x, y) => y ? 100 * x / y : null); return { t, s: M.ema(t, I.sig) }; } });
+  def("UO", { name: "Oscilador definitivo", short: "UO", cat: "Osciladores", ov: false, prec: 2, desc: "Momento de tres plazos a la vez.",
+    inputs: [In.i("f", "Longitud rápida", 7), In.i("m", "Longitud media", 14), In.i("s", "Longitud lenta", 28)], plots: [P("u", "UO", "#F44336")],
+    calc: (B, I) => { const hi = B.map((b, i) => Math.max(b.high, i ? B[i - 1].close : b.high)), lo = B.map((b, i) => Math.min(b.low, i ? B[i - 1].close : b.low)), bp = B.map((b, i) => b.close - lo[i]), tr = hi.map((h, i) => h - lo[i]);
+      const av = n => M.op(M.sum(bp, n), M.sum(tr, n), (x, y) => y ? x / y : null), a = av(I.f), b = av(I.m), c = av(I.s); return { u: a.map((x, i) => ok(x) && ok(b[i]) && ok(c[i]) ? 100 * (4 * x + 2 * b[i] + c[i]) / 7 : null) }; } });
+  def("CRSI", { name: "Connors RSI", short: "CRSI", cat: "Osciladores", ov: false, prec: 2, desc: "Media de tres medidas: RSI corto, rachas y tamaño del cambio.",
+    inputs: [In.i("rsi", "Longitud del RSI", 3), In.i("ud", "Longitud de subidas y bajadas", 2), In.i("roc", "Longitud del ROC", 100)], plots: [P("c", "CRSI", "#2962FF")], ...bands3(70, 50, 30),
+    calc: (B, I) => { const c = B.map(b => b.close), n = c.length, st = NA(n); let s = 0; for (let i = 0; i < n; i++) { if (!i) { st[i] = 0; continue; } s = c[i] === c[i - 1] ? 0 : c[i] > c[i - 1] ? (s <= 0 ? 1 : s + 1) : (s >= 0 ? -1 : s - 1); st[i] = s; }
+      const r1 = M.rsi(c, I.rsi), r2 = M.rsi(st, I.ud), rc = rocA(c, 1), pr = rc.map((x, i) => { if (!ok(x) || i < I.roc) return null; let k = 0; for (let j = 1; j <= I.roc; j++) if (ok(rc[i - j]) && rc[i - j] < x) k++; return 100 * k / I.roc; });
+      return { c: c.map((_, i) => ok(r1[i]) && ok(r2[i]) && ok(pr[i]) ? (r1[i] + r2[i] + pr[i]) / 3 : null) }; } });
+  def("BBP", { name: "Bull Bear Power", short: "BBPower", cat: "Osciladores", ov: false, prec: "price+", desc: "Fuerza de compradores y vendedores frente a una EMA.",
+    inputs: [In.i("len", "Longitud", 13)], plots: [P("p", "BBPower", null, { type: "cols", cols: [["Positivo", "#089981"], ["Negativo", "#F23645"]] })],
+    calc: (B, I) => { const e = M.ema(B.map(b => b.close), I.len), p = B.map((b, i) => ok(e[i]) ? b.high - e[i] + b.low - e[i] : null); return { p, $ci: { p: p.map(x => ok(x) ? (x >= 0 ? 0 : 1) : null) } }; } });
+  def("BOP", { name: "Balance de poder", short: "BOP", cat: "Osciladores", ov: false, prec: 2, desc: "Quién domina cada vela: compradores (arriba) o vendedores (abajo).",
+    plots: [P("b", "BOP", "#FF5252")], calc: B => ({ b: B.map(b => b.high - b.low ? (b.close - b.open) / (b.high - b.low) : 0) }) });
+  def("MASSI", { name: "Índice de masa", short: "Mass Index", cat: "Volatilidad", ov: false, prec: 2, desc: "Avisa de giros cuando el rango se ensancha.",
+    inputs: [In.i("len", "Longitud", 10)], plots: [P("m", "Índice de masa", "#2962FF")],
+    calc: (B, I) => { const sp = B.map(b => b.high - b.low), e1 = M.ema(sp, 9), e2 = M.ema(e1, 9); return { m: M.sum(M.op(e1, e2, (x, y) => y ? x / y : null), I.len) }; } });
+
+  /* ----- volatilidad ----- */
+  def("ATR", { name: "Rango verdadero medio", short: "ATR", cat: "Volatilidad", ov: false, prec: "price", desc: "Cuánto se mueve el precio de media.",
+    inputs: [In.i("len", "Longitud", 14), In.o("sm", "Suavizado", "RMA", [["RMA", "RMA"], ["SMA", "SMA"], ["EMA", "EMA"], ["WMA", "WMA"]])], plots: [P("a", "ATR", "#B71C1C")],
+    calc: (B, I) => { const tr = M.tr(B); return { a: I.sm === "SMA" ? M.sma(tr, I.len) : I.sm === "EMA" ? M.ema(tr, I.len) : I.sm === "WMA" ? M.wma(tr, I.len) : M.rma(tr, I.len) }; }, mig: p => p && p.length ? [{ len: p[0] }] : null });
+  def("ADR", { name: "Rango diario medio", short: "ADR", cat: "Volatilidad", ov: false, prec: "price", desc: "Media del máximo menos el mínimo de cada vela.",
+    inputs: [In.i("len", "Longitud", 14)], plots: [P("a", "ADR", "#2962FF")], calc: (B, I) => ({ a: M.sma(B.map(b => b.high - b.low), I.len) }) });
+  def("HV", { name: "Volatilidad histórica", short: "HV", cat: "Volatilidad", ov: false, prec: 2, desc: "Volatilidad anualizada de los cierres, en %.",
+    inputs: [In.i("len", "Longitud", 10)], plots: [P("h", "HV", "#2962FF")],
+    calc: (B, I, C) => { const lr = B.map((b, i) => i && B[i - 1].close ? Math.log(b.close / B[i - 1].close) : null), per = (U.TF_MS[C.tf] || 0) <= 864e5 ? 1 : 7; return { h: M.map(M.stdev(lr, I.len), x => 100 * x * Math.sqrt(365 / per)) }; } });
+  def("STDEV", { name: "Desviación estándar", short: "StdDev", cat: "Volatilidad", ov: false, prec: "price", desc: "Cuánto se separan los precios de su media.",
+    inputs: [In.i("len", "Longitud", 20), In.s("src")], plots: [P("s", "StDev", "#2962FF")], calc: (B, I) => ({ s: M.stdev(M.src(B, I.src), I.len) }) });
+
+  /* ----- volumen ----- */
+  def("VOL", { name: "Volumen", short: "Vol", cat: "Volumen", ov: false, prec: 0, big: true, desc: "Volumen de cada vela (en divisas, el de tu bróker o ticks).",
+    inputs: [In.i("maLen", "Longitud de la media", 20), In.b("prev", "Color según el cierre anterior", false)],
+    plots: [P("v", "Volumen", null, { type: "cols", cols: [["Bajando", "rgba(247,82,95,0.5)"], ["Subiendo", "rgba(34,171,148,0.5)"]] }), P("ma", "Media del volumen", "#2196F3", { off: true })],
+    calc: (B, I) => { const v = B.map(b => +b.volume || 0); return { v, ma: M.sma(v, I.maLen), $ci: { v: B.map((b, i) => (I.prev ? (i && b.close < B[i - 1].close) : b.close < b.open) ? 0 : 1) } }; },
+    mig: () => [{}] });
+  def("OBV", { name: "Volumen en balance", short: "OBV", cat: "Volumen", ov: false, prec: 0, big: true, desc: "Suma el volumen de las velas alcistas y resta el de las bajistas.",
+    inputs: smoothIn(9), plots: [P("o", "OnBalanceVolume", "#2962FF")].concat(smoothPlots("OBV")), fills: [smoothFill()],
+    calc: (B, I) => { const v = M.vol(B), o = M.cum(B.map((b, i) => i ? Math.sign(b.close - B[i - 1].close) * v[i] : 0)); return smoothCalc({ o }, o, I, B); }, mig: () => [{}] });
+  def("PVT", { name: "Tendencia de precio y volumen", short: "PVT", cat: "Volumen", ov: false, prec: 0, big: true, desc: "Volumen ponderado por el cambio de precio.",
+    plots: [P("p", "PVT", "#2962FF")], calc: B => { const v = M.vol(B); return { p: M.cum(B.map((b, i) => i && B[i - 1].close ? (b.close - B[i - 1].close) / B[i - 1].close * v[i] : 0)) }; }, mig: () => [{}] });
+  def("MFI", { name: "Índice de flujo de dinero", short: "MFI", cat: "Volumen", ov: false, prec: 2, desc: "Un RSI que tiene en cuenta el volumen.",
+    inputs: [In.i("len", "Longitud", 14)], plots: [P("m", "MF", "#7E57C2")], hlines: [H("up", "Sobrecompra", 80), H("mid", "Banda media", 50, MID), H("dn", "Sobreventa", 20)],
+    fills: [FI("bg", "Fondo", "h:up", "h:dn", "rgba(126,87,194,0.1)")],
+    calc: (B, I) => { const s = M.src(B, "hlc3"), v = M.vol(B), c = M.change(s), up = M.sum(s.map((x, i) => ok(c[i]) ? (c[i] <= 0 ? 0 : x * v[i]) : null), I.len), dn = M.sum(s.map((x, i) => ok(c[i]) ? (c[i] >= 0 ? 0 : x * v[i]) : null), I.len);
+      return { m: M.op(up, dn, (u, d) => d === 0 ? 100 : 100 - 100 / (1 + u / d)) }; }, mig: p => p && p.length ? [{ len: p[0] }] : null });
+  def("EMV", { name: "Facilidad de movimiento", short: "EOM", cat: "Volumen", ov: false, prec: 4, desc: "Lo que le cuesta al precio moverse.",
+    inputs: [In.i("len", "Longitud", 14), In.i("div", "Divisor", 10000)], plots: [P("e", "EOM", "#43A047")],
+    calc: (B, I) => { const v = M.vol(B), hl = M.change(M.src(B, "hl2")); return { e: M.sma(B.map((b, i) => ok(hl[i]) && v[i] ? I.div * hl[i] * (b.high - b.low) / v[i] : null), I.len) }; }, mig: p => p && p.length ? [{ len: p[0] }] : null });
+  def("CMF", { name: "Flujo de dinero de Chaikin", short: "CMF", cat: "Volumen", ov: false, prec: 2, desc: "Presión compradora o vendedora con el volumen.",
+    inputs: [In.i("len", "Longitud", 20)], plots: [P("m", "MF", "#43A047")], hlines: [H("zero", "Cero", 0)],
+    calc: (B, I) => ({ m: M.op(M.sum(M.ad(B), I.len), M.sum(M.vol(B), I.len), (x, y) => y ? x / y : null) }) });
+  def("CHOSC", { name: "Oscilador de Chaikin", short: "Chaikin Osc", cat: "Volumen", ov: false, prec: 0, big: true, desc: "Momento de la línea de acumulación/distribución.",
+    inputs: [In.i("short", "Longitud rápida", 3), In.i("long", "Longitud lenta", 10)], plots: [P("o", "Oscilador de Chaikin", "#EC407A")], hlines: [H("zero", "Cero", 0)],
+    calc: (B, I) => { const a = M.cum(M.ad(B)); return { o: M.op(M.ema(a, I.short), M.ema(a, I.long), (x, y) => x - y) }; } });
+  def("AD", { name: "Acumulación/distribución", short: "Accum/Dist", cat: "Volumen", ov: false, prec: 0, big: true, desc: "Suma el volumen según dónde cierra cada vela en su rango.",
+    plots: [P("a", "Acumulación/distribución", "#999915")], calc: B => ({ a: M.cum(M.ad(B)) }) });
+  def("EFI", { name: "Índice de fuerza de Elder", short: "EFI", cat: "Volumen", ov: false, prec: 0, big: true, desc: "Cambio de precio por volumen, suavizado.",
+    inputs: [In.i("len", "Longitud", 13)], plots: [P("e", "Índice de fuerza de Elder", "#F44336")], hlines: [H("zero", "Cero", 0)],
+    calc: (B, I) => { const v = M.vol(B); return { e: M.ema(B.map((b, i) => i ? (b.close - B[i - 1].close) * v[i] : null), I.len) }; } });
+  def("KLINGER", { name: "Oscilador de Klinger", short: "KVO", cat: "Volumen", ov: false, prec: 0, big: true, desc: "Flujo de volumen a largo plazo con su señal.",
+    plots: [P("k", "Oscilador de Klinger", "#2962FF"), P("s", "Señal", "#43A047")],
+    calc: B => { const v = M.vol(B), c = M.change(M.src(B, "hlc3")), sv = v.map((x, i) => ok(c[i]) ? (c[i] >= 0 ? x : -x) : null), k = M.op(M.ema(sv, 34), M.ema(sv, 55), (x, y) => x - y); return { k, s: M.ema(k, 13) }; } });
+  def("NETVOL", { name: "Volumen neto", short: "Net Volume", cat: "Volumen", ov: false, prec: 0, big: true, desc: "Volumen de las velas que suben menos el de las que bajan.",
+    inputs: [In.s("src")], plots: [P("n", "Volumen neto", "#2962FF")],
+    calc: (B, I) => { const a = M.src(B, I.src), v = M.vol(B); return { n: a.map((x, i) => i ? (x > a[i - 1] ? v[i] : x < a[i - 1] ? -v[i] : 0) : null) }; } });
+  def("VOLOSC", { name: "Oscilador de volumen", short: "Volume Osc", cat: "Volumen", ov: false, prec: 2, desc: "Diferencia en % entre dos medias del volumen.",
+    inputs: [In.i("short", "Longitud corta", 5), In.i("long", "Longitud larga", 10)], plots: [P("o", "Oscilador de volumen", "#2962FF")], hlines: [H("zero", "Cero", 0)],
+    calc: (B, I) => { const v = M.vol(B); return { o: M.op(M.ema(v, I.short), M.ema(v, I.long), (s, l) => l ? 100 * (s - l) / l : null) }; } });
+  const ANCH = [["Session", "Sesión"], ["Week", "Semana"], ["Month", "Mes"], ["Quarter", "Trimestre"], ["Year", "Año"], ["Decade", "Década"], ["Century", "Siglo"]];
+  const anchorKey = (ts, a) => { const d = new Date(ts), y = d.getUTCFullYear(), m = d.getUTCMonth();
+    if (a === "Week") { const t = Date.UTC(y, m, d.getUTCDate()), wd = (d.getUTCDay() + 6) % 7; return "w" + (t - wd * 864e5); }
+    return a === "Month" ? y * 12 + m : a === "Quarter" ? y * 4 + Math.floor(m / 3) : a === "Year" ? y : a === "Decade" ? Math.floor(y / 10) : a === "Century" ? Math.floor(y / 100) : y * 1000 + Math.floor(Date.UTC(y, m, d.getUTCDate()) / 864e5) % 1000; };
+  def("VWAP", { name: "Precio medio ponderado por volumen", short: "VWAP", cat: "Tendencia", ov: true, prec: "price", desc: "Precio medio de la sesión pesado por el volumen (sin volumen real, cada vela pesa igual).",
+    inputs: [In.b("hide", "Ocultar el VWAP en 1D o más", false), In.o("anchor", "Periodo de anclaje", "Session", ANCH), In.s("src", "Fuente", "hlc3"), In.off(),
+      In.g("Configuración de las bandas"), In.o("mode", "Modo de cálculo de las bandas", "Standard Deviation", [["Standard Deviation", "Desviación estándar"], ["Percentage", "Porcentaje"]], { sl: false }),
+      In.b("b1", "Banda n.º 1", true), In.f("m1", "Multiplicador de la banda n.º 1", 1, { min: 0, step: 0.5, sl: false }), In.b("b2", "Banda n.º 2", false), In.f("m2", "Multiplicador de la banda n.º 2", 2, { min: 0, step: 0.5, sl: false }), In.b("b3", "Banda n.º 3", false), In.f("m3", "Multiplicador de la banda n.º 3", 3, { min: 0, step: 0.5, sl: false })],
+    plots: [P("vw", "VWAP", "#2962FF", { offKey: "off" }), P("u1", "Banda superior n.º 1", "#4CAF50", { offKey: "off" }), P("l1", "Banda inferior n.º 1", "#4CAF50", { offKey: "off" }), P("u2", "Banda superior n.º 2", "#808000", { offKey: "off" }), P("l2", "Banda inferior n.º 2", "#808000", { offKey: "off" }), P("u3", "Banda superior n.º 3", "#00897B", { offKey: "off" }), P("l3", "Banda inferior n.º 3", "#00897B", { offKey: "off" })],
+    fills: [FI("f1", "Relleno de las bandas n.º 1", "u1", "l1", "rgba(76,175,80,0.05)"), FI("f2", "Relleno de las bandas n.º 2", "u2", "l2", "rgba(128,128,0,0.05)"), FI("f3", "Relleno de las bandas n.º 3", "u3", "l3", "rgba(0,137,123,0.05)")],
+    calc: (B, I, C) => {
+      const n = B.length, R = { vw: NA(n), u1: NA(n), l1: NA(n), u2: NA(n), l2: NA(n), u3: NA(n), l3: NA(n) };
+      if (I.hide && (U.TF_MS[C.tf] || 0) >= 864e5) return R;
+      const a = M.src(B, I.src), v = M.vol(B); let key = null, sv = 0, spv = 0, sp2 = 0;
+      for (let i = 0; i < n; i++) {
+        const k = anchorKey(B[i].timestamp, I.anchor); if (k !== key) { key = k; sv = 0; spv = 0; sp2 = 0; }
+        sv += v[i]; spv += a[i] * v[i]; sp2 += v[i] * a[i] * a[i]; if (!sv) continue;
+        const vw = spv / sv, sd = Math.sqrt(Math.max(0, sp2 / sv - vw * vw)), bw = I.mode === "Percentage" ? vw * 0.01 : sd; R.vw[i] = vw;
+        [1, 2, 3].forEach(j => { if (I["b" + j]) { R["u" + j][i] = vw + bw * I["m" + j]; R["l" + j][i] = vw - bw * I["m" + j]; } });
+      }
+      return R;
+    }, mig: () => [{}] });
+
+  /* ----- niveles ----- */
+  def("FRACTALS", { name: "Fractales de Williams", short: "Fractals", cat: "Niveles", ov: true, prec: "price", desc: "Marca los máximos y mínimos con dos velas más bajas (o más altas) a cada lado.",
+    inputs: [In.i("n", "Periodos", 2, { min: 2 })], shapes: [{ id: "up", t: "Fractal superior", c: "#009688", kind: "triUp", loc: "above" }, { id: "dn", t: "Fractal inferior", c: "#F44336", kind: "triDown", loc: "below" }],
+    calc: (B, I) => { const h = B.map(b => b.high), l = B.map(b => b.low), ph = M.pivots(h, I.n, I.n, true), pl = M.pivots(l, I.n, I.n, false), sh = { up: [], dn: [] };
+      ph.forEach((x, i) => { if (x) sh.up.push({ i }); }); pl.forEach((x, i) => { if (x) sh.dn.push({ i }); }); return { $sh: sh }; } });
+
+  /* ======================= estado de cada indicador ======================= */
+  const DEFS = () => { try { return JSON.parse(localStorage.getItem("tk-inddef") || "{}"); } catch (e) { return {}; } }; // «Guardar como predeterminado»
+  const inputsOf = (S, x) => { const I = {}, D = (DEFS()[S.id] || {}).i || {}; S.inputs.forEach(q => { if (q.id) I[q.id] = x && x.i && x.i[q.id] != null ? x.i[q.id] : D[q.id] != null ? D[q.id] : q.d; }); return I; };
+  const parseC = c => { if (!c) return { c: "#787B86", op: 100 }; const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(c); if (m) return { c: "#" + [m[1], m[2], m[3]].map(v => (+v).toString(16).padStart(2, "0")).join("").toUpperCase(), op: m[4] == null ? 100 : Math.round(+m[4] * 100) }; return { c: c.toUpperCase(), op: 100 }; };
+  const col = (c, op) => { if (op == null || op >= 100) return c; const h = String(c).replace("#", ""); if (h.length !== 6) return c; return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${Math.max(0, op) / 100})`; };
+  function styleOf(S, x) {
+    const s = (x && x.s) || {}, D = (DEFS()[S.id] || {}).s || {}, pick = (grp, id) => Object.assign({}, (D[grp] || {})[id] || {}, (s[grp] || {})[id] || {});
+    const r = { p: {}, h: {}, f: {}, sh: {}, prec: s.prec != null ? s.prec : D.prec != null ? D.prec : "def", lbl: s.lbl != null ? s.lbl : D.lbl != null ? D.lbl : true, stIn: s.stIn != null ? s.stIn : D.stIn != null ? D.stIn : true, stVal: s.stVal != null ? s.stVal : D.stVal != null ? D.stVal : true };
+    S.plots.forEach(p => { const u = pick("p", p.id); r.p[p.id] = { on: u.on != null ? u.on : !p.off, w: u.w || p.w, type: u.type || p.type, pl: !!u.pl, cs: (p.cols || [[p.t, p.c]]).map(([, c], k) => u.cs && u.cs[k] ? u.cs[k] : parseC(c)) }; });
+    S.hlines.forEach(h => { const u = pick("h", h.id); r.h[h.id] = { on: u.on != null ? u.on : true, v: u.v != null ? u.v : h.v, s: u.s || h.s, w: u.w || h.w, c: u.c || parseC(h.c) }; });
+    S.fills.forEach(f => { const u = pick("f", f.id); r.f[f.id] = { on: u.on != null ? u.on : !f.off, cs: (f.cols || [[f.t, f.c]]).map(([, c], k) => u.cs && u.cs[k] ? u.cs[k] : parseC(c)) }; });
+    S.shapes.forEach(q => { const u = pick("sh", q.id); r.sh[q.id] = { on: u.on != null ? u.on : true, c: u.c || parseC(q.c) }; });
+    return r;
+  }
+  const offOf = (p, I) => p.offFn ? p.offFn(I) : p.offKey ? (+I[p.offKey] || 0) : 0;
+
+  /* ======================= cálculo y pintado ======================= */
+  const CACHE = new Map(); // id del indicador → { R, I, n }
+  const KEY = S => "TV_" + S.id;
+  function calcFor(S, list, ind) {
+    const e = ind.extendData || {}, I = inputsOf(S, e.x), st = styleOf(S, e.x), n = list.length;
+    let R = {}; try { R = S.calc(list, I, { tf: e.tf }) || {}; } catch (er) { console.error("indicador", S.id, er); R = {}; }
+    CACHE.set(ind.id, { R, I, n, st });
+    const out = list.map(() => ({}));
+    S.plots.forEach(p => { const a = R[p.id]; if (!a || !st.p[p.id].on) return; const o = offOf(p, I); for (let i = 0; i < n; i++) { const j = i - o; if (j >= 0 && j < n && ok(a[j])) out[i][p.id] = a[j]; } });
+    if (!st.lbl && n) S.plots.forEach(p => { delete out[n - 1][p.id]; });
+    S.hlines.forEach(h => { if (!st.h[h.id].on) return; for (let i = 0; i < n - 1; i++) out[i]["h_" + h.id] = st.h[h.id].v; }); // los niveles cuentan para la escala (sin etiqueta)
+    return out;
+  }
+  const dashOf = (s, w) => s === "dashed" ? [Math.max(4, w * 3), Math.max(3, w * 2)] : s === "dotted" ? [Math.max(1, w), Math.max(2, w * 2)] : [];
+  function draw(S, { ctx, chart, indicator, bounding, xAxis, yAxis }) {
+    const C = CACHE.get(indicator.id); if (!C) return true;
+    const { R, I, n } = C, st = styleOf(S, (indicator.extendData || {}).x), W = bounding.width, Hh = bounding.height;
+    let vr; try { vr = chart.getVisibleRange(); } catch (e) { return true; }
+    const bs = chart.getBarSpace() || { bar: 6, gapBar: 4 }, maxOff = Math.max(0, ...S.plots.map(p => offOf(p, I)));
+    const from = Math.max(0, Math.floor(vr.from) - 2), to = Math.min(n - 1 + maxOff, Math.ceil(vr.realTo != null ? vr.realTo : vr.to) + 2);
+    const X = i => xAxis.convertToPixel(i), Y = v => yAxis.convertToPixel(v);
+    const ser = id => { if (id.startsWith("h:")) { const h = st.h[id.slice(2)]; return h && h.on ? { lv: h.v } : null; } const p = S.plots.find(q => q.id === id), a = R[id]; if (!p || !a) return null; return { a, o: offOf(p, I) }; };
+    const valAt = (s, i) => s.lv != null ? s.lv : (s.a[i - s.o] != null && ok(s.a[i - s.o]) ? s.a[i - s.o] : null);
+    ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "butt";
+    /* fondos */
+    S.fills.forEach(f => {
+      const fs = st.f[f.id]; if (!fs || !fs.on) return;
+      if (f.zone) { // degradado de sobrecompra / sobreventa (como el RSI de TradingView)
+        const s = ser(f.a); if (!s) return; const yL = Y(f.zone.lv), yE = Y(f.zone.ext), up = f.zone.ext > f.zone.lv;
+        ctx.save(); ctx.beginPath(); if (up) ctx.rect(0, Math.min(yE, yL) - 2000, W, yL - Math.min(yE, yL) + 2000); else ctx.rect(0, yL, W, Hh + 2000); ctx.clip();
+        const g = ctx.createLinearGradient(0, yL, 0, yE); g.addColorStop(0, col(fs.cs[0].c, 0)); g.addColorStop(1, col(fs.cs[0].c, fs.cs[0].op)); ctx.fillStyle = g;
+        let open = false; ctx.beginPath(); let lastX = null;
+        for (let i = from; i <= to; i++) { const v = valAt(s, i); if (v == null) { if (open) { ctx.lineTo(lastX, yL); ctx.closePath(); open = false; } continue; } const x = X(i), y = Y(v); if (!open) { ctx.moveTo(x, yL); ctx.lineTo(x, y); open = true; } else ctx.lineTo(x, y); lastX = x; }
+        if (open) { ctx.lineTo(lastX, yL); ctx.closePath(); } ctx.fill(); ctx.restore(); return;
+      }
+      const a = ser(f.a), b = ser(f.b); if (!a || !b) return;
+      if (a.lv != null && b.lv != null) { ctx.fillStyle = col(fs.cs[0].c, fs.cs[0].op); const y1 = Y(a.lv), y2 = Y(b.lv); ctx.fillRect(0, Math.min(y1, y2), W, Math.abs(y2 - y1)); return; }
+      const ci = R.$fill && R.$fill[f.id];
+      for (let i = from; i < to; i++) {
+        const a0 = valAt(a, i), a1 = valAt(a, i + 1), b0 = valAt(b, i), b1 = valAt(b, i + 1); if (a0 == null || a1 == null || b0 == null || b1 == null) continue;
+        const k = ci ? (ci[i - (a.o || 0)] || 0) : 0, c = fs.cs[k] || fs.cs[0]; ctx.fillStyle = col(c.c, c.op);
+        const x0 = X(i), x1 = X(i + 1); ctx.beginPath(); ctx.moveTo(x0, Y(a0)); ctx.lineTo(x1, Y(a1)); ctx.lineTo(x1, Y(b1)); ctx.lineTo(x0, Y(b0)); ctx.closePath(); ctx.fill();
+      }
+    });
+    /* niveles */
+    S.hlines.forEach(h => { const hs = st.h[h.id]; if (!hs.on) return; const y = Math.round(Y(hs.v)) + .5; ctx.strokeStyle = col(hs.c.c, hs.c.op); ctx.lineWidth = hs.w; ctx.setLineDash(dashOf(hs.s, hs.w)); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); });
+    ctx.setLineDash([]);
+    /* líneas */
+    S.plots.forEach(p => {
+      const ps = st.p[p.id], a = R[p.id]; if (!ps.on || !a) return; const o = offOf(p, I), ci = R.$ci && R.$ci[p.id];
+      const cAt = j => { const k = ci ? ci[j] : 0; if (k == null || k < 0) return null; const c = ps.cs[k] || ps.cs[0]; return col(c.c, c.op); };
+      const t = ps.type, w = ps.w, base = Y(0), bw = Math.max(1, (bs.gapBar || bs.bar * .7));
+      ctx.lineWidth = w;
+      if (t === "cols" || t === "hist") {
+        for (let i = from; i <= to; i++) { const j = i - o, v = a[j]; if (!ok(v)) continue; const c = cAt(j); if (!c) continue; const x = X(i), y = Y(v);
+          if (t === "cols") { ctx.fillStyle = c; ctx.fillRect(x - bw / 2, Math.min(y, base), bw, Math.max(1, Math.abs(base - y))); } else { ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x, base); ctx.lineTo(x, y); ctx.stroke(); } }
+        return;
+      }
+      if (t === "circles" || t === "cross") {
+        for (let i = from; i <= to; i++) { const j = i - o, v = a[j]; if (!ok(v)) continue; const c = cAt(j); if (!c) continue; const x = X(i), y = Y(v), r = 1.5 + w;
+          if (t === "circles") { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); } else { ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); } }
+        return;
+      }
+      const brk = t === "linebr" || t === "areabr" || t === "stepbr", step = t === "step" || t === "stepbr" || t === "stepd", area = t === "area" || t === "areabr";
+      let prev = null; // { x, y, j }
+      const seg = (p0, p1, c) => { ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(p0.x, p0.y); if (step) { ctx.lineTo(p1.x, p0.y); ctx.lineTo(p1.x, p1.y); } else ctx.lineTo(p1.x, p1.y); ctx.stroke();
+        if (area) { ctx.fillStyle = c.startsWith("rgba") ? c.replace(/[\d.]+\)$/, m => (parseFloat(m) * .25) + ")") : col(c, 25); ctx.beginPath(); ctx.moveTo(p0.x, base); ctx.lineTo(p0.x, p0.y); if (step) ctx.lineTo(p1.x, p0.y); ctx.lineTo(p1.x, p1.y); ctx.lineTo(p1.x, base); ctx.closePath(); ctx.fill(); } };
+      for (let i = Math.max(0, from - 300); i <= to; i++) { // un poco antes de lo que se ve, para unir con el último valor
+        const j = i - o, v = j >= 0 && j < a.length ? a[j] : null;
+        if (!ok(v)) { if (brk) prev = null; continue; }
+        const pt = { x: X(i), y: Y(v), j };
+        if (prev && i >= from) { const c = cAt(j); if (c) seg(prev, pt, c); }
+        if (t === "stepd" && prev && prev.y !== pt.y && i >= from) { const c = cAt(j); if (c) { ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(pt.x, pt.y - 3 - w); ctx.lineTo(pt.x + 3 + w, pt.y); ctx.lineTo(pt.x, pt.y + 3 + w); ctx.lineTo(pt.x - 3 - w, pt.y); ctx.closePath(); ctx.fill(); } }
+        prev = pt;
+      }
+      if (ps.pl) { let j = a.length - 1; while (j >= 0 && !ok(a[j])) j--; if (j >= 0) { const c = cAt(j) || col(ps.cs[0].c, ps.cs[0].op), y = Math.round(Y(a[j])) + .5; ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.setLineDash([1, 2]); ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); ctx.restore(); } }
+    });
+    /* formas y etiquetas */
+    if (R.$sh) S.shapes.forEach(q => {
+      const qs = st.sh[q.id], L = R.$sh[q.id]; if (!qs || !qs.on || !L) return; const c = col(qs.c.c, qs.c.op);
+      L.forEach(e => {
+        if (e.i < from || e.i > to) return; const x = X(e.i), b = indicator.paneId === "candle_pane" ? (chart.getDataList() || [])[e.i] : null;
+        const y = e.v != null ? Y(e.v) : b ? Y(q.loc === "below" ? b.low : b.high) + (q.loc === "below" ? 10 : -10) : (q.loc === "below" ? Hh - 10 : 10);
+        ctx.fillStyle = c;
+        if (q.kind === "triUp" || q.kind === "triDown") { const d = q.kind === "triUp" ? -1 : 1, s = 5; ctx.beginPath(); ctx.moveTo(x, y + d * s); ctx.lineTo(x - s, y - d * s); ctx.lineTo(x + s, y - d * s); ctx.closePath(); ctx.fill(); return; }
+        if (q.kind === "labelUp" || q.kind === "labelDown") {
+          ctx.font = "500 11px Inter, system-ui, sans-serif"; const tw = ctx.measureText(q.text).width + 10, hh = 17, up = q.kind === "labelUp", y0 = up ? y + 6 : y - 6 - hh;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, up ? y0 : y0 + hh); ctx.lineTo(x + 5, up ? y0 : y0 + hh); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - tw / 2, y0, tw, hh, 3); else ctx.rect(x - tw / 2, y0, tw, hh); ctx.fill();
+          ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(q.text, x, y0 + hh / 2);
+        }
+      });
+    });
+    ctx.restore();
+    return true;
+  }
+  function register(S) {
+    const keys = S.plots.map(p => p.id).concat(S.hlines.map(h => "h_" + h.id));
+    KC.registerIndicator({
+      name: KEY(S), shortName: S.short, calcParams: [], series: S.ov ? "price" : "normal", precision: 2, shouldFormatBigNumber: !!S.big,
+      figures: keys.map(k => ({ key: k, title: "", type: "line", styles: ({ indicator, data }) => {
+        if (k.startsWith("h_")) return { color: "rgba(0,0,0,0)" };
+        const C = CACHE.get(indicator.id), p = S.plots.find(q => q.id === k); if (!C || !p) return { color: "#787B86" };
+        const ps = C.st.p[k], ci = C.R.$ci && C.R.$ci[k], j = C.n - 1 - offOf(p, C.I), x = ci ? ci[j] : 0, c = ps.cs[x != null && x >= 0 ? x : 0] || ps.cs[0];
+        return { color: col(c.c, Math.max(c.op, 60)) };
+      } })),
+      calc: (list, ind) => calcFor(S, list, ind),
+      draw: p => { try { return draw(S, p); } catch (e) { console.error("indicador", S.id, e); return true; } }
+    });
+  }
+  Object.values(SPECS).forEach(register);
+
+  /* ======================= catálogo, copias y paso de los indicadores de antes ======================= */
+  Object.values(SPECS).forEach(S => {
+    const meta = [S.id, S.short, S.name, S.cat, !!S.ov, [], S.desc || ""], k = U.IND.findIndex(m => m[0] === S.id);
+    if (k >= 0) U.IND[k] = meta; else U.IND.push(meta); U.IND_BY[S.id] = meta;
+  });
+  const has = n => !!SPECS[n];
+  const newId = () => "i" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  /* deja cada indicador en el formato nuevo: id propio, entradas y estilo (los de antes se pasan solos; una EMA 20, 50, 200 pasa a tres EMA) */
+  function migrate(a) {
+    let changed = false; const out = [];
+    (a || []).forEach(x => {
+      if (!x || !has(x.n) || x.id) { out.push(x); return; }
+      changed = true; const S = SPECS[x.n], base = { n: x.n, id: newId(), i: {}, s: {} };
+      ["h", "tfs", "ov"].forEach(k => { if (x[k] != null) base[k] = x[k]; });
+      const isNew = !x.p || !x.p.length || (U.IND_BY[x.n] && JSON.stringify(x.p) === "[]");
+      const ins = !isNew && S.mig ? (S.mig(x.p) || [{}]) : [{}];
+      ins.forEach((inp, k) => {
+        const y = JSON.parse(JSON.stringify(base)); if (k) y.id = newId(); y.i = inp || {};
+        if (x.c && S.plots[0]) { y.s.p = { [S.plots[0].id]: { cs: [parseC(x.c)] } }; }
+        if (x.w && S.plots[0]) { y.s.p = y.s.p || {}; y.s.p[S.plots[0].id] = Object.assign(y.s.p[S.plots[0].id] || {}, { w: x.w }); }
+        out.push(y);
+      });
+    });
+    return { list: out, changed };
+  }
+  function digitsFor(S, d) { return S.prec === "price" ? d : S.prec === "price+" ? Math.min(8, d + 1) : S.prec; }
+  function create(ch, x, o) {
+    const S = SPECS[x.n]; if (!S) return false; const st = styleOf(S, x);
+    const v = { id: "tvi_" + x.id, name: KEY(S), extendData: { x, tf: o.tf }, calcParams: [o.tf], precision: st.prec !== "def" ? +st.prec : digitsFor(S, o.digits) };
+    if (x.h || (x.tfs && x.tfs.length && !x.tfs.includes(o.tf))) v.visible = false;
+    if (S.ov || x.ov) { v.paneId = "candle_pane"; ch.createIndicator(v, true); } else if (x.pane) { v.paneId = x.pane; ch.createIndicator(v, true); } else ch.createIndicator(v, false);
+    return true;
+  }
+  /* lo que sale en la línea de estado y en la ventana de datos */
+  const nfmt = (v, d, big) => { if (!ok(v)) return "∅"; if (big && Math.abs(v) >= 1e3) { const u = Math.abs(v) >= 1e9 ? [1e9, " B"] : Math.abs(v) >= 1e6 ? [1e6, " M"] : [1e3, " K"]; return (v / u[0]).toLocaleString("es-ES", { maximumFractionDigits: 2 }) + u[1]; } return v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d }); };
+  function label(x) {
+    const S = SPECS[x.n]; if (!S) return null; const st = styleOf(S, x); if (!st.stIn) return S.short;
+    const I = inputsOf(S, x), parts = S.inputs.filter(q => q.id && q.sl !== false && q.t !== "bool").map(q => { const v = I[q.id]; return q.t === "float" ? String(v).replace(".", ",") : q.t === "sel" ? ((q.opts.find(o => o[0] === v) || [v, v])[0]) : v; });
+    return S.short + (parts.length ? " " + parts.join(" ") : "");
+  }
+  function values(ch, x, i) { // [{ t, v (texto), c }]
+    const S = SPECS[x.n]; if (!S) return null; const ind = ch.getIndicators({ id: "tvi_" + x.id })[0], C = ind && CACHE.get(ind.id); if (!C) return [];
+    const st = C.st; if (!st.stVal) return []; const d = ind.precision;
+    return S.plots.filter(p => st.p[p.id].on && C.R[p.id]).map(p => { const o = offOf(p, C.I), j = i - o, a = C.R[p.id], v = j >= 0 && j < a.length ? a[j] : null, ci = C.R.$ci && C.R.$ci[p.id], k = ci ? ci[j] : 0, c = st.p[p.id].cs[k != null && k >= 0 ? k : 0] || st.p[p.id].cs[0];
+      return { t: p.t, v: nfmt(v, d, S.big), c: c.c, ok: ok(v) }; }).filter(z => z.ok || S.plots.length <= 3);
+  }
+
+  /* ======================= ventana de ajustes (Entradas, Estilo, Visibilidad) ======================= */
+  const hsl = (h, s, l) => { s /= 100; l /= 100; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l), f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))); return "#" + [f(0), f(8), f(4)].map(x => Math.round(x * 255).toString(16).padStart(2, "0")).join("").toUpperCase(); };
+  const GRID = (() => { const rows = [[100, 88, 74, 60, 46, 34, 22, 12, 6, 0].map(l => hsl(0, 0, l))]; [92, 80, 68, 56, 44, 32].forEach(l => rows.push([0, 25, 45, 140, 170, 195, 220, 265, 330].map(h => hsl(h, l > 70 ? 70 : 72, l)).concat([hsl(215, 14, l)]))); return rows; })();
+  const PTYPES = [["line", "Línea"], ["linebr", "Línea con interrupciones"], ["step", "Línea escalonada"], ["stepd", "Escalones con rombos"], ["hist", "Histograma"], ["cross", "Cruces"], ["area", "Área"], ["areabr", "Área con interrupciones"], ["cols", "Columnas"], ["circles", "Círculos"]];
+  const lnPrev = (w, d) => `<svg width="64" height="14" viewBox="0 0 64 14" aria-hidden="true"><path d="M2 7h60" stroke="currentColor" stroke-width="${w}" ${d === "dashed" ? 'stroke-dasharray="6 4"' : d === "dotted" ? 'stroke-dasharray="1.5 3" stroke-linecap="round"' : ""}/></svg>`;
+  const unitOf = k => { const m = /^(\d+)([smhdwM])$/.exec(k) || []; return m[2] || "m"; };
+  const UNITS = [["s", "Segundos"], ["m", "Minutos"], ["h", "Horas"], ["d", "Días"], ["w", "Semanas"], ["M", "Meses"]];
+  function dialog(X, k, done) {
+    const a = X.activeInd(), x = a[k]; if (!x || !has(x.n)) return false; const S = SPECS[x.n];
+    const snap = JSON.stringify(x); let tab = "in";
+    const DLG = X.DLG, set = () => { X.saveInd(a); done && done(); };
+    const sty = () => { x.s = x.s || {}; return x.s; }, grp = g => { const s = sty(); s[g] = s[g] || {}; return s[g]; };
+    const ROW = (l, c, cls) => `<div class="tvd-row${cls ? " " + cls : ""}"><span class="tvd-l">${l}</span><span class="tvd-c">${c}</span></div>`;
+    const CHK = (attrs, on, l) => `<label class="tvd-chk"><input type="checkbox" ${attrs} ${on ? "checked" : ""}><span>${l}</span></label>`;
+    const SEL = (attrs, v, opts, w) => `<select class="xsel tvd-sel" ${attrs}${w ? ` style="min-width:${w}px"` : ""}>${opts.map(([o, l]) => `<option value="${esc(o)}" ${String(o) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
+    const sw = (attrs, c, label) => `<button type="button" class="tvd-csw" ${attrs} style="background:${esc(col(c.c, c.op))}" aria-label="${esc(label)}"></button>`;
+    const lineB = (attrs, c, w, d, label) => `<button type="button" class="tvd-lb" ${attrs} aria-label="${esc(label)}"><i style="background:${esc(col(c.c, c.op))}"></i><svg width="44" height="10" viewBox="0 0 44 10" aria-hidden="true"><path d="M2 5h40" stroke="${esc(col(c.c, c.op))}" stroke-width="${Math.min(4, w)}" ${d === "dashed" ? 'stroke-dasharray="5 3"' : d === "dotted" ? 'stroke-dasharray="1.5 2.5" stroke-linecap="round"' : ""}/></svg></button>`;
+    function paint() {
+      const I = inputsOf(S, x), st = styleOf(S, x), B = DLG.querySelector("[data-body]"); if (!B) return;
+      DLG.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+      let h = "";
+      if (tab === "in") {
+        if (!S.inputs.length) h += `<div class="tvd-note">Este indicador no tiene entradas.</div>`;
+        S.inputs.forEach(q => {
+          if (q.g) { h += `<div class="tvd-sub">${esc(q.g)}</div>`; return; }
+          const v = I[q.id];
+          if (q.t === "bool") h += ROW(CHK(`data-in="${q.id}"`, !!v, esc(q.l)), "");
+          else if (q.t === "src") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, SRC, 130));
+          else if (q.t === "sel") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, q.opts, 170));
+          else h += ROW(esc(q.l), `<input type="number" class="tvd-num" style="width:110px" data-in="${q.id}" value="${esc(v)}" step="${q.step || (q.t === "int" ? 1 : "any")}"${q.min != null ? ` min="${q.min}"` : ""}${q.max != null ? ` max="${q.max}"` : ""}>`);
+        });
+      } else if (tab === "st") {
+        S.plots.forEach(p => {
+          const ps = st.p[p.id];
+          const one = ps.cs.length === 1, sws = one ? lineB(`data-pcw="${p.id}"`, ps.cs[0], ps.w, "solid", p.t + ": color y grosor")
+            : `<button type="button" class="tvd-lb tvi-w" data-pw="${p.id}" aria-label="Grosor de ${esc(p.t)}">${lnPrev(Math.min(4, ps.w), "solid")}</button>`;
+          h += ROW(CHK(`data-pon="${p.id}"`, ps.on, esc(p.t)), sws + SEL(`data-pt="${p.id}"`, ps.type, PTYPES, 128));
+          if (!one) h += `<div class="tvi-cols">${ps.cs.map((c, j) => `<span class="tvi-ci">${sw(`data-pc="${p.id}" data-j="${j}"`, c, p.cols[j][0] + ": color")}<span>${esc(p.cols[j][0])}</span></span>`).join("")}</div>`;
+          if (!["cols", "hist", "circles", "cross"].includes(ps.type)) h += ROW(CHK(`data-ppl="${p.id}"`, ps.pl, "Línea de precio"), "", "tvi-ind");
+        });
+        S.hlines.forEach(l => { const hs = st.h[l.id]; h += ROW(CHK(`data-hon="${l.id}"`, hs.on, esc(l.t)), lineB(`data-hl="${l.id}"`, hs.c, hs.w, hs.s, l.t) + `<input type="number" class="tvd-num" style="width:84px" step="any" data-hv="${l.id}" value="${hs.v}" aria-label="Valor de ${esc(l.t)}">`); });
+        S.fills.forEach(f => { const fs = st.f[f.id]; if (fs.cs.length === 1) h += ROW(CHK(`data-fon="${f.id}"`, fs.on, esc(f.t)), sw(`data-fc="${f.id}" data-j="0"`, fs.cs[0], f.t + ": color"));
+          else h += ROW(CHK(`data-fon="${f.id}"`, fs.on, esc(f.t)), "") + `<div class="tvi-cols">${fs.cs.map((c, j) => `<span class="tvi-ci">${sw(`data-fc="${f.id}" data-j="${j}"`, c, f.cols[j][0] + ": color")}<span>${esc(f.cols[j][0])}</span></span>`).join("")}</div>`; });
+        S.shapes.forEach(q => { const qs = st.sh[q.id]; h += ROW(CHK(`data-son="${q.id}"`, qs.on, esc(q.t)), sw(`data-sc="${q.id}"`, qs.c, q.t + ": color")); });
+        h += `<div class="tvd-sub">Más</div>`;
+        h += ROW("Precisión", SEL(`data-prec`, st.prec, [["def", "Predeterminada"]].concat([0, 1, 2, 3, 4, 5, 6, 7, 8].map(z => [z, String(z)])), 150));
+        h += ROW(CHK("data-lbl", st.lbl, "Etiquetas en la escala de precios"), "");
+        h += ROW(CHK("data-stin", st.stIn, "Entradas en la línea de estado"), "");
+        h += ROW(CHK("data-stval", st.stVal, "Valores en la línea de estado"), "");
+      } else {
+        const tfs = (U.TFS || []).map(t => t[0]), on = x.tfs && x.tfs.length ? x.tfs : tfs;
+        h += `<div class="tvd-note">En qué marcos de tiempo se ve este indicador.</div>`;
+        UNITS.forEach(([u, l]) => {
+          const ks = tfs.filter(t => unitOf(t) === u); if (!ks.length) return; const sel = ks.filter(t => on.includes(t)), nums = ks.map(t => parseInt(t, 10));
+          const lo = sel.length ? Math.min(...sel.map(t => parseInt(t, 10))) : nums[0], hi = sel.length ? Math.max(...sel.map(t => parseInt(t, 10))) : nums[nums.length - 1], opt = v => nums.map(z => `<option value="${z}" ${z === v ? "selected" : ""}>${z}</option>`).join("");
+          h += `<div class="tvd-row tvd-vis"><label class="tvd-chk"><input type="checkbox" data-vg="${u}" ${sel.length ? "checked" : ""}><span>${l}</span></label><span class="tvd-c">${nums.length > 1 ? `<select class="xsel tvd-sel" data-vlo="${u}">${opt(lo)}</select><span class="tvd-dash">—</span><select class="xsel tvd-sel" data-vhi="${u}">${opt(hi)}</select>` : ""}</span></div>`;
+        });
+      }
+      B.innerHTML = h;
+    }
+    const readVis = () => { const tfs = (U.TFS || []).map(t => t[0]), keep = [];
+      UNITS.forEach(([u]) => { const c = DLG.querySelector(`[data-vg="${u}"]`); if (!c || !c.checked) return; const lo = DLG.querySelector(`[data-vlo="${u}"]`), hi = DLG.querySelector(`[data-vhi="${u}"]`); const a1 = lo ? +lo.value : -Infinity, a2 = hi ? +hi.value : Infinity;
+        tfs.filter(t => unitOf(t) === u && parseInt(t, 10) >= Math.min(a1, a2) && parseInt(t, 10) <= Math.max(a1, a2)).forEach(t => keep.push(t)); });
+      x.tfs = keep.length === tfs.length ? [] : keep; if (!keep.length) x.tfs = ["__ninguno"]; };
+    const pop = (anchor, html, onClick, onInput) => {
+      const Pp = DLG.querySelector(".tvd-pop"); if (!Pp) return; Pp.innerHTML = html; Pp.hidden = false;
+      const r1 = anchor.getBoundingClientRect(), r = DLG.querySelector(".tvd").getBoundingClientRect();
+      Pp.style.left = Math.max(8, Math.min(r.width - 268, r1.left - r.left)) + "px"; Pp.style.top = (r1.bottom - r.top + 6) + "px"; Pp.onclick = onClick; Pp.oninput = onInput;
+    };
+    const closePop = () => { const Pp = DLG.querySelector(".tvd-pop"); if (Pp) { Pp.hidden = true; Pp.innerHTML = ""; } };
+    const colorPop = (anchor, c, apply, extra) => pop(anchor, `<div class="tvc"><div class="tvc-g">${GRID.map(r => r.map(z => `<button type="button" class="tvc-s" data-c="${z}" style="background:${z}" aria-label="Color ${z}" aria-pressed="${c.c.toUpperCase() === z}"></button>`).join("")).join("")}</div>
+        <div class="tvc-r"><label class="tvc-plus" title="Otro color">+<input type="color" data-cc value="${/^#[0-9a-f]{6}$/i.test(c.c) ? c.c : "#2962ff"}" aria-label="Otro color"></label><span class="tvc-op"><span>Opacidad</span><input type="range" min="0" max="100" value="${c.op}" data-op aria-label="Opacidad"><b>${c.op} %</b></span></div>${extra || ""}</div>`,
+      e => { const b = e.target.closest("[data-c],[data-w],[data-d]"); if (!b) return; if (b.dataset.c) apply({ c: b.dataset.c }); if (b.dataset.w) apply({ w: +b.dataset.w }); if (b.dataset.d) apply({ d: b.dataset.d }); },
+      e => { if (e.target.matches("[data-cc]")) apply({ c: e.target.value.toUpperCase() }); if (e.target.matches("[data-op]")) { apply({ op: +e.target.value }); e.target.nextElementSibling.textContent = e.target.value + " %"; } });
+    X.openModal(`<div class="tvd tvi">
+      <div class="tvd-h"><h3 class="tvd-t"><span>${esc(S.name)}</span></h3><button type="button" class="tvd-x" data-x aria-label="Cerrar">×</button></div>
+      <div class="tvd-tabs" role="tablist">${[["in", "Entradas"], ["st", "Estilo"], ["vi", "Visibilidad"]].map(([q, l]) => `<button type="button" role="tab" data-tab="${q}" aria-selected="${q === tab}">${l}</button>`).join("")}</div>
+      <div class="tvd-b" data-body></div>
+      <div class="tvd-f"><button type="button" class="tvd-tplb" data-defs>Predeterminados ⌄</button><span class="tvd-sp"></span><button type="button" class="tvd-cn" data-x>Cancelar</button><button type="button" class="tvd-ok" data-ok>Aceptar</button></div>
+      <div class="tvd-pop" hidden></div></div>`, () => {
+      DLG.classList.add("tvdlg");
+      DLG.onclick = e => {
+        const b = e.target.closest("button"); if (!b) { if (!e.target.closest(".tvd-pop")) closePop(); return; }
+        if (b.closest(".tvd-pop")) return;
+        if (b.dataset.tab) { tab = b.dataset.tab; closePop(); paint(); return; }
+        if (b.hasAttribute("data-x")) { const y = JSON.parse(snap); a[k] = y; X.saveInd(a); DLG.classList.remove("tvdlg"); X.closeModal(); done && done(); return; }
+        if (b.hasAttribute("data-ok")) { if (tab === "vi") readVis(); X.saveInd(a); DLG.classList.remove("tvdlg"); X.closeModal(); done && done(); return; }
+        if (b.hasAttribute("data-defs")) {
+          pop(b, `<div class="tvl"><button type="button" class="tvl-i" data-dreset>Restablecer la configuración</button><button type="button" class="tvl-i" data-dsave>Guardar como predeterminado</button></div>`, e2 => {
+            const z = e2.target.closest("button"); if (!z) return; closePop();
+            if (z.hasAttribute("data-dreset")) { x.i = {}; x.s = {}; const D = DEFS(); delete D[S.id]; localStorage.setItem("tk-inddef", JSON.stringify(D)); set(); paint(); }
+            if (z.hasAttribute("data-dsave")) { const D = DEFS(); D[S.id] = { i: x.i || {}, s: x.s || {} }; localStorage.setItem("tk-inddef", JSON.stringify(D)); }
+          }); return;
+        }
+        const st = styleOf(S, x);
+        if (b.dataset.pc) { const id = b.dataset.pc, j = +b.dataset.j, c = st.p[id].cs[j]; colorPop(b, c, ch => { const P2 = grp("p"); P2[id] = P2[id] || {}; const cs = (P2[id].cs || st.p[id].cs).slice(); cs[j] = Object.assign({}, cs[j] || c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); P2[id].cs = cs; set(); paint(); }); return; }
+        if (b.dataset.pcw) { const id = b.dataset.pcw, c = st.p[id].cs[0], w0 = st.p[id].w; colorPop(b, c, ch => { const P2 = grp("p"); P2[id] = P2[id] || {}; if (ch.c || ch.op != null) { const cs = (P2[id].cs || st.p[id].cs).slice(); cs[0] = Object.assign({}, cs[0] || c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); P2[id].cs = cs; } if (ch.w) P2[id].w = ch.w; set(); paint(); },
+          `<div class="tvc-sub">Grosor</div><div class="tvc-ws">${[1, 2, 3, 4].map(w => `<button type="button" data-w="${w}" aria-pressed="${w0 === w}" aria-label="${w} px">${lnPrev(w, "solid")}</button>`).join("")}</div>`); return; }
+        if (b.dataset.pw) { const id = b.dataset.pw; pop(b, `<div class="tvc"><div class="tvc-sub">Grosor</div><div class="tvc-ws">${[1, 2, 3, 4].map(w => `<button type="button" data-w="${w}" aria-pressed="${st.p[id].w === w}" aria-label="${w} px">${lnPrev(w, "solid")}</button>`).join("")}</div></div>`,
+          e2 => { const z = e2.target.closest("[data-w]"); if (!z) return; const P2 = grp("p"); P2[id] = Object.assign(P2[id] || {}, { w: +z.dataset.w }); set(); paint(); closePop(); }); return; }
+        if (b.dataset.hl) { const id = b.dataset.hl, hs = st.h[id]; colorPop(b, hs.c, ch => { const H2 = grp("h"); H2[id] = H2[id] || {}; if (ch.c || ch.op != null) H2[id].c = Object.assign({}, H2[id].c || hs.c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); if (ch.w) H2[id].w = ch.w; if (ch.d) H2[id].s = ch.d; set(); paint(); },
+          `<div class="tvc-sub">Grosor</div><div class="tvc-ws">${[1, 2, 3, 4].map(w => `<button type="button" data-w="${w}" aria-pressed="${hs.w === w}" aria-label="${w} px">${lnPrev(w, "solid")}</button>`).join("")}</div><div class="tvc-sub">Tipo de línea</div><div class="tvc-ws">${["solid", "dashed", "dotted"].map(d => `<button type="button" data-d="${d}" aria-pressed="${hs.s === d}" aria-label="${d === "solid" ? "Continua" : d === "dashed" ? "Discontinua" : "Punteada"}">${lnPrev(2, d)}</button>`).join("")}</div>`); return; }
+        if (b.dataset.fc) { const id = b.dataset.fc, j = +b.dataset.j, c = st.f[id].cs[j]; colorPop(b, c, ch => { const F2 = grp("f"); F2[id] = F2[id] || {}; const cs = (F2[id].cs || st.f[id].cs).slice(); cs[j] = Object.assign({}, cs[j] || c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); F2[id].cs = cs; set(); paint(); }); return; }
+        if (b.dataset.sc) { const id = b.dataset.sc; colorPop(b, st.sh[id].c, ch => { const S2 = grp("sh"); S2[id] = S2[id] || {}; S2[id].c = Object.assign({}, S2[id].c || st.sh[id].c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); set(); paint(); }); return; }
+      };
+      DLG.onchange = e => {
+        const t = e.target;
+        if (t.dataset.in) { const q = S.inputs.find(z => z.id === t.dataset.in); x.i = x.i || {}; let v = q.t === "bool" ? t.checked : q.t === "int" ? Math.round(+t.value) : q.t === "float" ? +t.value : t.value;
+          if ((q.t === "int" || q.t === "float") && !isFinite(v)) return; if (q.min != null && v < q.min) v = q.min; if (q.max != null && v > q.max) v = q.max; x.i[q.id] = v; set(); return; }
+        if (t.dataset.pon) { const P2 = grp("p"); P2[t.dataset.pon] = Object.assign(P2[t.dataset.pon] || {}, { on: t.checked }); set(); return; }
+        if (t.dataset.ppl) { const P2 = grp("p"); P2[t.dataset.ppl] = Object.assign(P2[t.dataset.ppl] || {}, { pl: t.checked }); set(); return; }
+        if (t.dataset.pt) { const P2 = grp("p"); P2[t.dataset.pt] = Object.assign(P2[t.dataset.pt] || {}, { type: t.value }); set(); paint(); return; }
+        if (t.dataset.hon) { const H2 = grp("h"); H2[t.dataset.hon] = Object.assign(H2[t.dataset.hon] || {}, { on: t.checked }); set(); return; }
+        if (t.dataset.hv) { const v = parseFloat(String(t.value).replace(",", ".")); if (!isFinite(v)) return; const H2 = grp("h"); H2[t.dataset.hv] = Object.assign(H2[t.dataset.hv] || {}, { v }); set(); return; }
+        if (t.dataset.fon) { const F2 = grp("f"); F2[t.dataset.fon] = Object.assign(F2[t.dataset.fon] || {}, { on: t.checked }); set(); return; }
+        if (t.dataset.son) { const S2 = grp("sh"); S2[t.dataset.son] = Object.assign(S2[t.dataset.son] || {}, { on: t.checked }); set(); return; }
+        if (t.hasAttribute("data-prec")) { sty().prec = t.value === "def" ? "def" : +t.value; set(); return; }
+        if (t.hasAttribute("data-lbl")) { sty().lbl = t.checked; set(); return; }
+        if (t.hasAttribute("data-stin")) { sty().stIn = t.checked; set(); return; }
+        if (t.hasAttribute("data-stval")) { sty().stVal = t.checked; set(); return; }
+        if (t.dataset.vg || t.dataset.vlo || t.dataset.vhi) { readVis(); set(); }
+      };
+      paint();
+    });
+    return true;
+  }
+
+  window.TkInd = { SPECS, M, has, migrate, create, label, values, dialog, styleOf, inputsOf };
+})();

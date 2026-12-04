@@ -412,6 +412,7 @@
       }
       const inds = X.activeInd(), objs = ch.getIndicators();
       const rows = inds.map(x => {
+        if (window.TkInd && TkInd.has(x.n)) { const vs = (TkInd.values(ch, x, i) || []).filter(z => z.v !== "∅"), lab2 = TkInd.label(x); if (!vs.length) return ""; return vs.length === 1 ? row(lab2, esc(vs[0].v)) : `<div class="g3-dwi">${esc(lab2)}</div>` + vs.slice(0, 8).map(z => row(z.t, esc(z.v))).join(""); }
         const o = objs.find(y => y.name === x.n); if (!o || !o.result || !o.result[i]) return "";
         const meta = U.IND_BY[x.n], lab = (meta ? meta[1] : x.n) + (x.p && x.p.length ? " " + x.p.join(", ") : "");
         const figs = (o.figures || []).filter(f => o.result[i][f.key] != null); if (!figs.length) return "";

@@ -261,7 +261,7 @@
       if (/mt5/i.test(p.id || "") || /MT5/.test(p.label || "")) return "Tu MT5 · en vivo";
       return p.delayed ? "Precio público · 10–15 min de retraso" : p.live ? "Precio público · en vivo" : "Precio público · al momento";
     }
-    function indLabel(x) { const meta = U.IND_BY[x.n]; return (meta ? meta[1] : x.n) + ((U.CFG || {}).lgIp !== false && x.p && x.p.length ? " " + x.p.join(", ") : ""); }
+    function indLabel(x) { if (window.TkInd && TkInd.has(x.n)) return TkInd.label(x); const meta = U.IND_BY[x.n]; return (meta ? meta[1] : x.n) + ((U.CFG || {}).lgIp !== false && x.p && x.p.length ? " " + x.p.join(", ") : ""); }
     /* línea de estado como en TradingView: logo, nombre, si el mercado está abierto, volumen y cambio del día */
     const mtk = { t: 0, p: null };
     function mktOpen() {
@@ -286,8 +286,9 @@
       const chg = pb ? b.close - pb.close : b.close - b.open, pct = pb && pb.close ? chg / pb.close * 100 : 0, cls = chg >= 0 ? "up" : "dn";
       const inds = X.activeInd(), objs = ch.getIndicators();
       const rows = inds.map((x, k) => {
-        const o = objs.find(y => y.name === x.n); let vals = "";
-        if (o && o.result && o.result[i]) vals = (o.figures || []).filter(f => o.result[i][f.key] != null).slice(0, 4).map((f, j) => `<i style="color:${(x.c && j === 0) ? x.c : (U.CDARK ? ["#86a9ff", "#e0a33a", "#c6cee0", "#4fbf8f", "#d6336c", "#0e9aa7"] : ["#2443c7", "#b7791f", "#556079", "#2f8f67", "#c2412f", "#0e9aa7"])[j % 6]}">${nf(o.result[i][f.key], o.precision != null ? Math.min(o.precision, 6) : 2)}</i>`).join("");
+        const tv = window.TkInd && TkInd.has(x.n), o = tv ? null : objs.find(y => y.name === x.n); let vals = "";
+        if (tv) vals = (TkInd.values(ch, x, i) || []).map(z => `<i style="color:${esc(z.c)}">${esc(z.v)}</i>`).join("");
+        else if (o && o.result && o.result[i]) vals = (o.figures || []).filter(f => o.result[i][f.key] != null).slice(0, 4).map((f, j) => `<i style="color:${(x.c && j === 0) ? x.c : (U.CDARK ? ["#86a9ff", "#e0a33a", "#c6cee0", "#4fbf8f", "#d6336c", "#0e9aa7"] : ["#2443c7", "#b7791f", "#556079", "#2f8f67", "#c2412f", "#0e9aa7"])[j % 6]}">${nf(o.result[i][f.key], o.precision != null ? Math.min(o.precision, 6) : 2)}</i>`).join("");
         const hid = x.h || (x.tfs && x.tfs.length && !x.tfs.includes(st.tf));
         return `<div class="gx-lgr${hid ? " off" : ""}"><span class="n">${esc(indLabel(x))}</span>${hid ? "" : vals}<span class="a"><button type="button" data-lgi="eye" data-k="${k}" title="${x.h ? "Mostrar" : "Ocultar"}" aria-label="${x.h ? "Mostrar" : "Ocultar"} ${esc(indLabel(x))}">${I(x.h ? IC.eyeOff : IC.eye, 14)}</button><button type="button" data-lgi="set" data-k="${k}" title="Ajustes" aria-label="Ajustes de ${esc(indLabel(x))}">${I(IC.gear, 14)}</button><button type="button" data-lgi="del" data-k="${k}" title="Quitar" aria-label="Quitar ${esc(indLabel(x))}">${I(IC.x, 14)}</button></span></div>`;
       }).join("");
@@ -576,7 +577,8 @@
 
     /* ===== ajustes completos de un indicador (Entradas, Estilo, Visibilidad) ===== */
     function indDialog(k) {
-      const a = X.activeInd(), x = a[k]; if (!x) return; const meta = U.IND_BY[x.n] || [x.n, x.n, x.n, "", false, []];
+      const a = X.activeInd(), x = a[k]; if (!x) return;
+      if (window.TkInd && TkInd.has(x.n)) { TkInd.dialog(X, k, () => paintLegend()); return; } // ajustes como TradingView (indicadores.js) const meta = U.IND_BY[x.n] || [x.n, x.n, x.n, "", false, []];
       let t = "in"; const TFS = U.TFS.map(z => z[0]);
       const paint = () => {
         const params = (x.p && x.p.length ? x.p : meta[5]);

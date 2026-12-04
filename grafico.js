@@ -189,7 +189,7 @@
         priceMark: { high: { show: CFG.hl !== false, color: p.suave, textFamily: NUMF }, low: { show: CFG.hl !== false, color: p.suave, textFamily: NUMF }, last: { show: CFG.lastLbl !== false || CFG.lastLine !== false, compareRule: CFG.prevClose ? "previous_close" : "current_open", upColor: CFG.lastColMode === "fixed" && CFG.lastCol ? CFG.lastCol : up, downColor: CFG.lastColMode === "fixed" && CFG.lastCol ? CFG.lastCol : down, noChangeColor: CFG.lastColMode === "fixed" && CFG.lastCol ? CFG.lastCol : p.suave, line: Object.assign({ show: CFG.lastLine !== false, size: 1 }, dashOf(CFG.lastStyle || "dashed")), text: { show: CFG.lastLbl !== false, family: NUMF, size: 11, color: CFG.lastColMode === "fixed" && CFG.lastCol && (lumOf(CFG.lastCol) || 0) > 165 ? "#14213a" : "#ffffff" } } },
         tooltip: { showRule: window.TkChartLegend ? "none" : "always", text: { color: p.suave, family: NUMF, size: 11 } }
       },
-      indicator: { tooltip: { showRule: window.TkChartLegend ? "none" : "always", text: { color: p.suave, family: NUMF, size: 11 } }, lastValueMark: { text: { family: NUMF } }, lines: IND_COLORS().map(c => ({ color: c, size: 1.5, style: "solid", smooth: false, dashedValue: [2, 2] })) },
+      indicator: { tooltip: { showRule: window.TkChartLegend ? "none" : "always", text: { color: p.suave, family: NUMF, size: 11 } }, lastValueMark: { show: CFG.indLbl !== false, text: { show: CFG.indLbl !== false, family: NUMF, size: 11, paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2 } }, lines: IND_COLORS().map(c => ({ color: c, size: 1.5, style: "solid", smooth: false, dashedValue: [2, 2] })) },
       xAxis: axis, yAxis: axis,
       separator: { color: CFG.sepCol || p.linea, activeBackgroundColor: p.cobA },
       crosshair: { horizontal: { line: Object.assign({ color: CFG.crossCol || p.suave, size: 1 }, dashOf(CFG.crossStyle || "dashed")), text: ctext }, vertical: { line: Object.assign({ color: CFG.crossCol || p.suave, size: 1 }, dashOf(CFG.crossStyle || "dashed")), text: ctext } },
@@ -1555,12 +1555,14 @@
     function activeInd() {
       let a = ls.get("tk-ind2", null);
       if (!a) a = (ls.get("tk-ind", []) || []).filter(n => IND_BY[n]).map(n => ({ n, p: IND_BY[n][5].slice(), c: null }));
+      if (window.TkInd) { const m = TkInd.migrate(a); if (m.changed) { a = m.list; ls.set("tk-ind2", a); } } // indicadores como TradingView (indicadores.js)
       return a.filter(x => IND_BY[x.n]);
     }
     function applyInd() { setTimeout(() => { try { paintAxis(); } catch (e) { /* aún montando */ } }, 60);
       ch.removeIndicator();
       const def = IND_COLORS();
       activeInd().forEach(x => {
+        if (window.TkInd && TkInd.has(x.n)) { try { TkInd.create(ch, x, { tf: st.tf, digits: digits() }); } catch (e) { console.error("indicador", x.n, e); } return; }
         const meta = IND_BY[x.n], v = { name: x.n, calcParams: x.p && x.p.length ? x.p : meta[5] };
         if (["RSI", "MACD", "KDJ", "STOCHRSI", "CCI", "WR", "DMI", "PSY", "BIAS", "VR", "BRAR", "CR", "TRIX", "ROC"].includes(x.n)) v.precision = 2;
         if (["ATR", "MA", "EMA", "WMA", "VWAP", "BOLL", "SAR", "BBI", "ICHIMOKU", "SUPERTREND", "KELTNER", "DONCHIAN"].includes(x.n)) v.precision = digits();
@@ -2129,10 +2131,11 @@
     function modalInd(tab) {
       tab = tab || "Todos";
       const act = activeInd(), on = new Set(act.map(x => x.n));
-      const row = m => `<div class="gx-row gx-irow"><span class="gx-badge">${esc(m[1])}</span><span class="gx-in2"><b>${esc(m[2])}</b><span>${esc(m[6])}</span></span>${on.has(m[0]) ? `<button type="button" class="gx-btn" data-del="${m[0]}">Quitar</button>` : `<button type="button" class="gx-btn gx-add" data-add="${m[0]}">Añadir</button>`}</div>`;
+      const TV = n => !!(window.TkInd && TkInd.has(n));
+      const row = m => `<div class="gx-row gx-irow"><span class="gx-badge">${esc(m[1])}</span><span class="gx-in2"><b>${esc(m[2])}</b><span>${esc(m[6])}</span></span>${on.has(m[0]) && !TV(m[0]) ? `<button type="button" class="gx-btn" data-del="${m[0]}">Quitar</button>` : `<button type="button" class="gx-btn gx-add" data-add="${m[0]}">Añadir</button>`}</div>`;
       const mine = () => act.length ? act.map((x, i) => { const m = IND_BY[x.n]; return `<div class="gx-row gx-irow"><span class="gx-badge">${esc(m[1])}</span><span class="gx-in2"><b>${esc(m[2])}</b>
-          <span class="gx-pr">${m[5].length ? `<label>Valores <input class="gx-in" data-par="${i}" value="${esc((x.p && x.p.length ? x.p : m[5]).join(", "))}" inputmode="decimal"></label>` : ""}<label>Color <input type="color" data-col="${i}" value="${x.c || IND_COLORS()[0]}"></label></span></span>
-          <button type="button" class="gx-btn" data-iset="${i}">Ajustes</button><button type="button" class="gx-btn" data-del="${x.n}">Quitar</button></div>`; }).join("") : `<div class="gx-empty">Aún no tienes indicadores. Añádelos desde las otras pestañas.</div>`;
+          <span class="gx-pr">${TV(x.n) ? `<span class="gx-muted">${esc((TkInd.label(x) || "").replace(m[1], "").trim())}</span>` : ""}${!TV(x.n) && m[5].length ? `<label>Valores <input class="gx-in" data-par="${i}" value="${esc((x.p && x.p.length ? x.p : m[5]).join(", "))}" inputmode="decimal"></label>` : ""}${TV(x.n) ? "" : `<label>Color <input type="color" data-col="${i}" value="${x.c || IND_COLORS()[0]}"></label>`}</span></span>
+          <button type="button" class="gx-btn" data-iset="${i}">Ajustes</button><button type="button" class="gx-btn" ${TV(x.n) ? `data-deli="${i}"` : `data-del="${x.n}"`}>Quitar</button></div>`; }).join("") : `<div class="gx-empty">Aún no tienes indicadores. Añádelos desde las otras pestañas.</div>`;
       const body = q => tab === "En el gráfico" ? mine() : IND.filter(m => (tab === "Todos" || m[3] === tab) && (!q || (m[1] + " " + m[2] + " " + m[0]).toLowerCase().includes(q))).map(row).join("") || `<div class="gx-empty">Ningún indicador con ese nombre.</div>`;
       openModal(`<div class="gx-dh"><h3>Indicadores</h3><button type="button" class="gx-tb gx-ic" data-close aria-label="Cerrar">${icon("x", 18)}</button></div>
         <label class="gx-search">${icon("search", 16)}<input type="search" placeholder="Buscar: RSI, medias, Fibonacci…" aria-label="Buscar indicador" autocomplete="off"></label>
@@ -2141,7 +2144,8 @@
         const i = DLG.querySelector('input[type="search"]'), L = DLG.querySelector(".gx-list");
         i.oninput = () => { L.innerHTML = body(i.value.trim().toLowerCase()); };
         DLG.onclick = e => {
-          const t = e.target.closest("[data-tab],[data-add],[data-del],[data-close],[data-iset]"); if (!t) return;
+          const t = e.target.closest("[data-tab],[data-add],[data-del],[data-deli],[data-close],[data-iset]"); if (!t) return;
+          if (t.dataset.deli != null) { const a = activeInd(); a.splice(+t.dataset.deli, 1); saveInd(a); return modalInd(tab); }
           if (t.dataset.iset != null && HK.indDialog) { closeModal(); HK.indDialog(+t.dataset.iset); return; }
           if (t.dataset.tab) return modalInd(t.dataset.tab);
           if (t.dataset.add) { const a = activeInd(); a.push({ n: t.dataset.add, p: IND_BY[t.dataset.add][5].slice(), c: null }); saveInd(a); return modalInd(tab); }
