@@ -95,6 +95,8 @@
   const PALETTE = ["#2443c7", "#14213a", "#0e9aa7", "#2f8f67", "#e0a33a", "#d9822b", "#c2412f", "#d6336c", "#7b4fd6", "#8a93a8"];
   let CUR_TF = "5m", CUR_DIGITS = 5;
 
+  const LAST_SES = {}; // última herramienta de cada grupo de la barra lateral, solo hasta recargar
+  try { localStorage.removeItem("tk-lasttool"); } catch (e) { /* sin almacenamiento */ }
   const ls = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } }
@@ -1253,7 +1255,7 @@
     let me = null;
     DARK = !!opts.dark;
     const st = { sym: opts.sym, tf: ls.get(TFK, opts.tf || "5m"), tool: "cursor", magnet: ls.get("tk-magnet", false), stay: ls.get("tk-stay", false), favShow: ls.get("tk-favshow", !matchMedia("(max-width: 760px)").matches), fav: ls.get("tk-fav", ["segment", "horizontalStraightLine", "fibonacciLine", "tkRect", "tkLong", "tkShort", "tkText"]), baseCur: ["cursor", "cursorDot", "cursorArrow"].includes(ls.get("tk-cur", "cursor")) ? ls.get("tk-cur", "cursor") : "cursor", emoji: "🚀", hidden: false, locked: false, sel: null, prov: null, unsub: null, quiet: false, price: null,
-      color: ls.get("tk-color", null), last: ls.get("tk-lasttool", {}), hist: [], fut: [] };
+      color: ls.get("tk-color", null), last: LAST_SES, hist: [], fut: [] };
     if (!TF_MS[st.tf]) st.tf = "5m";
     CUR_TF = st.tf;
     const magMode = () => st.magnet === "strong" ? "strong_magnet" : st.magnet ? "weak_magnet" : "normal";
@@ -1861,14 +1863,14 @@
     /* ---------- menús y ventanas ---------- */
     const POP = $(".gx-pop"), MOD = $(".gx-modal"), DLG = $(".gx-dlg");
     function openPop(anchor, html, onPick) {
-      POP.innerHTML = html; POP.hidden = false; delete POP.dataset.kind;
+      POP.innerHTML = html; POP.hidden = false; delete POP.dataset.kind; delete POP.dataset.grp;
       const a = anchor.getBoundingClientRect(), r = el.getBoundingClientRect();
       const left = Math.min(a.left - r.left, r.width - 260), top = a.bottom - r.top + 4;
       if (anchor.closest(".gx-tools") && window.innerWidth >= 1024) { POP.style.left = (a.right - r.left + 4) + "px"; POP.style.top = (a.top - r.top) + "px"; }
       else { POP.style.left = Math.max(4, left) + "px"; POP.style.top = top + "px"; }
       POP.onclick = e => { const fv = e.target.closest("[data-fav]"); if (fv) { const on = toggleFav(fv.dataset.fav); fv.setAttribute("aria-pressed", String(on)); fv.innerHTML = icon(on ? "starOn" : "star", 15); return; } const b = e.target.closest("[data-pick]"); if (b) { onPick(b.dataset.pick); closePop(); } };
     }
-    function closePop() { POP.hidden = true; POP.innerHTML = ""; delete POP.dataset.kind; }
+    function closePop() { POP.hidden = true; POP.innerHTML = ""; delete POP.dataset.kind; delete POP.dataset.grp; }
     function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
     function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; }
     function typeIcon(t) { return t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "renko" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"; }
@@ -1927,14 +1929,13 @@
         if (XFORM.includes(was) || XFORM.includes(k)) { if (R.on) ch.resetData(); else ch.resetData(); } });
     }
     function showInGroup(gid, k) {
-      st.last[gid] = k; ls.set("tk-lasttool", st.last);
+      st.last[gid] = k; // solo mientras la página está abierta: al recargar, la barra vuelve a su estado de siempre
       const main = el.querySelector(`[data-grp="${gid}"] .gx-tool`); if (!main) return;
       main.dataset.tool = k; main.innerHTML = icon(k); main.title = TOOL_NAME[k]; main.setAttribute("aria-label", TOOL_NAME[k]);
     }
     function menuGroup(btn, gid) {
       const g = GROUPS.find(x => x[0] === gid);
       openPop(btn, `<div class="gx-mh">${esc(g[1])}</div>` + g[2].map(([k, l]) => k === "#" ? `<div class="gx-msub">${esc(l)}</div>` : `<div class="gx-mrow"><button type="button" class="gx-mi" data-pick="${k}" aria-pressed="${k === st.tool}">${icon(k, 18)}<span>${esc(l)}</span></button>${CURSORS.includes(k) ? "" : `<button type="button" class="gx-star" data-fav="${k}" aria-pressed="${st.fav.includes(k)}" aria-label="${st.fav.includes(k) ? "Quitar de" : "Añadir a"} favoritos: ${esc(l)}" title="Favoritos">${icon(st.fav.includes(k) ? "starOn" : "star", 15)}</button>`}</div>`).join(""), k => {
-        st.last[gid] = k; ls.set("tk-lasttool", st.last);
         showInGroup(gid, k);
         setTool(k);
       });
@@ -2424,6 +2425,16 @@
     }
 
     /* ---------- eventos ---------- */
+    /* clic derecho en un grupo de la barra lateral: abre su lista de herramientas (como la flechita) */
+    el.addEventListener("contextmenu", e => {
+      const g = e.target.closest(".gx-tools [data-grp]"); if (!g) return;
+      e.preventDefault();
+      const gid = g.dataset.grp, main = g.querySelector(".gx-tool"); if (!main) return;
+      if (!POP.hidden && POP.dataset.grp === gid) { closePop(); return; }
+      if (main.dataset.tool === "tkEmoji") menuEmoji(main);
+      else if (g.querySelector("[data-more]")) menuGroup(main, gid);
+      POP.dataset.grp = gid;
+    });
     el.addEventListener("click", e => {
       if (!e.target.isConnected) return; // el menú se volvió a pintar con este clic
       if (!POP.hidden && !e.target.closest(".gx-pop,[data-menu],[data-more]")) closePop();
