@@ -3831,3 +3831,20 @@ select::-ms-expand{display:none}
   .gxi-mine{flex-wrap:wrap}
   .gxi-tip{display:none}
 }
+/* ---------- 9, 12 y 16 gráficos: cada uno con lo justo (mercado, marco, tipo e indicadores) ---------- */
+.tkgrid:is([data-k="9"],[data-k="12"],[data-k="16"]) :is(.gx-src,.gx-tfq,.gx-qo,.gx-bp,.gx-lgr,.gx-indtpl,.g3-bot,.gx-layslot .gx-layname){display:none!important}
+.tkgrid:is([data-k="9"],[data-k="12"],[data-k="16"]) .gx-top :is([data-act="settings"],[data-act="shot"],[data-act="undo"],[data-act="redo"],[data-act="qsearch"],[data-mode="bt"],.gx-operar,.gx-vs){display:none}
+.tkgrid:is([data-k="9"],[data-k="12"],[data-k="16"]) .gx-top{gap:0;padding:2px 4px;min-height:30px}
+.tkgrid:is([data-k="9"],[data-k="12"],[data-k="16"]) .gx-top .gx-tb{padding:0 5px;height:26px;font-size:12px}
+.tkgrid:is([data-k="9"],[data-k="12"],[data-k="16"]) .tkpane.tk-act .gx-top [data-act="settings"]{display:inline-flex}
+.tkgrid[data-k="16"] .gx-lg,.tkgrid[data-k="12"] .gx-lg{font-size:11px}
+/* menú de marcos: grupos que se pliegan y «Añadir marco a medida» */
+.gx-tfg{display:flex;align-items:center;justify-content:space-between;width:100%;padding:8px 10px 4px;border:0;background:transparent;color:var(--suave);font:inherit;font-size:10.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;cursor:pointer}
+.gx-tfg svg{transition:transform .15s}.gx-tfg[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.gx-tfg:hover{color:var(--tinta)}
+.gx-tfdel{opacity:.6}.gx-tfdel:hover{opacity:1}
+.gx-tfadd{display:flex;flex-direction:column;gap:6px;padding:10px 10px 4px;margin-top:6px;border-top:1px solid var(--linea);font-size:12px;color:var(--suave)}
+.gx-tfaddr{display:flex;gap:6px;align-items:center}
+.gx-tfaddr input{width:70px;height:30px}.gx-tfaddr select{flex:1;height:30px;min-width:0}.gx-tfaddr .gx-btn{height:30px;padding:0 10px}
+/* en 6 o más gráficos, la barra de favoritos de dibujo solo en el gráfico activo (si no, tapa la leyenda) */
+.tkgrid:is([data-k="6"],[data-k="8"],[data-k="9"],[data-k="12"],[data-k="16"]) .tkpane:not(.tk-act) .gx-favbar{display:none!important}

@@ -829,7 +829,7 @@
           if (q.t === "bool") h += ROW(CHK(`data-in="${q.id}"`, !!v, esc(q.l)), "");
           else if (q.t === "src") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, SRC, 130));
           else if (q.t === "sel") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, q.opts, 170));
-          else if (q.t === "tf") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, [["", "Gráfico"]].concat((U.TFS || []).map(t => [t[0], t[1]])), 170));
+          else if (q.t === "tf") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, [["", "Gráfico"]].concat((U.TFS || []).filter(t => !U.tfKind || U.tfKind(t[0]) === "time").map(t => [t[0], t[1]])), 170));
           else h += ROW(esc(q.l), `<input type="number" class="tvd-num" style="width:110px" data-in="${q.id}" value="${esc(v)}" step="${q.step || (q.t === "int" ? 1 : "any")}"${q.min != null ? ` min="${q.min}"` : ""}${q.max != null ? ` max="${q.max}"` : ""}>`);
         });
       } else if (tab === "st") {

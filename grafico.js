@@ -19,21 +19,60 @@
   const bucketOf = (ts, ms) => { const d = Math.floor(ts / 864e5) * 864e5; return d + Math.floor((ts - d) / ms) * ms; };
   const monthOf = ts => { const d = new Date(ts); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1); };
   const weekOf = ts => { const d = Math.floor(ts / 864e5) * 864e5; return d - ((new Date(d).getUTCDay() + 6) % 7) * 864e5; }; // lunes, en UTC
-  const barKey = (ts, tf) => tf === "1w" ? weekOf(ts) : tf === "1M" ? monthOf(ts) : bucketOf(ts, TF_MS[tf] || 6e4);
-  /* marcos a tu medida (7 min, 54 min, 3 h…) y mensual: se construyen juntando velas de uno menor */
+  /* Marcos como en TradingView: de tiempo (segundos, minutos, horas, días, semanas y meses), de ticks («100T»: una vela
+     cada 100 operaciones) y de rangos («100R»: una vela cada vez que el precio recorre 100 veces su paso mínimo).
+     Los de ticks y rangos no tienen hora fija: sus velas salen de los ticks (precio público y Binance). */
+  const tfParts = k => { const m = String(k).match(/^(\d+)(s|m|h|d|w|M|T|R)$/); return m ? { n: +m[1], u: m[2] } : null; };
+  const tfKind = k => { const p = tfParts(k); return p && p.u === "T" ? "tick" : p && p.u === "R" ? "range" : "time"; };
+  const isTR = k => tfKind(k) !== "time", isSec = k => /^\d+s$/.test(k);
+  const MON0 = 4 * 864e5; // lunes 5 de enero de 1970: las semanas de 2, 3… semanas cuentan desde ahí
+  function barKey(ts, tf) {
+    const p = tfParts(tf);
+    if (tf === "1w") return weekOf(ts);
+    if (p && p.u === "w") { const w = weekOf(ts); return MON0 + Math.floor((w - MON0) / 6048e5 / p.n) * p.n * 6048e5; }
+    if (p && p.u === "M") { const d = new Date(ts), m = d.getUTCFullYear() * 12 + d.getUTCMonth(), k = m - (m % p.n); return Date.UTC(Math.floor(k / 12), k % 12, 1); }
+    if (p && p.u === "d" && p.n > 1) { const d0 = Math.floor(ts / 864e5) * 864e5; if (p.n >= 7) return Math.floor(d0 / 864e5 / p.n) * p.n * 864e5; const w = weekOf(ts); return w + Math.floor(Math.round((d0 - w) / 864e5) / p.n) * p.n * 864e5; } // 2 días: lunes-martes, miércoles-jueves, viernes
+    return bucketOf(ts, TF_MS[tf] || 6e4);
+  }
+  /* orden del menú: ticks, luego de menor a mayor tiempo, y rangos al final */
+  const tfRank = k => { const p = tfParts(k), n = p ? p.n : 0; return tfKind(k) === "tick" ? -1e9 + n : tfKind(k) === "range" ? 1e15 + n : TF_MS[k] || 0; };
+  /* marcos a tu medida (7 min, 54 min, 3 h, 15 s, 2 días, 3 meses, 100 ticks, 50 rangos…) */
   function addTf(k) {
     if (TF_MS[k]) return true;
     if (k === "1M") { TFS.push(["1M", "1 mes", { type: "month", span: 1 }]); TF_SHORT["1M"] = "1M"; TF_MS["1M"] = 30 * 864e5; DERIV["1M"] = ["1d", 31]; return true; }
-    const m = String(k).match(/^(\d+)(m|h)$/); if (!m) return false; const n = +m[1], mins = m[2] === "h" ? n * 60 : n;
-    if (!(mins >= 2 && mins <= 1440)) return false;
-    const base = [["1h", 60], ["15m", 15], ["5m", 5], ["1m", 1]].find(([, b]) => mins % b === 0 && mins / b <= 24 && mins > b) || ["1m", 1];
-    TFS.push([k, m[2] === "h" ? n + " horas" : n + " minutos", m[2] === "h" ? { type: "hour", span: n } : { type: "minute", span: n }]);
-    TF_SHORT[k] = m[2] === "h" ? n + "h" : n + "m"; TF_MS[k] = mins * 6e4; DERIV[k] = [base[0], mins / base[1]];
-    TFS.sort((a, b) => TF_MS[a[0]] - TF_MS[b[0]]); return true;
+    const p = tfParts(k); if (!p || !(p.n >= 1)) return false; const n = p.n;
+    if (p.u === "m" || p.u === "h") {
+      const mins = p.u === "h" ? n * 60 : n; if (!(mins >= 2 && mins <= 1440)) return false;
+      const base = [["1h", 60], ["15m", 15], ["5m", 5], ["1m", 1]].find(([, b]) => mins % b === 0 && mins / b <= 24 && mins > b) || ["1m", 1];
+      TFS.push([k, p.u === "h" ? n + " horas" : n + " minutos", p.u === "h" ? { type: "hour", span: n } : { type: "minute", span: n }]);
+      TF_SHORT[k] = p.u === "h" ? n + "h" : n + "m"; TF_MS[k] = mins * 6e4; DERIV[k] = [base[0], mins / base[1]];
+    } else if (p.u === "s") {
+      if (n > 59) return false;
+      TFS.push([k, n === 1 ? "1 segundo" : n + " segundos", { type: "second", span: n }]); TF_SHORT[k] = n + "s"; TF_MS[k] = n * 1e3; if (n > 1) DERIV[k] = ["1s", n];
+    } else if (p.u === "d") {
+      if (n < 2 || n > 365) return false;
+      TFS.push([k, n + " días", { type: "day", span: n }]); TF_SHORT[k] = n + "D"; TF_MS[k] = n * 864e5; DERIV[k] = ["1d", n];
+    } else if (p.u === "w") {
+      if (n < 2 || n > 52) return false;
+      TFS.push([k, n + " semanas", { type: "week", span: n }]); TF_SHORT[k] = n + "S"; TF_MS[k] = n * 6048e5; DERIV[k] = ["1w", n];
+    } else if (p.u === "M") {
+      if (n < 2 || n > 12) return false;
+      TFS.push([k, n === 12 ? "12 meses" : n + " meses", { type: "month", span: n }]); TF_SHORT[k] = n + "M"; TF_MS[k] = n * 30 * 864e5; DERIV[k] = ["1d", 31 * n];
+    } else if (p.u === "T") {
+      if (n > 100000) return false;
+      TFS.push([k, n === 1 ? "1 tick" : n.toLocaleString("es-ES") + " ticks", { type: "second", span: 1 }]); TF_SHORT[k] = n + "T"; TF_MS[k] = 1000;
+    } else if (p.u === "R") {
+      if (n > 1000000) return false;
+      TFS.push([k, n === 1 ? "1 rango" : n.toLocaleString("es-ES") + " rangos", { type: "second", span: 1 }]); TF_SHORT[k] = n + "R"; TF_MS[k] = 1000;
+    } else return false;
+    TFS.sort((a, b) => tfRank(a[0]) - tfRank(b[0])); return true;
   }
+  /* los de siempre de TradingView (los tuyos se añaden desde el menú de marcos) */
+  const TF_STD = ["1T", "10T", "100T", "1000T", "1s", "5s", "10s", "15s", "30s", "3M", "6M", "12M", "10R", "100R", "1000R"];
   /* cada vela en su sitio: ordenadas, sin repetidas y con la hora de su marco (la fuente pública añadía al final un
      punto con la hora exacta de ahora, y el gráfico lo pintaba como otra vela cada 15 segundos) */
   function tidyBars(list, tf, flat) { // flat === false: no tocar la apertura de velas de un solo precio (Dukascopy abre en su primer tick)
+    if (isTR(tf)) return list.filter(b => b && isFinite(b.open) && isFinite(b.close)).sort((a, b) => a.timestamp - b.timestamp);
     const ms = TF_MS[tf] || 0, intra = ms && ms < 864e5, out = [];
     list.filter(b => b && isFinite(b.open) && isFinite(b.high) && isFinite(b.low) && isFinite(b.close)).sort((a, b) => a.timestamp - b.timestamp).forEach(b0 => {
       const b = Object.assign({}, b0); if (intra) b.timestamp = bucketOf(b.timestamp, ms);
@@ -49,9 +88,9 @@
     return out;
   }
   function aggBars(list, tf) {
-    const ms = TF_MS[tf], out = []; let cur = null;
+    const out = []; let cur = null;
     for (const b of list) {
-      const k = tf === "1M" ? monthOf(b.timestamp) : bucketOf(b.timestamp, ms);
+      const k = barKey(b.timestamp, tf);
       if (!cur || cur.timestamp !== k) { cur = { timestamp: k, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume || 0 }; out.push(cur); }
       else { cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low); cur.close = b.close; cur.volume += b.volume || 0; }
     }
@@ -64,13 +103,13 @@
   }
   function withDerived(p) {
     if (!p || p.__der) return p;
-    const native = p.native || [], seed = {};
+    const native = p.native || [], seed = {}, nat = tf => native.includes(tf) || !!(p.nativeFn && p.nativeFn(tf));
     return Object.assign({}, p, {
       __der: true,
       async bars(sym, tf, to) {
-        const d = DERIV[tf]; if (!d || native.includes(tf)) return p.bars(sym, tf, to);
-        const r = await p.bars(sym, d[0], to);
-        for (let g = 0; r.more && r.bars.length && r.bars.length < 350 * d[1] && g < d[1] - 1; g++) { // más velas pequeñas para que salgan suficientes grandes
+        const d = DERIV[tf]; if (!d || nat(tf)) return p.bars(sym, tf, to);
+        const r = await p.bars(sym, d[0], to), need = Math.min(350 * d[1], 9000);
+        for (let g = 0; r.more && r.bars.length && r.bars.length < need && g < Math.min(d[1] - 1, 12); g++) { // más velas pequeñas para que salgan suficientes grandes
           const o = await p.bars(sym, d[0], r.bars[0].timestamp), older = o.bars.filter(b => b.timestamp < r.bars[0].timestamp);
           if (!older.length) { r.more = false; break; } r.bars = older.concat(r.bars); r.more = o.more;
         }
@@ -79,10 +118,10 @@
         return Object.assign({}, r, { bars: out, more: r.more });
       },
       subscribe(sym, tf, cb) {
-        const d = DERIV[tf]; if (!d || native.includes(tf)) return p.subscribe(sym, tf, cb);
-        const ms = TF_MS[tf], base = new Map(); (seed[sym + "|" + tf] || []).forEach(b => base.set(b.timestamp, b));
+        const d = DERIV[tf]; if (!d || nat(tf)) return p.subscribe(sym, tf, cb);
+        const base = new Map(); (seed[sym + "|" + tf] || []).forEach(b => base.set(b.timestamp, b));
         return p.subscribe(sym, d[0], b => {
-          const bk = t => tf === "1M" ? monthOf(t) : bucketOf(t, ms);
+          const bk = t => barKey(t, tf);
           base.set(b.timestamp, Object.assign({}, b)); const k = bk(b.timestamp);
           for (const t of Array.from(base.keys())) if (bk(t) < k) base.delete(t);
           const parts = Array.from(base.values()).filter(x => bk(x.timestamp) === k).sort((x, y) => x.timestamp - y.timestamp);
@@ -100,7 +139,7 @@
   const ls = {
     get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sin almacenamiento */ } }
-  };  addTf("1M"); ls.get("tk-tfcustom", []).forEach(addTf);
+  };  addTf("1M"); TF_STD.forEach(addTf); ls.get("tk-tfcustom", []).forEach(addTf);
 
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const nf = (v, d) => Number(v).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -125,7 +164,8 @@
     qoShow: true, oneClick: true, snd: false, sndVol: 60, onlyRej: false, execMk: true, execLbl: false,
     plusBtn: true, prevDay: "off", prevDayCol: null, xDow: true, xDate: "dmy", xH12: false, keepLeft: false, zoomOut: false,
     gridColV: null, gridColH: null, gridStyleV: null, gridStyleH: null, axLine: null, navBtns: "hover",
-    ethBg: true, ethCol: null, sessBreak: false, sessCol: null, sessStyle: "dashed", alertCol: null, alertActive: true, alertAutoHide: true, newsWarn: 0 };
+    ethBg: true, ethCol: null, sessBreak: false, sessCol: null, sessStyle: "dashed", alertCol: null, alertActive: true, alertAutoHide: true, newsWarn: 0,
+    rkMode: "atr", rkAtr: 14, rkBox: null, rkPct: 1, kgMode: "atr", kgAtr: 14, kgRev: null, kgPct: 1, pfMode: "atr", pfAtr: 14, pfBox: null, pfPct: 1, pfRev: 3, pfSrc: "close", lbN: 3 };
   let CFG = Object.assign({}, CFG_DEF, ls.get("tk-cfg", {}));
   if (CFG.grid === false) { CFG.gridV = false; CFG.gridH = false; CFG.grid = true; } // antes había un interruptor general de la cuadrícula
   /* ¿el fondo del gráfico es oscuro? Con un fondo propio (Ajustes › Lienzo) manda ese color y no el tema de Tickora,
@@ -138,11 +178,21 @@
   }
   const upC = () => CFG.up || pal().cob, downC = () => CFG.down || (CDK() ? "#c6cee0" : "#14213a");
   /* tipos de gráfico propios: los de línea se dibujan con un indicador sobre el precio; Heikin Ashi, Renko y ruptura de líneas transforman las velas */
-  const DRAWN = ["line", "linemk", "step", "base", "cols", "hl"], XFORM = ["ha", "renko", "lbreak"];
+  const DRAWN = ["line", "linemk", "step", "base", "cols", "hl", "hlc", "vcandle", "kagi", "pnf"], XFORM = ["ha", "renko", "lbreak", "kagi", "pnf"];
+  const NOTIME = ["renko", "lbreak", "kagi", "pnf"]; // sin tiempo fijo: se rehacen con las velas de debajo
   const haList = (list, prev) => { const out = []; let p = prev || null; for (const b of list) { const c = (b.open + b.high + b.low + b.close) / 4, o = p ? (p.open + p.close) / 2 : (b.open + b.close) / 2; p = { timestamp: b.timestamp, open: o, high: Math.max(b.high, o, c), low: Math.min(b.low, o, c), close: c, volume: b.volume }; out.push(p); } return out; };
-  function boxOf(list) { const n = Math.min(14, list.length - 1); if (n < 2) return null; let a = 0; for (let i = list.length - n; i < list.length; i++) { const c = list[i], pc = list[i - 1].close; a += Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc)); } return a / n; }
-  function renkoList(list) {
-    const box = boxOf(list); if (!box || !list.length) return list; const out = []; let top = list[0].close, bot = top - box, t = 0;
+  function boxOf(list, len) { const n = Math.min(Math.max(2, +len || 14), list.length - 1); if (n < 2) return null; let a = 0; for (let i = list.length - n; i < list.length; i++) { const c = list[i], pc = list[i - 1].close; a += Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc)); } return a / n; }
+  /* tamaño de la caja (Renko, punto y figura) o de la vuelta (Kagi), como en TradingView: ATR de N velas, fijo o un % del precio */
+  function boxSize(list, mode, atrN, fixed, pct) {
+    if (mode === "fixed" && +fixed > 0) return +fixed;
+    if (mode === "pct" && +pct > 0 && list.length) return list[list.length - 1].close * +pct / 100;
+    return boxOf(list, atrN);
+  }
+  /* la caja del tipo que se ve, calculada una vez al cargar: en vivo no cambia (como en TradingView), si no las cajas
+     de antes se moverían con cada vela */
+  const typeBox = list => CFG.type === "renko" ? boxSize(list, CFG.rkMode, CFG.rkAtr, CFG.rkBox, CFG.rkPct) : CFG.type === "kagi" ? boxSize(list, CFG.kgMode, CFG.kgAtr, CFG.kgRev, CFG.kgPct) : CFG.type === "pnf" ? boxSize(list, CFG.pfMode, CFG.pfAtr, CFG.pfBox, CFG.pfPct) : null;
+  function renkoList(list, bx) {
+    const box = bx || boxSize(list, CFG.rkMode, CFG.rkAtr, CFG.rkBox, CFG.rkPct); if (!box || !list.length) return list; const out = []; let top = list[0].close, bot = top - box, t = 0;
     for (const b of list) { let k = 0;
       while (b.close >= top + box) { out.push({ timestamp: Math.max(b.timestamp + k++, t + 1), open: top, high: top + box, low: top, close: top + box, volume: 0 }); t = out[out.length - 1].timestamp; bot = top; top += box; }
       while (b.close <= bot - box) { out.push({ timestamp: Math.max(b.timestamp + k++, t + 1), open: bot, high: bot, low: bot - box, close: bot - box, volume: 0 }); t = out[out.length - 1].timestamp; top = bot; bot -= box; } }
@@ -155,7 +205,48 @@
       else if (b.close < (up ? lo : last.close)) out.push({ timestamp: b.timestamp, open: up ? last.open : last.close, high: up ? last.open : last.close, low: b.close, close: b.close, volume: 0 }); }
     return out;
   }
-  const xform = list => CFG.type === "ha" ? haList(list) : CFG.type === "renko" ? renkoList(list) : CFG.type === "lbreak" ? lbreakList(list, 3) : list;
+  /* Kagi: una línea sigue mientras el precio va a su favor y da la vuelta cuando retrocede la cantidad elegida.
+     Se hace gruesa (yang) al superar el hombro anterior y fina (yin) al perforar la cintura anterior; _kg guarda el grosor
+     al empezar (s0), al acabar (s1) y el precio donde cambia (x). */
+  function kagiList(list, bx) {
+    const rev = bx || boxSize(list, CFG.kgMode, CFG.kgAtr, CFG.kgRev, CFG.kgPct); if (!rev || list.length < 2) return list;
+    const L = []; let ln = null, t = 0;
+    for (const b of list) {
+      const pr = b.close;
+      if (!ln) { ln = { timestamp: b.timestamp, open: pr, close: pr, dir: 0, volume: b.volume || 0 }; t = b.timestamp; continue; }
+      ln.volume += b.volume || 0;
+      if (!ln.dir) { if (Math.abs(pr - ln.open) >= rev) { ln.dir = pr > ln.open ? 1 : -1; ln.close = pr; } continue; }
+      if (ln.dir > 0 ? pr > ln.close : pr < ln.close) { ln.close = pr; continue; }
+      if (Math.abs(pr - ln.close) >= rev) { L.push(ln); t = Math.max(b.timestamp, t + 1); ln = { timestamp: t, open: ln.close, close: pr, dir: -ln.dir, volume: 0 }; }
+    }
+    if (ln) L.push(ln);
+    let yang = L.length && L[0].dir >= 0, sh = null, wa = null;
+    return L.map(l => {
+      const s0 = yang; let x = null;
+      if (l.dir > 0 && sh != null && !yang && l.close > sh) { yang = true; x = sh; }
+      if (l.dir < 0 && wa != null && yang && l.close < wa) { yang = false; x = wa; }
+      if (l.dir > 0) sh = l.close; else if (l.dir < 0) wa = l.close;
+      return { timestamp: l.timestamp, open: l.open, close: l.close, high: Math.max(l.open, l.close), low: Math.min(l.open, l.close), volume: l.volume, _kg: { s0, s1: yang, x } };
+    });
+  }
+  /* Punto y figura: columnas de X (sube) y de O (baja) en cajas de un tamaño; una columna nueva necesita «vuelta» cajas
+     en contra (3 por defecto). Fuente: el cierre o el máximo y el mínimo. _pf: X u O y el tamaño de la caja. */
+  function pnfList(list, bx) {
+    const box = bx || boxSize(list, CFG.pfMode, CFG.pfAtr, CFG.pfBox, CFG.pfPct), rev = Math.max(1, Math.round(+CFG.pfRev || 3)), hl = CFG.pfSrc === "hl";
+    if (!box || list.length < 2) return list;
+    const ix = v => Math.floor(v / box + 1e-9), C = []; let c = null, t = 0;
+    for (const b of list) {
+      const hi = ix(hl ? b.high : b.close), lo = ix(hl ? b.low : b.close);
+      if (!c) { c = { d: 0, a: ix(b.close), b: ix(b.close), t: b.timestamp, v: b.volume || 0 }; t = b.timestamp; continue; }
+      c.v += b.volume || 0;
+      if (c.d === 0) { if (hi > c.b) { c.d = 1; c.b = hi; } else if (lo < c.a) { c.d = -1; c.a = lo; } continue; }
+      if (c.d > 0) { if (hi > c.b) c.b = hi; else if (lo <= c.b - rev) { C.push(c); t = Math.max(b.timestamp, t + 1); c = { d: -1, a: lo, b: c.b - 1, t, v: 0 }; } }
+      else { if (lo < c.a) c.a = lo; else if (hi >= c.a + rev) { C.push(c); t = Math.max(b.timestamp, t + 1); c = { d: 1, a: c.a + 1, b: hi, t, v: 0 }; } }
+    }
+    if (c) C.push(c);
+    return C.map(k => { const lo = k.a * box, hi = (k.b + 1) * box, up = k.d >= 0; return { timestamp: k.t, open: up ? lo : hi, close: up ? hi : lo, high: hi, low: lo, volume: k.v, _pf: { x: up, box } }; });
+  }
+  const xform = (list, bx) => CFG.type === "ha" ? haList(list) : CFG.type === "renko" ? renkoList(list, bx) : CFG.type === "lbreak" ? lbreakList(list, Math.max(2, Math.min(10, Math.round(+CFG.lbN || 3)))) : CFG.type === "kagi" ? kagiList(list, bx) : CFG.type === "pnf" ? pnfList(list, bx) : list;
   KC.registerIndicator({
     name: "TKTYPE", shortName: "", series: "price", calcParams: [], figures: [], calc: l => l.map(() => ({})),
     draw: ({ ctx, chart, indicator, xAxis, yAxis, bounding }) => {
@@ -169,6 +260,27 @@
         for (let i = Math.max(from, 1); i < to; i++) { const a = list[i - 1].close, b = list[i].close; ctx.strokeStyle = (a + b) / 2 >= bv ? up : down; ctx.beginPath(); ctx.moveTo(X(i - 1), Y(a)); ctx.lineTo(X(i), Y(b)); ctx.stroke(); } }
       if (t === "cols") { const w = Math.max(1, bs.bar * .8), by = bounding.height; for (let i = from; i < to; i++) { const k = list[i], y = Y(k.close); ctx.fillStyle = alpha(k.close >= (list[i - 1] || k).close ? up : down, .75); ctx.fillRect(X(i) - w / 2, y, w, by - y); } }
       if (t === "hl") { const w = Math.max(1, bs.bar * .7); for (let i = from; i < to; i++) { const k = list[i], y1 = Y(k.high), y2 = Y(k.low); ctx.fillStyle = alpha(k.close >= k.open ? up : down, .85); ctx.fillRect(X(i) - w / 2, y1, w, Math.max(1, y2 - y1)); } }
+      if (t === "hlc") { // área HLC: máximos y mínimos con relleno hasta el cierre
+        const path = f => { ctx.beginPath(); for (let i = from; i < to; i++) { const x = X(i), y = Y(f(list[i])); if (i === from) ctx.moveTo(x, y); else ctx.lineTo(x, y); } };
+        const band = (fa, fb, col) => { ctx.beginPath(); for (let i = from; i < to; i++) { const x = X(i), y = Y(fa(list[i])); if (i === from) ctx.moveTo(x, y); else ctx.lineTo(x, y); } for (let i = to - 1; i >= from; i--) ctx.lineTo(X(i), Y(fb(list[i]))); ctx.closePath(); ctx.fillStyle = alpha(col, .16); ctx.fill(); };
+        band(k => k.high, k => k.close, up); band(k => k.close, k => k.low, down);
+        ctx.lineWidth = 1.2; ctx.strokeStyle = up; path(k => k.high); ctx.stroke(); ctx.strokeStyle = down; path(k => k.low); ctx.stroke(); ctx.lineWidth = 1.6; ctx.strokeStyle = p.tinta; path(k => k.close); ctx.stroke(); }
+      if (t === "vcandle") { // velas de volumen: el ancho de cada vela según su volumen frente al mayor de lo que se ve
+        let mx = 0; for (let i = from; i < to; i++) mx = Math.max(mx, list[i].volume || 0);
+        for (let i = from; i < to; i++) { const k = list[i], col = k.close >= k.open ? up : down, f = mx > 0 ? Math.max(.12, Math.min(1, (k.volume || 0) / mx)) : .8, w = Math.max(1, bs.bar * .92 * f), x = X(i), yo = Y(k.open), yc = Y(k.close);
+          ctx.fillStyle = col; ctx.fillRect(Math.round(x) - .5, Y(k.high), 1, Math.max(1, Y(k.low) - Y(k.high))); ctx.fillRect(x - w / 2, Math.min(yo, yc), w, Math.max(1, Math.abs(yc - yo))); } }
+      if (t === "kagi") { // líneas gruesas (yang, color alcista) y finas (yin, color bajista), unidas por un tramo horizontal
+        const seg = (yang, x1, y1, x2, y2) => { ctx.strokeStyle = yang ? up : down; ctx.lineWidth = yang ? 3 : 1.3; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); };
+        ctx.lineCap = "square";
+        for (let i = from; i < to; i++) { const k = list[i], g = k._kg; if (!g) continue; const x = X(i), yo = Y(k.open), yc = Y(k.close);
+          if (i > 0) seg(g.s0, X(i - 1), yo, x, yo);
+          if (g.x != null) { const yx = Y(g.x); seg(g.s0, x, yo, x, yx); seg(g.s1, x, yx, x, yc); } else seg(g.s0, x, yo, x, yc); } }
+      if (t === "pnf") { // cajas con X (sube) u O (baja); muy alejado, una raya por columna
+        for (let i = from; i < to; i++) { const k = list[i], g = k._pf; if (!g) continue; const x = X(i), col = g.x ? up : down, n = Math.max(1, Math.round((k.high - k.low) / g.box)), ch = Math.abs(Y(k.low + g.box) - Y(k.low)), w = Math.min(bs.bar * .8, ch * 1.1);
+          ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+          if (w < 4 || ch < 3) { ctx.beginPath(); ctx.moveTo(x, Y(k.high)); ctx.lineTo(x, Y(k.low)); ctx.stroke(); continue; }
+          for (let j = 0; j < n; j++) { const yb = Y(k.low + j * g.box), yt = Y(k.low + (j + 1) * g.box), cy = (yb + yt) / 2, r = Math.min(w, Math.abs(yb - yt)) * .38;
+            ctx.beginPath(); if (g.x) { ctx.moveTo(x - r, cy - r); ctx.lineTo(x + r, cy + r); ctx.moveTo(x + r, cy - r); ctx.lineTo(x - r, cy + r); } else ctx.arc(x, cy, r, 0, Math.PI * 2); ctx.stroke(); } } }
       ctx.restore(); return true;
     }
   });
@@ -1197,6 +1309,11 @@
     qsearch: "<circle cx=\"8.5\" cy=\"8.5\" r=\"5.5\"/><path d=\"M12.5 12.5L17.5 17.5\"/><path d=\"M9.4 5.4L7.3 8.9h2.6l-2 3.4\"/>",
     candles: "<path d=\"M6 3v14M14 5v12\"/><rect x=\"4\" y=\"6\" width=\"4\" height=\"7\" rx=\".6\" fill=\"currentColor\"/><rect x=\"12\" y=\"8\" width=\"4\" height=\"6\" rx=\".6\"/>",
     candlesH: "<path d=\"M6 3v14M14 5v12\"/><rect x=\"4\" y=\"6\" width=\"4\" height=\"7\" rx=\".6\"/><rect x=\"12\" y=\"8\" width=\"4\" height=\"6\" rx=\".6\"/>",
+    vcandles: "<path d=\"M5 4v12M14 3v14\"/><rect x=\"4\" y=\"7\" width=\"2\" height=\"5\" rx=\".5\" fill=\"currentColor\"/><rect x=\"11\" y=\"6\" width=\"6\" height=\"8\" rx=\".6\"/>",
+    kagi: "<path d=\"M3 15V8h5v6h4V4h5\"/><path d=\"M12 4v6\" stroke-width=\"2.6\"/>",
+    pnf: "<path d=\"M3 4l3 3M6 4L3 7M3 9l3 3M6 9l-3 3\"/><circle cx=\"10\" cy=\"8\" r=\"1.6\"/><circle cx=\"10\" cy=\"12.5\" r=\"1.6\"/><path d=\"M14 9l3 3M17 9l-3 3M14 14l3 3M17 14l-3 3\"/>",
+    hlcArea: "<path d=\"M2 9l5-4 4 2 7-4\"/><path d=\"M2 15l5-3 4 1 7-4\"/><path d=\"M2 12l5-3.5 4 1.5 7-4\" stroke-dasharray=\"1.5 2\"/>",
+    renkoI: "<rect x=\"2.5\" y=\"11\" width=\"4\" height=\"4\" rx=\".4\"/><rect x=\"7.5\" y=\"7\" width=\"4\" height=\"4\" rx=\".4\" fill=\"currentColor\"/><rect x=\"12.5\" y=\"3\" width=\"4\" height=\"4\" rx=\".4\" fill=\"currentColor\"/>",
     bars: "<path d=\"M6 3v14M3 6h3M6 13h3M14 5v12M11 8h3M14 14h3\"/>",
     area: "<path d=\"M2 15l5-6 4 3 7-8v14H2z\" fill=\"currentColor\" fill-opacity=\".14\"/><path d=\"M2 15l5-6 4 3 7-8\"/>",
     x: "<path d=\"M5 5l10 10M15 5L5 15\"/>",
@@ -1237,11 +1354,41 @@
   const BUILTIN = ["segment", "rayLine", "straightLine", "horizontalStraightLine", "horizontalRayLine", "verticalStraightLine", "priceLine", "parallelStraightLine", "priceChannelLine", "fibonacciLine"];
 
   /* ---------- fuentes de precios ---------- */
+  /* velas de ticks y de rangos con las operaciones de Binance («aggTrades», de 1.000 en 1.000 hacia atrás) */
+  const BTR = {}; // mercado|marco → id de la operación más antigua cargada y última vela (para seguir en vivo)
+  function trBuild(ticks, tf, digits, back) {
+    const p = tfParts(tf);
+    if (back && p.u === "T") { // hacia atrás: grupos completos que acaban justo antes de lo que ya se ve
+      const out = [], N = p.n; let last = Infinity;
+      for (let e = ticks.length; e - N >= 0; e -= N) { const g = ticks.slice(e - N, e), pr = g.map(x => x[1]); let ts = g[0][0]; if (ts >= last) ts = last - 1; last = ts; out.unshift({ timestamp: ts, open: g[0][1], high: Math.max(...pr), low: Math.min(...pr), close: g[g.length - 1][1], volume: +g.reduce((a, x) => a + (+x[2] || 0), 0).toFixed(6) }); }
+      return { bars: out, cnt: 0 };
+    }
+    const A = trAgg(tf, digits), bars = A.build(ticks); return { bars, cnt: A.cnt };
+  }
   function binance() {
     const iv = tf => tf === "1w" ? "1w" : tf;
+    const dg = sym => guessDigits(sym);
     return {
-      id: "binance", label: "Binance · en vivo", native: ["3m", "2h"],
+      id: "binance", label: "Binance · en vivo", native: ["3m", "2h"], nativeFn: tf => isTR(tf),
       async bars(sym, tf, to) {
+        if (isTR(tf)) {
+          const b = binSym(sym), key = sym + "|" + tf, p = tfParts(tf), pages = 12, ticks = [];
+          let from = to && BTR[key] ? BTR[key].firstId - 1000 : null, firstId = null;
+          for (let g = 0; g < pages; g++) {
+            if (from != null && from < 0) break;
+            const r = await fetch(`https://data-api.binance.vision/api/v3/aggTrades?symbol=${b}&limit=1000${from != null ? "&fromId=" + from : ""}`);
+            if (!r.ok) throw new Error("Binance " + r.status);
+            const d = await r.json(); if (!Array.isArray(d) || !d.length) break;
+            ticks.unshift(...d.map(x => [+x.T, +x.p, +x.q]));
+            firstId = d[0].a; from = firstId - 1000;
+            if (p.u === "T" && ticks.length >= Math.max(1000, p.n * 350)) break;
+          }
+          let lt = 0; ticks.forEach(x => { if (x[0] <= lt) x[0] = lt + 1; lt = x[0]; }); // varias operaciones en el mismo milisegundo: cada una con su hora
+          const lim = to ? ticks.filter(x => x[0] < to) : ticks, res = trBuild(lim, tf, dg(sym), !!to);
+          BTR[key] = Object.assign(BTR[key] || {}, { firstId: firstId != null ? firstId : (BTR[key] || {}).firstId });
+          if (!to && res.bars.length) Object.assign(BTR[key], { bar: Object.assign({}, res.bars[res.bars.length - 1]), cnt: res.cnt, asof: ticks.length ? ticks[ticks.length - 1][0] : 0 });
+          return { bars: res.bars, more: firstId != null && firstId > 0 && ticks.length > 0 };
+        }
         const b = binSym(sym), lim = 1000;
         const r = await fetch(`https://data-api.binance.vision/api/v3/klines?symbol=${b}&interval=${iv(tf)}&limit=${lim}${to ? "&endTime=" + (to - 1) : ""}`);
         if (!r.ok) throw new Error("Binance " + r.status);
@@ -1249,6 +1396,15 @@
         return { bars: d.map(k => ({ timestamp: k[0], open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] })), more: d.length === lim };
       },
       subscribe(sym, tf, cb) {
+        if (isTR(tf)) { // velas de ticks o de rangos: cada operación entra en el constructor
+          const d = dg(sym), E = tickEngine(tf, cb, v => +(+v).toFixed(d), trAgg(tf, d)), s0 = BTR[sym + "|" + tf]; if (s0 && s0.bar) E.seed(s0.bar, s0.asof, s0.cnt);
+          let ws2 = null, alive2 = true, lt2 = s0 && s0.asof || 0;
+          const open2 = () => { if (!alive2) return; ws2 = new WebSocket(`wss://data-stream.binance.vision/ws/${binSym(sym).toLowerCase()}@aggTrade`);
+            ws2.onmessage = ev => { try { const x = JSON.parse(ev.data); if (x.e !== "aggTrade") return; let t = +x.T; if (t <= lt2) t = lt2 + 1; lt2 = t; E.ticks([[t, +x.p, +x.q]]); } catch (e) { /* mensaje raro */ } };
+            ws2.onclose = () => { if (alive2) setTimeout(open2, 3000); }; };
+          open2();
+          return () => { alive2 = false; E.stop(); try { ws2 && ws2.close(); } catch (e) { /* ya cerrado */ } };
+        }
         /* la vela llega cada 2 s por «kline»; entre medias, cada operación («aggTrade») mueve la vela al momento, como en MT5 */
         let ws = null, alive = true, cur = null, lastT = 0, raf = 0, dirty = false, lastEmit = 0;
         const flush = () => { raf = 0; if (!alive || !cur || !dirty) return; const now = performance.now(); if (now - lastEmit < 50 && !document.hidden) { raf = requestAnimationFrame(flush); return; } dirty = false; lastEmit = now; cb(Object.assign({}, cur)); };
@@ -1282,10 +1438,49 @@
       }
     };
   }
+  /* Velas de ticks y de rangos a partir de ticks [ms, precio, volumen]:
+     - «N ticks»: cada vela junta N ticks; la siguiente empieza con el tick N+1.
+     - «N rangos»: cada vela mide como mucho N pasos de precio (N × 10^-decimales). Cuando el precio se sale, la vela
+       cierra en su borde y la siguiente abre ahí mismo (sin huecos); si el precio salta mucho, salen velas intermedias.
+     Cada vela tiene una hora distinta (la de su primer tick, +1 ms si coincide). */
+  function trAgg(tf, digits, size) {
+    const p = tfParts(tf); if (!p || (p.u !== "T" && p.u !== "R")) return null;
+    const N = p.n, rd = v => +(+v).toFixed(digits), R = size || rd(N * Math.pow(10, -digits));
+    let cur = null, cnt = 0, lastTs = 0;
+    const tsOf = t => { const v = Math.max(t, lastTs + 1); lastTs = v; return v; };
+    const nb = (t, o, h, l, c, v) => ({ timestamp: tsOf(t), open: o, high: h, low: l, close: c, volume: v || 0 });
+    return {
+      kind: p.u, size: R,
+      get cur() { return cur; }, get cnt() { return cnt; },
+      seed(bar, c) { if (!bar) return; cur = Object.assign({}, bar); cnt = +c || (p.u === "T" ? N : 1); lastTs = Math.max(lastTs, bar.timestamp); },
+      add(x) { // devuelve las velas que se cierran con este tick
+        const t = +x[0], pr = rd(x[1]), v = +x[2] || 0, out = [];
+        if (!isFinite(pr)) return out;
+        if (!cur) { cur = nb(t, pr, pr, pr, pr, v); cnt = 1; return out; }
+        if (p.u === "T") {
+          if (cnt >= N) { out.push(cur); cur = nb(t, pr, pr, pr, pr, v); cnt = 1; }
+          else { cur.high = Math.max(cur.high, pr); cur.low = Math.min(cur.low, pr); cur.close = pr; cur.volume = +(cur.volume + v).toFixed(6); cnt++; }
+          return out;
+        }
+        const top = rd(cur.low + R), bot = rd(cur.high - R);
+        if (pr > top) {
+          cur.high = top; cur.close = top; out.push(cur); let o = top;
+          for (let g = 0; pr > rd(o + R) && g < 500; g++) { out.push(nb(t, o, rd(o + R), o, rd(o + R), 0)); o = rd(o + R); }
+          cur = nb(t, o, pr, o, pr, v);
+        } else if (pr < bot) {
+          cur.low = bot; cur.close = bot; out.push(cur); let o = bot;
+          for (let g = 0; pr < rd(o - R) && g < 500; g++) { out.push(nb(t, o, o, rd(o - R), rd(o - R), 0)); o = rd(o - R); }
+          cur = nb(t, o, o, pr, pr, v);
+        } else { cur.high = Math.max(cur.high, pr); cur.low = Math.min(cur.low, pr); cur.close = pr; cur.volume = +(cur.volume + v).toFixed(6); }
+        cnt++; return out;
+      },
+      build(ticks) { const out = []; (ticks || []).forEach(x => { this.add(x).forEach(b => out.push(b)); }); if (cur) out.push(Object.assign({}, cur)); return out; }
+    };
+  }
   /* Vela en vivo a partir de ticks: llegan en tandas de ~1 s y se reproducen con el ritmo con el que ocurrieron,
      así la vela se mueve tick a tick como en MetaTrader. Lo usan el precio público (ticks de la función «vivo») y
      tu MT5 (el programa 2.1 manda sus ticks junto a la vela). */
-  function tickEngine(tf, cb, round) {
+  function tickEngine(tf, cb, round, agg) {
     let cur = null, lastT = 0, lastQ = 0, raf = 0, dirty = false, lastEmit = 0, qEnd = 0, alive = true, lastArr = 0, ia = 0;
     const q = [], rd = round || (v => +v);
     const emit = () => { if (!cur || !alive) return; dirty = false; lastEmit = performance.now(); cb(Object.assign({}, cur)); };
@@ -1297,7 +1492,8 @@
     };
     const apply = it => {
       if (it.bar) { setBar(it.bar); return; }
-      const x = it.x; if (x[0] <= lastT || !cur) return;
+      const x = it.x; if (x[0] <= lastT || (!cur && !agg)) return;
+      if (agg) { agg.add(x).forEach(b => cb(Object.assign({}, b))); cur = agg.cur; lastT = x[0]; dirty = true; return; } // velas de ticks o de rangos
       const k = barKey(x[0], tf), pr = rd(x[1]);
       if (k > cur.timestamp) cur = { timestamp: k, open: pr, high: pr, low: pr, close: pr, volume: +x[2] || 0 };
       else if (k === cur.timestamp) { cur.high = Math.max(cur.high, pr); cur.low = Math.min(cur.low, pr); cur.close = pr; cur.volume = +((cur.volume || 0) + (+x[2] || 0)).toFixed(6); }
@@ -1312,8 +1508,8 @@
       if (q.length || dirty) raf = requestAnimationFrame(pump);
     };
     return {
-      get cur() { return cur; },
-      seed(bar, asof) { if (bar && (!cur || bar.timestamp >= cur.timestamp)) cur = Object.assign({}, bar); if (asof > lastT) lastT = asof; if (lastQ < lastT) lastQ = lastT; },
+      get cur() { return cur; }, get lastT() { return lastT; },
+      seed(bar, asof, cnt) { if (bar && (!cur || bar.timestamp >= cur.timestamp)) { cur = Object.assign({}, bar); if (agg) agg.seed(bar, cnt); } if (asof > lastT) lastT = asof; if (lastQ < lastT) lastQ = lastT; },
       /* ticks [[ms, precio, volumen], …]; «after»: velas que mandan al acabar la tanda (MT5 manda la vela con sus ticks) */
       ticks(list, after) {
         if (!alive) return;
@@ -1357,23 +1553,42 @@
     const round = v => +(+v).toFixed(digits);
     const snap = {}; // mercado|marco → última vela de «velas» y hasta qué tick llega (asof)
     const p = {
-      id: "publico",
+      id: "publico", nativeFn: tf => isSec(tf) || isTR(tf), // segundos, ticks y rangos: los arma la función «velas» con los ticks de Dukascopy
       get live() { return Date.now() - flowAt < 8000; },
       get label() { return delayed ? "Precio público · con retraso" : p.live ? "Precio público · en vivo" : "Precio público"; }, get delayed() { return delayed; }, get deep() { return deep; },
       async bars(sym, tf, to, last) {
-        const { data, error } = await invoke("velas", { sym, tf, to: to ? Math.floor(to / 1000) - 1 : undefined, last: last ? 1 : undefined });
+        if ((isSec(tf) || isTR(tf)) && /!$/.test(sym)) throw new Error("no disponible: los futuros de la fuente pública no tienen ticks");
+        const { data, error } = await invoke("velas", { sym, tf, to: to ? Math.floor(to / 1000) - 1 : undefined, toMs: to && isTR(tf) ? to - 1 : undefined, last: last ? 1 : undefined });
         if (error || !data || data.error) throw new Error((data && data.error) || (error && error.message) || "sin datos");
         delayed = !!data.delayed; deep = !!data.deep; if (data.digits != null && window.TkMarkets) TkMarkets.learn(sym, data.digits);
         const bars = tidyBars(data.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })), tf, data.src !== "dukascopy");
         const asof = +data.asof || 0;
-        if (!to && bars.length) snap[sym + "|" + tf] = { bar: Object.assign({}, bars[bars.length - 1]), asof };
+        if (!to && bars.length) snap[sym + "|" + tf] = { bar: Object.assign({}, bars[bars.length - 1]), asof, cnt: +data.cnt || 0, size: +data.rs || 0, digits: data.digits != null ? +data.digits : digits };
         return { bars, more: !!data.more, asof };
+      },
+      /* ticks sueltos desde un momento (para rellenar un corte de los ticks en vivo) */
+      async ticksAfter(sym, after) {
+        try { const { data } = await invoke("velas", { sym, tf: "ticks", after: Math.floor(after) }); return data && Array.isArray(data.ticks) ? data.ticks : []; } catch (e) { return []; }
       },
       subscribe(sym, tf, cb) {
         /* Ticks en vivo (función «vivo», por Realtime) reproducidos con su ritmo: la vela se mueve tick a tick como en MT5.
            Cada 15 s (cada 60 s si llegan ticks) se piden las últimas velas a «velas» para corregir la vela anterior
            y por si se pierde algún tick. */
         let alive = true, t = null;
+        if (isTR(tf)) { // velas de ticks o de rangos: solo con los ticks en vivo; si se cortan, se piden los que faltan
+          const s0 = snap[sym + "|" + tf], dg0 = s0 && s0.digits != null ? s0.digits : digits, E = tickEngine(tf, cb, v => +(+v).toFixed(dg0), trAgg(tf, dg0, s0 && s0.size)); if (s0) E.seed(s0.bar, s0.asof, s0.cnt);
+          let filling = false, held = [];
+          const fill = async () => { filling = true; const gap = await p.ticksAfter(sym, E.lastT); if (!alive) return; filling = false; E.ticks(gap.filter(x => x[0] > E.lastT)); const h = held; held = []; h.forEach(l => E.ticks(l)); };
+          const unR = live && live.subscribe && !/!$/.test(sym) ? live.subscribe(sym, list => {
+            if (!alive || !Array.isArray(list) || !list.length) return;
+            const back = flowAt > 0 && !p.live; flowAt = Date.now();
+            if (filling) { held.push(list); return; }
+            if (back && E.lastT) { held.push(list); fill(); return; }
+            E.ticks(list);
+          }) : null;
+          if (s0 && s0.asof && Date.now() - s0.asof > 4000 && !/!$/.test(sym)) fill(); // lo que pasó entre la carga y ahora
+          return () => { alive = false; E.stop(); if (unR) unR(); };
+        }
         const E = tickEngine(tf, cb, round), s0 = snap[sym + "|" + tf];
         if (s0) E.seed(s0.bar, s0.asof);
         const unT = live && live.subscribe && !/!$/.test(sym) ? live.subscribe(sym, list => {
@@ -1543,6 +1758,7 @@
     const live = {
       getBars: async ({ type, timestamp, callback }) => {
         if (type === "backward") { callback([], { backward: false }); return; }
+        if (type === "init" && st.xfServe) { const L = st.xfServe; st.xfServe = null; callback(L, { forward: false, backward: false }); return; }
         const prov = st.prov;
         try {
           if (type === "init") msg("Cargando precios…");
@@ -1558,8 +1774,11 @@
             st.anchor = null;
           }
           msg(type === "init" && !r.bars.length ? "No hay velas para este mercado en este marco." : "");
-          const nb = XFORM.includes(CFG.type) ? xform(r.bars) : r.bars;
-          callback(nb, { forward: r.more && r.bars.length > 0 && !["renko", "lbreak"].includes(CFG.type), backward: false });
+          const bx = NOTIME.includes(CFG.type) && type === "init" ? typeBox(r.bars) : null;
+          const nb = XFORM.includes(CFG.type) ? xform(r.bars, bx) : r.bars;
+          if (NOTIME.includes(CFG.type) && type === "init") { st.xfBase = r.bars.slice(); st.xfOut = nb; st.xfBox = bx; // para seguir en vivo
+            const bsp = Math.max(4, Math.min(CFG.type === "pnf" ? 26 : 18, (box.clientWidth || 800) * 0.8 / Math.max(10, nb.length))); setTimeout(() => { try { ch.setBarSpace(bsp); ch.scrollToRealTime(); } catch (e) { /* nada */ } }, 0); } // pocas cajas o columnas: que se vean bien
+          callback(nb, { forward: r.more && r.bars.length > 0 && !NOTIME.includes(CFG.type), backward: false });
           if (type === "forward" && !r.more && prov.id === "publico" && !prov.deep && st.limTold !== st.tf) { // al llegar al principio de lo que guarda la fuente pública
             st.limTold = st.tf; const d = { "1m": "un mes", "3m": "un mes", "5m": "dos meses", "15m": "dos meses", "30m": "dos meses", "45m": "dos meses", "1h": "dos años", "2h": "dos años", "4h": "dos años" }[st.tf];
             if (d) { hint(`El precio público solo guarda ${d} de velas de ${tfName(st.tf)}. Para ver más atrás, usa un marco mayor o conecta tu MT5.`); setTimeout(() => hint(""), 6000); }
@@ -1580,8 +1799,24 @@
     };
     function feedLive(bar, cb) {
       if (CFG.type === "ha") { const dl = ch.getDataList(), last = dl[dl.length - 1], prev = last && last.timestamp === bar.timestamp ? dl[dl.length - 2] : last; cb(haList([bar], prev)[0]); return; }
-      if (CFG.type === "renko" || CFG.type === "lbreak") { if (!st.xfT || Date.now() - st.xfT > 60000) { st.xfT = Date.now(); setTimeout(() => { if (!R.on) ch.resetData(); }, 0); } return; } // se rehacen cada minuto
+      if (NOTIME.includes(CFG.type)) { xfLive(bar, cb); return; }
       glide(bar, cb);
+    }
+    /* Renko, ruptura de líneas, Kagi y punto y figura en vivo: la vela que llega entra en las de debajo (st.xfBase), se
+       rehacen las cajas o líneas (como mucho 10 veces por segundo) y solo se mandan al gráfico las que cambian o son nuevas. */
+    function xfLive(bar, cb) {
+      const B = st.xfBase; if (!B || !B.length) return;
+      const L = B[B.length - 1];
+      if (bar.timestamp === L.timestamp) B[B.length - 1] = Object.assign({}, bar); else if (bar.timestamp > L.timestamp) { B.push(Object.assign({}, bar)); if (B.length > 20000) B.shift(); } else return;
+      st.xfCb = cb; if (st.xfT) return;
+      st.xfT = setTimeout(() => {
+        st.xfT = 0; if (R.on || !NOTIME.includes(CFG.type)) return;
+        const out = xform(st.xfBase, st.xfBox), prev = st.xfOut || [], same = (a, b) => a && b && a.timestamp === b.timestamp && a.open === b.open && a.high === b.high && a.low === b.low && a.close === b.close;
+        let i = 0; while (i < out.length && i < prev.length && same(out[i], prev[i])) i++;
+        if (i >= out.length && out.length === prev.length) return;
+        if (i < prev.length - 1) { st.xfOut = out; st.xfServe = out; ch.resetData(); return; } // cambió algo de antes: se repinta todo (sin pedir velas otra vez)
+        st.xfOut = out; for (let j = i; j < out.length; j++) st.xfCb(Object.assign({}, out[j]));
+      }, 100);
     }
     /* Movimiento suave de la vela en vivo: entre un precio y el siguiente, el cierre (y con él la mecha, la etiqueta y la
        línea del último precio) se desliza en lo que tarda en llegar el siguiente (de 60 a 260 ms), en vez de saltar.
@@ -1718,9 +1953,12 @@
     let saveT = null;
     let pend = null, qT = null;
     function flushRemote() { clearTimeout(saveT); if (!pend) return; const p = pend; pend = null; try { opts.saveDrawings && opts.saveDrawings(p.sym, p.list, p.t); } catch (e) { /* lo reintenta la copia local */ } }
-    function persist(list) { const sym = st.sym, t = Date.now(); ls.set("tk-draw-" + sym, { t, list }); pend = { sym, list, t }; clearTimeout(saveT); saveT = setTimeout(flushRemote, 500);
+    /* dónde se guardan los dibujos: por mercado (todos los gráficos de ese mercado los comparten y se ven a la vez), o por
+       gráfico si en «Varios gráficos» se quita «Dibujos» de lo que se sincroniza */
+    const dk = () => opts.drawKey ? opts.drawKey(st.sym) : st.sym;
+    function persist(list) { const sym = dk(), t = Date.now(); ls.set("tk-draw-" + sym, { t, list }); pend = { sym, list, t }; clearTimeout(saveT); saveT = setTimeout(flushRemote, 500);
       ls.set("tk-hist-" + sym, { h: st.hist.slice(-30), f: st.fut.slice(-30) }); // deshacer que sigue al recargar
-      ALL.forEach(x => { if (x !== me && x.sym === sym && x.reloadDraw) x.reloadDraw(list); }); } // los demás gráficos del mismo mercado
+      ALL.forEach(x => { if (x !== me && x.drawKey === sym && x.reloadDraw) x.reloadDraw(list); }); } // los demás gráficos que comparten dibujos
     const queueSave = () => { clearTimeout(qT); qT = setTimeout(() => { if (!st.quiet) save(); }, 0); };
     const onHide = () => { if (document.visibilityState === "hidden") flushRemote(); };
     document.addEventListener("visibilitychange", onHide); window.addEventListener("pagehide", flushRemote);
@@ -1735,15 +1973,16 @@
       (list || []).forEach(d => { if (d && d.name && d.points) { const id = ch.createOverlay(Object.assign({ name: d.name, groupId: "draw", points: d.points, extendData: d.extendData, styles: d.styles, lock: !!d.lock || st.locked, visible: !st.hidden && tfOk(d.tfs), zLevel: +d.z || 0, mode: magMode() }, evs(d.name))); if (id && d.tfs && d.tfs.length) st.tfsById[id] = d.tfs.slice(); } });
     }
     async function restore() {
-      const loc = ls.get("tk-draw-" + st.sym, null), lt = loc && !Array.isArray(loc) ? loc.t || 0 : 0;
+      const key = dk(), loc = ls.get("tk-draw-" + key, null), lt = loc && !Array.isArray(loc) ? loc.t || 0 : 0;
       let list = loc ? (Array.isArray(loc) ? loc : loc.list) : null;
       if (opts.loadDrawings) {
         try {
-          const rem = await opts.loadDrawings(st.sym);
-          if (rem) { const rl = Array.isArray(rem) ? rem : rem.list, rt = Array.isArray(rem) ? 0 : rem.t || 0; if (!loc || rt > lt || (!lt && !rt && rl)) list = rl; else if (lt > rt && loc) { pend = { sym: st.sym, list, t: lt }; flushRemote(); } }
+          const rem = await opts.loadDrawings(key);
+          if (rem) { const rl = Array.isArray(rem) ? rem : rem.list, rt = Array.isArray(rem) ? 0 : rem.t || 0; if (!loc || rt > lt || (!lt && !rt && rl)) list = rl; else if (lt > rt && loc) { pend = { sym: key, list, t: lt }; flushRemote(); } }
         } catch (e) { /* uso la copia local */ }
       }
-      build(list); const cur = JSON.stringify(serial()), hs = ls.get("tk-hist-" + st.sym, null);
+      if (key !== dk()) return; // mientras tanto cambió de mercado
+      build(list); const cur = JSON.stringify(serial()), hs = ls.get("tk-hist-" + key, null);
       if (hs && hs.h && hs.h.length && hs.h[hs.h.length - 1] === cur) { st.hist = hs.h; st.fut = hs.f || []; } else { st.hist = [cur]; st.fut = []; }
     }
     function undo() { if (st.hist.length < 2) return; st.fut.push(st.hist.pop()); const l = JSON.parse(st.hist[st.hist.length - 1]); build(l); persist(l); hideFloat(); }
@@ -2058,7 +2297,7 @@
     function closePop() { POP.hidden = true; POP.innerHTML = ""; delete POP.dataset.kind; delete POP.dataset.grp; }
     function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.classList.remove("gxi-dlg"); DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
     function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; DLG.classList.remove("gxi-dlg"); }
-    function typeIcon(t) { return t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "renko" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"; }
+    function typeIcon(t) { return { vcandle: "vcandles", kagi: "kagi", pnf: "pnf", hlc: "hlcArea", renko: "renkoI" }[t] || (t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"); }
     st.tfFav = ls.get("tk-tffav", []); // como TradingView: solo el marco actual; los que marques con la estrella salen al lado
     /* en backtesting con el precio público, los marcos pequeños solo existen para fechas recientes */
     const PUB_DAYS = { "1m": 29, "3m": 29, "5m": 59, "15m": 59, "30m": 59, "45m": 59, "1h": 729, "2h": 729, "4h": 729 };
@@ -2072,13 +2311,44 @@
     }
     function renderTfq() {
       const q = $(".gx-tfq"); if (!q) return;
-      q.innerHTML = TFS.filter(([k]) => st.tfFav.includes(k)).map(([k, l]) => { const no = tfNoData(k); return `<button type="button" class="gx-tfb${no ? " off" : ""}" data-tfq="${k}" aria-pressed="${k === st.tf}" ${no ? `aria-disabled="true" title="${esc(no)}"` : `title="${l}"`}>${TF_SHORT[k]}</button>`; }).join("");
+      q.innerHTML = TFS.filter(([k]) => st.tfFav.includes(k)).map(([k, l]) => { const no = tfOff(k); return `<button type="button" class="gx-tfb${no ? " off" : ""}" data-tfq="${k}" aria-pressed="${k === st.tf}" ${no ? `aria-disabled="true" title="${esc(no)}"` : `title="${l}"`}>${TF_SHORT[k]}</button>`; }).join("");
       $(".gx-tfdd").classList.toggle("on", !st.tfFav.includes(st.tf));
     }
-    function menuTf(btn) {
-      openPop(btn, `<div class="gx-mh">Marco de tiempo</div>` + TFS.map(([k, l]) => `<div class="gx-mrow"><button type="button" class="gx-mi${tfNoData(k) ? " off" : ""}" data-pick="${k}" aria-pressed="${k === st.tf}"${tfNoData(k) ? ` aria-disabled="true" title="${esc(tfNoData(k))}"` : ""}><b style="min-width:30px">${TF_SHORT[k]}</b><span>${l}</span>${tfNoData(k) ? `<small class="gx-muted" style="margin-left:auto">sin velas en esta fecha</small>` : ""}</button><button type="button" class="gx-star" data-tfstar="${k}" aria-pressed="${st.tfFav.includes(k)}" aria-label="Mostrar ${l} en la barra" title="Mostrar en la barra">${icon(st.tfFav.includes(k) ? "starOn" : "star", 15)}</button></div>`).join("") + `<div class="gx-muted" style="padding:8px 10px 4px;font-size:12px">Atajo: escribe el marco en el gráfico (5, 15, 1h, 4h, D…) y pulsa Intro.</div>`, k => setTf(k));
-      POP.addEventListener("click", e => { const b = e.target.closest("[data-tfstar]"); if (!b) return; e.stopPropagation(); const k = b.dataset.tfstar, i = st.tfFav.indexOf(k); if (i >= 0) st.tfFav.splice(i, 1); else st.tfFav.push(k); ls.set("tk-tffav", st.tfFav); b.setAttribute("aria-pressed", String(i < 0)); b.innerHTML = icon(i < 0 ? "starOn" : "star", 15); renderTfq(); }, { capture: true, once: false });
+    /* Menú de marcos como en TradingView: por grupos que se pliegan (ticks, segundos, minutos, horas, días y rangos),
+       la estrella para tenerlos en la barra, los tuyos con su × y, abajo, «Añadir marco a medida». */
+    const TFG = [["tick", "Ticks"], ["s", "Segundos"], ["m", "Minutos"], ["h", "Horas"], ["d", "Días"], ["range", "Rangos"]];
+    const tfGroupOf = k => { const kd = tfKind(k); if (kd !== "time") return kd; const p = tfParts(k); return !p ? "d" : p.u === "s" ? "s" : p.u === "m" ? "m" : p.u === "h" ? "h" : "d"; };
+    function tfOff(k) {
+      if (isTR(k) && R.on) return "Los ticks y los rangos no tienen hora fija: en la práctica usa segundos, minutos u horas.";
+      if ((isTR(k) || isSec(k)) && /!$/.test(st.sym)) return "Los futuros de la fuente pública no tienen ticks: sin segundos, ticks ni rangos.";
+      return tfNoData(k);
     }
+    function menuTf(btn) {
+      const shut = ls.get("tk-tfgrp", { tick: true, s: true, range: true }), mine = ls.get("tk-tfcustom", []); // ticks, segundos y rangos empiezan plegados
+      const row = ([k, l]) => { const no = tfOff(k); return `<div class="gx-mrow"><button type="button" class="gx-mi${no ? " off" : ""}" data-pick="${k}" aria-pressed="${k === st.tf}"${no ? ` aria-disabled="true" title="${esc(no)}"` : ""}><b style="min-width:42px">${TF_SHORT[k]}</b><span>${l}</span></button>${mine.includes(k) && k !== st.tf ? `<button type="button" class="gx-star gx-tfdel" data-tfdel="${k}" aria-label="Quitar ${esc(l)}" title="Quitar este marco">${icon("x", 13)}</button>` : ""}<button type="button" class="gx-star" data-tfstar="${k}" aria-pressed="${st.tfFav.includes(k)}" aria-label="Mostrar ${esc(l)} en la barra" title="Mostrar en la barra">${icon(st.tfFav.includes(k) ? "starOn" : "star", 15)}</button></div>`; };
+      const grp = ([g, l]) => { const L = TFS.filter(t => tfGroupOf(t[0]) === g); if (!L.length) return ""; const open = !shut[g] || L.some(t => t[0] === st.tf);
+        return `<button type="button" class="gx-tfg" data-tfg="${g}" aria-expanded="${open}">${l}${icon("chev", 13)}</button><div class="gx-tfgl"${open ? "" : " hidden"}>${L.map(row).join("")}</div>`; };
+      const units = [["m", "minutos"], ["h", "horas"], ["s", "segundos"], ["T", "ticks"], ["R", "rangos"], ["d", "días"], ["w", "semanas"], ["M", "meses"]];
+      openPop(btn, `<div class="gx-mh">Marco de tiempo</div>${TFG.map(grp).join("")}
+        <div class="gx-tfadd"><span>Añadir marco a medida</span><span class="gx-tfaddr"><input class="gx-in" type="number" min="1" max="100000" value="2" aria-label="Cantidad"><select class="gx-in" aria-label="Unidad">${units.map(([u, t]) => `<option value="${u}">${t}</option>`).join("")}</select><button type="button" class="gx-btn" data-tfaddgo>Añadir</button></span></div>
+        <div class="gx-muted" style="padding:6px 10px 4px;font-size:12px">Atajo: escribe el marco en el gráfico (5, 15, 1h, 4h, D, 30seg, 100t, 10r…) y pulsa Intro.</div>`, k => setTf(k));
+      POP.dataset.kind = "tf";
+      if (!POP.__tfStar) { POP.__tfStar = 1; POP.addEventListener("click", e => {
+        if (POP.dataset.kind !== "tf") return;
+        const sb = e.target.closest("[data-tfstar]");
+        if (sb) { e.stopPropagation(); const k = sb.dataset.tfstar, i = st.tfFav.indexOf(k); if (i >= 0) st.tfFav.splice(i, 1); else st.tfFav.push(k); ls.set("tk-tffav", st.tfFav); sb.setAttribute("aria-pressed", String(i < 0)); sb.innerHTML = icon(i < 0 ? "starOn" : "star", 15); renderTfq(); return; }
+        const gb = e.target.closest("[data-tfg]");
+        if (gb) { e.stopPropagation(); const sh = ls.get("tk-tfgrp", { tick: true, s: true, range: true }), open = gb.getAttribute("aria-expanded") !== "true"; sh[gb.dataset.tfg] = !open; ls.set("tk-tfgrp", sh); gb.setAttribute("aria-expanded", String(open)); gb.nextElementSibling.hidden = !open; return; }
+        const db = e.target.closest("[data-tfdel]");
+        if (db) { e.stopPropagation(); const k = db.dataset.tfdel; ls.set("tk-tfcustom", ls.get("tk-tfcustom", []).filter(x => x !== k)); st.tfFav = st.tfFav.filter(x => x !== k); ls.set("tk-tffav", st.tfFav); const i = TFS.findIndex(t => t[0] === k); if (i >= 0 && !ALL_TF_IN_USE(k)) TFS.splice(i, 1); renderTfq(); db.closest(".gx-mrow").remove(); return; }
+        if (e.target.closest("[data-tfaddgo]")) { e.stopPropagation(); const box = POP.querySelector(".gx-tfadd"), n = Math.floor(+box.querySelector("input").value), u = box.querySelector("select").value;
+          const k = n + u, ok = n >= 1 && (TF_MS[k] || addTf(k));
+          if (!ok) { hint(u === "s" ? "Los segundos van de 1 a 59." : u === "d" ? "Los días a medida van de 2 a 365." : u === "w" ? "Las semanas a medida van de 2 a 52." : u === "M" ? "Los meses a medida van de 2 a 12." : u === "m" ? "Los minutos a medida van de 2 a 1.440." : "Ese marco no se puede usar."); setTimeout(() => hint(""), 3000); return; }
+          if (!TF_STD.includes(k) && !["1m", "3m", "5m", "15m", "30m", "45m", "1h", "2h", "4h", "1d", "1w", "1M"].includes(k)) { const c = ls.get("tk-tfcustom", []); if (!c.includes(k)) { c.push(k); ls.set("tk-tfcustom", c); } }
+          closePop(); setTf(k); return; }
+      }, true); }
+    }
+    const ALL_TF_IN_USE = k => Array.from(ALL).some(x => x.tf === k);
     /* escribir el marco con el teclado: 5, 15, 1h, 240, D, W… */
     let tfBuf = "", tfT = null;
     function tfBox(show) { const b = $(".gx-tfbox"); if (!b) return; b.hidden = !show; if (show) b.querySelector("b").textContent = tfBuf; }
@@ -2086,30 +2356,33 @@
       v = v.trim().toLowerCase(); if (!v) return null;
       if (v === "d" || v === "1d") return "1d"; if (v === "w" || v === "s" || v === "1w" || v === "1s") return "1w";
       if (v === "1mes" || v === "mes" || v === "1mo" || v === "mo") { addTf("1M"); return "1M"; }
-      const m = v.match(/^(\d+)\s*([mhdws]?)$/); if (!m) return null; let n = +m[1], u = m[2] || "m";
+      let m0 = v.match(/^(\d+)\s*(seg|sec)$/); if (m0) v = m0[1] + "x"; // «30seg»: segundos (la «s» sola es semana)
+      m0 = v.match(/^(\d+)\s*(mes|mo)$/); if (m0) v = m0[1] + "y";
+      const m = v.match(/^(\d+)\s*([mhdwstrxy]?)$/); if (!m) return null; let n = +m[1], u = m[2] || "m";
       if (u === "m" && n % 60 === 0 && n >= 60) { u = "h"; n = n / 60; }
       if (u === "h" && n === 24) { u = "d"; n = 1; }
-      const k = n + (u === "s" ? "w" : u); if (TFS.some(x => x[0] === k)) return k;
-      if ((u === "m" || u === "h") && addTf(k)) { const c = ls.get("tk-tfcustom", []); if (!c.includes(k)) { c.push(k); ls.set("tk-tfcustom", c); } return k; }
+      const k = n + ({ s: "w", x: "s", y: "M", t: "T", r: "R" }[u] || u); if (TFS.some(x => x[0] === k)) return k;
+      if (addTf(k)) { if (!TF_STD.includes(k)) { const c = ls.get("tk-tfcustom", []); if (!c.includes(k)) { c.push(k); ls.set("tk-tfcustom", c); } } return k; }
       return null;
     }
     function tfKey(e) {
       if (e.metaKey || e.ctrlKey || e.altKey) return false;
       const k = e.key;
       if (!tfBuf && !/^[0-9dDwW]$/.test(k)) return false;
+      if (tfBuf && /^[a-zA-Z]$/.test(k) && /^\d+[a-zA-Z]{0,2}$/.test(tfBuf) && tfBuf.length < 7) { tfBuf += k.toUpperCase(); tfBox(true); clearTimeout(tfT); tfT = setTimeout(() => { tfBuf = ""; tfBox(false); }, 4000); return true; } // «30SEG», «100T», «3MES»
       if (tfBuf && k === "Escape") { tfBuf = ""; tfBox(false); return true; }
       if (tfBuf && k === "Enter") { const t = parseTf(tfBuf); tfBuf = ""; tfBox(false); if (t) setTf(t); else { hint("Ese marco no está disponible. Prueba 1, 5, 15, 30, 1h, 4h, D o W."); setTimeout(() => hint(""), 2600); } return true; }
       if (tfBuf && k === "Backspace") { tfBuf = tfBuf.slice(0, -1); tfBox(!!tfBuf); return true; }
       if (tfBuf && /^[DW]$/.test(tfBuf) && /^[a-zA-Z]$/.test(k) && window.TkMarkets) { const q = tfBuf + k.toUpperCase(); tfBuf = ""; tfBox(false); clearTimeout(tfT); openSearch(q); return true; } // «DA…», «WTI»: es un mercado
-      if (/^[0-9a-zA-Z]$/.test(k) && tfBuf.length < 5) { tfBuf += k.toUpperCase(); tfBox(true); clearTimeout(tfT); tfT = setTimeout(() => { tfBuf = ""; tfBox(false); }, 4000); return true; }
+      if (/^[0-9a-zA-Z]$/.test(k) && tfBuf.length < 7) { tfBuf += k.toUpperCase(); tfBox(true); clearTimeout(tfT); tfT = setTimeout(() => { tfBuf = ""; tfBox(false); }, 4000); return true; }
       return false;
     }
     function menuType(btn) {
-      const t = [["Velas", [["candle_solid", "Velas", "candles"], ["candle_stroke", "Velas huecas", "candlesH"], ["candle_up_stroke", "Velas huecas alcistas", "candlesH"], ["ha", "Heikin Ashi", "candles"], ["ohlc", "Barras", "bars"], ["hl", "Alto y bajo", "bars"]]],
-        ["Líneas", [["line", "Línea", "area"], ["linemk", "Línea con puntos", "area"], ["step", "Escalones", "area"], ["area", "Área", "area"], ["base", "Línea base", "area"], ["cols", "Columnas", "bars"]]],
-        ["Sin tiempo fijo", [["renko", "Renko (cajas de 1 ATR)", "bars"], ["lbreak", "Ruptura de 3 líneas", "bars"]]]];
-      openPop(btn, t.map(([g, l]) => `<div class="gx-mh">${g}</div>` + l.map(([k, n, i]) => `<button type="button" class="gx-mi${R.on && (k === "renko" || k === "lbreak") ? " off" : ""}" data-pick="${k}" aria-pressed="${k === CFG.type}"${R.on && (k === "renko" || k === "lbreak") ? ' aria-disabled="true" title="No disponible en backtesting"' : ""}>${icon(i, 18)}<span>${n}</span></button>`).join("")).join(""), k => {
-        if (R.on && (k === "renko" || k === "lbreak")) { hint("Renko y ruptura de líneas no funcionan en backtesting."); setTimeout(() => hint(""), 3000); return; }
+      const t = [["Velas", [["ohlc", "Barras", "bars"], ["candle_solid", "Velas", "candles"], ["candle_stroke", "Velas huecas", "candlesH"], ["candle_up_stroke", "Velas huecas alcistas", "candlesH"], ["vcandle", "Velas de volumen", "vcandles"], ["ha", "Heikin Ashi", "candles"], ["hl", "Alto y bajo", "bars"]]],
+        ["Líneas", [["line", "Línea", "area"], ["linemk", "Línea con puntos", "area"], ["step", "Escalones", "area"], ["area", "Área", "area"], ["hlc", "Área HLC", "hlcArea"], ["base", "Línea base", "area"], ["cols", "Columnas", "bars"]]],
+        ["Sin tiempo fijo", [["renko", "Renko", "renkoI"], ["lbreak", "Ruptura de líneas", "bars"], ["kagi", "Kagi", "kagi"], ["pnf", "Punto y figura", "pnf"]]]];
+      openPop(btn, t.map(([g, l]) => `<div class="gx-mh">${g}</div>` + l.map(([k, n, i]) => `<button type="button" class="gx-mi${R.on && NOTIME.includes(k) ? " off" : ""}" data-pick="${k}" aria-pressed="${k === CFG.type}"${R.on && NOTIME.includes(k) ? ' aria-disabled="true" title="No disponible en backtesting"' : ""}>${icon(i, 18)}<span>${n}</span></button>`).join("")).join("") + `<div class="gx-muted" style="padding:6px 10px 4px;font-size:12px">El tamaño de las cajas de Renko, Kagi y punto y figura está en Ajustes → Símbolo.</div>`, k => {
+        if (R.on && NOTIME.includes(k)) { hint("Renko, Kagi, punto y figura y ruptura de líneas no funcionan en backtesting."); setTimeout(() => hint(""), 3000); return; }
         const was = CFG.type; CFG.type = k; ls.set("tk-cfg", CFG); ch.setStyles(styles()); applyType(); $(".gx-typeic").innerHTML = icon(typeIcon(k), 18);
         if (XFORM.includes(was) || XFORM.includes(k)) { if (R.on) ch.resetData(); else ch.resetData(); } });
     }
@@ -2146,7 +2419,7 @@
     }
     function setTf(k) {
       if (k === st.tf) return;
-      const no = tfNoData(k); if (no) { hint(no); clearTimeout(st.noT); st.noT = setTimeout(() => { if ($(".gx-hint").textContent === no) hint(""); }, 7000); return; }
+      const no = tfOff(k); if (no) { hint(no); clearTimeout(st.noT); st.noT = setTimeout(() => { if ($(".gx-hint").textContent === no) hint(""); }, 7000); return; }
       if (R.on && !R.picking && (bar() || R.at)) { replayTf(k); return; } // en backtesting: cargamos solo las velas de esa fecha
       const was = R.on, keep = R.on && !R.picking && bar() ? bar().timestamp : null, hadPos = !!R.pos;
       const anchor = R.on ? null : viewAnchor();
@@ -2322,8 +2595,22 @@
       const SI = { simbolo: "candles", estado: "textOpt", escalas: "scaleAx", lienzo: "brushS", trading: "trade", alertas: "bellS", eventos: "calS" };
       const TABS = [["simbolo", "Símbolo"], ["estado", "Línea de estado"], ["escalas", "Escalas y líneas"], ["lienzo", "Lienzo"], ["trading", "Trading"], ["alertas", "Alertas"], ["eventos", "Eventos"]];
       if (!TABS.some(t => t[0] === SETTAB)) SETTAB = "simbolo";
+      /* Renko, Kagi, punto y figura y ruptura de líneas: sus cajas, como en TradingView (solo los del tipo que se ve) */
+      const numF = (k, l, ph) => `<label class="gx-srow"><span class="gx-sl">${l}</span><span class="gx-snum"><input class="gx-in" type="number" step="any" min="0" max="1000000000" data-cfg="${k}" value="${esc(CFG[k] ?? "")}" placeholder="${esc(ph || "")}"></span></label>`;
+      const boxSec = () => {
+        const T = CFG.type; if (!NOTIME.includes(T)) return "";
+        const pre = { renko: "rk", kagi: "kg", pnf: "pf" }[T], mode = pre ? CFG[pre + "Mode"] || "atr" : null, base = st.xfBase || [], sug = base.length ? boxOf(base, CFG[pre + "Atr"]) : null, dg = pp();
+        let h = sec({ renko: "Renko", kagi: "Kagi", pnf: "Punto y figura", lbreak: "Ruptura de líneas" }[T]);
+        if (T === "lbreak") return h + num("lbN", "Número de líneas", 2, 10) + desc("Una línea nueva sale cuando el cierre supera el máximo o el mínimo de las últimas líneas.");
+        h += sel(pre + "Mode", [["atr", "ATR"], ["fixed", "Fijo"], ["pct", "Porcentaje"]], T === "kagi" ? "Cantidad para dar la vuelta" : "Tamaño de la caja");
+        if (mode === "atr") h += num(pre + "Atr", "Longitud del ATR", 2, 200);
+        if (mode === "fixed") h += numF(pre + (T === "kagi" ? "Rev" : "Box"), T === "kagi" ? "Vuelta (precio)" : "Caja (precio)", sug ? sug.toFixed(dg) : "");
+        if (mode === "pct") h += numF(pre + "Pct", "Porcentaje del precio", "1");
+        if (T === "pnf") h += num("pfRev", "Vuelta (cajas)", 1, 20) + sel("pfSrc", [["close", "Cierre"], ["hl", "Máximo y mínimo"]], "Fuente");
+        return h + desc(sug ? `Con ATR, ahora mismo sería unos ${nf(sug, dg)}.` : "");
+      };
       const body = {
-        simbolo: `${prev}${sec("Velas")}
+        simbolo: `${prev}${boxSec()}${sec("Velas")}
           ${chk("prevClose", "Color de las velas según el cierre anterior")}
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="body" ${CFG.body !== false ? "checked" : ""}> Cuerpo</span>${pair("up", upD, "down", dnD)}</label>
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="border" ${CFG.border !== false ? "checked" : ""}> Bordes</span>${pair("bUp", CFG.up || upD, "bDown", CFG.down || dnD)}</label>
@@ -2426,7 +2713,7 @@
           if (k === "newsWarn") v = +v || 0;
           if (k === "gridColV" || k === "gridColH") CFG.gridCol = CFG.gridCol || null;
           CFG[k] = v; cfgSave(); restyleAll(); if (k === "mRight") applyRight();
-          if (["body", "border", "wick", "up", "down", "bUp", "bDown", "wUp", "wDown", "bgMode", "axBgMode", "lastColMode"].includes(k)) modalSettings(true);
+          if (["body", "border", "wick", "up", "down", "bUp", "bDown", "wUp", "wDown", "bgMode", "axBgMode", "lastColMode", "rkMode", "kgMode", "pfMode"].includes(k)) modalSettings(true);
         };
         DLG.onclick = e => {
           const t = e.target.closest("[data-q],[data-ok],[data-cancel],[data-stab]"); if (!t) return;
@@ -2476,7 +2763,8 @@
     }
     function enterReplay() {
       if (R.on) return;
-      if (CFG.type === "renko" || CFG.type === "lbreak") { st.typeBefore = CFG.type; CFG.type = "candle_solid"; ch.setStyles(styles()); applyType(); $(".gx-typeic").innerHTML = icon(typeIcon(CFG.type), 18); setTimeout(() => { hint("Renko y ruptura de líneas no tienen tiempo fijo: en backtesting se usan velas."); setTimeout(() => hint(""), 4000); }, 300); }
+      if (NOTIME.includes(CFG.type)) { st.typeBefore = CFG.type; CFG.type = "candle_solid"; ch.setStyles(styles()); applyType(); $(".gx-typeic").innerHTML = icon(typeIcon(CFG.type), 18); setTimeout(() => { hint("Renko, Kagi, punto y figura y ruptura de líneas no tienen tiempo fijo: en backtesting se usan velas."); setTimeout(() => hint(""), 4000); }, 300); }
+      if (isTR(st.tf)) { st.tfBefore = st.tf; setTf("1m"); setTimeout(() => { hint("Los ticks y los rangos no tienen hora fija: la práctica va en velas de 1 minuto."); setTimeout(() => hint(""), 4000); }, 300); }
       R.on = true; R.picking = true; R.trades = R.trades || [];
       $(".gx-replay").hidden = false; $(".gx-start").hidden = false; $(".gx-play").hidden = true; $(".gx-stats").innerHTML = "";
       syncMode();
@@ -2589,6 +2877,7 @@
       if (st.typeBefore) { CFG.type = st.typeBefore; st.typeBefore = null; ch.setStyles(styles()); applyType(); $(".gx-typeic").innerHTML = icon(typeIcon(CFG.type), 18); }
       $(".gx-replay").hidden = true; syncMode(); renderTfq();
       ch.setDataLoader(live); ch.resetData(); setSrc(); setTimeout(() => ch.resize(), 0);
+      if (st.tfBefore) { const k = st.tfBefore; st.tfBefore = null; setTimeout(() => setTf(k), 0); }
     }
     const fullLoader = { getBars: ({ type, callback }) => { if (type === "init") callback(R.all.slice(), { backward: false, forward: false }); else callback([], false); }, subscribeBar: () => {}, unsubscribeBar: () => {} };
     function cutMode(on) {
@@ -2831,9 +3120,11 @@
       get replayTs() { return R.on && !R.picking && bar() ? bar().timestamp : null; },
       setSymbol(sym) { if (sym === st.sym) return; flushRemote(); const was = R.on; if (R.on) exitReplay(); st.sym = sym; F.hidden = true; load(); restore(); if (was) enterReplay(); },
       setTheme(dark) { DARK = !!dark; cd0 = CDK(); ch.setStyles(styles()); applyInd(); paintBg(); applyCursor(); HK.onRestyle && HK.onRestyle(); },
-      restyle() { ch.setStyles(styles()); paintBg(); applyScale(); applyLook(); { const cd = CDK(); if (cd !== cd0) { cd0 = cd; applyInd(); } } try { $(".gx-typeic").innerHTML = icon(typeIcon(CFG.type), 18); } catch (e) { /* nada */ } HK.onRestyle && HK.onRestyle(); },
+      restyle() { ch.setStyles(styles()); paintBg(); applyScale(); applyLook(); { const cd = CDK(); if (cd !== cd0) { cd0 = cd; applyInd(); } }
+        { const xk = CFG.type + "|" + (NOTIME.includes(CFG.type) ? ["rkMode", "rkAtr", "rkBox", "rkPct", "kgMode", "kgAtr", "kgRev", "kgPct", "pfMode", "pfAtr", "pfBox", "pfPct", "pfRev", "pfSrc", "lbN"].map(k => CFG[k]).join(",") : ""); if (st.xfK && st.xfK !== xk && !R.on) { const was = st.xfK.split("|")[0]; applyType(); if (XFORM.includes(was) || XFORM.includes(CFG.type)) ch.resetData(); } st.xfK = xk; } try { $(".gx-typeic").innerHTML = icon(typeIcon(CFG.type), 18); } catch (e) { /* nada */ } HK.onRestyle && HK.onRestyle(); },
       price: () => st.price,
       reloadDraw(list) { build(list); st.hist.push(JSON.stringify(serial())); },
+      get drawKey() { return dk(); }, reloadDrawings() { flushRemote(); restore(); },
       stop() { pause(); if (st.unsub) { st.unsub(); st.unsub = null; } }
     };
     me.hk = HK;
@@ -2866,5 +3157,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

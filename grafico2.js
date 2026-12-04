@@ -321,7 +321,7 @@
     /* ===== cuenta atrás de la vela ===== */
     const cd = document.createElement("div"); cd.className = "gx-cd"; cd.hidden = true; canvas.appendChild(cd);
     function paintCd() {
-      const lb = st.lastBar, ms = TF_MS[st.tf]; if ((U.CFG || {}).cd === false || R.on || !lb || !ms || !cd.isConnected) { cd.hidden = true; return; }
+      const lb = st.lastBar, ms = TF_MS[st.tf]; if ((U.CFG || {}).cd === false || R.on || !lb || !ms || !cd.isConnected || (U.tfKind && U.tfKind(st.tf) !== "time")) { cd.hidden = true; return; } // los ticks y rangos no tienen hora de cierre
       let left = lb.timestamp + ms - Date.now(); if (st.tf === "1M") left = new Date(new Date(lb.timestamp).getFullYear(), new Date(lb.timestamp).getMonth() + 1, 1) - Date.now();
       if (left <= 0 || left > ms * 1.05) { cd.hidden = true; return; }
       const s = Math.floor(left / 1000), d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60), ss = s % 60, p2 = n => String(n).padStart(2, "0");

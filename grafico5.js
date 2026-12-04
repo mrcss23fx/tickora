@@ -293,11 +293,12 @@
     /* ===================== ventana de configuración ===================== */
     let cur = null; // { id, snap }
     new MutationObserver(() => { if (MOD.hidden && DLG.classList.contains("tvdlg")) { DLG.classList.remove("tvdlg"); if (cur) cancel(true); } }).observe(MOD, { attributes: true, attributeFilter: ["hidden"] });
-    const TF_GROUPS = [["s", "Segundos", 1e3, 6e4], ["m", "Minutos", 6e4, 36e5], ["h", "Horas", 36e5, 864e5], ["d", "Días", 864e5, 6048e5], ["w", "Semanas", 6048e5, 2.4e9], ["M", "Meses", 2.4e9, Infinity]];
-    function tfGroups() {
-      return TF_GROUPS.map(([k, l, lo, hi]) => ({ k, l, tfs: U.TFS.map(t => t[0]).filter(t => U.TF_MS[t] >= lo && U.TF_MS[t] < hi) })).filter(g => g.tfs.length);
+    const TF_GROUPS = [["T", "Ticks", 0, 0], ["s", "Segundos", 1e3, 6e4], ["m", "Minutos", 6e4, 36e5], ["h", "Horas", 36e5, 864e5], ["d", "Días", 864e5, 6048e5], ["w", "Semanas", 6048e5, 2.4e9], ["M", "Meses", 2.4e9, Infinity], ["R", "Rangos", 0, 0]];
+    function tfGroups() { // como TradingView: ticks y rangos van aparte (no tienen hora fija)
+      const kind = t => U.tfKind ? U.tfKind(t) : "time";
+      return TF_GROUPS.map(([k, l, lo, hi]) => ({ k, l, tfs: U.TFS.map(t => t[0]).filter(t => k === "T" ? kind(t) === "tick" : k === "R" ? kind(t) === "range" : kind(t) === "time" && U.TF_MS[t] >= lo && U.TF_MS[t] < hi) })).filter(g => g.tfs.length);
     }
-    const tfNum = t => { const ms = U.TF_MS[t]; return ms < 6e4 ? ms / 1e3 : ms < 36e5 ? ms / 6e4 : ms < 864e5 ? ms / 36e5 : ms < 6048e5 ? ms / 864e5 : ms < 2.4e9 ? ms / 6048e5 : Math.round(ms / 2.592e9); };
+    const tfNum = t => { if (U.tfKind && U.tfKind(t) !== "time") return (U.tfParts(t) || { n: 1 }).n; const ms = U.TF_MS[t]; return ms < 6e4 ? ms / 1e3 : ms < 36e5 ? ms / 6e4 : ms < 864e5 ? ms / 36e5 : ms < 6048e5 ? ms / 864e5 : ms < 2.4e9 ? ms / 6048e5 : Math.round(ms / 2.592e9); };
     const dtLocal = ts => { const d = new Date(ts), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
     function snapTs(ts) {
       try { const L = ch.getDataList(); if (!L.length) return ts; let best = L[0].timestamp; for (let i = 0; i < L.length; i++) { if (L[i].timestamp <= ts) best = L[i].timestamp; else break; } if (ts > L[L.length - 1].timestamp) { const ms = U.TF_MS[st.tf] || 3e5; return L[L.length - 1].timestamp + Math.round((ts - L[L.length - 1].timestamp) / ms) * ms; } return best; } catch (e) { return ts; }

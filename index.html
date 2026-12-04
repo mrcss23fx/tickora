@@ -625,6 +625,7 @@ textarea.input{height:auto;padding:9px 11px;resize:vertical;line-height:1.5}
 .tkgrid[data-k="4"]{grid-template:1fr 1fr/1fr 1fr}
 .tkgrid[data-k="3v"]{grid-template:1fr/1fr 1fr 1fr}.tkgrid[data-k="3t"]{grid-template:1fr 1fr/1.6fr 1fr}.tkgrid[data-k="3t"]>.tkpane:first-child{grid-row:1/3}
 .tkgrid[data-k="6"]{grid-template:1fr 1fr/1fr 1fr 1fr}.tkgrid[data-k="8"]{grid-template:1fr 1fr/1fr 1fr 1fr 1fr}
+.tkgrid[data-k="9"]{grid-template:repeat(3,1fr)/repeat(3,1fr)}.tkgrid[data-k="12"]{grid-template:repeat(3,1fr)/repeat(4,1fr)}.tkgrid[data-k="16"]{grid-template:repeat(4,1fr)/repeat(4,1fr)}
 .tkgrid[data-k="6"] .gx-src,.tkgrid[data-k="8"] .gx-src,.tkgrid[data-k="3v"] .gx-src{display:none}
 .tkgrid[data-k="6"] .gx-top [data-act="settings"],.tkgrid[data-k="6"] .gx-top [data-act="shot"],.tkgrid[data-k="8"] .gx-top [data-act="settings"],.tkgrid[data-k="8"] .gx-top [data-act="shot"],.tkgrid[data-k="8"] .gx-tfq,.tkgrid[data-k="8"] .gx-top [data-act="undo"],.tkgrid[data-k="8"] .gx-top [data-act="redo"]{display:none}
 .lay-h{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--suave);font-weight:600;padding:10px 10px 4px;border-top:1px solid var(--linea);margin-top:4px}
@@ -953,13 +954,13 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=58"></script>
-<script src="grafico2.js?v=20"></script>
-<script src="grafico3.js?v=13"></script>
+<script src="grafico.js?v=61"></script>
+<script src="grafico2.js?v=21"></script>
+<script src="grafico3.js?v=14"></script>
 <script src="grafico4.js?v=3"></script>
-<script src="grafico5.js?v=12"></script>
+<script src="grafico5.js?v=13"></script>
 <script src="grafico6.js?v=3"></script>
-<script src="indicadores.js?v=6"></script>
+<script src="indicadores.js?v=7"></script>
 <script src="mercados.js?v=4"></script>
 </head>
 <body>
@@ -1747,9 +1748,9 @@ function tvSymbol(s){
 const MARKETS=[["Divisas",["EURUSD","GBPUSD","USDJPY","AUDUSD","USDCAD","USDCHF","EURJPY","GBPJPY"]],["Índices",["NAS100","US500","US30","GER40","UK100"]],["Materias primas",["XAUUSD","XAGUSD","USOIL"]],["Cripto",["BTCUSD","ETHUSD","SOLUSD"]]];
 /* ---------- varios gráficos y lista de seguimiento ---------- */
 const lsGet=(k,d)=>{try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}, lsSet=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
-const LAYS=[["1","1 gráfico",'<rect x="3" y="4" width="14" height="12" rx="1.5"/>'],["2v","2 en columnas",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M10 4v12"/>'],["2h","2 en filas",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 10h14"/>'],["4","4 gráficos",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M10 4v12M3 10h14"/>'],["3v","3 en columnas",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M7.7 4v12M12.3 4v12"/>'],["3t","1 grande y 2",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M11 4v12M11 10h6"/>'],["6","6 gráficos",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M7.7 4v12M12.3 4v12M3 10h14"/>'],["8","8 gráficos",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M6.5 4v12M10 4v12M13.5 4v12M3 10h14"/>']];
-const PANES={"1":1,"2v":2,"2h":2,"4":4,"3v":3,"3t":3,"6":6,"8":8};
-function layState(){if(!S.lay){S.lay=Object.assign({k:"1",syms:["EURUSD","XAUUSD","NAS100","BTCUSD"],sync:{}},lsGet("tk-lay",{}));const d=["EURUSD","XAUUSD","NAS100","BTCUSD","GBPUSD","US500","USDJPY","GER40"];d.forEach((x,i)=>{if(!S.lay.syms[i])S.lay.syms[i]=x});S.lay.sync=S.lay.sync||{}}return S.lay}
+const LAYS=[["1","1 gráfico",'<rect x="3" y="4" width="14" height="12" rx="1.5"/>'],["2v","2 en columnas",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M10 4v12"/>'],["2h","2 en filas",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 10h14"/>'],["4","4 gráficos",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M10 4v12M3 10h14"/>'],["3v","3 en columnas",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M7.7 4v12M12.3 4v12"/>'],["3t","1 grande y 2",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M11 4v12M11 10h6"/>'],["6","6 gráficos",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M7.7 4v12M12.3 4v12M3 10h14"/>'],["8","8 gráficos",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M6.5 4v12M10 4v12M13.5 4v12M3 10h14"/>'],["9","9 gráficos",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M7.7 4v12M12.3 4v12M3 8h14M3 12h14"/>'],["12","12 gráficos",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M6.5 4v12M10 4v12M13.5 4v12M3 8h14M3 12h14"/>'],["16","16 gráficos",'<rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M6.5 4v12M10 4v12M13.5 4v12M3 7h14M3 10h14M3 13h14"/>']];
+const PANES={"1":1,"2v":2,"2h":2,"4":4,"3v":3,"3t":3,"6":6,"8":8,"9":9,"12":12,"16":16};
+function layState(){if(!S.lay){S.lay=Object.assign({k:"1",syms:["EURUSD","XAUUSD","NAS100","BTCUSD"],sync:{}},lsGet("tk-lay",{}));const d=["EURUSD","XAUUSD","NAS100","BTCUSD","GBPUSD","US500","USDJPY","GER40","AUDUSD","USDCAD","XAGUSD","US30","ETHUSD","EURJPY","USOIL","UK100"];d.forEach((x,i)=>{if(!S.lay.syms[i])S.lay.syms[i]=x});S.lay.sync=S.lay.sync||{}}return S.lay}
 function saveLay(){const L=layState();lsSet("tk-lay",{k:L.k,syms:L.syms,sync:L.sync})}
 window.TkSync=()=>(layState().sync||{});
 function watchState(){if(!S.watch){const mine=symbolsInfo().map(x=>x.s).slice(0,4);S.watch=Object.assign({open:false,list:Array.from(new Set(mine.concat(["EURUSD","GBPUSD","XAUUSD","NAS100","US500","BTCUSD"])))},lsGet("tk-watch",{}))}return S.watch}
@@ -1780,7 +1781,7 @@ function anLayout(side){
       <button type="button" id="bpBtn" aria-pressed="false" title="Posiciones y órdenes" aria-label="Posiciones y órdenes">${SVG('<rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 8h14M7 11h6M7 13.5h4"/>',18)}<span class="rail-n" id="bpN" hidden></span></button>
       <div class="rail-lay"><button type="button" id="layBtn" aria-haspopup="true" aria-expanded="false" title="Varios gráficos" aria-label="Varios gráficos">${SVG((LAYS.find(x=>x[0]===L.k)||LAYS[0])[2],18)}</button>
         <div class="laymenu" id="layMenu" hidden role="menu">${LAYS.map(([key,l,ic])=>`<button type="button" role="menuitemradio" data-lay="${key}" aria-checked="${L.k===key}">${SVG(ic,18)}<span>${l}</span></button>`).join("")}
-          <div class="lay-h">Sincronizar entre gráficos</div>${[["sym","Mercado"],["tf","Marco de tiempo"],["cross","Cursor"],["range","Fechas que se ven"]].map(([k,l])=>`<label class="lay-c"><input type="checkbox" data-sync="${k}" ${L.sync&&L.sync[k]?"checked":""}> ${l}</label>`).join("")}
+          <div class="lay-h">Sincronizar entre gráficos</div>${[["sym","Mercado"],["tf","Marco de tiempo"],["cross","Cursor"],["range","Fechas que se ven"],["draw","Dibujos (del mismo mercado)"]].map(([k,l])=>`<label class="lay-c"><input type="checkbox" data-sync="${k}" ${k==="draw"?(L.sync&&L.sync.draw===0?"":"checked"):L.sync&&L.sync[k]?"checked":""}> ${l}</label>`).join("")}
           <div class="lay-h">Mis diseños</div><div id="layNamed">${layNamedRows()}</div><button type="button" class="lay-save" id="laySave">${SVG('<path d="M10 4v12M4 10h12"/>',15,2)} Guardar este diseño</button></div></div>
       <button type="button" id="fullBtn" aria-pressed="false" title="Pantalla completa" aria-label="Pantalla completa">${SVG('<path d="M3 8V3h5M12 3h5v5M17 12v5h-5M8 17H3v-5"/>',18)}</button>
     </nav></div>`;
@@ -1847,7 +1848,7 @@ function bindLayout(){
   const lb=document.getElementById("layBtn"),lm=document.getElementById("layMenu");
   lb.onclick=e=>{e.stopPropagation();lm.hidden=!lm.hidden;lb.setAttribute("aria-expanded",String(!lm.hidden))};
   document.addEventListener("click",function close(e){if(!lm.isConnected){document.removeEventListener("click",close);return}if(!e.target.closest(".rail-lay")){lm.hidden=true;lb.setAttribute("aria-expanded","false")}});
-  lm.querySelectorAll("[data-sync]").forEach(c=>c.onchange=()=>{const L=layState();L.sync[c.dataset.sync]=c.checked?1:0;saveLay();if(c.checked&&c.dataset.sync==="sym"&&TkChart.current)setPaneSym(TkChart.current,TkChart.current.sym);if(c.checked&&c.dataset.sync==="tf"&&TkChart.current&&TkChart.current.X)TkChart.all.forEach(x=>{if(x!==TkChart.current&&x.X&&x.tf!==TkChart.current.tf)x.X.setTf(TkChart.current.tf)})});
+  lm.querySelectorAll("[data-sync]").forEach(c=>c.onchange=()=>{const L=layState();L.sync[c.dataset.sync]=c.checked?1:0;saveLay();if(c.dataset.sync==="draw")TkChart.all.forEach(x=>x.reloadDrawings&&x.reloadDrawings());if(c.checked&&c.dataset.sync==="sym"&&TkChart.current)setPaneSym(TkChart.current,TkChart.current.sym);if(c.checked&&c.dataset.sync==="tf"&&TkChart.current&&TkChart.current.X)TkChart.all.forEach(x=>{if(x!==TkChart.current&&x.X&&x.tf!==TkChart.current.tf)x.X.setTf(TkChart.current.tf)})});
   const ls2=document.getElementById("laySave");if(ls2)ls2.onclick=()=>{const n=(prompt("Nombre del diseño (por ejemplo: «Oro en 3 marcos»)")||"").trim().slice(0,40);if(!n)return;const d=layNamed();d[n]=layCapture();lsSet("tk-layouts",d);lsSet("tk-laycur",n);layName();layPush();document.getElementById("layNamed").innerHTML=layNamedRows();bindLayNamed();toast("Diseño guardado")};
   bindLayNamed();layPull();setTimeout(layToTop,0);
   lm.querySelectorAll("[data-lay]").forEach(b=>b.onclick=()=>{const L=layState();L.k=b.dataset.lay;saveLay();if(window.TkChart)TkChart.destroy();S.lastView=null;render();if(isNarrow()&&L.k!=="1")toast("En el móvil se ve un gráfico; los demás aparecen en el ordenador")});
@@ -2001,10 +2002,13 @@ function mt5Provider(sym){
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   let off=false;const lastBar={};   // última vela de cada marco (para empezar a mover la vela en vivo)
   const ver=parseFloat((S.bridge&&S.bridge.last_info&&S.bridge.last_info.version)||"0");
-  const okTf=tf=>!["30m","1w"].includes(tf)||ver>=1.31;   // 30 min y semanal llegan con el programa 1.31
+  const fine=tf=>/^\d+(s|T|R)$/.test(tf);   // segundos, ticks y rangos: el programa no los manda, se usa el precio público
+  const okTf=tf=>!fine(tf)&&(!["30m","1w"].includes(tf)||ver>=1.31);   // 30 min y semanal llegan con el programa 1.31
+  let lastTf="";
   return {
-    id:"mt5", get label(){return off?"MT5 no responde · precio público":"Tu MT5 · en vivo"},
+    id:"mt5", nativeFn:tf=>fine(tf), get label(){return off?"MT5 no responde · precio público":fine(lastTf)?"Precio público (tu MT5 no da segundos, ticks ni rangos)":"Tu MT5 · en vivo"},
     async bars(s,tf,to){
+      lastTf=tf;
       if(off||!okTf(tf))return pub.bars(s,tf,to);
       // velas de una fecha concreta: MT5 a veces tiene que descargarlas primero, así que le damos más tiempo
       const limit=to?20000:9000;
@@ -2094,6 +2098,7 @@ function chartOpts(i){
   const L=layState(),main=i===0;
   return {
     key:main?"main":"p"+i, sym:main?(S.btRun?S.btRun.sym:S.an.sym):(L.syms[i]||"EURUSD"), dark:isDark(),
+    drawKey:sym=>!main&&layState().sync.draw===0?sym+"@p"+i:sym,   // «Dibujos» sin sincronizar: cada gráfico guarda los suyos
     onMode:main?m=>{document.body.classList.toggle("bt-mode",m==="bt");if(m==="live"&&S.btRun&&S.btRun.started)setTimeout(()=>{if(S.btRun&&!document.body.classList.contains("bt-mode")){S.btRun=null;const b=document.getElementById("bsBand");if(b)b.remove()}},120)}:null,
     onReplay:main?ts=>{if(window.tkSessionHooks)tkSessionHooks.step(ts)}:null,
     onActive:inst=>{const el=document.getElementById("wlList");if(el){el.innerHTML=wlRows();bindWatch()}},
@@ -2527,7 +2532,7 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1166">
+<link rel="stylesheet" href="extra2.css?v=1168">
 <script src="extra.js?v=29"></script>
 <script src="extra2.js?v=86"></script>
 <script src="extra3.js?v=8"></script>

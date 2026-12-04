@@ -1,4 +1,8 @@
 // Velas públicas (respaldo cuando MT5 está cerrado).
+// v10 (4-dic-2026): marcos de segundos (velas de 1 s y 10 s de Dukascopy, completadas con los últimos ticks), velas de ticks
+// («100T»: una vela cada 100 ticks) y de rangos («100R»: cada vela recorre 100 pasos de precio), y ticks sueltos desde un
+// momento ({tf:"ticks", after}) para rellenar cortes de los ticks en vivo. Las velas de ticks y rangos se arman igual que
+// en el gráfico (trAgg en grafico.js), para que sigan en vivo sin saltos.
 // v9 (26-nov-2026): la vela que se está formando llega hasta hace 2-3 s: Dukascopy publica la vela cerrada de 1 minuto unos
 // 20 s tarde, así que lo último se completa con velas de 10 s y con los ticks. La respuesta dice hasta qué tick llega («asof»)
 // para que el gráfico siga con los ticks en vivo de la función «vivo» sin contar dos veces. El precio de la lista sale del último tick.
@@ -59,7 +63,7 @@ async function duka(inst: string, iv: string, toMs: number, limit: number): Prom
 /* últimos ticks (precio de compra, como las velas): [hora en ms, precio, volumen en millones como las velas], del más viejo al más nuevo */
 async function dukaTicks(inst: string, toMs: number, limit: number): Promise<number[][]> {
   const url = `https://freeserv.dukascopy.com/2.0/index.php?path=chart%2Fjson3&instrument=${encodeURIComponent(inst)}&offer_side=B&interval=TICK&splits=true&stocks=true&limit=${limit}&time_direction=P&timestamp=${toMs}&jsonp=_callbacks____1`;
-  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 6000);
+  const ac = new AbortController(); const tm = setTimeout(() => ac.abort(), 6000 + Math.min(14000, limit / 5));
   try {
     const r = await fetch(url, { signal: ac.signal, headers: { "User-Agent": "Mozilla/5.0 (compatible; Tickora/1.0)", "Referer": "https://freeserv.dukascopy.com/" } });
     if (!r.ok) throw new Error("dukascopy " + r.status);
@@ -68,6 +72,99 @@ async function dukaTicks(inst: string, toMs: number, limit: number): Promise<num
     return a.filter((x: number[]) => Array.isArray(x) && x.length >= 4 && isFinite(x[0]) && isFinite(x[1]) && x[1] > 0)
       .map((x: number[]) => [x[0], x[1], (+x[3] || 0) / 1e6]).sort((x: number[], y: number[]) => x[0] - y[0]);
   } finally { clearTimeout(tm); }
+}
+/* ---------- segundos, ticks y rangos ---------- */
+const SEC = /^(\d{1,2})s$/, TCK = /^(\d{1,6})T$/, RNG = /^(\d{1,7})R$/;
+const dayB = (t: number, ms: number) => { const d = Math.floor(t / 864e5) * 864e5; return d + Math.floor((t - d) / ms) * ms; };
+function trBuild(ticks: number[][], kind: string, N: number, dg: number, back: boolean, size?: number) {
+  const rd = (v: number) => +(+v).toFixed(dg);
+  if (kind === "T" && back) { // hacia atrás: grupos completos que acaban justo antes de lo que ya se ve
+    const out: number[][] = []; let last = Infinity;
+    for (let e = ticks.length; e - N >= 0; e -= N) {
+      const g = ticks.slice(e - N, e); let ts = g[0][0]; if (ts >= last) ts = last - 1; last = ts;
+      let h = -Infinity, l = Infinity, v = 0; for (const x of g) { h = Math.max(h, x[1]); l = Math.min(l, x[1]); v += x[2] || 0; }
+      out.unshift([ts, rd(g[0][1]), rd(h), rd(l), rd(g[g.length - 1][1]), +v.toFixed(6)]);
+    }
+    return { bars: out, cnt: 0, size: 0 };
+  }
+  const R = size || rd(N * Math.pow(10, -dg));
+  let cur: number[] | null = null, cnt = 0, lastTs = 0; const out: number[][] = [];
+  const tsOf = (t: number) => { const v = Math.max(t, lastTs + 1); lastTs = v; return v; };
+  const nb = (t: number, o: number, h: number, l: number, c: number, v: number) => [tsOf(t), o, h, l, c, v];
+  for (const x of ticks) {
+    const t = x[0], pr = rd(x[1]), v = x[2] || 0;
+    if (!isFinite(pr)) continue;
+    if (!cur) { cur = nb(t, pr, pr, pr, pr, v); cnt = 1; continue; }
+    if (kind === "T") {
+      if (cnt >= N) { out.push(cur); cur = nb(t, pr, pr, pr, pr, v); cnt = 1; }
+      else { cur[2] = Math.max(cur[2], pr); cur[3] = Math.min(cur[3], pr); cur[4] = pr; cur[5] = +(cur[5] + v).toFixed(6); cnt++; }
+      continue;
+    }
+    const top = rd(cur[3] + R), bot = rd(cur[2] - R);
+    if (pr > top) {
+      cur[2] = top; cur[4] = top; out.push(cur); let o = top;
+      for (let g = 0; pr > rd(o + R) && g < 500; g++) { out.push(nb(t, o, rd(o + R), o, rd(o + R), 0)); o = rd(o + R); }
+      cur = nb(t, o, pr, o, pr, v);
+    } else if (pr < bot) {
+      cur[3] = bot; cur[4] = bot; out.push(cur); let o = bot;
+      for (let g = 0; pr < rd(o - R) && g < 500; g++) { out.push(nb(t, o, o, rd(o - R), rd(o - R), 0)); o = rd(o - R); }
+      cur = nb(t, o, o, pr, pr, v);
+    } else { cur[2] = Math.max(cur[2], pr); cur[3] = Math.min(cur[3], pr); cur[4] = pr; cur[5] = +(cur[5] + v).toFixed(6); }
+    cnt++;
+  }
+  if (cur) out.push(cur);
+  return { bars: out, cnt, size: R };
+}
+async function fromDukaFine(sym: string, tf: string, toMs: number | null, last: boolean, after: number) {
+  const d = dukaOf(sym); if (!d) return null;
+  const nowMs = Date.now(), endMs = toMs ? Math.min(toMs, nowMs) : nowMs;
+  const fx = (c: string) => /^[A-Z]{3}\/[A-Z]{3}$/.test(c);
+  const codes = [d.code, ...d.alt];
+  if (tf === "ticks") { // ticks sueltos desde «after»
+    for (const c of codes) { const T = await dukaTicks(c, nowMs, 3000).catch(() => [] as number[][]); if (T.length) return { ticks: T.filter(t => t[0] > after) }; }
+    return { ticks: [] };
+  }
+  const ms = tf.match(SEC), mt = tf.match(TCK), mr = tf.match(RNG);
+  if (ms) {
+    const n = +ms[1]; if (n < 1 || n > 59) return null;
+    const step = n * 1000, use10 = n % 10 === 0, iv = use10 ? "10SEC" : "1SEC";
+    const lim = last ? (use10 ? 30 : 240) : use10 ? Math.min(3000, Math.ceil(70 * n)) : Math.min(8000, 700 * n);
+    let code = d.code, C: number[][] = [];
+    for (const c of codes) { C = await duka(c, iv, endMs, lim).catch(() => [] as number[][]); if (C.length) { code = c; break; } }
+    if (!C.length && toMs) return { bars: [], more: false, digits: d.digits ?? 5 };
+    const out: number[][] = [];
+    const add = (m: number[]) => { const k = dayB(m[0], step), L = out[out.length - 1]; if (!L || k > L[0]) out.push([k, m[1], m[2], m[3], m[4], m[5] || 0]); else if (k === L[0]) { L[2] = Math.max(L[2], m[2]); L[3] = Math.min(L[3], m[3]); L[4] = m[4]; L[5] = +(L[5] + (m[5] || 0)).toFixed(6); } };
+    C.forEach(add);
+    const more = C.length > 0; // Dukascopy no da velas de los segundos sin ticks: si hay alguna, hay más hacia atrás
+    if (more && out.length > 1) out.shift(); // la primera puede venir a medias
+    let asof = 0;
+    if (!toMs) { // los últimos segundos con los ticks
+      const cover = C.length ? C[C.length - 1][0] + (use10 ? 1e4 : 1e3) : 0;
+      if (nowMs - cover < 15 * 6e4) {
+        const T = await dukaTicks(code, nowMs, 600).catch(() => [] as number[][]), tk = T.filter(t => t[0] >= cover);
+        tk.forEach(t => add([t[0], t[1], t[1], t[1], t[1], t[2]])); asof = tk.length ? tk[tk.length - 1][0] : cover ? cover - 1 : 0;
+      }
+    }
+    const lp = out.length ? out[out.length - 1][4] : 1;
+    return { bars: out, more, digits: d.digits ?? digitsFor(lp, fx(code)), asof };
+  }
+  if (mt || mr) {
+    const kind = mt ? "T" : "R", N = +(mt || mr)![1]; if (!(N >= 1)) return null;
+    const lim = kind === "T" ? Math.min(60000, Math.max(3000, N * 400)) : 40000;
+    let code = d.code, T: number[][] = [];
+    for (const c of codes) { T = await dukaTicks(c, endMs, lim).catch(() => [] as number[][]); if (T.length) { code = c; break; } }
+    if (toMs) T = T.filter(t => t[0] < toMs);
+    const lp = T.length ? T[T.length - 1][1] : 1, dg = d.digits ?? digitsFor(lp, fx(code));
+    let more = T.length >= lim * 0.9, r = trBuild(T, kind, N, dg, !!toMs);
+    /* con rangos grandes (o muchos ticks por vela) pocas velas: se piden más ticks hacia atrás, hasta unos 160.000 */
+    for (let g = 0; more && r.bars.length < 150 && T.length < 160000 && g < 3; g++) {
+      const older = (await dukaTicks(code, T[0][0] - 1, 60000).catch(() => [] as number[][])).filter(t => t[0] < T[0][0]);
+      if (!older.length) { more = false; break; }
+      T = older.concat(T); more = older.length >= 60000 * 0.9; r = trBuild(T, kind, N, dg, !!toMs);
+    }
+    return { bars: r.bars, more, digits: dg, asof: !toMs && T.length ? T[T.length - 1][0] : 0, cnt: toMs ? 0 : r.cnt, rs: kind === "R" ? r.size : undefined };
+  }
+  return null;
 }
 const weekOf = (t: number) => { const d = Math.floor(t / 864e5) * 864e5; return d - ((new Date(d).getUTCDay() + 6) % 7) * 864e5; };
 async function fromDuka(sym: string, tf: string, toSec: number | null, last: boolean) {
@@ -200,6 +297,16 @@ Deno.serve(async (req) => {
     return json({ q: out });
   }
   const sym = String(q.sym || "").slice(0, 32), tf = String(q.tf || "5m");
+  if (tf === "ticks" || SEC.test(tf) || TCK.test(tf) || RNG.test(tf)) { // segundos, ticks y rangos: solo con los ticks de Dukascopy
+    if (futOf(sym)) return json({ error: "Mercado o marco no disponible: los futuros de la fuente pública no tienen ticks", sym, tf }, 400);
+    try {
+      const toMs = Number(q.toMs) > 0 ? Number(q.toMs) : Number(q.to) > 0 ? Number(q.to) * 1000 + 999 : null;
+      const D = await fromDukaFine(sym, tf, toMs, !!q.last, Number(q.after) || 0);
+      if (!D) return json({ error: "Mercado o marco no disponible", sym, tf }, 400);
+      if ("ticks" in D) return json({ sym, src: "dukascopy", ticks: D.ticks }, 200, 0);
+      return json({ sym, src: "dukascopy", tf, ...D, delayed: false, deep: true }, 200, toMs ? 60 : 2);
+    } catch (_e) { return json({ error: "La fuente pública no respondió" }, 502); }
+  }
   if (q.src !== "yahoo") {
     try {
       const D = await fromDuka(sym, tf, Number(q.to) > 0 ? Math.min(Number(q.to), Math.floor(Date.now() / 1000)) : null, !!q.last);

@@ -264,8 +264,10 @@
     function tfFor(age, bars, from) {
       const pub = st.prov && st.prov.id === "publico" && !st.prov.deep;
       const ok = k => (!pub || !X.PUB_DAYS[k] || age < (X.PUB_DAYS[k] - 1) * 864e5) && bars(k) <= 8000;
+      const timeTf = k => !U.tfKind || U.tfKind(k) === "time";
+      if (!timeTf(from)) from = "1m"; // en ticks o rangos, ir a una fecha pasa a velas de tiempo
       if (ok(from)) return from;
-      return U.TFS.map(t => t[0]).filter(k => U.TF_MS[k] > U.TF_MS[from]).sort((a, b) => U.TF_MS[a] - U.TF_MS[b]).find(ok) || "1w";
+      return U.TFS.map(t => t[0]).filter(k => timeTf(k) && U.TF_MS[k] > U.TF_MS[from]).sort((a, b) => U.TF_MS[a] - U.TF_MS[b]).find(ok) || "1w";
     }
     function flashAt(ts) {
       const L = ch.getDataList(); if (!L.length) return;
