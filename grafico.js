@@ -116,7 +116,7 @@
   /* ---------- colores ---------- */
   let DARK = false, BGC = null; // BGC: color de fondo real del gráfico (para el texto «en la línea»)
   const CFG_DEF = { up: null, down: null, bg: null, grid: true, type: "candle_solid",
-    prevClose: false, body: true, border: true, bUp: null, bDown: null, wick: true, wUp: null, wDown: null, prec: "auto",
+    prevClose: false, smooth: true, body: true, border: true, bUp: null, bDown: null, wick: true, wUp: null, wDown: null, prec: "auto",
     lgSym: true, lgSrc: true, lgOhlc: true, lgChg: true, lgInd: true, lgIv: true, lgNews: true,
     pos: "right", lastLbl: true, lastLine: true, lastStyle: "dashed", cd: true, hl: true, axSize: null, axCol: null, tz: "auto",
     bgMode: "solid", bg2: null, gridV: true, gridH: true, gridCol: null, gridStyle: "dashed", crossCol: null, crossStyle: "dashed", sepCol: null,
@@ -1202,7 +1202,7 @@
       subscribe(sym, tf, cb) {
         /* la vela llega cada 2 s por «kline»; entre medias, cada operación («aggTrade») mueve la vela al momento, como en MT5 */
         let ws = null, alive = true, cur = null, lastT = 0, raf = 0, dirty = false, lastEmit = 0;
-        const flush = () => { raf = 0; if (!alive || !cur || !dirty) return; const now = performance.now(); if (now - lastEmit < 80 && !document.hidden) { raf = requestAnimationFrame(flush); return; } dirty = false; lastEmit = now; cb(Object.assign({}, cur)); };
+        const flush = () => { raf = 0; if (!alive || !cur || !dirty) return; const now = performance.now(); if (now - lastEmit < 50 && !document.hidden) { raf = requestAnimationFrame(flush); return; } dirty = false; lastEmit = now; cb(Object.assign({}, cur)); };
         const kick = () => { dirty = true; if (document.hidden) flush(); else if (!raf) raf = requestAnimationFrame(flush); };
         const open = () => {
           if (!alive) return;
@@ -1276,7 +1276,7 @@
           while (q.length) apply(q.shift()); fresh.forEach(x => apply({ x })); tail.forEach(apply); if (dirty) emit(); return;
         }
         const now = performance.now(), start = Math.max(now, qEnd), span = fresh.length ? fresh[fresh.length - 1][0] - fresh[0][0] : 0;
-        const k = start - now > 1200 || span > 2500 ? Math.min(1, 700 / Math.max(1, span)) : 1; // si se acumula retraso, más deprisa
+        const k = Math.min(1, (start - now > 600 ? 250 : 500) / Math.max(1, span)); // cada tanda se enseña en medio segundo como mucho (con retraso acumulado, en un cuarto): el precio va más al día
         fresh.forEach(x => q.push({ x, due: start + (x[0] - fresh[0][0]) * k }));
         const endDue = start + span * k;
         tail.forEach(it => { it.due = endDue; q.push(it); });
@@ -1521,14 +1521,43 @@
       },
       subscribeBar: ({ callback }) => {
         if (st.unsub) st.unsub();
+        glideStop(false); GL.cur = null; GL.lastIn = 0; // otro mercado o marco: nada se desliza desde el anterior
         st.unsub = st.prov.subscribe(st.sym, st.tf, bar => { feedLive(bar, callback); st.price = bar.close; st.lastBar = bar; opts.onPrice && opts.onPrice(bar.close, st.sym); HK.onBar && HK.onBar(bar, "live"); if (st.prov && st.prov.label !== st.srcShown) { st.srcShown = st.prov.label; setSrc(); } });
       },
-      unsubscribeBar: () => { if (st.unsub) { st.unsub(); st.unsub = null; } }
+      unsubscribeBar: () => { glideStop(false); GL.cur = null; if (st.unsub) { st.unsub(); st.unsub = null; } }
     };
     function feedLive(bar, cb) {
       if (CFG.type === "ha") { const dl = ch.getDataList(), last = dl[dl.length - 1], prev = last && last.timestamp === bar.timestamp ? dl[dl.length - 2] : last; cb(haList([bar], prev)[0]); return; }
       if (CFG.type === "renko" || CFG.type === "lbreak") { if (!st.xfT || Date.now() - st.xfT > 60000) { st.xfT = Date.now(); setTimeout(() => { if (!R.on) ch.resetData(); }, 0); } return; } // se rehacen cada minuto
-      cb(bar);
+      glide(bar, cb);
+    }
+    /* Movimiento suave de la vela en vivo: entre un precio y el siguiente, el cierre (y con él la mecha, la etiqueta y la
+       línea del último precio) se desliza en lo que tarda en llegar el siguiente (de 60 a 260 ms), en vez de saltar.
+       Una vela nueva o una corrección de la anterior se pinta al momento. Se apaga en Ajustes → Símbolo. */
+    const GL = { cur: null, from: 0, hi: 0, lo: 0, to: null, t0: 0, dur: 0, raf: 0, cb: null, lastIn: 0, lastF: 0 };
+    function glideStop(fin) { if (GL.raf) cancelAnimationFrame(GL.raf); GL.raf = 0; if (fin && GL.to && GL.cb) { GL.cur = Object.assign({}, GL.to); GL.cb(Object.assign({}, GL.to)); } GL.to = null; }
+    function glide(bar, cb) {
+      const now = performance.now(), gap = GL.lastIn ? now - GL.lastIn : 200; GL.lastIn = now;
+      if (CFG.smooth === false || document.hidden || !GL.cur || bar.timestamp !== GL.cur.timestamp || !isFinite(bar.close)) {
+        if (GL.cur && bar.timestamp > GL.cur.timestamp) glideStop(true); else glideStop(false);
+        if (!GL.cur || bar.timestamp >= GL.cur.timestamp) GL.cur = Object.assign({}, bar);
+        cb(bar); return;
+      }
+      const shown = GL.cur; GL.cb = cb; GL.from = shown.close; GL.hi = shown.high; GL.lo = shown.low; GL.to = Object.assign({}, bar); GL.t0 = now;
+      GL.dur = Math.max(60, Math.min(260, gap * 0.85));
+      if (Math.abs(bar.close - shown.close) < 1e-12) { glideStop(true); return; }
+      if (!GL.raf) GL.raf = requestAnimationFrame(glideStep);
+    }
+    function glideStep(now) {
+      GL.raf = 0; const T = GL.to; if (!T || !GL.cb) return;
+      if (now - GL.lastF < 20 && now - GL.t0 < GL.dur) { GL.raf = requestAnimationFrame(glideStep); return; } // ~50 imágenes por segundo como mucho
+      GL.lastF = now;
+      const k = Math.min(1, (now - GL.t0) / GL.dur), e = 1 - Math.pow(1 - k, 3), c = GL.from + (T.close - GL.from) * e;
+      if (k >= 1) { glideStop(true); return; }
+      const b = Object.assign({}, T, { close: c, high: Math.max(GL.hi, c), low: Math.min(GL.lo, c) });
+      b.high = Math.min(Math.max(b.high, b.open, c), Math.max(T.high, c)); b.low = Math.max(Math.min(b.low, b.open, c), Math.min(T.low, c));
+      GL.cur = b; GL.cb(b);
+      GL.raf = requestAnimationFrame(glideStep);
     }
     const feedReplay = b => { if (!R.cb) return; if (CFG.type === "ha") { const dl = ch.getDataList(), last = dl[dl.length - 1], prev = last && last.timestamp === b.timestamp ? dl[dl.length - 2] : last; R.cb(haList([b], prev)[0]); } else R.cb(b); };
     const replayLoader = {
@@ -2200,6 +2229,8 @@
           ${desc("Primer color: vela alcista · segundo: bajista. Sin cuerpo quedan solo los bordes (velas huecas).")}
           <div class="gx-quick"><button type="button" class="gx-btn" data-q="tickora">Tickora</button><button type="button" class="gx-btn" data-q="clasica">Verde y rojo</button><button type="button" class="gx-btn" data-q="mono">Blanco y negro</button><button type="button" class="gx-btn" data-q="hueca">Huecas</button></div>
           ${sec("Datos")}
+          ${chk("smooth", "Movimiento suave del precio en vivo")}
+          ${desc("La vela se desliza de un precio al siguiente en vez de saltar. Los precios son los mismos; solo cambia cómo se pintan.")}
           ${chk("ethBg", "Fondo fuera del horario regular", col("ethCol", CDK() ? "#2a3045" : "#dfe4ee"))}
           ${desc("Sombrea las horas en las que su bolsa está cerrada: acciones, índices y futuros de índices de EE. UU., Europa y Asia.")}
           ${sel("prec", [["auto", "Por defecto"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [String(n), n === 0 ? "Sin decimales" : n + (n === 1 ? " decimal" : " decimales")])], "Precisión")}

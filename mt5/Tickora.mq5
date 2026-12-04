@@ -25,7 +25,7 @@
 //| sin stop y nunca si rompe las normas de tu plan.                 |
 //+------------------------------------------------------------------+
 #property copyright   "Tickora"
-#property version     "2.20"
+#property version     "2.21"
 #property description "Apunta solas tus operaciones en Tickora, con la captura del gráfico al entrar y al salir. Te deja operar desde el gráfico de Tickora (por defecto solo en cuentas demo, nunca sin stop ni rompiendo tu plan). Con el candado activado en Tickora puede avisarte, cerrar las operaciones nuevas o cerrar MetaTrader cuando se cumple una de tus normas."
 #include <Trade\Trade.mqh>
 
@@ -41,7 +41,7 @@ input double LoteMaximo         = 1.0;   // Lote máximo de cada orden que llega
 #define BT_URL      "https://xsvezicjksfrklwjskfv.supabase.co"
 #define BT_RPC      "/rest/v1/rpc/bridge_ingest"
 #define BT_APIKEY   "sb_publishable_qLIhdI4CuQuisOstwl0fWg_dhW61xcm"
-#define BT_VERSION  "2.2"
+#define BT_VERSION  "2.21"
 #define BT_LOCKFILE "tickora_candado.txt"
 #define BT_KEYFILE  "bitacora_clave.txt"
 #define BT_STATE    "bitacora_estado.csv"
@@ -113,7 +113,7 @@ int OnInit()
    g_tt.SetExpertMagicNumber(2622);
    g_tt.SetDeviationInPoints(30);
    g_key = StringLen(Clave) >= 10 ? Clave : LoadKey();
-   EventSetMillisecondTimer(250);                  // 4 veces por segundo: los precios en vivo salen cada medio segundo
+   EventSetMillisecondTimer(250);                  // 4 veces por segundo: los precios en vivo salen cada 250 ms
    if(g_key == "")
       StartPairing();                              // sin clave: enseñamos un código para vincular con la app
    else
@@ -230,9 +230,9 @@ void OnTimer()
         }
       return;
      }
-   // precios en vivo: cada medio segundo si estás mirando el gráfico en la app; si no, una pregunta cada 5 s
+   // precios en vivo: 4 veces por segundo si estás mirando el gráfico en la app (2.21; antes cada medio segundo); si no, una pregunta cada 5 s
    ulong ms = GetTickCount64();
-   if(ms - g_lastSync >= (g_wUntil > now ? 500 : ArraySize(g_lockEv) > 0 ? 1000 : 5000))
+   if(ms - g_lastSync >= (g_wUntil > now ? 250 : ArraySize(g_lockEv) > 0 ? 1000 : 5000))
      {
       g_lastSync = ms;
       Sync();
