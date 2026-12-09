@@ -2161,8 +2161,8 @@
     }
     function undo() { if (st.hist.length < 2) return; st.fut.push(st.hist.pop()); const l = JSON.parse(st.hist[st.hist.length - 1]); build(l); persist(l); hideFloat(); }
     function redo() { if (!st.fut.length) return; const j = st.fut.pop(); st.hist.push(j); const l = JSON.parse(j); build(l); persist(l); hideFloat(); }
-    function newStyle(name) {
-      const ed = { color: curColor(), width: 1.5, dash: "solid" };
+    function newStyle(name, factory) {
+      const ed = { color: factory ? pal().cob : curColor(), width: 1.5, dash: "solid" };
       if (name === "tkText") { ed.text = "Texto"; ed.size = 16; }
       if (name === "tkCallout") { ed.text = "Nota"; ed.size = 13; }
       if (name === "tkNote") { ed.text = "Nota"; ed.size = 13; }
@@ -2173,7 +2173,7 @@
       if (name === "tkComment") { ed.text = "Comentario"; ed.size = 13; }
       if (name === "tkPriceNote" || name === "tkFlag" || name === "tkArrowUp" || name === "tkArrowDown") { ed.text = ""; ed.size = 12; }
       if (name === "tkEmoji") { ed.text = st.emoji || "🙂"; ed.size = 28; }
-      const def = (tplAll()[name] || {}).def; if (def) Object.assign(ed, JSON.parse(JSON.stringify(def))); // estilo por defecto que eligió el usuario
+      const def = !factory && (tplAll()[name] || {}).def; if (def) Object.assign(ed, JSON.parse(JSON.stringify(def))); // como TradingView: el último estilo que usaste en esta herramienta
       return ed;
     }
     /* Cursor de demostración (como en TradingView): deja un rastro que se desvanece, para enseñar el gráfico a otros */
@@ -2371,7 +2371,38 @@
     const TPL_SKIP = ["text", "title", "img", "pts", "side", "sim", "result"];
     const pickStyle = ed => { const r = {}; Object.keys(ed || {}).forEach(k => { if (!TPL_SKIP.includes(k) && ed[k] !== undefined) r[k] = ed[k]; }); return JSON.parse(JSON.stringify(r)); };
     const tplOf = id => { const o = getOv(id); if (!o) return null; const t = { ed: pickStyle(o.extendData) }, v = (st.tfsById || {})[id]; if (v && v.length) t.tfs = v.slice(); return t; };
-    function tplApply(id, x) {
+    /* como TradingView: cada herramienta recuerda el último estilo que usaste y los dibujos nuevos salen así */
+    function tplRemember(id) {
+      const o = getOv(id); if (!o || o.groupId !== "draw" || !o.name) return; const t = tplOf(id); if (!t) return;
+      const A = tplAll(), T = A[o.name] || (A[o.name] = { list: [], def: null });
+      if (JSON.stringify(T.def) === JSON.stringify(t.ed) && JSON.stringify(T.defV || null) === JSON.stringify(t.tfs || null)) return;
+      T.def = t.ed; T.defV = t.tfs || null; tplPush();
+    }
+    const factoryOf = name => name === "tkPos" ? {} : pickStyle(newStyle(name, true));
+    function tplFactory(id, remember) { const o = getOv(id); if (!o) return; tplApply(id, { ed: factoryOf(o.name) }, remember); }
+    const tplSorted = T => T.list.map((x, i) => [x, i]).sort((a, b) => String(a[0].n).localeCompare(String(b[0].n), "es", { sensitivity: "base", numeric: true }));
+    /* «Guardar plantilla de dibujo como…»: una ventana propia, como la de TradingView. Si el nombre ya existe, pregunta si sustituirla */
+    function askName({ title, label, value, exists, okTxt }) {
+      return new Promise(res => {
+        const M = document.createElement("div"); M.className = "tk-askn"; M.setAttribute("role", "dialog"); M.setAttribute("aria-modal", "true"); M.setAttribute("aria-label", title);
+        M.innerHTML = `<div class="tk-askn-b"><div class="tk-askn-h">${esc(title)}</div><label class="tk-askn-l"><span>${esc(label)}</span><input type="text" maxlength="40" value="${esc(value || "")}" autocomplete="off"></label><div class="tk-askn-w" hidden></div><div class="tk-askn-f"><button type="button" class="tk-askn-c">Cancelar</button><button type="button" class="tk-askn-o">${esc(okTxt || "Guardar")}</button></div></div>`;
+        document.body.appendChild(M); const inp = M.querySelector("input"), w = M.querySelector(".tk-askn-w"), okB = M.querySelector(".tk-askn-o"); let conf = "";
+        const done = v => { M.remove(); res(v); };
+        const go = () => { const n = inp.value.trim().slice(0, 40); if (!n) { w.hidden = false; w.textContent = "Escribe un nombre."; inp.focus(); return; }
+          if (exists && exists(n) && conf !== n) { conf = n; w.hidden = false; w.textContent = `Ya tienes una plantilla «${n}». ¿Quieres sustituirla?`; okB.textContent = "Sustituir"; return; } done(n); };
+        inp.oninput = () => { conf = ""; w.hidden = true; okB.textContent = okTxt || "Guardar"; };
+        M.onclick = e => { if (e.target === M || e.target.closest(".tk-askn-c")) done(null); else if (e.target.closest(".tk-askn-o")) go(); };
+        M.onkeydown = e => { e.stopPropagation(); if (e.key === "Escape") done(null); if (e.key === "Enter") { e.preventDefault(); go(); } };
+        setTimeout(() => { inp.focus(); inp.select(); }, 30);
+      });
+    }
+    async function tplSaveAs(id) {
+      const o = getOv(id); if (!o) return null; const A = tplAll(), T = A[o.name] || (A[o.name] = { list: [], def: null });
+      const name = await askName({ title: "Guardar plantilla de dibujo como", label: "Nombre de la plantilla", value: "", exists: n => T.list.some(x => String(x.n).toLowerCase() === n.toLowerCase()) });
+      if (!name) return null; const t = tplOf(id) || { ed: pickStyle(o.extendData) }, i = T.list.findIndex(x => String(x.n).toLowerCase() === name.toLowerCase());
+      const e = Object.assign({ n: name }, t); if (i >= 0) T.list[i] = e; else T.list.push(e); tplPush(); return name;
+    }
+    function tplApply(id, x, remember) {
       const o = getOv(id); if (!o || !x) return;
       const cur = o.extendData || {}, ed = JSON.parse(JSON.stringify(x.ed || {}));
       TPL_SKIP.forEach(k => { if (cur[k] !== undefined) ed[k] = cur[k]; });
@@ -2380,35 +2411,29 @@
       const upd = { id, extendData: ed, visible: !st.hidden && tfOk(st.tfsById[id]) };
       if (BUILTIN.includes(o.name)) upd.styles = { line: lineSt(sty({ extendData: ed })), text: { color: ed.color || pal().cob } };
       ch.overrideOverlay(upd);
+      if (remember !== false) tplRemember(id);
     }
     const tplAll = () => { if (!TPLS.data) { const l = ls.get("tk-tpl", null); TPLS.data = (l && l.data) || {}; TPLS.t = (l && l.t) || 0; } return TPLS.data; };
-    function tplPush() { TPLS.t = Date.now(); ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); try { opts.saveDrawings && opts.saveDrawings("__plantillas", TPLS.data, TPLS.t); } catch (e) { /* queda en este navegador */ } }
+    let tplTm = 0;
+    function tplPush() { TPLS.t = Date.now(); ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); clearTimeout(tplTm); tplTm = setTimeout(() => { try { opts.saveDrawings && opts.saveDrawings("__plantillas", TPLS.data, TPLS.t); } catch (e) { /* queda en este navegador */ } }, 1200); }
     async function tplSync() {
       if (TPLS.synced || !opts.loadDrawings) return; TPLS.synced = true; tplAll();
       try { const r = await opts.loadDrawings("__plantillas"); if (r && r.list && !Array.isArray(r.list) && (r.t || 0) > TPLS.t) { TPLS.data = r.list; TPLS.t = r.t; ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); } else if (TPLS.t && (!r || (r.t || 0) < TPLS.t)) tplPush(); } catch (e) { TPLS.synced = false; }
     }
     function menuTpl(btn) {
       const o = st.sel && getOv(st.sel); if (!o) return;
-      const n = o.name, A = tplAll(), T = A[n] || (A[n] = { list: [], def: null }), nm = TOOL_NAME[n] || "este dibujo", cur = JSON.stringify(pickStyle(o.extendData));
-      const isDef = x => T.def && JSON.stringify(T.def) === JSON.stringify(x);
-      const dot = ed => `<span class="gx-tsw" style="background:${esc(ed.color || pal().cob)}${ed.dash && ed.dash !== "solid" ? ";outline:1px dashed " + esc(ed.color || pal().cob) : ""}"></span>`;
-      openPop(btn, `<div class="gx-mh">Plantillas · ${esc(nm)}</div>
-        ${T.list.length ? T.list.map((x, i) => `<div class="gx-mrow"><button type="button" class="gx-mi" data-tpa="${i}" ${JSON.stringify(x.ed) === cur ? 'aria-current="true"' : ""}>${dot(x.ed)}<span>${esc(x.n)}</span>${isDef(x.ed) ? `<small class="gx-muted">por defecto</small>` : ""}</button><button type="button" class="gx-star" data-tpdel="${i}" aria-label="Borrar la plantilla ${esc(x.n)}" title="Borrar plantilla">${icon("x", 14)}</button></div>`).join("")
-          : `<div class="gx-muted gx-tpe">Aún no tienes plantillas de ${esc(nm.toLowerCase())}. Guarda el estilo de este dibujo (color, grosor, línea y texto) para ponérselo a otros con un toque.</div>`}
-        <div class="gx-tpsave"><input type="text" data-tpname maxlength="40" placeholder="Nombre, p. ej. Soporte diario" aria-label="Nombre de la plantilla"><button type="button" class="gx-btn" data-tpsave>Guardar estilo</button></div>
-        <button type="button" class="gx-mi" data-tpdef ${T.def && JSON.stringify(T.def) === cur ? 'aria-pressed="true"' : ""}>${icon("check", 15)}<span>Usar este estilo en cada ${esc(nm.toLowerCase())} nueva</span></button>
-        ${T.def ? `<button type="button" class="gx-mi" data-tpreset>${icon("undo", 15)}<span>Volver al estilo de siempre</span></button>` : ""}`);
+      const n = o.name, A = tplAll(), T = A[n] || (A[n] = { list: [], def: null }), L = tplSorted(T);
+      openPop(btn, `<button type="button" class="gx-mi" data-tpsaveas>${icon("downloadI", 15)}<span>Guardar plantilla de dibujo como…</span></button>
+        <button type="button" class="gx-mi" data-tpfac>${icon("undo", 15)}<span>Aplicar plantilla predeterminada</span></button>
+        ${L.length ? `<div class="gx-msep"></div>` + L.map(([x, i]) => `<div class="gx-mrow"><button type="button" class="gx-mi" data-tpa="${i}"><span>${esc(x.n)}</span></button><button type="button" class="gx-star" data-tpdel="${i}" aria-label="Quitar la plantilla ${esc(x.n)}" title="Quitar">${icon("x", 13)}</button></div>`).join("") : ""}`);
       POP.dataset.kind = "sel";
-      const nameIn = POP.querySelector("[data-tpname]");
-      const doSave = () => { const name = (nameIn.value || "").trim() || `Plantilla ${T.list.length + 1}`; T.list.push(Object.assign({ n: name }, tplOf(st.sel) || { ed: pickStyle(o.extendData) })); tplPush(); menuTpl(btn); hint(`Plantilla «${name}» guardada.`); setTimeout(() => hint(""), 2200); };
-      nameIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doSave(); } });
-      POP.onclick = e => {
-        const b = e.target.closest("[data-tpa],[data-tpdel],[data-tpsave],[data-tpdef],[data-tpreset]"); if (!b) return;
-        if (b.dataset.tpa) { tplApply(st.sel, T.list[+b.dataset.tpa]); save(); showFloat(st.sel, false); closePop(); hint("Plantilla aplicada."); setTimeout(() => hint(""), 1600); return; }
-        if (b.dataset.tpdel) { const x = T.list.splice(+b.dataset.tpdel, 1)[0]; if (x && isDef(x.ed)) { T.def = null; T.defV = null; } tplPush(); menuTpl(btn); return; }
-        if (b.hasAttribute("data-tpsave")) { doSave(); return; }
-        if (b.hasAttribute("data-tpdef")) { const t = tplOf(st.sel) || { ed: pickStyle(o.extendData) }; T.def = t.ed; T.defV = t.tfs || null; tplPush(); menuTpl(btn); hint(`Cada ${nm.toLowerCase()} nueva saldrá con este estilo.`); setTimeout(() => hint(""), 2400); return; }
-        if (b.hasAttribute("data-tpreset")) { T.def = null; T.defV = null; tplPush(); menuTpl(btn); }
+      POP.onclick = async e => {
+        const b = e.target.closest("[data-tpa],[data-tpdel],[data-tpsaveas],[data-tpfac]"); if (!b) return;
+        const id = st.sel;
+        if (b.dataset.tpa) { tplApply(id, T.list[+b.dataset.tpa]); save(); showFloat(id, false); closePop(); return; }
+        if (b.dataset.tpdel) { T.list.splice(+b.dataset.tpdel, 1); tplPush(); menuTpl(btn); return; }
+        if (b.hasAttribute("data-tpfac")) { tplFactory(id); save(); showFloat(id, false); closePop(); return; }
+        if (b.hasAttribute("data-tpsaveas")) { closePop(); const nm = await tplSaveAs(id); if (nm) { hint(`Plantilla «${nm}» guardada.`); setTimeout(() => hint(""), 2200); } }
       };
     }
     function patchSel(patch) {
@@ -2417,7 +2442,7 @@
       if (BUILTIN.includes(o.name)) upd.styles = { line: lineSt(sty({ extendData: ed })), text: { color: ed.color || pal().cob } };
       ch.overrideOverlay(upd);
       if (patch.color) { st.color = patch.color; ls.set("tk-color", patch.color); $$(".gx-c").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.color === patch.color))); }
-      save();
+      save(); tplRemember(o.id);
     }
     function removeSel(id) { const i = id || st.sel; if (!i) return; ch.removeOverlay({ id: i }); F.hidden = true; st.sel = null; queueSave(); }
     /* mover el dibujo elegido: ←/→ una vela, ↑/↓ un píxel (Mayús ×10) */
@@ -2924,7 +2949,7 @@
         DLG.oninput = e => { const t = e.target; if (t.type === "range") { const i = t.parentElement.querySelector("i"); if (i) i.textContent = t.value + (["lgBgOp", "sndVol", "plBgOp", "nwOp"].includes(t.dataset.cfg) ? " %" : ""); } };
         DLG.onchange = e => {
           const t = e.target;
-          if (t.dataset.tpl != null) { const v = t.value, T = ls.get("tk-cfgtpl", {}); if (v === "save") { const n = (prompt("Nombre de la plantilla:") || "").trim().slice(0, 40); if (n) { const c = Object.assign({}, CFG); delete c.t; T[n] = c; ls.set("tk-cfgtpl", T); cfgSave(); } }
+          if (t.dataset.tpl != null) { const v = t.value, T = ls.get("tk-cfgtpl", {}); if (v === "save") { askName({ title: "Guardar plantilla de ajustes", label: "Nombre de la plantilla", exists: n => !!T[n] }).then(n => { if (n) { const c = Object.assign({}, CFG); delete c.t; T[n] = c; ls.set("tk-cfgtpl", T); cfgSave(); } modalSettings(true); }); return; }
             else if (v.startsWith("a:") && T[v.slice(2)]) { const keep = CFG.type, fv = CFG.indFav; Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, T[v.slice(2)]); if (!CFG.type) CFG.type = keep; if (fv) CFG.indFav = fv; cfgSave(); restyleAll(); }
             else if (v.startsWith("d:")) { delete T[v.slice(2)]; ls.set("tk-cfgtpl", T); cfgSave(); }
             modalSettings(true); return; }
@@ -3390,7 +3415,7 @@
     me.hk = HK;
     me.X = { st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
-      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, applyTfVis, queueSave, DLG };
+      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));
     load(); applyInd(); applyScale(); setTimeout(applyRight, 600); restore(); cfgSync(); renderFav(); applyCursor(); renderTfq();
     if (ls.get("tk-notools", false)) el.querySelector(".gx").classList.add("notools");

@@ -4034,3 +4034,23 @@ select::-ms-expand{display:none}
 @media (max-width:640px){.tk-upd{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
 /* Mi plan en el gráfico: punto del color del impacto en la línea de estado */
 .gx-lgnd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+/* plantillas de dibujos como TradingView: lista con quitar, y la ventana «Guardar plantilla de dibujo como» */
+.tvl-sep{height:1px;background:var(--linea);margin:6px 4px}
+.tvl-row{display:flex;align-items:center;gap:2px}
+.tvl-row .tvl-i{flex:1;min-width:0}
+.tvl-row .tvl-i span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tvl-x{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--sec);display:grid;place-items:center;cursor:pointer;opacity:.55}
+.tvl-row:hover .tvl-x,.tvl-x:focus-visible{opacity:1}
+.tvl-x:hover{background:var(--sub);color:var(--tinta)}
+.tk-askn{position:fixed;inset:0;z-index:700;display:grid;place-items:center;background:rgba(10,12,18,.45);padding:16px}
+.tk-askn-b{width:min(380px,100%);background:var(--card);color:var(--tinta);border:1px solid var(--linea);border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:18px 18px 14px}
+.tk-askn-h{font-size:16px;font-weight:600;margin-bottom:14px}
+.tk-askn-l{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--sec)}
+.tk-askn-l input{height:38px;border:1px solid var(--linea);border-radius:9px;background:var(--bg);color:var(--tinta);font:inherit;font-size:14px;padding:0 11px;outline:none}
+.tk-askn-l input:focus{border-color:var(--cobalto);box-shadow:0 0 0 3px color-mix(in srgb,var(--cobalto) 22%,transparent)}
+.tk-askn-w{margin-top:10px;font-size:13px;color:var(--tinta)}
+.tk-askn-f{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.tk-askn-f button{height:36px;border-radius:9px;font:inherit;font-size:13.5px;font-weight:600;padding:0 16px;cursor:pointer}
+.tk-askn-c{border:1px solid var(--linea);background:transparent;color:var(--tinta)}
+.tk-askn-o{border:0;background:var(--tinta);color:var(--card)}
+.gx-msep{height:1px;background:var(--linea);margin:6px 4px}

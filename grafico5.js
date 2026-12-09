@@ -578,24 +578,23 @@
     }
     function tplMenu(anchor) {
       const o = X.getOv(cur.id); if (!o) return;
-      const A = X.tplAll(), T = A[o.name] || (A[o.name] = { list: [], def: null });
+      const A = X.tplAll(), T = A[o.name] || (A[o.name] = { list: [], def: null }), L = X.tplSorted(T);
       dlgPop(anchor, `<div class="tvl">
-        <button type="button" class="tvl-i" data-tps><span>Guardar como…</span></button>
-        <button type="button" class="tvl-i" data-tpd><span>Restablecer los ajustes por defecto</span></button>
-        ${T.list.length ? `<div class="tvc-sub">Tus plantillas</div>` + T.list.map((x, i) => `<button type="button" class="tvl-i" data-tpa="${i}"><i class="tvb-sw" style="background:${esc(x.ed.color || "#8a93a8")}"></i><span>${esc(x.n)}</span></button>`).join("") : ""}
-        <button type="button" class="tvl-i" data-tpdef><span>Usar estos ajustes en cada ${esc((X.TOOL_NAME[o.name] || "dibujo").toLowerCase())} nueva</span></button></div>`,
-        e => {
-          const b = e.target.closest("button"); if (!b) return;
-          if (b.hasAttribute("data-tps")) { const name = (window.prompt("Nombre de la plantilla", `Plantilla ${T.list.length + 1}`) || "").trim(); if (!name) return; T.list.push(Object.assign({ n: name }, X.tplOf(cur.id) || { ed: X.pickStyle(o.extendData) })); X.tplPush(); closeDlgPop(); say(`Plantilla «${name}» guardada.`); return; }
-          if (b.hasAttribute("data-tpd")) { X.tplApply(cur.id, T.def ? { ed: T.def, tfs: T.defV } : { ed: { color: (o.extendData || {}).color } }); closeDlgPop(); paintBody(); return; }
-          if (b.dataset.tpa) { X.tplApply(cur.id, T.list[+b.dataset.tpa]); closeDlgPop(); paintBody(); return; }
-          if (b.hasAttribute("data-tpdef")) { const t = X.tplOf(cur.id) || { ed: X.pickStyle(o.extendData) }; T.def = t.ed; T.defV = t.tfs || null; X.tplPush(); closeDlgPop(); say("Cada dibujo nuevo de este tipo saldrá con estos ajustes."); }
+        <button type="button" class="tvl-i" data-tps><span>Guardar plantilla de dibujo como…</span></button>
+        <button type="button" class="tvl-i" data-tpd><span>Aplicar plantilla predeterminada</span></button>
+        ${L.length ? `<div class="tvl-sep"></div>` + L.map(([x, i]) => `<div class="tvl-row"><button type="button" class="tvl-i" data-tpa="${i}"><span>${esc(x.n)}</span></button><button type="button" class="tvl-x" data-tpdel="${i}" aria-label="Quitar la plantilla ${esc(x.n)}" title="Quitar">${ic("x", 13)}</button></div>`).join("") : ""}</div>`,
+        async e => {
+          const b = e.target.closest("button"); if (!b || !cur) return; const id = cur.id;
+          if (b.hasAttribute("data-tps")) { closeDlgPop(); const nm = await X.tplSaveAs(id); if (nm) say(`Plantilla «${nm}» guardada.`); return; }
+          if (b.hasAttribute("data-tpd")) { X.tplFactory(id, false); closeDlgPop(); paintBody(); return; }
+          if (b.dataset.tpa) { X.tplApply(id, T.list[+b.dataset.tpa], false); closeDlgPop(); paintBody(); return; }
+          if (b.dataset.tpdel) { T.list.splice(+b.dataset.tpdel, 1); X.tplPush(); tplMenu(anchor); }
         });
     }
     function ok() {
       if (!cur) return; const id = cur.id; cur = null;
       const op = X.getOv(id); if (op && op.name === "tkPos" && op.groupId === "draw" && !(op.extendData || {}).sim && op.points.length >= 3 && X.opts && X.opts.onPosition) { try { X.opts.onPosition({ side: (op.extendData || {}).side, entry: op.points[0].value, stop: op.points[1].value, tp: op.points[2].value, digits: X.digits() }); } catch (e) { /* sin boleto */ } }
-      DLG.classList.remove("tvdlg"); X.closeModal(); X.save();
+      DLG.classList.remove("tvdlg"); X.closeModal(); X.save(); X.tplRemember(id); // como TradingView: el próximo dibujo de esta herramienta sale con este estilo
       if (st.sel === id) { X.showFloat(id, false); render(); }
     }
     function cancel(silent) {
