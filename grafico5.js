@@ -586,10 +586,10 @@
         <button type="button" class="tvl-i" data-tpdef><span>Usar estos ajustes en cada ${esc((X.TOOL_NAME[o.name] || "dibujo").toLowerCase())} nueva</span></button></div>`,
         e => {
           const b = e.target.closest("button"); if (!b) return;
-          if (b.hasAttribute("data-tps")) { const name = (window.prompt("Nombre de la plantilla", `Plantilla ${T.list.length + 1}`) || "").trim(); if (!name) return; T.list.push({ n: name, ed: X.pickStyle((X.getOv(cur.id) || o).extendData) }); X.tplPush(); closeDlgPop(); say(`Plantilla «${name}» guardada.`); return; }
-          if (b.hasAttribute("data-tpd")) { const keep = {}; ["text", "title"].forEach(k => { if ((o.extendData || {})[k] != null) keep[k] = o.extendData[k]; }); ch.overrideOverlay({ id: cur.id, extendData: Object.assign(T.def ? JSON.parse(JSON.stringify(T.def)) : { color: (o.extendData || {}).color }, keep) }); closeDlgPop(); paintBody(); return; }
-          if (b.dataset.tpa) { const ed = T.list[+b.dataset.tpa].ed, p = {}; X.TPL_KEYS.forEach(k => { p[k] = ed[k]; }); preview(cur.id, p); closeDlgPop(); paintBody(); return; }
-          if (b.hasAttribute("data-tpdef")) { T.def = X.pickStyle((X.getOv(cur.id) || o).extendData); X.tplPush(); closeDlgPop(); say("Cada dibujo nuevo de este tipo saldrá con estos ajustes."); }
+          if (b.hasAttribute("data-tps")) { const name = (window.prompt("Nombre de la plantilla", `Plantilla ${T.list.length + 1}`) || "").trim(); if (!name) return; T.list.push(Object.assign({ n: name }, X.tplOf(cur.id) || { ed: X.pickStyle(o.extendData) })); X.tplPush(); closeDlgPop(); say(`Plantilla «${name}» guardada.`); return; }
+          if (b.hasAttribute("data-tpd")) { X.tplApply(cur.id, T.def ? { ed: T.def, tfs: T.defV } : { ed: { color: (o.extendData || {}).color } }); closeDlgPop(); paintBody(); return; }
+          if (b.dataset.tpa) { X.tplApply(cur.id, T.list[+b.dataset.tpa]); closeDlgPop(); paintBody(); return; }
+          if (b.hasAttribute("data-tpdef")) { const t = X.tplOf(cur.id) || { ed: X.pickStyle(o.extendData) }; T.def = t.ed; T.defV = t.tfs || null; X.tplPush(); closeDlgPop(); say("Cada dibujo nuevo de este tipo saldrá con estos ajustes."); }
         });
     }
     function ok() {

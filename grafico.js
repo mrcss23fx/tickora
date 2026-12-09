@@ -1806,6 +1806,9 @@
     const $ = s => el.querySelector(s), $$ = s => Array.from(el.querySelectorAll(s));
     const box = $(".gx-chart");
     const ch = KC.init(box, { locale: "es-ES", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid", styles: styles(), decimalFold: { threshold: 99 } });
+    /* las líneas de la librería (horizontal, vertical, línea de precio, canal…) se pintan con «styles»: al cambiar su estilo
+       desde cualquier sitio (ventana de ajustes, plantillas, barra) se rehace a partir de extendData, para que lo que ves sea lo guardado */
+    { const oo0 = ch.overrideOverlay.bind(ch); ch.overrideOverlay = f => { try { if (f && f.id && f.extendData && !f.styles) { const o = (ch.getOverlays({ id: f.id }) || [])[0]; if (o && BUILTIN.includes(o.name)) f = Object.assign({}, f, { styles: { line: lineSt(sty({ extendData: f.extendData })), text: { color: f.extendData.color || pal().cob } } }); } } catch (e) { /* tal cual */ } return oo0(f); }; }
     const markBg = () => { const cv = box.closest(".gx-canvas") || box.parentNode, cd = CDK(); if (!cv) return; if (cd !== DARK) cv.dataset.cbg = cd ? "dark" : "light"; else delete cv.dataset.cbg; };
     let cd0 = CDK(); // si el fondo pasa de claro a oscuro (o al revés) se rehacen los indicadores con sus colores legibles
     // color propio de la escala de precios (la barra con los precios), en el panel de velas y en los de indicadores
@@ -2159,7 +2162,7 @@
       if (name === "tkComment") { ed.text = "Comentario"; ed.size = 13; }
       if (name === "tkPriceNote" || name === "tkFlag" || name === "tkArrowUp" || name === "tkArrowDown") { ed.text = ""; ed.size = 12; }
       if (name === "tkEmoji") { ed.text = st.emoji || "🙂"; ed.size = 28; }
-      const def = (tplAll()[name] || {}).def; if (def) Object.assign(ed, def); // estilo por defecto que eligió el usuario
+      const def = (tplAll()[name] || {}).def; if (def) Object.assign(ed, JSON.parse(JSON.stringify(def))); // estilo por defecto que eligió el usuario
       return ed;
     }
     /* Cursor de demostración (como en TradingView): deja un rastro que se desvanece, para enseñar el gráfico a otros */
@@ -2213,10 +2216,12 @@
       if (FREE.includes(k)) { startFree(k); return; }
       if (k === "tkImage" && !st.pendingImg) { pickImage(); return; } // primero eliges la imagen, luego dibujas dónde va
       const name = k === "tkLong" || k === "tkShort" ? "tkPos" : k;
-      const ed = k === "tkLong" ? { side: "buy" } : k === "tkShort" ? { side: "sell" } : newStyle(name);
+      const TD = tplAll()[name] || {};
+      const ed = k === "tkLong" || k === "tkShort" ? Object.assign(TD.def ? JSON.parse(JSON.stringify(TD.def)) : {}, { side: k === "tkLong" ? "buy" : "sell" }) : newStyle(name);
       const o = { name, groupId: "draw", extendData: ed, mode: magMode() };
       if (BUILTIN.includes(name)) o.styles = { line: lineSt(sty({ extendData: ed })), text: { color: ed.color } };
-      ch.createOverlay(Object.assign(o, evs(name)));
+      const nid = ch.createOverlay(Object.assign(o, evs(name)));
+      if (nid && typeof nid === "string" && TD.def && TD.defV && TD.defV.length) { st.tfsById = st.tfsById || {}; st.tfsById[nid] = TD.defV.slice(); } // visibilidad del estilo por defecto
     }
     const doneTool = k => setTool(st.stay && k && !CURSORS.includes(k) ? k : "__base");
     /* favoritos */
@@ -2350,8 +2355,21 @@
       const i = POP.querySelector('[data-f="text"]'); setTimeout(() => { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }, 30);
     }
     /* ---------- plantillas: guardar el estilo de un dibujo y reutilizarlo ---------- */
-    const TPL_KEYS = ["acc", "lot", "risk", "riskU", "tpC", "slC", "tpOp", "slOp", "lnC", "compact", "lab", "labTp", "labSl", "labC", "lbDist", "lbPct", "lbR", "lbAmt", "lbSide", "lbEntry", "lbQty", "lbRR", "lbPnl", "shade", "shadeZ", "bd", "fs", "color", "width", "dash", "size", "fill", "bold", "italic", "tcolor", "th", "tv", "bg", "op", "fc", "fop", "ext", "endL", "endR", "mid", "plab", "stats", "statsPos", "statsAlw", "lv", "one", "oneC", "bgOn", "bgOp", "rev", "prc", "lvOn", "lvMode", "labH", "labV", "fs", "log", "trOn", "trC", "trW", "trD", "lvW", "lvD"];
-    const pickStyle = ed => { const r = {}; TPL_KEYS.forEach(k => { if (ed && ed[k] !== undefined && ed[k] !== "") r[k] = ed[k]; }); return r; };
+    /* la plantilla guarda TODO lo de la ventana del dibujo (estilo, texto, niveles, visibilidad, «detrás de las velas»…), menos lo que es contenido:
+       lo escrito, el nombre, la imagen, el trazo a mano y el lado de la posición. Al ponerla, el dibujo queda idéntico al guardado. */
+    const TPL_SKIP = ["text", "title", "img", "pts", "side", "sim", "result"];
+    const pickStyle = ed => { const r = {}; Object.keys(ed || {}).forEach(k => { if (!TPL_SKIP.includes(k) && ed[k] !== undefined) r[k] = ed[k]; }); return JSON.parse(JSON.stringify(r)); };
+    const tplOf = id => { const o = getOv(id); if (!o) return null; const t = { ed: pickStyle(o.extendData) }, v = (st.tfsById || {})[id]; if (v && v.length) t.tfs = v.slice(); return t; };
+    function tplApply(id, x) {
+      const o = getOv(id); if (!o || !x) return;
+      const cur = o.extendData || {}, ed = JSON.parse(JSON.stringify(x.ed || {}));
+      TPL_SKIP.forEach(k => { if (cur[k] !== undefined) ed[k] = cur[k]; });
+      st.tfsById = st.tfsById || {};
+      if (x.tfs && x.tfs.length) st.tfsById[id] = x.tfs.slice(); else delete st.tfsById[id];
+      const upd = { id, extendData: ed, visible: !st.hidden && tfOk(st.tfsById[id]) };
+      if (BUILTIN.includes(o.name)) upd.styles = { line: lineSt(sty({ extendData: ed })), text: { color: ed.color || pal().cob } };
+      ch.overrideOverlay(upd);
+    }
     const tplAll = () => { if (!TPLS.data) { const l = ls.get("tk-tpl", null); TPLS.data = (l && l.data) || {}; TPLS.t = (l && l.t) || 0; } return TPLS.data; };
     function tplPush() { TPLS.t = Date.now(); ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); try { opts.saveDrawings && opts.saveDrawings("__plantillas", TPLS.data, TPLS.t); } catch (e) { /* queda en este navegador */ } }
     async function tplSync() {
@@ -2371,15 +2389,15 @@
         ${T.def ? `<button type="button" class="gx-mi" data-tpreset>${icon("undo", 15)}<span>Volver al estilo de siempre</span></button>` : ""}`);
       POP.dataset.kind = "sel";
       const nameIn = POP.querySelector("[data-tpname]");
-      const doSave = () => { const name = (nameIn.value || "").trim() || `Plantilla ${T.list.length + 1}`; T.list.push({ n: name, ed: pickStyle((getOv(st.sel) || o).extendData) }); tplPush(); menuTpl(btn); hint(`Plantilla «${name}» guardada.`); setTimeout(() => hint(""), 2200); };
+      const doSave = () => { const name = (nameIn.value || "").trim() || `Plantilla ${T.list.length + 1}`; T.list.push(Object.assign({ n: name }, tplOf(st.sel) || { ed: pickStyle(o.extendData) })); tplPush(); menuTpl(btn); hint(`Plantilla «${name}» guardada.`); setTimeout(() => hint(""), 2200); };
       nameIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); doSave(); } });
       POP.onclick = e => {
         const b = e.target.closest("[data-tpa],[data-tpdel],[data-tpsave],[data-tpdef],[data-tpreset]"); if (!b) return;
-        if (b.dataset.tpa) { const ed = T.list[+b.dataset.tpa].ed, patch = {}; TPL_KEYS.forEach(k => { patch[k] = ed[k]; }); patchSel(patch); showFloat(st.sel, false); closePop(); hint("Plantilla aplicada."); setTimeout(() => hint(""), 1600); return; }
-        if (b.dataset.tpdel) { const x = T.list.splice(+b.dataset.tpdel, 1)[0]; if (x && isDef(x.ed)) T.def = null; tplPush(); menuTpl(btn); return; }
+        if (b.dataset.tpa) { tplApply(st.sel, T.list[+b.dataset.tpa]); save(); showFloat(st.sel, false); closePop(); hint("Plantilla aplicada."); setTimeout(() => hint(""), 1600); return; }
+        if (b.dataset.tpdel) { const x = T.list.splice(+b.dataset.tpdel, 1)[0]; if (x && isDef(x.ed)) { T.def = null; T.defV = null; } tplPush(); menuTpl(btn); return; }
         if (b.hasAttribute("data-tpsave")) { doSave(); return; }
-        if (b.hasAttribute("data-tpdef")) { T.def = pickStyle((getOv(st.sel) || o).extendData); tplPush(); menuTpl(btn); hint(`Cada ${nm.toLowerCase()} nueva saldrá con este estilo.`); setTimeout(() => hint(""), 2400); return; }
-        if (b.hasAttribute("data-tpreset")) { T.def = null; tplPush(); menuTpl(btn); }
+        if (b.hasAttribute("data-tpdef")) { const t = tplOf(st.sel) || { ed: pickStyle(o.extendData) }; T.def = t.ed; T.defV = t.tfs || null; tplPush(); menuTpl(btn); hint(`Cada ${nm.toLowerCase()} nueva saldrá con este estilo.`); setTimeout(() => hint(""), 2400); return; }
+        if (b.hasAttribute("data-tpreset")) { T.def = null; T.defV = null; tplPush(); menuTpl(btn); }
       };
     }
     function patchSel(patch) {
@@ -3338,7 +3356,7 @@
     me.hk = HK;
     me.X = { st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
-      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, TPL_KEYS, applyTfVis, queueSave, DLG };
+      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));
     load(); applyInd(); applyScale(); setTimeout(applyRight, 600); restore(); cfgSync(); renderFav(); applyCursor(); renderTfq();
     if (ls.get("tk-notools", false)) el.querySelector(".gx").classList.add("notools");
