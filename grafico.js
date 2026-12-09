@@ -168,11 +168,17 @@
     rkMode: "atr", rkAtr: 14, rkBox: null, rkPct: 1, kgMode: "atr", kgAtr: 14, kgRev: null, kgPct: 1, pfMode: "atr", pfAtr: 14, pfBox: null, pfPct: 1, pfRev: 3, pfSrc: "close", lbN: 3,
     fpMode: "bs", fpRows: 0, fpImb: 300, fpPoc: true, fpSum: true,
     /* Mi plan en el gráfico (9-dic-2026): tu horario y las noticias por impacto, con su zona de no operar; viene puesto y cada uno lo cambia o lo quita */
-    plOn: true, plBg: true, plBgCol: null, plBgOp: 6, plLines: true, plCol: null, plStyle: "dashed", plLbl: true,
-    nwOn: true, nwHigh: true, nwMed: true, nwLow: false, nwColH: "#e5484d", nwColM: "#e0a33a", nwColL: "#8a93a8",
-    nwLine: true, nwZone: true, nwBefore: 15, nwAfter: 15, nwOp: 14, nwLbl: true, nwMine: true };
+    /* el horario va en una franja fina encima del eje de tiempo; sobre las velas solo si se pide (plOver) */
+    plOn: true, plCol: null, plLbl: true, plOver: false, plBg: true, plBgCol: null, plBgOp: 6, plLines: true, plStyle: "dashed",
+    /* noticias (Marcos): bajo en verde, medio en naranja y alto en rojo; la zona transparente (ajustable), sin línea fuerte,
+       sobre las velas y en la franja: se puede poner en un sitio, en los dos o en ninguno */
+    nwOn: true, nwHigh: true, nwMed: true, nwLow: false, nwColH: "#e5484d", nwColM: "#f2994a", nwColL: "#30a46c",
+    nwChart: true, nwStrip: true, nwZone: true, nwBefore: 15, nwAfter: 15, nwMine: true, nwLine: false, nwOp: 14, nwV: 2 };
+  /* la primera versión (9-dic, 1 h publicada) guardaba otros valores por defecto: se pasan a los nuevos una vez */
+  const NW_KEYS = ["plOn", "plCol", "plLbl", "plOver", "plBg", "plBgCol", "plBgOp", "plLines", "plStyle", "nwOn", "nwHigh", "nwMed", "nwLow", "nwColH", "nwColM", "nwColL", "nwChart", "nwStrip", "nwZone", "nwBefore", "nwAfter", "nwMine", "nwLine", "nwOp"];
+  const nwMig = (C, sv) => { if (!sv || (sv.nwV || 0) >= 2) return; NW_KEYS.forEach(k => { C[k] = CFG_DEF[k]; }); C.nwV = 2; if (sv.showNews === false) C.nwOn = false; };
   let CFG = Object.assign({}, CFG_DEF, ls.get("tk-cfg", {}));
-  { const sv = ls.get("tk-cfg", {}) || {}; if (sv.showNews === false && sv.nwOn === undefined) CFG.nwOn = false; } // quien había quitado las noticias del gráfico no las vuelve a ver de golpe
+  nwMig(CFG, ls.get("tk-cfg", {}) || {}); // quien había quitado las noticias del gráfico no las vuelve a ver de golpe
   if (CFG.grid === false) { CFG.gridV = false; CFG.gridH = false; CFG.grid = true; } // antes había un interruptor general de la cuadrícula
   /* ¿el fondo del gráfico es oscuro? Con un fondo propio (Ajustes › Lienzo) manda ese color y no el tema de Tickora,
      así el texto de las escalas, la cruz, los dibujos y la leyenda se leen bien con cualquier fondo */
@@ -2758,7 +2764,7 @@
     const cfgSave = () => { CFG.t = Date.now(); ls.set("tk-cfg", CFG); clearTimeout(cfgSave.tm); cfgSave.tm = setTimeout(() => { try { opts.saveDrawings && opts.saveDrawings("__ajustes", { cfg: CFG, tpl: ls.get("tk-cfgtpl", {}) }, CFG.t); } catch (e) { /* queda en este navegador */ } }, 800); };
     async function cfgSync() {
       if (cfgSync.done || !opts.loadDrawings) return; cfgSync.done = true;
-      try { const r = await opts.loadDrawings("__ajustes"); const d = r && r.list; if (d && d.cfg && (d.cfg.t || 0) > (CFG.t || 0)) { Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, d.cfg); if (d.tpl) ls.set("tk-cfgtpl", d.tpl); ls.set("tk-cfg", CFG); ALL.forEach(x => x.restyle && x.restyle()); } } catch (e) { /* sin conexión */ }
+      try { const r = await opts.loadDrawings("__ajustes"); const d = r && r.list; if (d && d.cfg && (d.cfg.t || 0) > (CFG.t || 0)) { Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, d.cfg); nwMig(CFG, d.cfg); if (d.tpl) ls.set("tk-cfgtpl", d.tpl); ls.set("tk-cfg", CFG); ALL.forEach(x => x.restyle && x.restyle()); } } catch (e) { /* sin conexión */ }
     }
     const restyleAll = () => { ALL.forEach(x => { try { x.restyle(); } catch (e) { /* gráfico cerrado */ } }); };
     let SETSNAP = null; // ajustes al abrir la ventana (para «Cancelar»)
@@ -2880,22 +2886,25 @@
           ${sec("Avisos")}
           ${chk("alertAutoHide", "Ocultar automáticamente los avisos")}${desc("Si lo quitas, el aviso de una alerta se queda en la pantalla hasta que lo cierres.")}`,
         plan: (() => { const A = window.TKAPP, W = A && A.winsTxt && A.S ? A.winsTxt(A.S.plan) : "—", has = W && W !== "—", cob0 = /^#/.test(p.cob) ? p.cob : "#2443c7";
-          return `${sec("Tu horario")}
-          ${chk("plOn", "Tu horario en el gráfico")}
+          return `${desc("Tu horario y las noticias van en una franja fina encima de la hora, sin tapar las velas.")}
+          ${sec("Tu horario")}
+          ${chk("plOn", "Tu horario en la franja", col("plCol", cob0))}
           ${desc(has ? `Es el horario de tu plan: <b>${esc(W)}</b>. Se cambia en Plan.` : "Aún no has puesto horario en tu plan. Cuando lo pongas en Plan, saldrá aquí.")}
-          <div class="gx-sind">${chk("plBg", "Fondo fuera de tu horario", col("plBgCol", CDK() ? "#ffffff" : "#14213a"))}<label class="gx-srow"><span class="gx-sl">Intensidad del fondo</span>${range("plBgOp", 1, 40, " %")}</label>
-          ${chk("plLines", "Línea al empezar y al acabar", `<span class="gx-spair">${col("plCol", cob0)}${styleSel("plStyle", "dashed")}</span>`)}
-          ${chk("plLbl", "Etiquetas y cuenta atrás")}${desc("«Fin de tu horario» en cada línea y, en la próxima, cuánto falta.")}</div>
+          <div class="gx-sind">${chk("plLbl", "Cuenta atrás")}${desc("Encima de la franja: cuánto queda de tu horario o cuánto falta para que empiece.")}
+          ${chk("plOver", "Marcarlo también sobre las velas")}
+          ${on("plOver") ? `<div class="gx-sind">${chk("plBg", "Fondo fuera de tu horario", col("plBgCol", CDK() ? "#ffffff" : "#14213a"))}<label class="gx-srow"><span class="gx-sl">Intensidad del fondo</span>${range("plBgOp", 1, 40, " %")}</label>
+          ${chk("plLines", "Línea al empezar y al acabar", `<span class="gx-spair">${styleSel("plStyle", "dashed")}</span>`)}</div>` : ""}</div>
           ${sec("Noticias")}
           ${chk("nwOn", "Noticias en el gráfico")}
-          <div class="gx-sind">${chk("nwHigh", "Impacto alto", col("nwColH", "#e5484d"))}
-          ${chk("nwMed", "Impacto medio", col("nwColM", "#e0a33a"))}
-          ${chk("nwLow", "Impacto bajo", col("nwColL", "#8a93a8"))}
-          ${chk("nwLine", "Línea a la hora de la noticia")}
-          ${chk("nwZone", "Zona de no operar")}<label class="gx-srow"><span class="gx-sl">Intensidad de la zona</span>${range("nwOp", 4, 40, " %")}</label>
+          <div class="gx-sind">${chk("nwChart", "Sobre las velas")}${chk("nwStrip", "En la franja de abajo")}${desc("Puedes dejar una, las dos o ninguna.")}
+          ${chk("nwHigh", "Impacto alto", col("nwColH", "#e5484d"))}
+          ${chk("nwMed", "Impacto medio", col("nwColM", "#f2994a"))}
+          ${chk("nwLow", "Impacto bajo", col("nwColL", "#30a46c"))}
+          ${chk("nwZone", "Zona de no operar")}
           ${num("nwBefore", "Desde", 0, 240, "min antes")}${num("nwAfter", "Hasta", 0, 240, "min después")}
-          ${desc("Del color de la noticia, más suave, y más fuerte justo a su hora.")}
-          ${chk("nwLbl", "Etiqueta con la hora y la divisa")}
+          <label class="gx-srow"><span class="gx-sl">Intensidad del color</span>${range("nwOp", 4, 50, " %")}</label>
+          ${desc("Del color de su impacto, transparente y algo más intenso a la hora de la noticia.")}
+          ${chk("nwLine", "Marcar la hora exacta")}${desc("Una línea fina a la hora de la noticia (y un punto en la franja).")}
           ${chk("nwMine", "Solo las divisas de este mercado")}${desc("En EURUSD, las de EUR y USD. Si lo quitas, salen las de todas las divisas.")}
           ${sel("newsWarn", [["0", "No"], ["5", "5 minutos antes"], ["15", "15 minutos antes"], ["30", "30 minutos antes"], ["60", "1 hora antes"]], "Avisarme antes de una noticia fuerte")}
           ${desc("El aviso sale aunque estés en otra parte de Tickora.")}</div>
@@ -2927,7 +2936,7 @@
           if (k === "newsWarn") v = +v || 0;
           if (k === "gridColV" || k === "gridColH") CFG.gridCol = CFG.gridCol || null;
           CFG[k] = v; cfgSave(); restyleAll(); if (k === "mRight") applyRight();
-          if (["body", "border", "wick", "up", "down", "bUp", "bDown", "wUp", "wDown", "bgMode", "axBgMode", "lastColMode", "rkMode", "kgMode", "pfMode"].includes(k)) modalSettings(true);
+          if (["body", "border", "wick", "up", "down", "bUp", "bDown", "wUp", "wDown", "bgMode", "axBgMode", "lastColMode", "rkMode", "kgMode", "pfMode", "plOver"].includes(k)) modalSettings(true);
         };
         DLG.onclick = e => {
           const t = e.target.closest("[data-q],[data-ok],[data-cancel],[data-stab]"); if (!t) return;

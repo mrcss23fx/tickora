@@ -733,7 +733,7 @@
       try { (ch.getOverlays({ groupId: "draw" }) || []).forEach(wrapZ); } catch (e) { /* nada */ }
       me.__wrapZ = wrapZ; }
     /* ===== tu plan en el gráfico (9-dic-2026): el horario de tu plan y las noticias según su impacto, con su zona de no operar =====
-       TKPLAN y TKNEWS pintan fondos y líneas por detrás de las velas; TKPLANL, las etiquetas por delante. Todo se cambia en Ajustes › Mi plan. */
+       TKPLANL pinta la franja junto a la hora; TKPLAN y TKNEWS, solo si se piden, el fondo y las líneas por detrás de las velas. Todo se cambia en Ajustes › Mi plan. */
     const PL = { nl: 0 };
     const tsX = (chart, xAxis, ts) => {
       const L = chart.getDataList(), n = L.length; if (!n) return null; const bs = chart.getBarSpace().bar, ms = U.TF_MS[st.tf];
@@ -753,13 +753,6 @@
     };
     const nowTs = () => X.R && X.R.on ? null : Date.now();
     const durTxt = m => { m = Math.max(1, Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"; };
-    const chip = (ctx, x, y, t, c, bgc, used, right, W) => {
-      ctx.font = "600 10.5px Inter, system-ui, sans-serif"; ctx.setLineDash([]); const w = ctx.measureText(t).width + 12;
-      let x0 = right ? x - w - 3 : x + 3; if (x0 + w > W - 2) x0 = x - w - 3; if (x0 < 2) x0 = x + 3; // que no se corte en los bordes
-      if (used.some(([a, z]) => x0 < z + 4 && x0 + w > a - 4)) return; used.push([x0, x0 + w]);
-      ctx.fillStyle = bgc; ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y, w, 18, 4); else ctx.rect(x0, y, w, 18); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = c; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(t, x0 + 6, y + 9.5);
-    };
     function planPaint({ ctx, chart, bounding: b, xAxis }, lab) {
       if (CFG.plOn === false || !intra()) return; const L = chart.getDataList(); if (!L.length) return;
       const { t0, t1 } = spanOf(chart, xAxis, b), iv = planIv(t0, t1); if (!iv.length) return;
@@ -775,15 +768,6 @@
           ctx.strokeStyle = rgba(lc, .75); ctx.lineWidth = 1; ctx.setLineDash(dash(CFG.plStyle || "dashed"));
           iv.forEach(w => w.forEach(t => { const x = xo(t); if (x == null || x < 0 || x > b.width) return; const xx = Math.round(x) + .5; ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, b.height); ctx.stroke(); }));
         }
-      } else if (CFG.plLbl !== false) { // etiquetas arriba; en la próxima, cuánto falta
-        const now = nowTs(), used = [], bg = dk ? "#16161d" : "#ffffff", nxt = now == null ? null : iv.flat().filter(t => t > now).sort((a, z) => a - z)[0];
-        const inside = now != null && iv.some(([a, z]) => now >= a && now < z);
-        iv.forEach(([a, z]) => [[a, true], [z, false]].forEach(([t, st0]) => {
-          const x = xo(t); if (x == null || x < 0 || x > b.width) return;
-          let txt = st0 ? "Empieza tu horario" : "Fin de tu horario";
-          if (t === nxt) txt = st0 ? "Tu horario empieza en " + durTxt((t - now) / 6e4) : inside ? "Fin de tu horario · quedan " + durTxt((t - now) / 6e4) : txt;
-          chip(ctx, x, b.height - 48, txt, lc, bg, used, !st0, b.width); // abajo, encima de las noticias: arriba lo tapa la línea de estado
-        }));
       }
       ctx.restore();
     }
@@ -792,7 +776,7 @@
       const A = window.TKAPP; if (A && A.S && !A.S.news && window.tkLoadNews && Date.now() - PL.nl > 6e4) { PL.nl = Date.now(); window.tkLoadNews().then(() => { try { HK.onRestyle && HK.onRestyle(); } catch (e) { /* nada */ } }, () => {}); }
       const { t0, t1 } = spanOf(chart, xAxis, b), bef = Math.max(0, +CFG.nwBefore || 0) * 6e4, aft = Math.max(0, +CFG.nwAfter || 0) * 6e4;
       const ev = TkG2.newsList(st.sym).filter(e => e.ts + aft >= t0 && e.ts - bef <= t1); if (!ev.length) return;
-      const colOf = e => ({ High: CFG.nwColH || "#e5484d", Medium: CFG.nwColM || "#e0a33a", Low: CFG.nwColL || "#8a93a8" })[e.impact] || "#8a93a8";
+      const colOf = e => ({ High: CFG.nwColH || "#e5484d", Medium: CFG.nwColM || "#f2994a", Low: CFG.nwColL || "#30a46c" })[e.impact] || "#8a93a8";
       const xo = ts => tsX(chart, xAxis, ts), dk = darkBg(), RK = { High: 3, Medium: 2, Low: 1 };
       ev.sort((x, y) => (RK[x.impact] || 0) - (RK[y.impact] || 0)); // las fuertes, encima
       ctx.save();
@@ -803,20 +787,50 @@
           if (CFG.nwZone !== false && (bef || aft)) { // zona de no operar: más fuerte cerca de la hora de la noticia
             const x0 = xo(e.ts - bef) ?? xm, x1 = xo(e.ts + aft) ?? xm;
             if (x1 - x0 > .5 && x1 > 0 && x0 < b.width) { const g = ctx.createLinearGradient(x0, 0, x1, 0), f = Math.max(0, Math.min(1, (xm - x0) / (x1 - x0)));
-              g.addColorStop(0, rgba(c, op * .55)); g.addColorStop(f, rgba(c, Math.min(.9, op * 1.7))); g.addColorStop(1, rgba(c, op * .55)); ctx.fillStyle = g; ctx.fillRect(x0, 0, x1 - x0, b.height); }
+              g.addColorStop(0, rgba(c, op * .7)); g.addColorStop(f, rgba(c, Math.min(.9, op * 1.35))); g.addColorStop(1, rgba(c, op * .7)); ctx.fillStyle = g; ctx.fillRect(x0, 0, x1 - x0, b.height); }
           }
-          if (CFG.nwLine !== false && xm >= 0 && xm <= b.width) { ctx.strokeStyle = rgba(c, .95); ctx.lineWidth = 1.5; ctx.setLineDash([]); const xx = Math.round(xm) + .5; ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, b.height); ctx.stroke(); }
+          if (CFG.nwLine === true && xm >= 0 && xm <= b.width) { ctx.strokeStyle = rgba(c, .7); ctx.lineWidth = 1; ctx.setLineDash([]); const xx = Math.round(xm) + .5; ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, b.height); ctx.stroke(); }
         });
-      } else if (CFG.nwLbl !== false) {
-        const used = [], bg = dk ? "#16161d" : "#ffffff";
-        ev.slice().reverse().forEach(e => { const x = xo(e.ts); if (x == null || x < 0 || x > b.width) return; const d = new Date(e.ts); chip(ctx, x, b.height - 24, String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + (e.country || ""), colOf(e), bg, used, false, b.width); });
+      }
+      ctx.restore();
+    }
+    /* la franja (opción A, elegida por Marcos): una tira fina encima del eje de tiempo con tu horario en cobalto y cada noticia
+       con su zona de no operar y un punto a su hora, del color de su impacto. Encima de las velas no se dibuja nada (salvo que se pida). */
+    function stripPaint({ ctx, chart, bounding: b, xAxis }) {
+      if (!intra()) return; const L = chart.getDataList(); if (!L.length) return;
+      const pOn = CFG.plOn !== false, nOn = CFG.nwOn !== false && CFG.nwStrip !== false && !!(window.TkG2 && TkG2.newsList); if (!pOn && !nOn) return;
+      const { t0, t1 } = spanOf(chart, xAxis, b), xo = ts => tsX(chart, xAxis, ts), dk = darkBg();
+      const iv = pOn ? planIv(t0, t1) : [], bef = Math.max(0, +CFG.nwBefore || 0) * 6e4, aft = Math.max(0, +CFG.nwAfter || 0) * 6e4;
+      if (nOn) { const A = window.TKAPP; if (A && A.S && !A.S.news && window.tkLoadNews && Date.now() - PL.nl > 6e4) { PL.nl = Date.now(); window.tkLoadNews().then(() => { try { HK.onRestyle && HK.onRestyle(); } catch (e) { /* nada */ } }, () => {}); } }
+      const RK = { High: 3, Medium: 2, Low: 1 }, ev = nOn ? TkG2.newsList(st.sym).filter(e => e.ts + aft >= t0 && e.ts - bef <= t1).sort((x, y) => (RK[x.impact] || 0) - (RK[y.impact] || 0)) : [];
+      if (!iv.length && !ev.length) return;
+      const cob = (U.pal && U.pal().cob) || "#2443c7", lc = CFG.plCol || (/^#/.test(cob) ? cob : "#2443c7"), H = 5, y = b.height - H - 6, bg = dk ? "#16161d" : "#ffffff";
+      const colOf = e => ({ High: CFG.nwColH || "#e5484d", Medium: CFG.nwColM || "#f2994a", Low: CFG.nwColL || "#30a46c" })[e.impact] || "#8a93a8";
+      const bar = (x0, x1) => { x0 = Math.max(0, x0); x1 = Math.min(b.width, x1); if (x1 - x0 < .5) return; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y, x1 - x0, H, 2.5); else ctx.rect(x0, y, x1 - x0, H); ctx.fill(); };
+      const seg = (a, z) => { const x0 = xo(a), x1 = xo(z); if (x0 == null && x1 == null) return; bar(x0 == null ? b.width : x0, x1 == null ? b.width : x1); };
+      ctx.save(); ctx.setLineDash([]);
+      ctx.fillStyle = dk ? "rgba(255,255,255,.07)" : "rgba(20,33,58,.08)"; bar(0, b.width); // la pista
+      ctx.fillStyle = rgba(lc, .9); iv.forEach(([a, z]) => seg(a, z)); // tu horario
+      const za = Math.max(.15, Math.min(.95, (Math.max(2, Math.min(60, +CFG.nwOp || 14)) / 100) * 4)), zon = CFG.nwZone !== false && (bef || aft);
+      ev.forEach(e => { const c = colOf(e); if (zon) { ctx.fillStyle = bg; seg(e.ts - bef, e.ts + aft); ctx.fillStyle = rgba(c, za); seg(e.ts - bef, e.ts + aft); } }); // zona de no operar (sin mezclarse con el azul del horario)
+      ev.forEach(e => { const x = xo(e.ts); if (zon && CFG.nwLine !== true) return; if (x == null || x < -4 || x > b.width + 4) return; ctx.fillStyle = colOf(e); ctx.strokeStyle = bg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y + H / 2, 3.6, 0, 7); ctx.fill(); ctx.stroke(); }); // la hora de la noticia
+      const now = nowTs();
+      if (pOn && CFG.plLbl !== false && now != null && iv.length) { // cuenta atrás encima de la franja
+        const w = iv.find(([a, z]) => now >= a && now < z), nx = w ? null : iv.filter(([a]) => a > now).sort((p1, p2) => p1[0] - p2[0])[0];
+        const t = w ? w[1] : nx ? nx[0] : null;
+        if (t != null && t - now < 864e5) {
+          let x = xo(t); const txt = w ? "quedan " + durTxt((t - now) / 6e4) : "tu horario empieza en " + durTxt((t - now) / 6e4);
+          ctx.font = "500 10.5px Inter, system-ui, sans-serif"; ctx.textBaseline = "bottom"; const tw = ctx.measureText(txt).width;
+          if (x == null || x > b.width - 4) x = b.width - 4; let tx = w ? x - tw - 2 : x + 2; tx = Math.max(4, Math.min(b.width - tw - 4, tx));
+          ctx.fillStyle = bg; ctx.globalAlpha = .75; ctx.fillRect(tx - 3, y - 16, tw + 6, 14); ctx.globalAlpha = 1; ctx.fillStyle = lc; ctx.textAlign = "left"; ctx.fillText(txt, tx, y - 3);
+        }
       }
       ctx.restore();
     }
     LAY[me.key] = {
       TKPLAN: a => planPaint(a, false),
       TKNEWS: a => newsPaint(a, false),
-      TKPLANL: a => { newsPaint(a, true); planPaint(a, true); },
+      TKPLANL: a => stripPaint(a),
       /* recorrido del precio de las posiciones larga y corta que lo tienen «detrás de las velas» (lo calcula posShade de grafico.js) */
       TKDRAWBG: ({ ctx, chart, xAxis, yAxis, bounding }) => {
         let DS = {}; try { DS = chart.getStyles().overlay || {}; } catch (e) { /* estilos por defecto */ }
@@ -908,7 +922,7 @@
     function g3apply() {
       if (!alive) return;
       try { ch.setLayoutOptions({ barSpaceLimit: { min: CFG.zoomOut ? 0.12 : 0.5, max: 50 } }); } catch (e) { /* nada */ }
-      const want = { TKPLAN: CFG.plOn !== false && intra(), TKNEWS: CFG.nwOn !== false && intra(), TKPLANL: (CFG.plOn !== false || CFG.nwOn !== false) && intra(), TKDRAWBG: true, TKPOSBG: true, TKPDC: CFG.prevDay && CFG.prevDay !== "off" && intra(), TKBRK: !!CFG.sessBreak && intra(), TKSESS: CFG.ethBg !== false && !!sessOf(st.sym) && intra(), TKEXEC: CFG.execMk !== false };
+      const want = { TKPLAN: CFG.plOn !== false && !!CFG.plOver && intra(), TKNEWS: CFG.nwOn !== false && CFG.nwChart !== false && intra(), TKPLANL: (CFG.plOn !== false || (CFG.nwOn !== false && CFG.nwStrip !== false)) && intra(), TKDRAWBG: true, TKPOSBG: true, TKPDC: CFG.prevDay && CFG.prevDay !== "off" && intra(), TKBRK: !!CFG.sessBreak && intra(), TKSESS: CFG.ethBg !== false && !!sessOf(st.sym) && intra(), TKEXEC: CFG.execMk !== false };
       Object.keys(want).forEach(n => {
         const has = ch.getIndicators({ name: n }).length > 0;
         if (want[n] && !has) { try { ch.createIndicator({ name: n, paneId: "candle_pane", zLevel: n === "TKBRK" || n === "TKSESS" || n === "TKPOSBG" || n === "TKDRAWBG" || n === "TKPLAN" || n === "TKNEWS" ? -1 : 1, extendData: { key: me.key } }, true); } catch (e) { /* nada */ } }
