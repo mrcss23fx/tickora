@@ -956,7 +956,7 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
 <script src="grafico.js?v=68"></script>
 <script src="grafico2.js?v=24"></script>
-<script src="grafico3.js?v=16"></script>
+<script src="grafico3.js?v=17"></script>
 <script src="grafico4.js?v=3"></script>
 <script src="grafico5.js?v=14"></script>
 <script src="grafico6.js?v=3"></script>
@@ -1049,6 +1049,11 @@ function inPlanWin(p,m,pad){pad=pad||0;const L=planWins(p);return !L.length||L.s
 function winsTxt(p,sep){const L=planWins(p);return L.length?L.map(([a,b])=>hhmmM(a)+"–"+hhmmM(b)).join(sep||" y "):"—"}
 function winNow(p,m){const L=planWins(p);if(!L.length)return null;const i=L.findIndex(w=>m<w[1]),k=i<0?L.length-1:i;return {a:L[k][0],b:L[k][1],i:k,n:L.length,inside:m>=L[k][0]&&m<L[k][1],after:i<0,wins:L}}
 function winsOf(p){return planWins(p).map(([a,b])=>({start:hhmmM(a),end:hhmmM(b)}))}
+/* noticias que mueven tus mercados (9-dic-2026): una sola regla para Hoy, Noticias y el gráfico. Tus mercados = los que has operado en 90 días y tus favoritos */
+const NEWS_IDX={USD:/XAU|XAG|GOLD|SILVER|OIL|WTI|BRENT|NAS|US100|USTEC|US500|SPX|SP500|US30|DJ|DOW|MNQ|MES|MYM|NQ1|ES1|YM1|BTC|ETH/,EUR:/GER|DE30|DE40|DAX|EU50|STOXX|FRA40|ESP35|IT40/,GBP:/UK100|FTSE/,JPY:/JP225|JPN225|NIK/,AUD:/AUS200/,CHF:/SWI20|SMI/,CNY:/CHINA|HK50|CN50/};
+function newsAffects(sym,cur){const s=String(sym||"").toUpperCase().replace(/[^A-Z0-9]/g,"");cur=String(cur||"").toUpperCase();if(!s||!cur)return false;if(cur==="ALL")return true;return s.includes(cur)||!!(NEWS_IDX[cur]&&NEWS_IDX[cur].test(s))}
+function myMarkets(){const c=new Set();(S.trades||[]).forEach(t=>{if(t.symbol&&new Date(t.open_time)>=Date.now()-90*864e5)c.add(String(t.symbol).toUpperCase())});try{(window.TkMarkets&&TkMarkets.favs?TkMarkets.favs():[]).forEach(x=>c.add(String(x).toUpperCase()))}catch(e){}return Array.from(c)}
+function newsMine(e){const M=myMarkets();return !M.length||M.some(x=>newsAffects(x,e&&e.country))}
 const ago=t=>{const s=(Date.now()-new Date(t).getTime())/1000;if(!isFinite(s))return "";if(s<90)return "ahora mismo";if(s<3600)return "hace "+Math.round(s/60)+" min";if(s<86400)return "hace "+Math.round(s/3600)+" h";return "hace "+Math.round(s/86400)+" d"};
 function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>t.hidden=true,3200)}
 const ICON={
@@ -2534,12 +2539,12 @@ if(SB_OK){
   sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>onSession(session,event),0)});
   sb.auth.getSession().then(({data})=>onSession(data.session,"INIT"));
 }else render();
-window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
+window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
 <link rel="stylesheet" href="extra2.css?v=1174">
-<script src="extra.js?v=29"></script>
-<script src="extra2.js?v=86"></script>
+<script src="extra.js?v=30"></script>
+<script src="extra2.js?v=87"></script>
 <script src="extra3.js?v=8"></script>
 <script src="extra4.js?v=1"></script>
 <script src="extra5.js?v=2"></script>

@@ -1147,10 +1147,11 @@
     const pct = L => L.length ? Math.round(L.filter(t => evaluate(t).good).length / L.length * 100) : null;
     return { near: near.length, rest: rest.length, pn: pct(near), pr: pct(rest), since: H[0].ts };
   }
+  const newsMineE = e => !window.TKAPP || !window.TKAPP.newsMine || window.TKAPP.newsMine(e); // solo las que mueven tus mercados, como en Hoy y en el gráfico
   function zonesToday() {
     const p = S.plan || {}, W = window.TKAPP && window.TKAPP.winNow ? window.TKAPP.winNow(p, minOfDate(Date.now())) : null, a = W ? W.a : minOf(p.start), b = W ? W.b : minOf(p.end); if (a == null || b == null || b <= a) return null; // con varios tramos, el actual o el siguiente
     const today = dayKey(Date.now()), Z = [];
-    ((S.news && S.news.events) || []).filter(e => e.impact === "High" && dayKey(e.ts) === today).forEach(e => { const m = minOfDate(e.ts); if (m >= a - 15 && m <= b + 15) Z.push([Math.max(a, m - 15), Math.min(b, m + 15), e]); });
+    ((S.news && S.news.events) || []).filter(e => e.impact === "High" && dayKey(e.ts) === today && newsMineE(e)).forEach(e => { const m = minOfDate(e.ts); if (m >= a - 15 && m <= b + 15) Z.push([Math.max(a, m - 15), Math.min(b, m + 15), e]); });
     Z.sort((x, y) => x[0] - y[0]); const M = []; Z.forEach(z => { const l = M[M.length - 1]; if (l && z[0] <= l[1]) { l[1] = Math.max(l[1], z[1]); l[2].push(z[2]); } else M.push([z[0], z[1], [z[2]]]); });
     const free = []; let c = a; M.forEach(z => { if (z[0] > c) free.push([c, z[0]]); c = Math.max(c, z[1]); }); if (c < b) free.push([c, b]);
     return { a, b, M, free };
@@ -1168,7 +1169,7 @@
     // 2. tu semana
     const t0 = new Date(); t0.setHours(12, 0, 0, 0); const wd = (t0.getDay() + 6) % 7; const days = [];
     for (let i = 0; i < 5; i++) { const d = new Date(t0); d.setDate(d.getDate() - wd + i + (wd > 4 ? 7 : 0)); days.push(d); }
-    const dd = days.map(d => { const k = dayKey(d), L = E.filter(e => e.impact === "High" && dayKey(e.ts) === k); return { d, k, all: L.length, mineN: L.filter(e => inPlan(e.ts)).length }; });
+    const dd = days.map(d => { const k = dayKey(d), L = E.filter(e => e.impact === "High" && dayKey(e.ts) === k && newsMineE(e)); return { d, k, all: L.length, mineN: L.filter(e => inPlan(e.ts)).length }; });
     const mx = Math.max(1, ...dd.map(x => x.all)), tk = dayKey(Date.now()), tot = dd.reduce((s, x) => s + x.mineN, 0);
     const c2 = `<div class="nyc"><span class="nyk">${wd > 4 ? "La semana que viene" : "Tu semana"}</span><b>${tot ? tot + (tot === 1 ? " fuerte en tu horario" : " fuertes en tu horario") : "Semana limpia en tu horario"}</b>
       <div class="nyw">${dd.map(x => `<div class="${x.k === tk ? "on" : ""}${x.k < tk ? " past" : ""}"><span class="c"><i style="height:${(x.all / mx * 100).toFixed(0)}%"></i><i class="m" style="height:${(x.mineN / mx * 100).toFixed(0)}%"></i></span><small>${x.d.toLocaleDateString("es-ES", { weekday: "short" }).replace(".", "")}</small><b>${x.mineN || ""}</b></div>`).join("")}</div>

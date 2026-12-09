@@ -753,6 +753,8 @@
     };
     const nowTs = () => X.R && X.R.on ? null : Date.now();
     const durTxt = m => { m = Math.max(1, Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"; };
+    /* varias noticias a la misma hora (las 3 del FOMC a las 20:00) se pintan como una sola, con el impacto más alto: si no, la zona sale más oscura */
+    const oneAt = L => { const RKo = { High: 3, Medium: 2, Low: 1 }, M = new Map(); L.forEach(e => { const k = Math.round(e.ts / 6e4), o = M.get(k); if (!o || (RKo[e.impact] || 0) > (RKo[o.impact] || 0)) M.set(k, e); }); return Array.from(M.values()); };
     function planPaint({ ctx, chart, bounding: b, xAxis }, lab) {
       if (CFG.plOn === false || !intra()) return; const L = chart.getDataList(); if (!L.length) return;
       const { t0, t1 } = spanOf(chart, xAxis, b), iv = planIv(t0, t1); if (!iv.length) return;
@@ -775,7 +777,7 @@
       if (CFG.nwOn === false || !intra() || !window.TkG2 || !TkG2.newsList) return; const L = chart.getDataList(); if (!L.length) return;
       const A = window.TKAPP; if (A && A.S && !A.S.news && window.tkLoadNews && Date.now() - PL.nl > 6e4) { PL.nl = Date.now(); window.tkLoadNews().then(() => { try { HK.onRestyle && HK.onRestyle(); } catch (e) { /* nada */ } }, () => {}); }
       const { t0, t1 } = spanOf(chart, xAxis, b), bef = Math.max(0, +CFG.nwBefore || 0) * 6e4, aft = Math.max(0, +CFG.nwAfter || 0) * 6e4;
-      const ev = TkG2.newsList(st.sym).filter(e => e.ts + aft >= t0 && e.ts - bef <= t1); if (!ev.length) return;
+      const ev = oneAt(TkG2.newsList(st.sym).filter(e => e.ts + aft >= t0 && e.ts - bef <= t1)); if (!ev.length) return;
       const colOf = e => ({ High: CFG.nwColH || "#e5484d", Medium: CFG.nwColM || "#f2994a", Low: CFG.nwColL || "#30a46c" })[e.impact] || "#8a93a8";
       const xo = ts => tsX(chart, xAxis, ts), dk = darkBg(), RK = { High: 3, Medium: 2, Low: 1 };
       ev.sort((x, y) => (RK[x.impact] || 0) - (RK[y.impact] || 0)); // las fuertes, encima
@@ -802,7 +804,7 @@
       const { t0, t1 } = spanOf(chart, xAxis, b), xo = ts => tsX(chart, xAxis, ts), dk = darkBg();
       const iv = pOn ? planIv(t0, t1) : [], bef = Math.max(0, +CFG.nwBefore || 0) * 6e4, aft = Math.max(0, +CFG.nwAfter || 0) * 6e4;
       if (nOn) { const A = window.TKAPP; if (A && A.S && !A.S.news && window.tkLoadNews && Date.now() - PL.nl > 6e4) { PL.nl = Date.now(); window.tkLoadNews().then(() => { try { HK.onRestyle && HK.onRestyle(); } catch (e) { /* nada */ } }, () => {}); } }
-      const RK = { High: 3, Medium: 2, Low: 1 }, ev = nOn ? TkG2.newsList(st.sym).filter(e => e.ts + aft >= t0 && e.ts - bef <= t1).sort((x, y) => (RK[x.impact] || 0) - (RK[y.impact] || 0)) : [];
+      const RK = { High: 3, Medium: 2, Low: 1 }, ev = nOn ? oneAt(TkG2.newsList(st.sym).filter(e => e.ts + aft >= t0 && e.ts - bef <= t1)).sort((x, y) => (RK[x.impact] || 0) - (RK[y.impact] || 0)) : [];
       if (!iv.length && !ev.length) return;
       const cob = (U.pal && U.pal().cob) || "#2443c7", lc = CFG.plCol || (/^#/.test(cob) ? cob : "#2443c7"), H = 5, y = b.height - H - 6, bg = dk ? "#16161d" : "#ffffff";
       const colOf = e => ({ High: CFG.nwColH || "#e5484d", Medium: CFG.nwColM || "#f2994a", Low: CFG.nwColL || "#30a46c" })[e.impact] || "#8a93a8";

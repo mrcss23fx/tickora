@@ -50,8 +50,9 @@
   function hData() {
     const today = S.trades.filter(t => t.open_time && dayKey(t.open_time) === todayKey()), st = tradeStats(today), p = S.plan;
     const C90 = closed(S.trades.filter(t => new Date(t.open_time) >= Date.now() - 90 * 864e5)).sort((a, b) => new Date(a.open_time) - new Date(b.open_time)), s90 = tradeStats(C90), good = C90.filter(t => evaluate(t).good).length;
-    const ev = S.news && (S.news.events || []).filter(e => e.ts > Date.now() - 15 * 6e4).sort((a, b) => a.ts - b.ts);
-    const todayEv = S.news ? (S.news.events || []).filter(e => dayKey(e.ts) === todayKey()) : [];
+    const nm = e => !window.TKAPP || !window.TKAPP.newsMine || window.TKAPP.newsMine(e); // solo las que mueven tus mercados (lo que operas y tus favoritos)
+    const ev = S.news && (S.news.events || []).filter(e => e.ts > Date.now() - 15 * 6e4 && nm(e)).sort((a, b) => a.ts - b.ts);
+    const todayEv = S.news ? (S.news.events || []).filter(e => dayKey(e.ts) === todayKey() && nm(e)) : [];
     const sess = (S.bts || []).slice().sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0));
     const pages = (S.pages || []).filter(x => !x.isTpl).sort((a, b) => (b.updated || 0) - (a.updated || 0));
     // con varios tramos (p. ej. 09:00–11:00 y 15:30–18:00), a y b son los del tramo actual o el siguiente; «después» solo al acabar el último
@@ -1754,7 +1755,7 @@
     const L = (bt ? simAll() : S.trades.filter(t => t.open_time)).filter(t => dayKey(dateOf(t)) === k).sort((a, b) => new Date(dateOf(a)) - new Date(dateOf(b)));
     const C = bt ? L : closed(L), st = tradeStats(C), good = bt ? 0 : C.filter(t => evaluate(t).good).length;
     const emo = !bt && healthOk() ? C.filter(t => (t.review || {}).feel) : [], notes = bt ? [] : (S.pages || []).filter(p => !p.isTpl && p.day === k);
-    const news = !bt && S.news ? (S.news.events || []).filter(e => dayKey(e.ts) === k && e.impact === "High") : [];
+    const news = !bt && S.news ? (S.news.events || []).filter(e => dayKey(e.ts) === k && e.impact === "High" && (!window.TKAPP || !TKAPP.newsMine || TKAPP.newsMine(e))) : [];
     const rows = L.map(t => bt
       ? `<div class="dp-op"><span><i class="dp-t"><b>${esc(t.symbol)}</b> · ${t.side === "buy" ? "Compra" : "Venta"}</i><small>${esc(sessName(t.session_id))}${t.exit_time ? " · " + new Date(t.exit_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : ""}</small></span>${t.r != null ? cR(+t.r, mOf(t)) : "<b>abierta</b>"}</div>`
       : `<a class="dp-op" href="#op/${encodeURIComponent(t.id)}"><span><i class="dp-t"><b>${esc(t.symbol)}</b> · ${t.side === "buy" ? "Compra" : "Venta"}</i><small>${new Date(t.open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} · ${t.status === "closed" ? (evaluate(t).good ? "dentro del plan" : evaluate(t).fail.length + " norma(s) sin cumplir") : "abierta"}</small></span>${t.status === "closed" ? cR(t.r, mOf(t)) : "<b>abierta</b>"}</a>`).join("");
