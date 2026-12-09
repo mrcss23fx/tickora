@@ -40,6 +40,18 @@
     try { (ls.get("tk-nhist", []) || []).forEach(x => push(Array.isArray(x) ? { ts: x[0], country: x[1], title: x[2], impact: "High" } : x)); } catch (e) { /* sin historial */ }
     return out.sort((a, b) => a.ts - b.ts);
   }
+  /* noticias para «Mi plan en el gráfico»: los impactos que elijas y, si quieres, solo las divisas de este mercado */
+  const NW_K = { High: "nwHigh", Medium: "nwMed", Low: "nwLow" }, NWC = { k: "", v: [] };
+  function newsList(sym) {
+    const G = U.CFG || {}, A = APP(), N = A && A.S && A.S.news, H = ls.get("tk-nhist", []) || [];
+    const key = [sym, N ? N.got : 0, H.length, G.nwHigh, G.nwMed, G.nwLow, G.nwMine].join("|"); if (NWC.k === key) return NWC.v;
+    const cur = curOf(sym), mine = G.nwMine !== false, out = [], seen = new Set();
+    const push = e => { if (!e || !isFinite(e.ts)) return; const k = NW_K[e.impact]; if (!k || !G[k]) return; if (mine && e.country !== "ALL" && !cur.includes(e.country)) return;
+      const id = e.ts + "|" + e.country + "|" + String(e.title || "").toLowerCase(); if (seen.has(id)) return; seen.add(id); out.push(e); };
+    try { ((N && N.events) || []).forEach(push); } catch (e) { /* sin noticias */ }
+    try { H.forEach(x => push(Array.isArray(x) ? { ts: x[0], country: x[1], title: x[2], impact: "High" } : Object.assign({ impact: "High" }, x, { country: x.country || x.c, title: x.title || x.t }))); } catch (e) { /* sin historial */ }
+    out.sort((a, b) => a.ts - b.ts); NWC.k = key; NWC.v = out; return out;
+  }
   KC.registerOverlay({
     name: "tkNewsMark", totalStep: 1, lock: true, needDefaultPointFigure: false, needDefaultXAxisFigure: false, needDefaultYAxisFigure: false,
     createPointFigures: ({ coordinates: c, bounding: b, overlay: o }) => {
@@ -218,7 +230,8 @@
         const hid = x.h || (x.tfs && x.tfs.length && !x.tfs.includes(st.tf));
         return `<div class="gx-lgr${hid ? " off" : ""}"><span class="n">${esc(indLabel(x))}</span>${hid ? "" : vals}<span class="a"><button type="button" data-lgi="eye" data-k="${k}" title="${x.h ? "Mostrar" : "Ocultar"}" aria-label="${x.h ? "Mostrar" : "Ocultar"} ${esc(indLabel(x))}">${I(x.h ? IC.eyeOff : IC.eye, 14)}</button>${window.TkInd && TkInd.has(x.n) && !TkInd.SPECS[x.n].noScale && x.id ? `<button type="button" data-lgi="on" data-k="${k}" title="Añadir un indicador sobre ${esc(indLabel(x))}" aria-label="Añadir un indicador sobre ${esc(indLabel(x))}">${I(IC.onInd, 14)}</button>` : ""}${HK.alertDialog && alertable(x) ? `<button type="button" data-lgi="alr" data-k="${k}" title="Crear una alerta en ${esc(indLabel(x))}" aria-label="Crear una alerta en ${esc(indLabel(x))}">${I(IC.bell, 14)}</button>` : ""}<button type="button" data-lgi="set" data-k="${k}" title="Ajustes" aria-label="Ajustes de ${esc(indLabel(x))}">${I(IC.gear, 14)}</button><button type="button" data-lgi="del" data-k="${k}" title="Quitar" aria-label="Quitar ${esc(indLabel(x))}">${I(IC.x, 14)}</button></span></div>`;
       }).join("");
-      const nw = (HK.news || []).find(e => Math.abs(e.ts - b.timestamp) <= Math.max(15 * 6e4, (TF_MS[st.tf] || 3e5)));
+      const NRK = { High: 3, Medium: 2, Low: 1 }, Gn = U.CFG || {}, tfm = TF_MS[st.tf] || 3e5, nb = Gn.nwOn !== false ? Math.max(0, +Gn.nwBefore || 0) * 6e4 : 15 * 6e4, na = Gn.nwOn !== false ? Math.max(0, +Gn.nwAfter || 0) * 6e4 : 15 * 6e4;
+      const nw = (HK.news || []).filter(e => b.timestamp + tfm > e.ts - nb && b.timestamp <= e.ts + na).sort((x, y) => (NRK[y.impact] || 3) - (NRK[x.impact] || 3) || Math.abs(x.ts - b.timestamp) - Math.abs(y.ts - b.timestamp))[0];
       const fold = ls.get("tk-lgfold", false);
       const G = (U.CFG || {}), on = k => G[k] !== false;
       const mi = window.TkMarkets ? TkMarkets.info(st.sym) : null, desc = mi && mi.n && mi.n !== st.sym ? mi.n : "", tm = G.lgTitle || "ticker";
@@ -228,7 +241,7 @@
       lg.innerHTML = `<div class="gx-lg0">${on("lgLogo") ? logoOf() : ""}${on("lgSym") ? `<b>${esc(ttl)} · ${esc(U.TF_SHORT[st.tf] || st.tf)}</b>` : ""}${mo != null ? `<span class="gx-mko${mo ? " on" : ""}" title="${mo ? "El mercado está abierto" : "El mercado está cerrado ahora"}"><i></i>${mo ? "Abierto" : "Cerrado"}</span>` : ""}${on("lgSrc") ? `<span class="src">${esc(provLabel())}</span>` : ""}
         ${on("lgOhlc") ? `<span class="k">A</span><span>${fmtP(b.open)}</span><span class="k">M</span><span>${fmtP(b.high)}</span><span class="k">m</span><span>${fmtP(b.low)}</span><span class="k">C</span><span class="${cls}">${fmtP(b.close)}</span>` : ""}${on("lgChg") ? `<span class="${cls}">${chg >= 0 ? "+" : "−"}${fmtP(Math.abs(chg))} (${chg >= 0 ? "+" : "−"}${nf(Math.abs(pct), 2)} %)</span>` : ""}${on("lgVol") && b.volume ? `<span class="k">Vol</span><span>${bigN(b.volume)}</span>` : ""}${dch != null && isFinite(dch) ? `<span class="k">Día</span><span class="${dch >= 0 ? "up" : "dn"}">${dch >= 0 ? "+" : "−"}${nf(Math.abs(dch), 2)} %</span>` : ""}
         ${inds.length && on("lgInd") ? `<button type="button" class="gx-lgf" data-lgi="fold" title="${fold ? "Ver indicadores" : "Plegar indicadores"}" aria-label="${fold ? "Ver indicadores" : "Plegar indicadores"}">${I(fold ? IC.down : IC.up, 13)}</button>` : ""}</div>
-        ${nw && on("lgNews") ? `<div class="gx-lgn">Noticia ${new Date(nw.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} · ${esc(nw.country)} · ${esc(nw.title || "")}</div>` : ""}
+        ${nw && on("lgNews") ? `<div class="gx-lgn">${Gn.nwOn !== false ? `<i class="gx-lgnd" style="background:${esc(({ High: Gn.nwColH, Medium: Gn.nwColM, Low: Gn.nwColL })[nw.impact] || "#8a93a8")}"></i>` : ""}Noticia ${new Date(nw.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} · ${esc(nw.country)}${Gn.nwOn !== false ? " · impacto " + ({ High: "alto", Medium: "medio", Low: "bajo" }[nw.impact] || "alto") : ""} · ${esc(nw.title || "")}${nw.actual ? " · Real " + esc(nw.actual) : ""}${nw.forecast ? " · Previsión " + esc(nw.forecast) : ""}${nw.previous ? " · Anterior " + esc(nw.previous) : ""}</div>` : ""}
         ${HK.lgExtra ? HK.lgExtra(i, b) : ""}
         ${fold || !on("lgInd") ? "" : on("lgIv") ? rows : rows.replace(/<i style="[^"]*">[^<]*<\/i>/g, "")}`;
       if (qo) qo.style.top = (lg.offsetTop + lg.offsetHeight + 6) + "px";
@@ -264,8 +277,10 @@
     HK.news = [];
     function paintNews() {
       try { ch.removeOverlay({ groupId: "news" }); } catch (e) { /* nada */ }
-      const list = ch.getDataList(); if (!list.length || (TF_MS[st.tf] || 0) > 864e5 || (U.CFG || {}).showNews === false) { HK.news = []; return; }
+      const G = U.CFG || {}, list = ch.getDataList(); if (!list.length || (TF_MS[st.tf] || 0) > 864e5) { HK.news = []; return; }
       const a = list[0].timestamp, z = list[list.length - 1].timestamp + (TF_MS[st.tf] || 0);
+      if (G.nwOn !== false) { HK.news = newsList(st.sym).filter(e => e.ts >= a - 864e5 && e.ts <= z + 864e5); return; } // las pinta la capa de «Mi plan» (grafico3.js)
+      if (G.showNews === false) { HK.news = []; return; }
       HK.news = newsFor(st.sym).filter(e => e.ts >= a && e.ts <= z);
       const seen = new Set();
       HK.news.forEach(e => { const ms = TF_MS[st.tf] || 3e5, k = Math.floor(e.ts / ms) * ms; if (seen.has(k)) return; seen.add(k); try { ch.createOverlay({ name: "tkNewsMark", groupId: "news", lock: true, points: [{ timestamp: k }], extendData: { c: e.country || "N" } }); } catch (er) { /* fuera del rango */ } });
@@ -548,5 +563,5 @@
     try { X.applyInd(); } catch (e) { /* sin indicadores */ }
   }
   window.TkChartExt = (window.TkChartExt || []).concat([ext]);
-  window.TkG2 = { esc, nf, fmtR, money, ls, I, IC, curOf, newsFor, paper };
+  window.TkG2 = { esc, nf, fmtR, money, ls, I, IC, curOf, newsFor, newsList, paper };
 })();

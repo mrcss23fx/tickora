@@ -156,7 +156,7 @@
     calc: list => list.map(() => ({})),
     draw: a => { const ed = a.indicator.extendData || {}, L = LAY[ed.key]; if (L && L[name]) { try { L[name](a); } catch (e) { /* nada */ } } return true; }
   });
-  layer("TKPDC"); layer("TKBRK", -1); layer("TKSESS", -1); layer("TKEXEC", 1); layer("TKPOSBG", -1); layer("TKDRAWBG", -1);
+  layer("TKPDC"); layer("TKBRK", -1); layer("TKSESS", -1); layer("TKEXEC", 1); layer("TKPOSBG", -1); layer("TKDRAWBG", -1); layer("TKPLAN", -1); layer("TKNEWS", -1); layer("TKPLANL", 1);
   /* horario normal de cada bolsa [zona, abre, cierra] en minutos del día */
   const SESS = { US: ["America/New_York", 570, 960], EU: ["Europe/Berlin", 540, 1050], GB: ["Europe/London", 480, 990], CH: ["Europe/Zurich", 540, 1050],
     JP: ["Asia/Tokyo", 540, 900], HK: ["Asia/Hong_Kong", 570, 960], AU: ["Australia/Sydney", 600, 960] };
@@ -732,7 +732,91 @@
       ch.createOverlay = v => { const r = co(v); try { [].concat(r).forEach(id => { if (typeof id === "string") (ch.getOverlays({ id }) || []).forEach(wrapZ); }); } catch (e) { /* nada */ } return r; };
       try { (ch.getOverlays({ groupId: "draw" }) || []).forEach(wrapZ); } catch (e) { /* nada */ }
       me.__wrapZ = wrapZ; }
+    /* ===== tu plan en el gráfico (9-dic-2026): el horario de tu plan y las noticias según su impacto, con su zona de no operar =====
+       TKPLAN y TKNEWS pintan fondos y líneas por detrás de las velas; TKPLANL, las etiquetas por delante. Todo se cambia en Ajustes › Mi plan. */
+    const PL = { nl: 0 };
+    const tsX = (chart, xAxis, ts) => {
+      const L = chart.getDataList(), n = L.length; if (!n) return null; const bs = chart.getBarSpace().bar, ms = U.TF_MS[st.tf];
+      const last = L[n - 1].timestamp;
+      if (ts >= last) return ms ? xAxis.convertToPixel(n - 1) - bs / 2 + (ts - last) / ms * bs : null; // a la derecha, en el hueco que queda libre
+      if (ts <= L[0].timestamp) return ms ? xAxis.convertToPixel(0) - bs / 2 - (L[0].timestamp - ts) / ms * bs : -1e4;
+      let lo = 0, hi = n - 1; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (L[m].timestamp <= ts) lo = m; else hi = m - 1; }
+      return xAxis.convertToPixel(lo) - bs / 2 + Math.min(1, (ts - L[lo].timestamp) / (ms || Math.max(1, ((L[lo + 1] || L[lo]).timestamp - L[lo].timestamp)))) * bs;
+    };
+    const spanOf = (chart, xAxis, b) => { const L = chart.getDataList(), n = L.length, vr = chart.getVisibleRange(), bs = chart.getBarSpace().bar, ms = U.TF_MS[st.tf] || 0;
+      const t0 = L[Math.max(0, Math.min(n - 1, vr.from - 1))].timestamp, xl = xAxis.convertToPixel(n - 1); return { t0, t1: L[n - 1].timestamp + (ms ? Math.max(1, (b.width - xl) / bs + 2) * ms : 0) }; };
+    const planIv = (t0, t1) => {
+      const A = window.TKAPP, W = A && A.planWins && A.S ? A.planWins(A.S.plan) : []; if (!W.length) return [];
+      const out = [], d = new Date(t0); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - 1);
+      for (let g = 0; g < 420 && d.getTime() <= t1 + 864e5; g++) { W.forEach(([a, z]) => { const s0 = new Date(d), e0 = new Date(d); s0.setMinutes(a); e0.setMinutes(z); out.push([s0.getTime(), e0.getTime()]); }); d.setDate(d.getDate() + 1); }
+      return out;
+    };
+    const nowTs = () => X.R && X.R.on ? null : Date.now();
+    const durTxt = m => { m = Math.max(1, Math.round(m)); const h = Math.floor(m / 60), r = m % 60; return h ? h + " h" + (r ? " " + r + " min" : "") : r + " min"; };
+    const chip = (ctx, x, y, t, c, bgc, used, right, W) => {
+      ctx.font = "600 10.5px Inter, system-ui, sans-serif"; ctx.setLineDash([]); const w = ctx.measureText(t).width + 12;
+      let x0 = right ? x - w - 3 : x + 3; if (x0 + w > W - 2) x0 = x - w - 3; if (x0 < 2) x0 = x + 3; // que no se corte en los bordes
+      if (used.some(([a, z]) => x0 < z + 4 && x0 + w > a - 4)) return; used.push([x0, x0 + w]);
+      ctx.fillStyle = bgc; ctx.strokeStyle = c; ctx.lineWidth = 1; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y, w, 18, 4); else ctx.rect(x0, y, w, 18); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = c; ctx.textBaseline = "middle"; ctx.textAlign = "left"; ctx.fillText(t, x0 + 6, y + 9.5);
+    };
+    function planPaint({ ctx, chart, bounding: b, xAxis }, lab) {
+      if (CFG.plOn === false || !intra()) return; const L = chart.getDataList(); if (!L.length) return;
+      const { t0, t1 } = spanOf(chart, xAxis, b), iv = planIv(t0, t1); if (!iv.length) return;
+      const xo = ts => tsX(chart, xAxis, ts), dk = darkBg(), cob = (U.pal && U.pal().cob) || "#2443c7", lc = CFG.plCol || (/^#/.test(cob) ? cob : "#2443c7");
+      ctx.save();
+      if (!lab) {
+        if (CFG.plBg !== false) { // fondo fuera de tu horario
+          const op = Math.max(1, Math.min(60, +CFG.plBgOp || 6)) / 100; ctx.fillStyle = CFG.plBgCol ? rgba(CFG.plBgCol, op) : dk ? `rgba(255,255,255,${op})` : `rgba(20,33,58,${op * 1.2})`;
+          let cur = t0 - 864e5 * 3; const fill = (a, z) => { const x0 = Math.max(0, xo(a) ?? b.width), x1 = Math.min(b.width, xo(z) ?? b.width); if (x1 - x0 > .5) ctx.fillRect(x0, 0, x1 - x0, b.height); };
+          iv.forEach(([a, z]) => { if (a > cur) fill(cur, a); cur = Math.max(cur, z); }); fill(cur, t1 + 864e5);
+        }
+        if (CFG.plLines !== false) {
+          ctx.strokeStyle = rgba(lc, .75); ctx.lineWidth = 1; ctx.setLineDash(dash(CFG.plStyle || "dashed"));
+          iv.forEach(w => w.forEach(t => { const x = xo(t); if (x == null || x < 0 || x > b.width) return; const xx = Math.round(x) + .5; ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, b.height); ctx.stroke(); }));
+        }
+      } else if (CFG.plLbl !== false) { // etiquetas arriba; en la próxima, cuánto falta
+        const now = nowTs(), used = [], bg = dk ? "#16161d" : "#ffffff", nxt = now == null ? null : iv.flat().filter(t => t > now).sort((a, z) => a - z)[0];
+        const inside = now != null && iv.some(([a, z]) => now >= a && now < z);
+        iv.forEach(([a, z]) => [[a, true], [z, false]].forEach(([t, st0]) => {
+          const x = xo(t); if (x == null || x < 0 || x > b.width) return;
+          let txt = st0 ? "Empieza tu horario" : "Fin de tu horario";
+          if (t === nxt) txt = st0 ? "Tu horario empieza en " + durTxt((t - now) / 6e4) : inside ? "Fin de tu horario · quedan " + durTxt((t - now) / 6e4) : txt;
+          chip(ctx, x, b.height - 48, txt, lc, bg, used, !st0, b.width); // abajo, encima de las noticias: arriba lo tapa la línea de estado
+        }));
+      }
+      ctx.restore();
+    }
+    function newsPaint({ ctx, chart, bounding: b, xAxis }, lab) {
+      if (CFG.nwOn === false || !intra() || !window.TkG2 || !TkG2.newsList) return; const L = chart.getDataList(); if (!L.length) return;
+      const A = window.TKAPP; if (A && A.S && !A.S.news && window.tkLoadNews && Date.now() - PL.nl > 6e4) { PL.nl = Date.now(); window.tkLoadNews().then(() => { try { HK.onRestyle && HK.onRestyle(); } catch (e) { /* nada */ } }, () => {}); }
+      const { t0, t1 } = spanOf(chart, xAxis, b), bef = Math.max(0, +CFG.nwBefore || 0) * 6e4, aft = Math.max(0, +CFG.nwAfter || 0) * 6e4;
+      const ev = TkG2.newsList(st.sym).filter(e => e.ts + aft >= t0 && e.ts - bef <= t1); if (!ev.length) return;
+      const colOf = e => ({ High: CFG.nwColH || "#e5484d", Medium: CFG.nwColM || "#e0a33a", Low: CFG.nwColL || "#8a93a8" })[e.impact] || "#8a93a8";
+      const xo = ts => tsX(chart, xAxis, ts), dk = darkBg(), RK = { High: 3, Medium: 2, Low: 1 };
+      ev.sort((x, y) => (RK[x.impact] || 0) - (RK[y.impact] || 0)); // las fuertes, encima
+      ctx.save();
+      if (!lab) {
+        const op = Math.max(2, Math.min(60, +CFG.nwOp || 14)) / 100;
+        ev.forEach(e => {
+          const c = colOf(e), xm = xo(e.ts); if (xm == null) return;
+          if (CFG.nwZone !== false && (bef || aft)) { // zona de no operar: más fuerte cerca de la hora de la noticia
+            const x0 = xo(e.ts - bef) ?? xm, x1 = xo(e.ts + aft) ?? xm;
+            if (x1 - x0 > .5 && x1 > 0 && x0 < b.width) { const g = ctx.createLinearGradient(x0, 0, x1, 0), f = Math.max(0, Math.min(1, (xm - x0) / (x1 - x0)));
+              g.addColorStop(0, rgba(c, op * .55)); g.addColorStop(f, rgba(c, Math.min(.9, op * 1.7))); g.addColorStop(1, rgba(c, op * .55)); ctx.fillStyle = g; ctx.fillRect(x0, 0, x1 - x0, b.height); }
+          }
+          if (CFG.nwLine !== false && xm >= 0 && xm <= b.width) { ctx.strokeStyle = rgba(c, .95); ctx.lineWidth = 1.5; ctx.setLineDash([]); const xx = Math.round(xm) + .5; ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx, b.height); ctx.stroke(); }
+        });
+      } else if (CFG.nwLbl !== false) {
+        const used = [], bg = dk ? "#16161d" : "#ffffff";
+        ev.slice().reverse().forEach(e => { const x = xo(e.ts); if (x == null || x < 0 || x > b.width) return; const d = new Date(e.ts); chip(ctx, x, b.height - 24, String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0") + " " + (e.country || ""), colOf(e), bg, used, false, b.width); });
+      }
+      ctx.restore();
+    }
     LAY[me.key] = {
+      TKPLAN: a => planPaint(a, false),
+      TKNEWS: a => newsPaint(a, false),
+      TKPLANL: a => { newsPaint(a, true); planPaint(a, true); },
       /* recorrido del precio de las posiciones larga y corta que lo tienen «detrás de las velas» (lo calcula posShade de grafico.js) */
       TKDRAWBG: ({ ctx, chart, xAxis, yAxis, bounding }) => {
         let DS = {}; try { DS = chart.getStyles().overlay || {}; } catch (e) { /* estilos por defecto */ }
@@ -824,10 +908,10 @@
     function g3apply() {
       if (!alive) return;
       try { ch.setLayoutOptions({ barSpaceLimit: { min: CFG.zoomOut ? 0.12 : 0.5, max: 50 } }); } catch (e) { /* nada */ }
-      const want = { TKDRAWBG: true, TKPOSBG: true, TKPDC: CFG.prevDay && CFG.prevDay !== "off" && intra(), TKBRK: !!CFG.sessBreak && intra(), TKSESS: CFG.ethBg !== false && !!sessOf(st.sym) && intra(), TKEXEC: CFG.execMk !== false };
+      const want = { TKPLAN: CFG.plOn !== false && intra(), TKNEWS: CFG.nwOn !== false && intra(), TKPLANL: (CFG.plOn !== false || CFG.nwOn !== false) && intra(), TKDRAWBG: true, TKPOSBG: true, TKPDC: CFG.prevDay && CFG.prevDay !== "off" && intra(), TKBRK: !!CFG.sessBreak && intra(), TKSESS: CFG.ethBg !== false && !!sessOf(st.sym) && intra(), TKEXEC: CFG.execMk !== false };
       Object.keys(want).forEach(n => {
         const has = ch.getIndicators({ name: n }).length > 0;
-        if (want[n] && !has) { try { ch.createIndicator({ name: n, paneId: "candle_pane", zLevel: n === "TKBRK" || n === "TKSESS" || n === "TKPOSBG" || n === "TKDRAWBG" ? -1 : 1, extendData: { key: me.key } }, true); } catch (e) { /* nada */ } }
+        if (want[n] && !has) { try { ch.createIndicator({ name: n, paneId: "candle_pane", zLevel: n === "TKBRK" || n === "TKSESS" || n === "TKPOSBG" || n === "TKDRAWBG" || n === "TKPLAN" || n === "TKNEWS" ? -1 : 1, extendData: { key: me.key } }, true); } catch (e) { /* nada */ } }
         else if (!want[n] && has) { try { ch.removeIndicator({ name: n }); } catch (e) { /* nada */ } }
       });
       nav.dataset.mode = CFG.navBtns || "hover";

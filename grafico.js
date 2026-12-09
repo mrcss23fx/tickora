@@ -166,8 +166,13 @@
     gridColV: null, gridColH: null, gridStyleV: null, gridStyleH: null, axLine: null, navBtns: "hover",
     ethBg: true, ethCol: null, sessBreak: false, sessCol: null, sessStyle: "dashed", alertCol: null, alertActive: true, alertAutoHide: true, newsWarn: 0,
     rkMode: "atr", rkAtr: 14, rkBox: null, rkPct: 1, kgMode: "atr", kgAtr: 14, kgRev: null, kgPct: 1, pfMode: "atr", pfAtr: 14, pfBox: null, pfPct: 1, pfRev: 3, pfSrc: "close", lbN: 3,
-    fpMode: "bs", fpRows: 0, fpImb: 300, fpPoc: true, fpSum: true };
+    fpMode: "bs", fpRows: 0, fpImb: 300, fpPoc: true, fpSum: true,
+    /* Mi plan en el gráfico (9-dic-2026): tu horario y las noticias por impacto, con su zona de no operar; viene puesto y cada uno lo cambia o lo quita */
+    plOn: true, plBg: true, plBgCol: null, plBgOp: 6, plLines: true, plCol: null, plStyle: "dashed", plLbl: true,
+    nwOn: true, nwHigh: true, nwMed: true, nwLow: false, nwColH: "#e5484d", nwColM: "#e0a33a", nwColL: "#8a93a8",
+    nwLine: true, nwZone: true, nwBefore: 15, nwAfter: 15, nwOp: 14, nwLbl: true, nwMine: true };
   let CFG = Object.assign({}, CFG_DEF, ls.get("tk-cfg", {}));
+  { const sv = ls.get("tk-cfg", {}) || {}; if (sv.showNews === false && sv.nwOn === undefined) CFG.nwOn = false; } // quien había quitado las noticias del gráfico no las vuelve a ver de golpe
   if (CFG.grid === false) { CFG.gridV = false; CFG.gridH = false; CFG.grid = true; } // antes había un interruptor general de la cuadrícula
   /* ¿el fondo del gráfico es oscuro? Con un fondo propio (Ajustes › Lienzo) manda ese color y no el tema de Tickora,
      así el texto de las escalas, la cruz, los dibujos y la leyenda se leen bien con cualquier fondo */
@@ -2777,8 +2782,8 @@
       const tzName = v => { try { const z = v === "auto" ? Intl.DateTimeFormat().resolvedOptions().timeZone : v; const x = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find(q => q.type === "timeZoneName"); return x ? "(" + x.value.replace("GMT", "UTC") + ") " : ""; } catch (e) { return ""; } };
       const tpls = ls.get("tk-cfgtpl", {}), tn = Object.keys(tpls);
       const prev = `<div class="gx-sprev">${[[1, 0, .8, .2, .9], [0, .7, .9, .4, .3], [1, .35, .6, .2, .7], [1, .55, .75, .45, .95], [0, .85, .95, .5, .6], [0, .5, .65, .1, .2]].map(([u, o, h, l, c]) => { const up = !!u, bc = up ? (CFG.body !== false ? (CFG.up || upD) : "transparent") : (CFG.body !== false ? (CFG.down || dnD) : "transparent"), br = CFG.border !== false ? (up ? CFG.bUp || CFG.up || upD : CFG.bDown || CFG.down || dnD) : bc, wk = CFG.wick !== false ? (up ? CFG.wUp || CFG.up || upD : CFG.wDown || CFG.down || dnD) : "transparent", top = (1 - Math.max(o, c)) * 100, bot = Math.min(o, c) * 100; return `<span class="gx-spc"><i class="w" style="background:${esc(wk)};top:${(1 - h) * 100}%;bottom:${l * 100}%"></i><i class="b" style="background:${esc(bc)};border-color:${esc(br)};top:${top}%;bottom:${bot}%"></i></span>`; }).join("")}</div>`;
-      const SI = { simbolo: "candles", estado: "textOpt", escalas: "scaleAx", lienzo: "brushS", trading: "trade", alertas: "bellS", eventos: "calS" };
-      const TABS = [["simbolo", "Símbolo"], ["estado", "Línea de estado"], ["escalas", "Escalas y líneas"], ["lienzo", "Lienzo"], ["trading", "Trading"], ["alertas", "Alertas"], ["eventos", "Eventos"]];
+      const SI = { simbolo: "candles", estado: "textOpt", escalas: "scaleAx", lienzo: "brushS", trading: "trade", plan: "clock", alertas: "bellS", eventos: "calS" };
+      const TABS = [["simbolo", "Símbolo"], ["estado", "Línea de estado"], ["escalas", "Escalas y líneas"], ["lienzo", "Lienzo"], ["trading", "Trading"], ["plan", "Mi plan"], ["alertas", "Alertas"], ["eventos", "Eventos"]];
       if (!TABS.some(t => t[0] === SETTAB)) SETTAB = "simbolo";
       /* Renko, Kagi, punto y figura y ruptura de líneas: sus cajas, como en TradingView (solo los del tipo que se ve) */
       const numF = (k, l, ph) => `<label class="gx-srow"><span class="gx-sl">${l}</span><span class="gx-snum"><input class="gx-in" type="number" step="any" min="0" max="1000000000" data-cfg="${k}" value="${esc(CFG[k] ?? "")}" placeholder="${esc(ph || "")}"></span></label>`;
@@ -2823,7 +2828,7 @@
           ${chk("lgVol", "Volumen")}
           ${chk("lgDay", "Cambio del día")}
           ${chk("qoShow", "Botones de compra y venta")}${desc("Los de práctica, encima del gráfico. Tickora nunca opera en tu cuenta.")}
-          ${chk("lgNews", "Noticia fuerte de esa vela")}
+          ${chk("lgNews", "Noticia de esa vela")}
           ${chk("lgBg", "Fondo", range("lgBgOp", 10, 100, " %"))}
           ${sec("Indicadores")}
           ${chk("lgInd", "Nombres")}${chk("lgIp", "Parámetros")}${chk("lgIv", "Valores")}`,
@@ -2874,11 +2879,31 @@
           ${chk("alertActive", "Solo alertas activas")}${desc("Si lo quitas, también se ven en gris las que ya saltaron.")}
           ${sec("Avisos")}
           ${chk("alertAutoHide", "Ocultar automáticamente los avisos")}${desc("Si lo quitas, el aviso de una alerta se queda en la pantalla hasta que lo cierres.")}`,
+        plan: (() => { const A = window.TKAPP, W = A && A.winsTxt && A.S ? A.winsTxt(A.S.plan) : "—", has = W && W !== "—", cob0 = /^#/.test(p.cob) ? p.cob : "#2443c7";
+          return `${sec("Tu horario")}
+          ${chk("plOn", "Tu horario en el gráfico")}
+          ${desc(has ? `Es el horario de tu plan: <b>${esc(W)}</b>. Se cambia en Plan.` : "Aún no has puesto horario en tu plan. Cuando lo pongas en Plan, saldrá aquí.")}
+          <div class="gx-sind">${chk("plBg", "Fondo fuera de tu horario", col("plBgCol", CDK() ? "#ffffff" : "#14213a"))}<label class="gx-srow"><span class="gx-sl">Intensidad del fondo</span>${range("plBgOp", 1, 40, " %")}</label>
+          ${chk("plLines", "Línea al empezar y al acabar", `<span class="gx-spair">${col("plCol", cob0)}${styleSel("plStyle", "dashed")}</span>`)}
+          ${chk("plLbl", "Etiquetas y cuenta atrás")}${desc("«Fin de tu horario» en cada línea y, en la próxima, cuánto falta.")}</div>
+          ${sec("Noticias")}
+          ${chk("nwOn", "Noticias en el gráfico")}
+          <div class="gx-sind">${chk("nwHigh", "Impacto alto", col("nwColH", "#e5484d"))}
+          ${chk("nwMed", "Impacto medio", col("nwColM", "#e0a33a"))}
+          ${chk("nwLow", "Impacto bajo", col("nwColL", "#8a93a8"))}
+          ${chk("nwLine", "Línea a la hora de la noticia")}
+          ${chk("nwZone", "Zona de no operar")}<label class="gx-srow"><span class="gx-sl">Intensidad de la zona</span>${range("nwOp", 4, 40, " %")}</label>
+          ${num("nwBefore", "Desde", 0, 240, "min antes")}${num("nwAfter", "Hasta", 0, 240, "min después")}
+          ${desc("Del color de la noticia, más suave, y más fuerte justo a su hora.")}
+          ${chk("nwLbl", "Etiqueta con la hora y la divisa")}
+          ${chk("nwMine", "Solo las divisas de este mercado")}${desc("En EURUSD, las de EUR y USD. Si lo quitas, salen las de todas las divisas.")}
+          ${sel("newsWarn", [["0", "No"], ["5", "5 minutos antes"], ["15", "15 minutos antes"], ["30", "30 minutos antes"], ["60", "1 hora antes"]], "Avisarme antes de una noticia fuerte")}
+          ${desc("El aviso sale aunque estés en otra parte de Tickora.")}</div>
+          ${desc("Solo en marcos de menos de un día. Al pasar el cursor por una vela con noticia, la línea de estado dice cuál es, su previsión y el dato anterior.")}`; })(),
         eventos: `${sec("Eventos")}
           ${chk("sessBreak", "Separación de días", `<span class="gx-spair">${col("sessCol", softC)}${styleSel("sessStyle", "dashed")}</span>`)}
-          ${chk("showNews", "Noticias fuertes en el eje de tiempo")}
-          ${sel("newsWarn", [["0", "No"], ["5", "5 minutos antes"], ["15", "15 minutos antes"], ["30", "30 minutos antes"], ["60", "1 hora antes"]], "Avisarme antes de una noticia fuerte")}
-          ${desc("Solo las de las divisas que mueven este mercado. El aviso sale aunque estés en otra parte de Tickora.")}`
+          ${CFG.nwOn === false ? chk("showNews", "Noticias fuertes en el eje de tiempo") : ""}
+          ${desc("Tu horario y las noticias (con su zona de no operar) están en «Mi plan».")}`
       };
       openModal(`<div class="gx-dh"><h3>Ajustes del gráfico</h3><button type="button" class="gx-tb gx-ic" data-ok aria-label="Cerrar">${icon("x", 18)}</button></div>
         <div class="gx-sset"><nav class="gx-stabs" role="tablist" aria-label="Apartados de los ajustes">${TABS.map(([k, l]) => `<button type="button" role="tab" data-stab="${k}" aria-selected="${SETTAB === k}">${icon(SI[k], 17)}<span>${l}</span></button>`).join("")}</nav>
@@ -2887,7 +2912,7 @@
           <button type="button" class="gx-btn" data-q="reset">Restablecer todo</button><span class="gx-sp"></span><button type="button" class="gx-btn" data-cancel>Cancelar</button><button type="button" class="gx-btn gx-pri" data-ok>Aceptar</button></div>`, () => {
         const sb = DLG.querySelector(".gx-sbody"); if (modalSettings.top != null && again) sb.scrollTop = modalSettings.top;
         sb.addEventListener("scroll", () => { modalSettings.top = sb.scrollTop; });
-        DLG.oninput = e => { const t = e.target; if (t.type === "range") { const i = t.parentElement.querySelector("i"); if (i) i.textContent = t.value + (t.dataset.cfg === "lgBgOp" || t.dataset.cfg === "sndVol" ? " %" : ""); } };
+        DLG.oninput = e => { const t = e.target; if (t.type === "range") { const i = t.parentElement.querySelector("i"); if (i) i.textContent = t.value + (["lgBgOp", "sndVol", "plBgOp", "nwOp"].includes(t.dataset.cfg) ? " %" : ""); } };
         DLG.onchange = e => {
           const t = e.target;
           if (t.dataset.tpl != null) { const v = t.value, T = ls.get("tk-cfgtpl", {}); if (v === "save") { const n = (prompt("Nombre de la plantilla:") || "").trim().slice(0, 40); if (n) { const c = Object.assign({}, CFG); delete c.t; T[n] = c; ls.set("tk-cfgtpl", T); cfgSave(); } }

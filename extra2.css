@@ -4032,3 +4032,5 @@ select::-ms-expand{display:none}
 .tk-upd span{white-space:nowrap}
 .tk-upd button{border:0;border-radius:10px;background:var(--tinta);color:var(--card);font:inherit;font-weight:600;padding:8px 14px;cursor:pointer;white-space:nowrap}
 @media (max-width:640px){.tk-upd{bottom:calc(84px + env(safe-area-inset-bottom,0px))}}
+/* Mi plan en el gráfico: punto del color del impacto en la línea de estado */
+.gx-lgnd{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
