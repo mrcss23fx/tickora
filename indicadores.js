@@ -53,6 +53,22 @@
   M.alma = (a, n, off, sig) => { const m = off * (n - 1), s = n / sig, w = []; let nm = 0; for (let j = 0; j < n; j++) { const x = Math.exp(-((j - m) ** 2) / (2 * s * s)); w.push(x); nm += x; } return M.win(a, n, i => { let t = 0; for (let j = 0; j < n; j++) t += a[i - (n - 1 - j)] * w[j]; return t / nm; }); };
   M.swma = a => a.map((x, i) => i >= 3 && [x, a[i - 1], a[i - 2], a[i - 3]].every(ok) ? a[i - 3] / 6 + a[i - 2] * 2 / 6 + a[i - 1] * 2 / 6 + x / 6 : null);
   M.ma = (t, a, n, B) => t === "EMA" ? M.ema(a, n) : t === "SMMA (RMA)" || t === "RMA" ? M.rma(a, n) : t === "WMA" ? M.wma(a, n) : t === "VWMA" ? M.vwma(a, M.vol(B), n) : t === "HMA" ? M.hma(a, n) : M.sma(a, n);
+  /* ta.sar de Pine, paso a paso como su código de referencia (inicio en la vela 1, giro al máximo/mínimo del tramo, tope con las 2 velas anteriores) */
+  M.sar = (B, start, inc, max) => {
+    const n = B.length, r = NA(n); let res = NaN, mm = NaN, acc = NaN, below = false;
+    for (let i = 1; i < n; i++) {
+      const b = B[i]; let first = false;
+      if (i === 1) { if (b.close > B[0].close) { below = true; mm = b.high; res = B[0].low; } else { below = false; mm = b.low; res = B[0].high; } first = true; acc = start; }
+      res = res + acc * (mm - res);
+      if (below) { if (res > b.low) { first = true; below = false; res = Math.max(b.high, mm); mm = b.low; acc = start; } }
+      else if (res < b.high) { first = true; below = true; res = Math.min(b.low, mm); mm = b.high; acc = start; }
+      if (!first) { if (below) { if (b.high > mm) { mm = b.high; acc = Math.min(acc + inc, max); } } else if (b.low < mm) { mm = b.low; acc = Math.min(acc + inc, max); } }
+      if (below) { res = Math.min(res, B[i - 1].low); if (i > 1) res = Math.min(res, B[i - 2].low); }
+      else { res = Math.max(res, B[i - 1].high); if (i > 1) res = Math.max(res, B[i - 2].high); }
+      r[i] = ok(res) ? res : null;
+    }
+    return r;
+  };
   M.ad = B => { const v = M.vol(B); return B.map((b, i) => (b.close === b.high && b.close === b.low) || b.high === b.low ? 0 : ((2 * b.close - b.low - b.high) / (b.high - b.low)) * v[i]); };
   M.pivots = (a, L, R, hi) => a.map((x, i) => { if (i < L || i + R >= a.length || !ok(x)) return false; for (let j = 1; j <= L; j++) if (!ok(a[i - j]) || (hi ? a[i - j] > x : a[i - j] < x)) return false; for (let j = 1; j <= R; j++) if (!ok(a[i + j]) || (hi ? a[i + j] >= x : a[i + j] <= x)) return false; return true; });
 
@@ -189,18 +205,48 @@
   def("SAR", { name: "SAR parabólico", short: "SAR", cat: "Tendencia", ov: true, prec: "price", desc: "Puntos que marcan posibles giros.",
     inputs: [In.f("start", "Inicio", 0.02, { step: 0.01 }), In.f("inc", "Incremento", 0.02, { step: 0.01 }), In.f("max", "Valor máximo", 0.2, { step: 0.01 })],
     plots: [P("sar", "SAR parabólico", "#2962FF", { type: "cross" })],
+    calc: (B, I) => ({ sar: M.sar(B, I.start, I.inc, I.max) }), /* como ta.sar de TradingView */
+    mig: p => p && p.length >= 3 ? [{ start: p[0] / 100, inc: p[1] / 100, max: p[2] / 100 }] : null });
+
+  /* ----- de la comunidad de TradingView, idénticos (9-dic-2026): los que más usa Marcos -----
+     «Parabolic SAR» de everget (PSAR, Pine v6, licencia GPL-3.0): mismas entradas (Calculation y Visuals), mismo cálculo
+     (ta.sar; dirección = PSAR por debajo del cierre), los puntos en dos colores, inicio de cada tramo, etiquetas Buy/Sell
+     y el relleno del estado entre el PSAR y ohlc4. Por defecto, como lo tiene Marcos en TradingView: puntos sin color,
+     triángulos de inicio debajo/encima de la vela, sin etiquetas ni relleno y sin valores en la línea de estado. */
+  def("PSAR", { name: "Parabolic SAR (everget)", short: "PSAR", dlg: "PSAR", cat: "Tendencia", ov: true, prec: "price", tfable: false, shFirst: true,
+    desc: "El PSAR de everget: puntos, inicio de cada tramo, compra/venta y estado.", sdef: { lbl: false, stIn: false, stVal: false },
+    inputs: [In.g("Calculation"), In.f("start", "Start", 0.02, { step: 0.001 }), In.f("increment", "Increment", 0.02, { step: 0.001 }), In.f("maximum", "Maximum", 0.2, { step: 0.01 }),
+      In.g("Visuals"), In.i("width", "Point Width", 2, { min: 1 }), In.b("showLabels", "Show Buy/Sell Labels", true), In.b("highlightStartPoints", "Highlight Start Points", true), In.b("highlightState", "Highlight State", true)],
+    plots: [P("psar", "PSAR", "#3388BB", { type: "circles", wKey: "width", cols: [["Color 0", "rgba(51,136,187,0)"], ["Color 1", "rgba(253,204,2,0)"]] })],
+    fills: [FI("state", "Trade State Filling", "$mid", "psar", "rgba(76,175,80,0.15)", { off: true, cols: [["Color 0", "rgba(76,175,80,0.15)"], ["Color 1", "rgba(242,54,69,0.15)"]] })],
+    shapes: [{ id: "longStart", t: "Long Start", c: "#4CAF50", kind: "triUp", at: "below", size: "tiny" }, { id: "buy", t: "Buy Label", c: "#4CAF50", kind: "labelUp", at: "abs", text: "Buy", size: "tiny", off: true },
+      { id: "shortStart", t: "Short Start", c: "#F23645", kind: "triDown", at: "above", size: "tiny" }, { id: "sell", t: "Sell Label", c: "#F23645", kind: "labelDown", at: "abs", text: "Sell", size: "tiny", off: true }],
     calc: (B, I) => {
-      const n = B.length, r = NA(n); if (n < 2) return { sar: r };
-      let up = B[1].close >= B[0].close, af = I.start, ep = up ? Math.max(B[0].high, B[1].high) : Math.min(B[0].low, B[1].low), sar = up ? Math.min(B[0].low, B[1].low) : Math.max(B[0].high, B[1].high);
-      r[1] = sar;
-      for (let i = 2; i < n; i++) {
-        const b = B[i]; sar = sar + af * (ep - sar);
-        if (up) { sar = Math.min(sar, B[i - 1].low, B[i - 2].low); if (b.low < sar) { up = false; sar = ep; ep = b.low; af = I.start; } else if (b.high > ep) { ep = b.high; af = Math.min(af + I.inc, I.max); } }
-        else { sar = Math.max(sar, B[i - 1].high, B[i - 2].high); if (b.high > sar) { up = true; sar = ep; ep = b.high; af = I.start; } else if (b.low < ep) { ep = b.low; af = Math.min(af + I.inc, I.max); } }
-        r[i] = sar;
+      const n = B.length, ps = M.sar(B, I.start, I.increment, I.maximum), dir = ps.map((v, i) => ok(v) && v < B[i].close ? 1 : -1);
+      const sh = { longStart: [], buy: [], shortStart: [], sell: [] }, fill = NA(n);
+      for (let i = 0; i < n; i++) {
+        if (!ok(ps[i])) continue;
+        const buy = i > 0 && dir[i] === 1 && dir[i - 1] === -1, sell = i > 0 && dir[i] === -1 && dir[i - 1] === 1;
+        if (buy && I.highlightStartPoints) sh.longStart.push({ i, v: ps[i] });
+        if (buy && I.showLabels) sh.buy.push({ i, v: ps[i] });
+        if (sell && I.highlightStartPoints) sh.shortStart.push({ i, v: ps[i] });
+        if (sell && I.showLabels) sh.sell.push({ i, v: ps[i] });
+        if (I.highlightState) fill[i] = dir[i] === 1 ? 0 : 1;
       }
-      return { sar: r };
-    }, mig: p => p && p.length >= 3 ? [{ start: p[0] / 100, inc: p[1] / 100, max: p[2] / 100 }] : null });
+      return { psar: ps, mid: M.src(B, "ohlc4"), $ci: { psar: dir.map((d, i) => ok(ps[i]) ? (d === 1 ? 0 : 1) : null) }, $fill: { state: fill }, $sh: sh };
+    } });
+  /* «Moving Average Colored EMA/SMA» de repo32 (Colored EMA /SMA): una EMA (grosor 3) y una SMA (grosor 1) del cierre; verde si
+     sube, rojo si baja y azul si no cambia. Por defecto, como lo tiene Marcos: EMA 20 y SMA 8, las dos a la vista. */
+  const CEMA_C = [["Color 0", "rgba(0,128,0,0.65)"], ["Color 1", "rgba(255,0,0,0.65)"], ["Color 2", "rgba(0,0,255,0.65)"]];
+  def("CEMA", { name: "Moving Average Colored EMA/SMA", short: "Colored EMA /SMA", dlg: "Colored EMA /SMA", cat: "Tendencia", ov: true, prec: "price", tfable: false,
+    desc: "EMA y SMA que cambian de color según suben o bajan.",
+    inputs: [In.b("emaplot", "Show EMA on chart", true), In.i("len", "Ema Length", 20), In.b("smaplot", "Show SMA on chart", true), In.i("len2", "Sma Length", 8)],
+    plots: [P("ema", "EMA", "#008000", { w: 3, cols: CEMA_C }), P("sma", "SMA", "#008000", { w: 1, cols: CEMA_C })],
+    calc: (B, I) => {
+      const n = B.length, c = M.src(B, "close"), e = I.emaplot ? M.ema(c, I.len) : NA(n), m = I.smaplot ? M.sma(c, I.len2) : NA(n);
+      const ci = a => a.map((v, i) => !ok(v) ? null : i > 0 && ok(a[i - 1]) ? (v > a[i - 1] ? 0 : v < a[i - 1] ? 1 : 2) : 2); /* como Pine: sin valor anterior, azul */
+      return { ema: e, sma: m, $ci: { ema: ci(e), sma: ci(m) } };
+    } });
   def("ALLIGATOR", { name: "Alligator de Williams", short: "Alligator", cat: "Tendencia", ov: true, prec: "price", desc: "Tres medias desplazadas: cuando se abren, hay tendencia.",
     inputs: [In.i("jaw", "Longitud de la mandíbula", 13), In.i("teeth", "Longitud de los dientes", 8), In.i("lips", "Longitud de los labios", 5), In.i("jawOff", "Desplazamiento de la mandíbula", 8, { min: 0 }), In.i("teethOff", "Desplazamiento de los dientes", 5, { min: 0 }), In.i("lipsOff", "Desplazamiento de los labios", 3, { min: 0 })],
     plots: [P("jaw", "Mandíbula", "#2962FF", { offKey: "jawOff" }), P("teeth", "Dientes", "#E91E63", { offKey: "teethOff" }), P("lips", "Labios", "#66BB6A", { offKey: "lipsOff" })],
@@ -595,11 +641,12 @@
   const col = (c, op) => { if (op == null || op >= 100) return c; const h = String(c).replace("#", ""); if (h.length !== 6) return c; return `rgba(${parseInt(h.slice(0, 2), 16)},${parseInt(h.slice(2, 4), 16)},${parseInt(h.slice(4, 6), 16)},${Math.max(0, op) / 100})`; };
   function styleOf(S, x) {
     const s = (x && x.s) || {}, D = (DEFS()[S.id] || {}).s || {}, pick = (grp, id) => Object.assign({}, (D[grp] || {})[id] || {}, (s[grp] || {})[id] || {});
-    const r = { p: {}, h: {}, f: {}, sh: {}, prec: s.prec != null ? s.prec : D.prec != null ? D.prec : "def", lbl: s.lbl != null ? s.lbl : D.lbl != null ? D.lbl : true, stIn: s.stIn != null ? s.stIn : D.stIn != null ? D.stIn : true, stVal: s.stVal != null ? s.stVal : D.stVal != null ? D.stVal : true };
-    S.plots.forEach(p => { const u = pick("p", p.id); r.p[p.id] = { on: u.on != null ? u.on : !p.off, w: u.w || p.w, type: u.type || p.type, pl: !!u.pl, cs: (p.cols || [[p.t, p.c]]).map(([, c], k) => u.cs && u.cs[k] ? u.cs[k] : parseC(c)) }; });
+    const SD = S.sdef || {}, b3 = k => s[k] != null ? s[k] : D[k] != null ? D[k] : SD[k] != null ? SD[k] : true; /* sdef: lo que trae el indicador (los de la comunidad, como los tiene Marcos) */
+    const r = { p: {}, h: {}, f: {}, sh: {}, prec: s.prec != null ? s.prec : D.prec != null ? D.prec : "def", lbl: b3("lbl"), stIn: b3("stIn"), stVal: b3("stVal") };
+    S.plots.forEach(p => { const u = pick("p", p.id); r.p[p.id] = { on: u.on != null ? u.on : !p.off, w: u.w || p.w, wu: u.w != null, type: u.type || p.type, pl: !!u.pl, cs: (p.cols || [[p.t, p.c]]).map(([, c], k) => u.cs && u.cs[k] ? u.cs[k] : parseC(c)) }; });
     S.hlines.forEach(h => { const u = pick("h", h.id); r.h[h.id] = { on: u.on != null ? u.on : true, v: u.v != null ? u.v : h.v, s: u.s || h.s, w: u.w || h.w, c: u.c || parseC(h.c) }; });
     S.fills.forEach(f => { const u = pick("f", f.id); r.f[f.id] = { on: u.on != null ? u.on : !f.off, cs: (f.cols || [[f.t, f.c]]).map(([, c], k) => u.cs && u.cs[k] ? u.cs[k] : parseC(c)) }; });
-    S.shapes.forEach(q => { const u = pick("sh", q.id); r.sh[q.id] = { on: u.on != null ? u.on : !q.off, c: u.c || parseC(q.c) }; });
+    S.shapes.forEach(q => { const u = pick("sh", q.id); r.sh[q.id] = { on: u.on != null ? u.on : !q.off, c: u.c || parseC(q.c), kind: u.kind || q.kind, at: u.at || q.at || null }; });
     return r;
   }
   const offOf = (p, I) => I && I.__tf && I.__htf ? 0 : p.offFn ? p.offFn(I) : p.offKey ? (+I[p.offKey] || 0) : 0;
@@ -889,6 +936,32 @@
     return out;
   }
   const dashOf = (s, w) => s === "dashed" ? [Math.max(4, w * 3), Math.max(3, w * 2)] : s === "dotted" ? [Math.max(1, w), Math.max(2, w * 2)] : [];
+  /* formas de plotshape (tamaños tiny…huge de TradingView). side: -1 hacia arriba del punto, 1 hacia abajo, 0 centrada */
+  const SHSZ = { tiny: 4, small: 6, normal: 8, large: 11, huge: 15 };
+  function shape(ctx, kind, x, y, side, s, c, text) {
+    ctx.fillStyle = c; ctx.strokeStyle = c;
+    if (kind === "labelUp" || kind === "labelDown") {
+      const up = kind === "labelUp", t = text || "", hh = 17;
+      ctx.font = "500 11px Inter, system-ui, sans-serif"; const tw = Math.max(14, ctx.measureText(t).width + 10);
+      const tip = up ? (side === -1 ? y - hh - 6 : y) : (side === 1 ? y + hh + 6 : y), y0 = up ? tip + 6 : tip - 6 - hh;
+      ctx.beginPath(); ctx.moveTo(x, tip); ctx.lineTo(x - 5, up ? y0 : y0 + hh); ctx.lineTo(x + 5, up ? y0 : y0 + hh); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - tw / 2, y0, tw, hh, 3); else ctx.rect(x - tw / 2, y0, tw, hh); ctx.fill();
+      if (t) { ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(t, x, y0 + hh / 2); }
+      return;
+    }
+    const cy = side === -1 ? y - s : side === 1 ? y + s : y;
+    ctx.beginPath(); ctx.lineWidth = Math.max(1.5, s / 3);
+    if (kind === "triUp") { ctx.moveTo(x, cy - s); ctx.lineTo(x - s, cy + s * .8); ctx.lineTo(x + s, cy + s * .8); ctx.closePath(); ctx.fill(); }
+    else if (kind === "triDown") { ctx.moveTo(x, cy + s); ctx.lineTo(x - s, cy - s * .8); ctx.lineTo(x + s, cy - s * .8); ctx.closePath(); ctx.fill(); }
+    else if (kind === "circle") { ctx.arc(x, cy, s * .8, 0, Math.PI * 2); ctx.fill(); }
+    else if (kind === "square") { ctx.rect(x - s * .8, cy - s * .8, s * 1.6, s * 1.6); ctx.fill(); }
+    else if (kind === "diamond") { ctx.moveTo(x, cy - s); ctx.lineTo(x + s * .8, cy); ctx.lineTo(x, cy + s); ctx.lineTo(x - s * .8, cy); ctx.closePath(); ctx.fill(); }
+    else if (kind === "cross") { ctx.moveTo(x - s, cy); ctx.lineTo(x + s, cy); ctx.moveTo(x, cy - s); ctx.lineTo(x, cy + s); ctx.stroke(); }
+    else if (kind === "xcross") { const d = s * .75; ctx.moveTo(x - d, cy - d); ctx.lineTo(x + d, cy + d); ctx.moveTo(x + d, cy - d); ctx.lineTo(x - d, cy + d); ctx.stroke(); }
+    else if (kind === "arrowUp" || kind === "arrowDown") { const d = kind === "arrowUp" ? -1 : 1, tip = cy + d * s * 1.2, base = cy - d * s * 1.2; ctx.moveTo(x, tip); ctx.lineTo(x - s * .8, tip - d * s * .9); ctx.lineTo(x - s * .3, tip - d * s * .9); ctx.lineTo(x - s * .3, base); ctx.lineTo(x + s * .3, base); ctx.lineTo(x + s * .3, tip - d * s * .9); ctx.lineTo(x + s * .8, tip - d * s * .9); ctx.closePath(); ctx.fill(); }
+    else if (kind === "flag") { ctx.lineWidth = 1.5; ctx.moveTo(x - s * .6, cy + s); ctx.lineTo(x - s * .6, cy - s); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - s * .6, cy - s); ctx.lineTo(x + s * .8, cy - s * .5); ctx.lineTo(x - s * .6, cy); ctx.closePath(); ctx.fill(); }
+    if (text) { ctx.font = "500 11px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = side === 1 ? "top" : "bottom"; ctx.fillText(text, x, side === 1 ? cy + s + 3 : cy - s - 3); }
+  }
   function draw(S, { ctx, chart, indicator, bounding, xAxis, yAxis }) {
     const C = CACHE.get(indicator.id); if (!C) return true;
     const { R, I, n } = C, st = styleOf(S, (indicator.extendData || {}).x), W = bounding.width, Hh = bounding.height;
@@ -896,7 +969,7 @@
     const bs = chart.getBarSpace() || { bar: 6, gapBar: 4 }, maxOff = Math.max(0, R.$fut || 0, ...S.plots.map(p => offOf(p, I)));
     const from = Math.max(0, Math.floor(vr.from) - 2), to = Math.min(n - 1 + maxOff, Math.ceil(vr.realTo != null ? vr.realTo : vr.to) + 2);
     const X = i => xAxis.convertToPixel(i), Y = v => yAxis.convertToPixel(v);
-    const ser = id => { if (id.startsWith("h:")) { const h = st.h[id.slice(2)]; return h && h.on ? { lv: h.v } : null; } const p = S.plots.find(q => q.id === id), a = R[id]; if (!p || !a) return null; return { a, o: offOf(p, I) }; };
+    const ser = id => { if (id.startsWith("$")) { const a = R[id.slice(1)]; return Array.isArray(a) ? { a, o: 0 } : null; } if (id.startsWith("h:")) { const h = st.h[id.slice(2)]; return h && h.on ? { lv: h.v } : null; } const p = S.plots.find(q => q.id === id), a = R[id]; if (!p || !a) return null; return { a, o: offOf(p, I) }; };
     const valAt = (s, i) => s.lv != null ? s.lv : (s.a[i - s.o] != null && ok(s.a[i - s.o]) ? s.a[i - s.o] : null);
     ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "butt";
     /* fondos */
@@ -915,7 +988,8 @@
       const ci = R.$fill && R.$fill[f.id];
       for (let i = from; i < to; i++) {
         const a0 = valAt(a, i), a1 = valAt(a, i + 1), b0 = valAt(b, i), b1 = valAt(b, i + 1); if (a0 == null || a1 == null || b0 == null || b1 == null) continue;
-        const k = ci ? (ci[i - (a.o || 0)] || 0) : 0, c = fs.cs[k] || fs.cs[0]; ctx.fillStyle = col(c.c, c.op);
+        const kk = ci ? ci[i - (a.o || 0)] : 0; if (ci && (kk == null || kk < 0)) continue; /* na: sin relleno */
+        const k = kk || 0, c = fs.cs[k] || fs.cs[0]; ctx.fillStyle = col(c.c, c.op);
         const x0 = X(i), x1 = X(i + 1); ctx.beginPath(); ctx.moveTo(x0, Y(a0)); ctx.lineTo(x1, Y(a1)); ctx.lineTo(x1, Y(b1)); ctx.lineTo(x0, Y(b0)); ctx.closePath(); ctx.fill();
       }
     });
@@ -926,7 +1000,7 @@
     S.plots.forEach(p => {
       const ps = st.p[p.id], a = R[p.id]; if (!ps.on || !a) return; const o = offOf(p, I), ci = R.$ci && R.$ci[p.id];
       const cAt = j => { const k = ci ? ci[j] : 0; if (k == null || k < 0) return null; const c = ps.cs[k] || ps.cs[0]; return col(c.c, c.op); };
-      const t = ps.type, w = ps.w, base = Y(0), bw = Math.max(1, (bs.gapBar || bs.bar * .7));
+      const t = ps.type, w = p.wKey && !ps.wu ? Math.max(1, +I[p.wKey] || 1) : ps.w, base = Y(0), bw = Math.max(1, (bs.gapBar || bs.bar * .7)); /* wKey: el grosor sale de una entrada */
       ctx.lineWidth = w;
       if (t === "cols" || t === "hist") {
         for (let i = from; i <= to; i++) { const j = i - o, v = a[j]; if (!ok(v)) continue; const c = cAt(j); if (!c) continue; const x = X(i), y = Y(v);
@@ -934,7 +1008,7 @@
         return;
       }
       if (t === "circles" || t === "cross") {
-        for (let i = from; i <= to; i++) { const j = i - o, v = a[j]; if (!ok(v)) continue; const c = cAt(j); if (!c) continue; const x = X(i), y = Y(v), r = 1.5 + w;
+        for (let i = from; i <= to; i++) { const j = i - o, v = a[j]; if (!ok(v)) continue; const c = cAt(j); if (!c) continue; const x = X(i), y = Y(v), r = t === "circles" ? 1 + w * .75 : 1.5 + w;
           if (t === "circles") { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); } else { ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke(); } }
         return;
       }
@@ -958,7 +1032,6 @@
       const qs = st.sh[q.id], L = R.$sh[q.id]; if (!qs || !qs.on || !L) return; const c = col(qs.c.c, qs.c.op);
       L.forEach(e => {
         if (e.i < from || e.i > to) return; const x = X(e.i), b = indicator.paneId === "candle_pane" ? (chart.getDataList() || [])[e.i] : null;
-        const y = e.v != null ? Y(e.v) : b ? Y(q.loc === "below" ? b.low : b.high) + (q.loc === "below" ? 10 : -10) : (q.loc === "below" ? Hh - 10 : 10);
         if (q.kind === "text") { // textos: precio de los pivotes, Zig Zag, Pearson…
           const pc = e.p && st.p[e.p] ? col(st.p[e.p].cs[0].c, Math.max(st.p[e.p].cs[0].op, 70)) : c; if (e.p && st.p[e.p] && !st.p[e.p].on) return;
           const dg = indicator.precision != null ? indicator.precision : 2, txt = String(e.text || "").replace("#PRICE#", nfmt(e.v, dg)).replace(/#ABS([\d.e+-]+)#/, (m0, v0) => nfmt(+v0, dg));
@@ -966,14 +1039,13 @@
           const ls = txt.split("\n"), yy = Y(e.v) + (e.bl === "top" ? 4 : e.bl === "middle" ? 0 : -4), xx = X(e.i) + (e.al === "left" ? 2 : e.al === "right" ? -2 : 0);
           ls.forEach((t2, k2) => ctx.fillText(t2, xx, e.bl === "top" ? yy + k2 * 13 : yy - (ls.length - 1 - k2) * 13)); return;
         }
-        ctx.fillStyle = c;
-        if (q.kind === "triUp" || q.kind === "triDown") { const d = q.kind === "triUp" ? -1 : 1, s = 5; ctx.beginPath(); ctx.moveTo(x, y + d * s); ctx.lineTo(x - s, y - d * s); ctx.lineTo(x + s, y - d * s); ctx.closePath(); ctx.fill(); return; }
-        if (q.kind === "labelUp" || q.kind === "labelDown") {
-          ctx.font = "500 11px Inter, system-ui, sans-serif"; const tw = ctx.measureText(q.text).width + 10, hh = 17, up = q.kind === "labelUp", y0 = up ? y + 6 : y - 6 - hh;
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, up ? y0 : y0 + hh); ctx.lineTo(x + 5, up ? y0 : y0 + hh); ctx.closePath(); ctx.fill();
-          ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x - tw / 2, y0, tw, hh, 3); else ctx.rect(x - tw / 2, y0, tw, hh); ctx.fill();
-          ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(q.text, x, y0 + hh / 2);
-        }
+        /* como plotshape: sitio (encima o debajo de la vela, arriba, abajo o en el valor), forma y tamaño */
+        const at = qs.at || (e.v != null ? "abs" : q.loc === "below" ? "below" : "above"), sz = SHSZ[q.size] || 5, gap = 4;
+        let y, side; /* punto de anclaje y hacia dónde crece la forma */
+        if (at === "abs" && e.v != null) { y = Y(e.v); side = 0; }
+        else if (at === "below" && b) { y = Y(b.low) + gap; side = 1; } else if (at === "above" && b) { y = Y(b.high) - gap; side = -1; }
+        else if (at === "bottom" || at === "below") { y = Hh - gap; side = -1; } else { y = gap; side = 1; }
+        shape(ctx, qs.kind || q.kind, x, y, side, sz, c, q.text);
       });
     });
     if (S.paint) { try { S.paint(ctx, { R, I, st, X, Y, from, to, bs, W, Hh, chart, indicator, n }); } catch (e) { console.error("indicador", S.id, e); } } // perfiles y TPO: pintado propio
@@ -1065,6 +1137,20 @@
   const PTYPES = [["line", "Línea"], ["linebr", "Línea con interrupciones"], ["step", "Línea escalonada"], ["stepd", "Escalones con rombos"], ["hist", "Histograma"], ["cross", "Cruces"], ["area", "Área"], ["areabr", "Área con interrupciones"], ["cols", "Columnas"], ["circles", "Círculos"]];
   const lnPrev = (w, d) => `<svg width="64" height="14" viewBox="0 0 64 14" aria-hidden="true"><path d="M2 7h60" stroke="currentColor" stroke-width="${w}" ${d === "dashed" ? 'stroke-dasharray="6 4"' : d === "dotted" ? 'stroke-dasharray="1.5 3" stroke-linecap="round"' : ""}/></svg>`;
   const unitOf = k => { const m = /^(\d+)([smhdwM])$/.exec(k) || []; return m[2] || "m"; };
+  /* tipos de trazo y formas de plotshape, con su dibujo pequeño (como los botones de TradingView) */
+  const ico = d => `<svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const TYI = { line: '<path d="M2 13l4.5-5 3.5 3.5L16 5"/>', linebr: '<path d="M2 13l3-3.5M8 9.5l2 2M12 9l4-4"/>', step: '<path d="M2 14h4v-4h5V6h5"/>', stepd: '<path d="M2 14h4v-4h5V6h5"/><path d="M6 8.6l1.4 1.4L6 11.4 4.6 10z" fill="currentColor"/>',
+    hist: '<path d="M4 15V9M8 15V5M12 15v-7M16 15v-4"/>', cross: '<path d="M3 9h4M5 7v4M11 5h4M13 3v4"/>', area: '<path d="M2 15V11l4.5-5 3.5 3.5L16 5v10z" fill="currentColor" fill-opacity=".25"/><path d="M2 11l4.5-5 3.5 3.5L16 5"/>',
+    areabr: '<path d="M2 15v-4l3-3.5v7.5zM9 15V9.5l2 2L16 5v10z" fill="currentColor" fill-opacity=".25"/>', cols: '<path d="M3 15V9h3v6zM7.5 15V5h3v10zM12 15V7h3v8z" fill="currentColor" fill-opacity=".35"/>',
+    circles: '<circle cx="4.5" cy="12" r="1.6"/><circle cx="9" cy="8" r="1.6"/><circle cx="13.5" cy="5" r="1.6"/>' };
+  const TYICO = t => ico(TYI[t] || TYI.line);
+  const SHAPES = [["xcross", "Aspa"], ["cross", "Cruz"], ["circle", "Círculo"], ["triUp", "Triángulo hacia arriba"], ["triDown", "Triángulo hacia abajo"], ["flag", "Bandera"], ["arrowUp", "Flecha hacia arriba"], ["arrowDown", "Flecha hacia abajo"],
+    ["labelUp", "Etiqueta hacia arriba"], ["labelDown", "Etiqueta hacia abajo"], ["square", "Cuadrado"], ["diamond", "Diamante"]];
+  const SHI = { xcross: '<path d="M5 5l8 8M13 5l-8 8"/>', cross: '<path d="M9 3.5v11M3.5 9h11"/>', circle: '<circle cx="9" cy="9" r="4.5" fill="currentColor"/>', triUp: '<path d="M9 4l5 9H4z" fill="currentColor"/>', triDown: '<path d="M9 14L4 5h10z" fill="currentColor"/>',
+    flag: '<path d="M5 15V3.5"/><path d="M5 4h8l-2 3 2 3H5z" fill="currentColor"/>', arrowUp: '<path d="M9 3l4.5 5H11v6.5H7V8H4.5z" fill="currentColor"/>', arrowDown: '<path d="M9 15l-4.5-5H7V3.5h4V10h2.5z" fill="currentColor"/>',
+    labelUp: '<path d="M9 2.5l2.5 3H15v9H3v-9h3.5z" fill="currentColor"/>', labelDown: '<path d="M9 15.5l-2.5-3H3v-9h12v9h-3.5z" fill="currentColor"/>', square: '<path d="M4.5 4.5h9v9h-9z" fill="currentColor"/>', diamond: '<path d="M9 3l5 6-5 6-5-6z" fill="currentColor"/>' };
+  const SHICO = k => ico(SHI[k] || SHI.circle);
+  const LOCS = [["above", "Encima de la barra"], ["below", "Debajo de la barra"], ["top", "Arriba"], ["bottom", "Abajo"], ["abs", "Absoluto"]];
   const UNITS = [["s", "Segundos"], ["m", "Minutos"], ["h", "Horas"], ["d", "Días"], ["w", "Semanas"], ["M", "Meses"]];
   function dialog(X, k, done) {
     const a = X.activeInd(), x = a[k]; if (!x || !has(x.n)) return false; const S = SPECS[x.n];
@@ -1074,11 +1160,13 @@
     const ROW = (l, c, cls) => `<div class="tvd-row${cls ? " " + cls : ""}"><span class="tvd-l">${l}</span><span class="tvd-c">${c}</span></div>`;
     const CHK = (attrs, on, l) => `<label class="tvd-chk"><input type="checkbox" ${attrs} ${on ? "checked" : ""}><span>${l}</span></label>`;
     const SEL = (attrs, v, opts, w) => `<select class="xsel tvd-sel" ${attrs}${w ? ` style="min-width:${w}px"` : ""}>${opts.map(([o, l]) => `<option value="${esc(o)}" ${String(o) === String(v) ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>`;
-    const sw = (attrs, c, label) => `<button type="button" class="tvd-csw" ${attrs} style="background:${esc(col(c.c, c.op))}" aria-label="${esc(label)}"></button>`;
-    const lineB = (attrs, c, w, d, label) => `<button type="button" class="tvd-lb" ${attrs} aria-label="${esc(label)}"><i style="background:${esc(col(c.c, c.op))}"></i><svg width="44" height="10" viewBox="0 0 44 10" aria-hidden="true"><path d="M2 5h40" stroke="${esc(col(c.c, c.op))}" stroke-width="${Math.min(4, w)}" ${d === "dashed" ? 'stroke-dasharray="5 3"' : d === "dotted" ? 'stroke-dasharray="1.5 2.5" stroke-linecap="round"' : ""}/></svg></button>`;
+    const bgOf = c => c.op >= 100 ? col(c.c, c.op) : `linear-gradient(${col(c.c, c.op)},${col(c.c, c.op)}),repeating-conic-gradient(rgba(128,128,128,.5) 0 25%,transparent 0 50%) 0 0/8px 8px`; /* con transparencia: cuadrícula debajo, como TradingView */
+    const sw = (attrs, c, label) => `<button type="button" class="tvd-csw" ${attrs} style="background:${esc(bgOf(c))}" aria-label="${esc(label)}"></button>`;
+    const lineB = (attrs, c, w, d, label) => `<button type="button" class="tvd-lb" ${attrs} aria-label="${esc(label)}"><i style="background:${esc(bgOf(c))}"></i>${d === "none" ? "" : `<svg width="44" height="10" viewBox="0 0 44 10" aria-hidden="true"><path d="M2 5h40" stroke="${esc(col(c.c, c.op))}" stroke-width="${Math.min(4, w)}" ${d === "dashed" ? 'stroke-dasharray="5 3"' : d === "dotted" ? 'stroke-dasharray="1.5 2.5" stroke-linecap="round"' : ""}/></svg>`}</button>`;
     function paint() {
       const I = inputsOf(S, x), st = styleOf(S, x), B = DLG.querySelector("[data-body]"); if (!B) return;
       DLG.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
+      B.classList.toggle("tvi-stl", tab === "st"); /* Estilo: columna de nombres como TradingView */
       let h = "";
       if (tab === "in") {
         if (!S.inputs.length) h += `<div class="tvd-note">Este indicador no tiene entradas.</div>`;
@@ -1092,23 +1180,29 @@
           else h += ROW(esc(q.l), `<input type="number" class="tvd-num" style="width:110px" data-in="${q.id}" value="${esc(v)}" step="${q.step || (q.t === "int" ? 1 : "any")}"${q.min != null ? ` min="${q.min}"` : ""}${q.max != null ? ` max="${q.max}"` : ""}>`);
         });
       } else if (tab === "st") {
+        /* como TradingView: cada línea con su casilla; si tiene varios colores, «Color 0», «Color 1»… debajo; el tipo de trazo en el botón
+           de al lado (con «Línea de precio»); las formas con color, forma y sitio; al final, «Valores de salida» y «Valores de entrada» */
+        const wOf = (p, ps) => p.wKey && !ps.wu ? Math.max(1, +I[p.wKey] || 1) : ps.w;
+        const dOf = ps => ["circles", "cross", "cols", "hist"].includes(ps.type) ? "none" : "solid"; /* puntos, cruces y columnas: solo el color */
+        const typeB = (id, ps) => `<button type="button" class="tvd-tb" data-ptb="${id}" aria-label="Tipo de trazo: ${esc((PTYPES.find(z => z[0] === ps.type) || PTYPES[0])[1])}" title="${esc((PTYPES.find(z => z[0] === ps.type) || PTYPES[0])[1])}">${TYICO(ps.type)}</button>`;
         S.plots.forEach(p => {
-          const ps = st.p[p.id];
-          const one = ps.cs.length === 1, sws = one ? lineB(`data-pcw="${p.id}"`, ps.cs[0], ps.w, "solid", p.t + ": color y grosor")
-            : `<button type="button" class="tvd-lb tvi-w" data-pw="${p.id}" aria-label="Grosor de ${esc(p.t)}">${lnPrev(Math.min(4, ps.w), "solid")}</button>`;
-          h += ROW(CHK(`data-pon="${p.id}"`, ps.on, esc(p.t)), sws + SEL(`data-pt="${p.id}"`, ps.type, PTYPES, 128));
-          if (!one) h += `<div class="tvi-cols">${ps.cs.map((c, j) => `<span class="tvi-ci">${sw(`data-pc="${p.id}" data-j="${j}"`, c, p.cols[j][0] + ": color")}<span>${esc(p.cols[j][0])}</span></span>`).join("")}</div>`;
-          if (!["cols", "hist", "circles", "cross"].includes(ps.type)) h += ROW(CHK(`data-ppl="${p.id}"`, ps.pl, "Línea de precio"), "", "tvi-ind");
+          const ps = st.p[p.id], w = wOf(p, ps);
+          if (ps.cs.length === 1) { h += ROW(CHK(`data-pon="${p.id}"`, ps.on, esc(p.t)), lineB(`data-pcw="${p.id}"`, ps.cs[0], w, dOf(ps), p.t + ": color y grosor") + typeB(p.id, ps)); return; }
+          h += ROW(CHK(`data-pon="${p.id}"`, ps.on, esc(p.t)), "");
+          ps.cs.forEach((c, j) => { h += ROW(`<span class="tvi-cn">${esc(p.cols[j][0])}</span>`, lineB(`data-pc="${p.id}" data-j="${j}"`, c, w, dOf(ps), p.t + " · " + p.cols[j][0] + ": color y grosor") + (j === 0 ? typeB(p.id, ps) : ""), "tvi-crow"); });
         });
         S.hlines.forEach(l => { const hs = st.h[l.id]; h += ROW(CHK(`data-hon="${l.id}"`, hs.on, esc(l.t)), lineB(`data-hl="${l.id}"`, hs.c, hs.w, hs.s, l.t) + `<input type="number" class="tvd-num" style="width:84px" step="any" data-hv="${l.id}" value="${hs.v}" aria-label="Valor de ${esc(l.t)}">`); });
-        S.fills.forEach(f => { const fs = st.f[f.id]; if (fs.cs.length === 1) h += ROW(CHK(`data-fon="${f.id}"`, fs.on, esc(f.t)), sw(`data-fc="${f.id}" data-j="0"`, fs.cs[0], f.t + ": color"));
-          else h += ROW(CHK(`data-fon="${f.id}"`, fs.on, esc(f.t)), "") + `<div class="tvi-cols">${fs.cs.map((c, j) => `<span class="tvi-ci">${sw(`data-fc="${f.id}" data-j="${j}"`, c, f.cols[j][0] + ": color")}<span>${esc(f.cols[j][0])}</span></span>`).join("")}</div>`; });
-        S.shapes.forEach(q => { const qs = st.sh[q.id]; h += ROW(CHK(`data-son="${q.id}"`, qs.on, esc(q.t)), sw(`data-sc="${q.id}"`, qs.c, q.t + ": color")); });
-        h += `<div class="tvd-sub">Más</div>`;
-        h += ROW("Precisión", SEL(`data-prec`, st.prec, [["def", "Predeterminada"]].concat([0, 1, 2, 3, 4, 5, 6, 7, 8].map(z => [z, String(z)])), 150));
+        const fillRows = () => S.fills.forEach(f => { const fs = st.f[f.id]; if (fs.cs.length === 1) { h += ROW(CHK(`data-fon="${f.id}"`, fs.on, esc(f.t)), sw(`data-fc="${f.id}" data-j="0"`, fs.cs[0], f.t + ": color")); return; }
+          h += ROW(CHK(`data-fon="${f.id}"`, fs.on, esc(f.t)), ""); fs.cs.forEach((c, j) => { h += ROW(`<span class="tvi-cn">${esc(f.cols[j][0])}</span>`, sw(`data-fc="${f.id}" data-j="${j}"`, c, f.t + " · " + f.cols[j][0] + ": color"), "tvi-crow"); }); });
+        const shapeRows = () => S.shapes.forEach(q => { const qs = st.sh[q.id], ed = q.kind && q.kind !== "text";
+          h += ROW(CHK(`data-son="${q.id}"`, qs.on, esc(q.t)), sw(`data-sc="${q.id}"`, qs.c, q.t + ": color") + (ed ? `<button type="button" class="tvd-tb" data-shb="${q.id}" aria-label="Forma: ${esc((SHAPES.find(z => z[0] === qs.kind) || [0, qs.kind])[1])}" title="${esc((SHAPES.find(z => z[0] === qs.kind) || [0, qs.kind])[1])}">${SHICO(qs.kind)}</button>` + SEL(`data-sat="${q.id}" aria-label="Sitio de ${esc(q.t)}"`, qs.at || (q.loc === "below" ? "below" : q.loc === "above" ? "above" : "abs"), LOCS, 150) : "")); });
+        if (S.shFirst) { shapeRows(); fillRows(); } else { fillRows(); shapeRows(); }
+        h += `<div class="tvd-sub">Valores de salida</div>`;
+        h += ROW("Precisión", SEL(`data-prec`, st.prec, [["def", "Por defecto"]].concat([0, 1, 2, 3, 4, 5, 6, 7, 8].map(z => [z, String(z)])), 150));
         h += ROW(CHK("data-lbl", st.lbl, "Etiquetas en la escala de precios"), "");
-        h += ROW(CHK("data-stin", st.stIn, "Entradas en la línea de estado"), "");
         h += ROW(CHK("data-stval", st.stVal, "Valores en la línea de estado"), "");
+        h += `<div class="tvd-sub">Valores de entrada</div>`;
+        h += ROW(CHK("data-stin", st.stIn, "Entradas en línea de estado"), "");
       } else {
         const tfs = (U.TFS || []).map(t => t[0]), on = x.tfs && x.tfs.length ? x.tfs : tfs;
         h += `<div class="tvd-note">En qué marcos de tiempo se ve este indicador.</div>`;
@@ -1135,8 +1229,8 @@
       e => { const b = e.target.closest("[data-c],[data-w],[data-d]"); if (!b) return; if (b.dataset.c) apply({ c: b.dataset.c }); if (b.dataset.w) apply({ w: +b.dataset.w }); if (b.dataset.d) apply({ d: b.dataset.d }); },
       e => { if (e.target.matches("[data-cc]")) apply({ c: e.target.value.toUpperCase() }); if (e.target.matches("[data-op]")) { apply({ op: +e.target.value }); e.target.nextElementSibling.textContent = e.target.value + " %"; } });
     X.openModal(`<div class="tvd tvi">
-      <div class="tvd-h"><h3 class="tvd-t"><span>${esc(S.name)}</span></h3><button type="button" class="tvd-x" data-x aria-label="Cerrar">×</button></div>
-      <div class="tvd-tabs" role="tablist">${[["in", "Entradas"], ["st", "Estilo"], ["vi", "Visibilidad"]].map(([q, l]) => `<button type="button" role="tab" data-tab="${q}" aria-selected="${q === tab}">${l}</button>`).join("")}</div>
+      <div class="tvd-h"><h3 class="tvd-t"><span>${esc(S.dlg || S.name)}</span></h3><button type="button" class="tvd-x" data-x aria-label="Cerrar">×</button></div>
+      <div class="tvd-tabs" role="tablist">${[["in", "Entradas de datos"], ["st", "Estilo"], ["vi", "Visibilidad"]].map(([q, l]) => `<button type="button" role="tab" data-tab="${q}" aria-selected="${q === tab}">${l}</button>`).join("")}</div>
       <div class="tvd-b" data-body></div>
       <div class="tvd-f"><button type="button" class="tvd-tplb" data-defs>Predeterminados ⌄</button><span class="tvd-sp"></span><button type="button" class="tvd-cn" data-x>Cancelar</button><button type="button" class="tvd-ok" data-ok>Aceptar</button></div>
       <div class="tvd-pop" hidden></div></div>`, () => {
@@ -1155,7 +1249,16 @@
           }); return;
         }
         const st = styleOf(S, x);
-        if (b.dataset.pc) { const id = b.dataset.pc, j = +b.dataset.j, c = st.p[id].cs[j]; colorPop(b, c, ch => { const P2 = grp("p"); P2[id] = P2[id] || {}; const cs = (P2[id].cs || st.p[id].cs).slice(); cs[j] = Object.assign({}, cs[j] || c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); P2[id].cs = cs; set(); paint(); }); return; }
+        if (b.dataset.pc) { const id = b.dataset.pc, j = +b.dataset.j, c = st.p[id].cs[j], pp = S.plots.find(z => z.id === id), w0 = pp && pp.wKey && !st.p[id].wu ? Math.max(1, +inputsOf(S, x)[pp.wKey] || 1) : st.p[id].w;
+          colorPop(b, c, ch => { const P2 = grp("p"); P2[id] = P2[id] || {}; if (ch.c || ch.op != null) { const cs = (P2[id].cs || st.p[id].cs).slice(); cs[j] = Object.assign({}, cs[j] || c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); P2[id].cs = cs; } if (ch.w) P2[id].w = ch.w; set(); paint(); },
+            `<div class="tvc-sub">Grosor</div><div class="tvc-ws">${[1, 2, 3, 4].map(w => `<button type="button" data-w="${w}" aria-pressed="${w0 === w}" aria-label="${w} px">${lnPrev(w, "solid")}</button>`).join("")}</div>`); return; }
+        if (b.dataset.ptb) { const id = b.dataset.ptb, ps = st.p[id];
+          pop(b, `<div class="tvl tvl-ty">${PTYPES.map(([t, l]) => `<button type="button" class="tvl-i" data-ty="${t}" aria-pressed="${ps.type === t}">${TYICO(t)}<span>${esc(l)}</span></button>`).join("")}${["cols", "hist", "circles", "cross"].includes(ps.type) ? "" : `<label class="tvd-chk tvl-pl"><input type="checkbox" data-ppl2 ${ps.pl ? "checked" : ""}><span>Línea de precio</span></label>`}</div>`,
+            e2 => { const z = e2.target.closest("[data-ty]"); if (!z) return; const P2 = grp("p"); P2[id] = Object.assign(P2[id] || {}, { type: z.dataset.ty }); set(); closePop(); paint(); const nb = DLG.querySelector(`[data-ptb="${id}"]`); if (nb) nb.focus(); },
+            e2 => { if (e2.target.matches("[data-ppl2]")) { const P2 = grp("p"); P2[id] = Object.assign(P2[id] || {}, { pl: e2.target.checked }); set(); } }); return; }
+        if (b.dataset.shb) { const id = b.dataset.shb, qs = st.sh[id];
+          pop(b, `<div class="tvl tvl-sh" role="group" aria-label="Forma">${SHAPES.map(([k2, l]) => `<button type="button" class="tvl-s" data-shk="${k2}" aria-pressed="${qs.kind === k2}" aria-label="${esc(l)}" title="${esc(l)}">${SHICO(k2)}</button>`).join("")}</div>`,
+            e2 => { const z = e2.target.closest("[data-shk]"); if (!z) return; const S2 = grp("sh"); S2[id] = Object.assign(S2[id] || {}, { kind: z.dataset.shk }); set(); closePop(); paint(); const nb = DLG.querySelector(`[data-shb="${id}"]`); if (nb) nb.focus(); }); return; }
         if (b.dataset.pcw) { const id = b.dataset.pcw, c = st.p[id].cs[0], w0 = st.p[id].w; colorPop(b, c, ch => { const P2 = grp("p"); P2[id] = P2[id] || {}; if (ch.c || ch.op != null) { const cs = (P2[id].cs || st.p[id].cs).slice(); cs[0] = Object.assign({}, cs[0] || c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); P2[id].cs = cs; } if (ch.w) P2[id].w = ch.w; set(); paint(); },
           `<div class="tvc-sub">Grosor</div><div class="tvc-ws">${[1, 2, 3, 4].map(w => `<button type="button" data-w="${w}" aria-pressed="${w0 === w}" aria-label="${w} px">${lnPrev(w, "solid")}</button>`).join("")}</div>`); return; }
         if (b.dataset.pw) { const id = b.dataset.pw; pop(b, `<div class="tvc"><div class="tvc-sub">Grosor</div><div class="tvc-ws">${[1, 2, 3, 4].map(w => `<button type="button" data-w="${w}" aria-pressed="${st.p[id].w === w}" aria-label="${w} px">${lnPrev(w, "solid")}</button>`).join("")}</div></div>`,
@@ -1176,6 +1279,7 @@
         if (t.dataset.hv) { const v = parseFloat(String(t.value).replace(",", ".")); if (!isFinite(v)) return; const H2 = grp("h"); H2[t.dataset.hv] = Object.assign(H2[t.dataset.hv] || {}, { v }); set(); return; }
         if (t.dataset.fon) { const F2 = grp("f"); F2[t.dataset.fon] = Object.assign(F2[t.dataset.fon] || {}, { on: t.checked }); set(); return; }
         if (t.dataset.son) { const S2 = grp("sh"); S2[t.dataset.son] = Object.assign(S2[t.dataset.son] || {}, { on: t.checked }); set(); return; }
+        if (t.dataset.sat) { const S2 = grp("sh"); S2[t.dataset.sat] = Object.assign(S2[t.dataset.sat] || {}, { at: t.value }); set(); return; }
         if (t.hasAttribute("data-prec")) { sty().prec = t.value === "def" ? "def" : +t.value; set(); return; }
         if (t.hasAttribute("data-lbl")) { sty().lbl = t.checked; set(); return; }
         if (t.hasAttribute("data-stin")) { sty().stIn = t.checked; set(); return; }
