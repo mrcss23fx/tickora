@@ -2173,7 +2173,7 @@
       if (name === "tkComment") { ed.text = "Comentario"; ed.size = 13; }
       if (name === "tkPriceNote" || name === "tkFlag" || name === "tkArrowUp" || name === "tkArrowDown") { ed.text = ""; ed.size = 12; }
       if (name === "tkEmoji") { ed.text = st.emoji || "🙂"; ed.size = 28; }
-      const def = !factory && (tplAll()[name] || {}).def; if (def) Object.assign(ed, JSON.parse(JSON.stringify(def))); // como TradingView: el último estilo que usaste en esta herramienta
+      const def = !factory && (tplAll()[name] || {}).def; if (def) { const d = JSON.parse(JSON.stringify(def)); delete d.text; Object.assign(ed, d); } // como TradingView: el último estilo que usaste en esta herramienta
       return ed;
     }
     /* Cursor de demostración (como en TradingView): deja un rastro que se desvanece, para enseñar el gráfico a otros */
@@ -2368,17 +2368,20 @@
     /* ---------- plantillas: guardar el estilo de un dibujo y reutilizarlo ---------- */
     /* la plantilla guarda TODO lo de la ventana del dibujo (estilo, texto, niveles, visibilidad, «detrás de las velas»…), menos lo que es contenido:
        lo escrito, el nombre, la imagen, el trazo a mano y el lado de la posición. Al ponerla, el dibujo queda idéntico al guardado. */
-    const TPL_SKIP = ["text", "title", "img", "pts", "side", "sim", "result"];
+    /* como TradingView, la plantilla guarda también el texto escrito (un rectángulo «Zona de compra» se copia con su texto).
+       No guarda el nombre, la imagen, el trazo a mano ni el lado de la posición. v: 2 = ya guarda el texto */
+    const TPL_SKIP = ["title", "img", "pts", "side", "sim", "result"];
     const pickStyle = ed => { const r = {}; Object.keys(ed || {}).forEach(k => { if (!TPL_SKIP.includes(k) && ed[k] !== undefined) r[k] = ed[k]; }); return JSON.parse(JSON.stringify(r)); };
-    const tplOf = id => { const o = getOv(id); if (!o) return null; const t = { ed: pickStyle(o.extendData) }, v = (st.tfsById || {})[id]; if (v && v.length) t.tfs = v.slice(); return t; };
+    const tplOf = id => { const o = getOv(id); if (!o) return null; const t = { v: 2, ed: pickStyle(o.extendData) }, v = (st.tfsById || {})[id]; if (v && v.length) t.tfs = v.slice(); return t; };
     /* como TradingView: cada herramienta recuerda el último estilo que usaste y los dibujos nuevos salen así */
     function tplRemember(id) {
       const o = getOv(id); if (!o || o.groupId !== "draw" || !o.name) return; const t = tplOf(id); if (!t) return;
+      delete t.ed.text; // el dibujo nuevo sale con el estilo, no con lo que escribiste (como TradingView)
       const A = tplAll(), T = A[o.name] || (A[o.name] = { list: [], def: null });
       if (JSON.stringify(T.def) === JSON.stringify(t.ed) && JSON.stringify(T.defV || null) === JSON.stringify(t.tfs || null)) return;
       T.def = t.ed; T.defV = t.tfs || null; tplPush();
     }
-    const factoryOf = name => name === "tkPos" ? {} : pickStyle(newStyle(name, true));
+    const factoryOf = name => { if (name === "tkPos") return {}; const e = pickStyle(newStyle(name, true)); delete e.text; return e; };
     function tplFactory(id, remember) { const o = getOv(id); if (!o) return; tplApply(id, { ed: factoryOf(o.name) }, remember); }
     const tplSorted = T => T.list.map((x, i) => [x, i]).sort((a, b) => String(a[0].n).localeCompare(String(b[0].n), "es", { sensitivity: "base", numeric: true }));
     /* «Guardar plantilla de dibujo como…»: una ventana propia, como la de TradingView. Si el nombre ya existe, pregunta si sustituirla */
@@ -2406,6 +2409,7 @@
       const o = getOv(id); if (!o || !x) return;
       const cur = o.extendData || {}, ed = JSON.parse(JSON.stringify(x.ed || {}));
       TPL_SKIP.forEach(k => { if (cur[k] !== undefined) ed[k] = cur[k]; });
+      if (!(x.v >= 2) && cur.text !== undefined && ed.text === undefined) ed.text = cur.text; // las plantillas de antes (y la predeterminada) no traen texto: se deja el que tenía
       st.tfsById = st.tfsById || {};
       if (x.tfs && x.tfs.length) st.tfsById[id] = x.tfs.slice(); else delete st.tfsById[id];
       const upd = { id, extendData: ed, visible: !st.hidden && tfOk(st.tfsById[id]) };
@@ -3415,7 +3419,7 @@
     me.hk = HK;
     me.X = { st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
-      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
+      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));
     load(); applyInd(); applyScale(); setTimeout(applyRight, 600); restore(); cfgSync(); renderFav(); applyCursor(); renderTfq();
     if (ls.get("tk-notools", false)) el.querySelector(".gx").classList.add("notools");
