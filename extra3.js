@@ -292,7 +292,7 @@
       $$("[data-esnew]").forEach(b => b.onclick = () => { S.esEdit = "new"; re(); });
       $$("[data-esedit]").forEach(b => b.onclick = () => { S.esEdit = b.dataset.esedit; re(); });
       $$("[data-escancel]").forEach(b => b.onclick = () => { S.esEdit = null; re(); });
-      $$("[data-esdel]").forEach(b => b.onclick = async () => { if (!confirm("¿Borrar esta estrategia? Las operaciones marcadas con ella se quedan sin estrategia.")) return; const id = b.dataset.esdel; const { error } = await sb.from("docs").delete().eq("col", "strat").eq("id", id); if (error) return toast("No se pudo borrar"); S.strats = strats().filter(x => x.id !== id); S.esEdit = null; re(); });
+      $$("[data-esdel]").forEach(b => b.onclick = async () => { if (!(await tkConfirm("¿Borrar esta estrategia? Las operaciones marcadas con ella se quedan sin estrategia.", { ok: "Borrar", danger: true }))) return; const id = b.dataset.esdel; const { error } = await sb.from("docs").delete().eq("col", "strat").eq("id", id); if (error) return toast("No se pudo borrar"); S.strats = strats().filter(x => x.id !== id); S.esEdit = null; re(); });
       $$("[data-esform]").forEach(f => {
         let img = null; const old = strats().find(x => x.id === f.dataset.esform);
         f.querySelector("[name=img]").onchange = async e => { const fl = e.target.files && e.target.files[0]; if (fl) img = await shrink(fl); };

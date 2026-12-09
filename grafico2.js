@@ -483,7 +483,7 @@
         if (t.dataset.pa === "close" && p) { if (p.status === "pending") { undraw(p); P.list = P.list.filter(z => z !== p); persist(); paintPanel(); } else closePos(p); }
         if (t.dataset.pa === "half" && p) closePos(p, Math.round(p.frac / 2 * 100) / 100);
         if (t.dataset.pa === "be" && p) toBE(p);
-        if (t.dataset.pa === "reset") { if (!confirm("¿Reiniciar la cuenta de práctica? El saldo vuelve al inicial.")) return; const pp = paper(); pp.bal = pp.start; pp.n = 0; savePaper(pp); P.list.filter(z => z.mode === "live").forEach(undraw); P.list = P.list.filter(z => z.mode !== "live"); persist(); paintPanel(); }
+        if (t.dataset.pa === "reset") { tkConfirm("¿Reiniciar la cuenta de práctica? El saldo vuelve al inicial.", { ok: "Reiniciar", danger: true }).then(ok => { if (!ok) return; const pp = paper(); pp.bal = pp.start; pp.n = 0; savePaper(pp); P.list.filter(z => z.mode === "live").forEach(undraw); P.list = P.list.filter(z => z.mode !== "live"); persist(); paintPanel(); }); }
         if (t.dataset.pa === "report") { HK.report ? HK.report() : null; }
       });
       bp.addEventListener("change", e => { const f = e.target.dataset.acf; if (!f) return; const v = parseFloat(String(e.target.value).replace(",", ".")); if (!isFinite(v) || v < 0) return; const pp = paper(); if (f === "start") { pp.start = v; if (!pp.n) pp.bal = v; } else pp[f] = v; if (f === "cur") pp.cur = e.target.value; savePaper(pp); paintPanel(); paintQo(); });

@@ -631,7 +631,7 @@
         draws && { t: st.hidden ? "Mostrar los dibujos" : "Ocultar los dibujos", ic: st.hidden ? "eye" : "eyeOff", f: () => clickTool("hide") },
         draws && { t: st.locked ? "Desbloquear los dibujos" : "Bloquear los dibujos", ic: "lock", f: () => clickTool("lockall") },
         draws && { t: `Borrar los dibujos (${draws})`, ic: "trash", f: () => clickTool("clear") },
-        inds && { t: `Quitar los indicadores (${inds})`, ic: "trash", f: () => { if (window.confirm(`¿Quitar ${inds === 1 ? "el indicador" : "los " + inds + " indicadores"} de este gráfico?`)) X.saveInd([]); } },
+        inds && { t: `Quitar los indicadores (${inds})`, ic: "trash", f: () => { tkConfirm(`¿Quitar ${inds === 1 ? "el indicador" : "los " + inds + " indicadores"} de este gráfico?`, { ok: "Quitar", danger: true }).then(ok => { if (ok) X.saveInd([]); }); } },
         "-",
         { t: "Ajustes del gráfico…", ic: "gear", f: () => X.modalSettings() }
       ], cx, cy, { label: "Menú del gráfico" });

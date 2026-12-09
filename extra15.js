@@ -109,9 +109,9 @@
   function tplItems() {
     const out = [{ h: "Tus diseños" }];
     const names = Object.keys(P.tpls || {});
-    names.forEach(n => out.push({ t: n, on: P.active === n, f: () => { P.cur = clean(JSON.parse(JSON.stringify(P.tpls[n]))); P.active = n; save(); rer(); }, del: () => { delete P.tpls[n]; if (P.active === n) P.active = ""; save(); paintBar(); } }));
+    names.forEach(n => out.push({ t: n, on: P.active === n, f: () => { P.cur = clean(JSON.parse(JSON.stringify(P.tpls[n]))); P.active = n; save(); rer(); }, del: async () => { if (!(await tkConfirm("¿Quitar el diseño «" + n + "»?", { ok: "Quitar", danger: true }))) return; delete P.tpls[n]; if (P.active === n) P.active = ""; save(); paintBar(); } }));
     if (!names.length) out.push({ t: "Aún no tienes diseños: créalos con el «+»", dis: 1 });
-    out.push({ t: "Guardar como diseño nuevo…", f: () => { const n = (prompt("Nombre del diseño (por ejemplo: «Día de trading»)", P.active || "") || "").trim().slice(0, 40); if (!n) return; P.tpls = P.tpls || {}; P.tpls[n] = JSON.parse(JSON.stringify(P.cur)); P.active = n; save(); paintBar(); toast("Diseño «" + n + "» guardado"); } });
+    out.push({ t: "Guardar como diseño nuevo…", f: async () => { P.tpls = P.tpls || {}; const n = await tkAsk({ title: "Guardar diseño de Inicio", label: "Nombre del diseño", placeholder: "Por ejemplo: Día de trading", value: P.active || "", exists: x => !!P.tpls[x], existsMsg: x => "Ya tienes un diseño «" + x + "». ¿Quieres sustituirlo?" }); if (!n) return; P.tpls = P.tpls || {}; P.tpls[n] = JSON.parse(JSON.stringify(P.cur)); P.active = n; save(); paintBar(); toast("Diseño «" + n + "» guardado"); } });
     out.push({ h: "Para empezar" });
     Object.keys(PRESETS).forEach(n => out.push({ t: n, f: () => { P.cur = clean(copy(PRESETS[n])); save(); rer(); } }));
     return out;
@@ -169,9 +169,9 @@
     else { P.active = ""; P.cur = clean(P.base ? copy(P.base) : DEF()); }
     lsSet("tk-hlay", P); save(); goGrid(); editing = false; rer();
   }
-  function newDesign() {
-    const n = (prompt("Nombre del diseño nuevo (por ejemplo: «Día de trading» o «Fin de semana»)", "") || "").trim().slice(0, 30); if (!n) return;
-    if (P.tpls[n] && !confirm("Ya tienes un diseño «" + n + "». ¿Lo sustituyes?")) return;
+  async function newDesign() {
+    P.tpls = P.tpls || {};
+    const n = await tkAsk({ title: "Diseño nuevo de Inicio", label: "Nombre del diseño", placeholder: "Por ejemplo: Día de trading o Fin de semana", max: 30, okTxt: "Crear", exists: x => !!P.tpls[x], existsMsg: x => "Ya tienes un diseño «" + x + "». ¿Quieres sustituirlo?" }); if (!n) return;
     P.tpls = P.tpls || {}; P.tpls[n] = Object.assign(copy(P.cur), { custom: true }); P.active = n; P.cur = clean(copy(P.tpls[n]));
     save(); goGrid(); editing = true; rer();
     setTimeout(() => toast("Diseño «" + n + "» creado: muévelo a tu gusto y pulsa «Listo»."), 300);

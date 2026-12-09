@@ -26,7 +26,7 @@
       on = true; toast("Listo: te avisaré en este dispositivo"); return true;
     } catch (e) { toast("No se pudieron activar los avisos: " + (e.message || e)); return false; }
   };
-  window.tkPushOffer = () => { if (on === false && can() && !ios() && Notification.permission === "default" && !sessionStorage.getItem("tk-pushask")) { sessionStorage.setItem("tk-pushask", "1"); setTimeout(() => { if (confirm("¿Quieres que te avise en este dispositivo cuando salte la alerta, aunque Tickora esté cerrada?")) window.tkPushOn(); }, 300); } };
+  window.tkPushOffer = () => { if (on === false && can() && !ios() && Notification.permission === "default" && !sessionStorage.getItem("tk-pushask")) { sessionStorage.setItem("tk-pushask", "1"); setTimeout(async () => { if (await tkConfirm("¿Quieres que te avise en este dispositivo cuando salte la alerta, aunque Tickora esté cerrada?", { ok: "Sí, avísame", cancel: "Ahora no" })) window.tkPushOn(); }, 300); } };
   /* aviso que se queda hasta cerrarlo (Ajustes del gráfico › Alertas › «Ocultar automáticamente los avisos» apagado) */
   function sticky(t) {
     let box = document.querySelector(".tk-sticky"); if (!box) { box = document.createElement("div"); box.className = "tk-sticky"; box.setAttribute("role", "status"); document.body.appendChild(box); }

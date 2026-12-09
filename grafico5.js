@@ -588,7 +588,7 @@
           if (b.hasAttribute("data-tps")) { closeDlgPop(); const nm = await X.tplSaveAs(id); if (nm) say(`Plantilla «${nm}» guardada.`); return; }
           if (b.hasAttribute("data-tpd")) { X.tplFactory(id, false); closeDlgPop(); paintBody(); return; }
           if (b.dataset.tpa) { X.tplApply(id, T.list[+b.dataset.tpa], false); closeDlgPop(); paintBody(); return; }
-          if (b.dataset.tpdel) { T.list.splice(+b.dataset.tpdel, 1); X.tplPush(); tplMenu(anchor); }
+          if (b.dataset.tpdel) { const x = T.list[+b.dataset.tpdel]; closeDlgPop(); if (!x || !(await tkConfirm(`¿Quitar la plantilla «${x.n}»?`, { ok: "Quitar", danger: true }))) return; const i = T.list.indexOf(x); if (i >= 0) T.list.splice(i, 1); X.tplPush(); }
         });
     }
     function ok() {

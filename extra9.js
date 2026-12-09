@@ -182,7 +182,7 @@
       if (k === "stepsoff") { lsSet("tk-steps-off", "1"); rep(); }
       else if (k === "openclose") { S.fDclose = true; rep(); setTimeout(() => { const t = document.querySelector(".fD-close textarea"); t && t.focus(); }, 60); }
       else if (k === "emo") { if (window.tkEmoModal) window.tkEmoModal(); }
-      else if (k === "name") { const n = (prompt("¿Cómo quieres que te llame Tickora?", "") || "").trim().slice(0, 40); if (!n) return; S.name = n; S.user.user_metadata = Object.assign({}, S.user.user_metadata, { name: n }); await sb.auth.updateUser({ data: { name: n } }); toast("Encantado, " + n.split(" ")[0]); rep(); }
+      else if (k === "name") { const n = await tkAsk({ title: "Tu nombre", label: "¿Cómo quieres que te llame Tickora?", value: S.name || "", okTxt: "Guardar" }); if (!n) return; S.name = n; S.user.user_metadata = Object.assign({}, S.user.user_metadata, { name: n }); await sb.auth.updateUser({ data: { name: n } }); toast("Encantado, " + n.split(" ")[0]); rep(); }
       else if (k === "close") {
         const v = {}; root.querySelectorAll("[data-f9c]").forEach(t => { v[t.dataset.f9c] = t.value.trim(); });
         if (!v.bien && !v.mejor && !v.manana) { toast("Escribe al menos una cosa"); return; }

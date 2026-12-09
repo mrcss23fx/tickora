@@ -179,7 +179,7 @@
       const P = () => Object.assign({}, S.menteP || {}), save = async p => { S.menteP = p; if (!healthOk()) { S.lastView = null; re(); return; } const { error } = await sb.from("docs").upsert({ user_id: S.user.id, col: "mente", id: "perfil", data: p, updated_at: new Date().toISOString() }); if (error) toast("No se pudo guardar"); S.lastView = null; re(); };
       document.querySelectorAll("[data-cfno]").forEach(b => b.onclick = () => { const p = P(), k = b.dataset.cfno; p.hide = [...new Set((p.hide || []).concat(k))]; p.trig = (p.trig || []).filter(x => x !== k); p.ok = (p.ok || []).filter(x => x !== k); save(p); toast("Quitado: Tickora deja de usarlo"); });
       document.querySelectorAll("[data-cfyes]").forEach(b => b.onclick = () => { const p = P(), k = b.dataset.cfyes; p.ok = [...new Set((p.ok || []).concat(k))]; save(p); });
-      const rs = document.querySelector("[data-cfreset]"); if (rs) rs.onclick = () => { if (!confirm("¿Borrar lo que Tickora ha deducido de ti (confirmaciones y lo que quitaste)? Tu ficha del Conócete se queda.")) return; const p = P(); delete p.hide; delete p.ok; save(p); };
+      const rs = document.querySelector("[data-cfreset]"); if (rs) rs.onclick = async () => { if (!(await tkConfirm("¿Borrar lo que Tickora ha deducido de ti (confirmaciones y lo que quitaste)? Tu ficha del Conócete se queda.", { ok: "Borrar", danger: true }))) return; const p = P(); delete p.hide; delete p.ok; save(p); };
     }
   };
   /* si la página se abrió directamente aquí y se pintó antes de que existiera esta vista, se vuelve a pintar */

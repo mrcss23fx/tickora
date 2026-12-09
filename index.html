@@ -954,19 +954,42 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=70"></script>
-<script src="grafico2.js?v=24"></script>
-<script src="grafico3.js?v=17"></script>
+<script src="grafico.js?v=71"></script>
+<script src="grafico2.js?v=25"></script>
+<script src="grafico3.js?v=18"></script>
 <script src="grafico4.js?v=3"></script>
-<script src="grafico5.js?v=15"></script>
+<script src="grafico5.js?v=16"></script>
 <script src="grafico6.js?v=3"></script>
-<script src="indicadores.js?v=11"></script>
+<script src="indicadores.js?v=12"></script>
 <script src="alertas.js?v=2"></script>
 <script src="mercados.js?v=6"></script>
 </head>
 <body>
 <div id="app" aria-live="polite"></div>
 <div id="toast" class="toast" role="status" hidden></div>
+<script>
+/* ventanas propias para pedir un nombre o confirmar algo: window.prompt y window.confirm no funcionan en la app de escritorio de Claude
+   ni en algunas apps instaladas, así que en Tickora no se usan. tkAsk(o) → nombre o null; tkConfirm(texto, o) → true / false */
+(function(){
+  function box(lbl){const M=document.createElement("div");M.className="tk-askn";M.setAttribute("role","dialog");M.setAttribute("aria-modal","true");M.setAttribute("aria-label",lbl||"Tickora");return M}
+  function btns(okTxt,cancelTxt,danger){const f=document.createElement("div");f.className="tk-askn-f";const c=document.createElement("button");c.type="button";c.className="tk-askn-c";c.textContent=cancelTxt||"Cancelar";const o=document.createElement("button");o.type="button";o.className="tk-askn-o"+(danger?" tk-askn-d":"");o.textContent=okTxt||"Aceptar";f.append(c,o);return {f,c,o}}
+  window.tkAsk=function(o){o=o||{};return new Promise(res=>{const M=box(o.title),B=document.createElement("div");B.className="tk-askn-b";const h=document.createElement("div");h.className="tk-askn-h";h.textContent=o.title||"Nombre";
+    const l=document.createElement("label");l.className="tk-askn-l";const sp=document.createElement("span");sp.textContent=o.label||"Nombre";const inp=document.createElement("input");inp.type="text";inp.maxLength=o.max||40;inp.autocomplete="off";inp.value=o.value||"";if(o.placeholder)inp.placeholder=o.placeholder;l.append(sp,inp);
+    const w=document.createElement("div");w.className="tk-askn-w";w.hidden=true;const {f,c,o:ok}=btns(o.okTxt||"Guardar");B.append(h,l);
+    const CH=(o.checks||[]).map(x=>{const lb=document.createElement("label");lb.className="tk-askn-k";const cb=document.createElement("input");cb.type="checkbox";cb.checked=!!x.on;const t=document.createElement("span");t.textContent=x.label;lb.append(cb,t);B.append(lb);return [x.k,cb]});
+    B.append(w,f);M.append(B);document.body.append(M);let conf="";
+    const done=v=>{M.remove();document.removeEventListener("keydown",kd,true);res(v)};
+    const go=()=>{const n=inp.value.trim().slice(0,o.max||40);if(!n){w.hidden=false;w.textContent="Escribe un nombre.";inp.focus();return}
+      if(o.exists&&o.exists(n)&&conf!==n){conf=n;w.hidden=false;w.textContent=o.existsMsg?o.existsMsg(n):"Ya tienes uno con el nombre «"+n+"». ¿Quieres sustituirlo?";ok.textContent="Sustituir";return}done(o.checks?{name:n,checks:Object.fromEntries(CH.map(([k,cb])=>[k,cb.checked]))}:n)};
+    const kd=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();done(null)}else if(e.key==="Enter"&&M.contains(e.target)){e.preventDefault();e.stopPropagation();go()}};
+    document.addEventListener("keydown",kd,true);inp.oninput=()=>{conf="";w.hidden=true;ok.textContent=o.okTxt||"Guardar"};
+    c.onclick=()=>done(null);ok.onclick=go;M.onclick=e=>{if(e.target===M)done(null)};setTimeout(()=>{inp.focus();inp.select()},30)})};
+  window.tkConfirm=function(msg,o){o=o||{};return new Promise(res=>{const M=box(o.title||"Confirmar"),B=document.createElement("div");B.className="tk-askn-b";if(o.title){const h=document.createElement("div");h.className="tk-askn-h";h.textContent=o.title;B.append(h)}
+    const p=document.createElement("p");p.className="tk-askn-m";p.textContent=msg;const {f,c,o:ok}=btns(o.ok||"Aceptar",o.cancel,o.danger);B.append(p,f);M.append(B);document.body.append(M);
+    const done=v=>{M.remove();document.removeEventListener("keydown",kd,true);res(v)};const kd=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();done(false)}else if(e.key==="Enter"){e.preventDefault();e.stopPropagation();done(true)}};
+    document.addEventListener("keydown",kd,true);c.onclick=()=>done(false);ok.onclick=()=>done(true);M.onclick=e=>{if(e.target===M)done(false)};setTimeout(()=>ok.focus(),30)})};
+})();
+</script>
 <script>
 (function(){
 "use strict";
@@ -1858,7 +1881,7 @@ function bindLayout(){
   lb.onclick=e=>{e.stopPropagation();lm.hidden=!lm.hidden;lb.setAttribute("aria-expanded",String(!lm.hidden))};
   document.addEventListener("click",function close(e){if(!lm.isConnected){document.removeEventListener("click",close);return}if(!e.target.closest(".rail-lay")){lm.hidden=true;lb.setAttribute("aria-expanded","false")}});
   lm.querySelectorAll("[data-sync]").forEach(c=>c.onchange=()=>{const L=layState();L.sync[c.dataset.sync]=c.checked?1:0;saveLay();if(c.dataset.sync==="draw")TkChart.all.forEach(x=>x.reloadDrawings&&x.reloadDrawings());if(c.checked&&c.dataset.sync==="sym"&&TkChart.current)setPaneSym(TkChart.current,TkChart.current.sym);if(c.checked&&c.dataset.sync==="tf"&&TkChart.current&&TkChart.current.X)TkChart.all.forEach(x=>{if(x!==TkChart.current&&x.X&&x.tf!==TkChart.current.tf)x.X.setTf(TkChart.current.tf)})});
-  const ls2=document.getElementById("laySave");if(ls2)ls2.onclick=()=>{const n=(prompt("Nombre del diseño (por ejemplo: «Oro en 3 marcos»)")||"").trim().slice(0,40);if(!n)return;const d=layNamed();d[n]=layCapture();lsSet("tk-layouts",d);lsSet("tk-laycur",n);layName();layPush();document.getElementById("layNamed").innerHTML=layNamedRows();bindLayNamed();toast("Diseño guardado")};
+  const ls2=document.getElementById("laySave");if(ls2)ls2.onclick=async()=>{const n=await tkAsk({title:"Guardar diseño de gráficos",label:"Nombre del diseño",placeholder:"Por ejemplo: Oro en 3 marcos",value:lsGet("tk-laycur","")||"",exists:x=>!!layNamed()[x],existsMsg:x=>"Ya tienes un diseño «"+x+"». ¿Quieres sustituirlo?"});if(!n)return;const d=layNamed();d[n]=layCapture();lsSet("tk-layouts",d);lsSet("tk-laycur",n);layName();layPush();document.getElementById("layNamed").innerHTML=layNamedRows();bindLayNamed();toast("Diseño guardado")};
   bindLayNamed();layPull();setTimeout(layToTop,0);
   lm.querySelectorAll("[data-lay]").forEach(b=>b.onclick=()=>{const L=layState();L.k=b.dataset.lay;saveLay();if(window.TkChart)TkChart.destroy();S.lastView=null;render();if(isNarrow()&&L.k!=="1")toast("En el móvil se ve un gráfico; los demás aparecen en el ordenador")});
   const card=document.getElementById("tvcard"),fb=document.getElementById("fullBtn");
@@ -1885,7 +1908,7 @@ async function layPush(){const d=layNamed();try{await sb.from("docs").upsert({us
 async function layPull(){if(S.layPulled)return;S.layPulled=1;try{const {data}=await sb.from("docs").select("data").eq("col","layouts").eq("id","mine").maybeSingle();if(data&&data.data&&data.data.list){const loc=layNamed();lsSet("tk-layouts",Object.assign({},data.data.list,loc));const el=document.getElementById("layNamed");if(el){el.innerHTML=layNamedRows();bindLayNamed()}}}catch(e){}}
 function bindLayNamed(){
   document.querySelectorAll("[data-layuse]").forEach(b=>b.onclick=()=>{const x=layNamed()[b.dataset.layuse];if(!x)return;const L=layState();L.k=x.k;L.syms=(x.syms||L.syms).slice();L.sync=Object.assign({},x.sync||{});saveLay();Object.entries(x.tfs||{}).forEach(([i,tf])=>lsSet(+i?"tk-tf-p"+i:"tk-tf",tf));if(x.ind)lsSet("tk-ind2",x.ind);if(x.cfg)lsSet("tk-cfg",x.cfg);lsSet("tk-laycur",b.dataset.layuse);S.an.sym=L.syms[0]||S.an.sym;toast("Diseño «"+b.dataset.layuse+"» cargado");setTimeout(()=>location.reload(),300)});
-  document.querySelectorAll("[data-laydel]").forEach(b=>b.onclick=e=>{e.stopPropagation();const d=layNamed();delete d[b.dataset.laydel];lsSet("tk-layouts",d);layPush();document.getElementById("layNamed").innerHTML=layNamedRows();bindLayNamed()});
+  document.querySelectorAll("[data-laydel]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const nm=b.dataset.laydel;if(!(await tkConfirm("¿Quitar el diseño «"+nm+"»?",{ok:"Quitar",danger:true})))return;const d=layNamed();delete d[nm];lsSet("tk-layouts",d);layPush();document.getElementById("layNamed").innerHTML=layNamedRows();bindLayNamed()});
 }
 /* mercados que operas (últimos 90 días, de tu diario) y añadir a la lista de seguimiento desde el buscador */
 function tradedSyms(){const from=Date.now()-90*864e5,c={};(S.trades||[]).forEach(t=>{const ts=new Date(t.open_time||t.close_time||0).getTime();if(t.symbol&&ts>=from)c[t.symbol]=(c[t.symbol]||0)+1});return Object.entries(c).sort((a,b)=>b[1]-a[1])}
@@ -2542,25 +2565,25 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1175">
-<script src="extra.js?v=30"></script>
-<script src="extra2.js?v=87"></script>
-<script src="extra3.js?v=8"></script>
+<link rel="stylesheet" href="extra2.css?v=1176">
+<script src="extra.js?v=31"></script>
+<script src="extra2.js?v=88"></script>
+<script src="extra3.js?v=9"></script>
 <script src="extra4.js?v=1"></script>
 <script src="extra5.js?v=2"></script>
 <script src="extra6.js?v=3"></script>
-<script src="extra7.js?v=2"></script>
+<script src="extra7.js?v=3"></script>
 <script src="extra8.js?v=5"></script>
-<script src="extra9.js?v=12"></script>
+<script src="extra9.js?v=13"></script>
 <script src="extra10.js?v=2"></script>
 <script src="extra11.js?v=1"></script>
-<script src="extra12.js?v=3"></script>
+<script src="extra12.js?v=4"></script>
 <script src="extra13.js?v=2"></script>
 <script src="reglas.js?v=2"></script>
 <script src="retos.js?v=3"></script>
 <script src="fondo.js?v=7" defer></script>
 <script src="extra14.js?v=1"></script>
-<script src="extra15.js?v=5"></script>
+<script src="extra15.js?v=6"></script>
 <script src="analizador.js?v=1"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
 (function(){const sig=d=>Array.from(d.querySelectorAll('script[src],link[rel=stylesheet]')).map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(x=>/\?v=/.test(x)).sort().join('|');const mine=sig(document);let shown=false,last=0;

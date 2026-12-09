@@ -2386,6 +2386,7 @@
     const tplSorted = T => T.list.map((x, i) => [x, i]).sort((a, b) => String(a[0].n).localeCompare(String(b[0].n), "es", { sensitivity: "base", numeric: true }));
     /* «Guardar plantilla de dibujo como…»: una ventana propia, como la de TradingView. Si el nombre ya existe, pregunta si sustituirla */
     function askName({ title, label, value, exists, okTxt }) {
+      if (window.tkAsk) return window.tkAsk({ title, label, value, exists, okTxt, existsMsg: n => `Ya tienes una plantilla «${n}». ¿Quieres sustituirla?` }); // la misma ventana que en el resto de Tickora
       return new Promise(res => {
         const M = document.createElement("div"); M.className = "tk-askn"; M.setAttribute("role", "dialog"); M.setAttribute("aria-modal", "true"); M.setAttribute("aria-label", title);
         M.innerHTML = `<div class="tk-askn-b"><div class="tk-askn-h">${esc(title)}</div><label class="tk-askn-l"><span>${esc(label)}</span><input type="text" maxlength="40" value="${esc(value || "")}" autocomplete="off"></label><div class="tk-askn-w" hidden></div><div class="tk-askn-f"><button type="button" class="tk-askn-c">Cancelar</button><button type="button" class="tk-askn-o">${esc(okTxt || "Guardar")}</button></div></div>`;
@@ -2417,12 +2418,17 @@
       ch.overrideOverlay(upd);
       if (remember !== false) tplRemember(id);
     }
-    const tplAll = () => { if (!TPLS.data) { const l = ls.get("tk-tpl", null); TPLS.data = (l && l.data) || {}; TPLS.t = (l && l.t) || 0; } return TPLS.data; };
+    /* las plantillas de indicadores y los «predeterminados» de cada indicador viajan con las de dibujos a tu cuenta (antes solo en este navegador) */
+    const MIRROR = [["tk-indtpl", "@ind"], ["tk-inddef", "@inddef"]];
+    const tplAll = () => { if (!TPLS.data) { const l = ls.get("tk-tpl", null); TPLS.data = (l && l.data) || {}; TPLS.t = (l && l.t) || 0; MIRROR.forEach(([k, t]) => { const v = ls.get(k, null); if (!TPLS.data[t] && v && Object.keys(v).length) TPLS.data[t] = v; }); } return TPLS.data; };
+    const mirrorIn = () => MIRROR.forEach(([k, t]) => { if (TPLS.data && TPLS.data[t]) ls.set(k, TPLS.data[t]); });
+    function mirrorOut(k) { const m = MIRROR.find(x => x[0] === k); if (!m) return; tplAll()[m[1]] = ls.get(k, {}); tplPush(); }
+    window.tkTplMirror = mirrorOut;
     let tplTm = 0;
     function tplPush() { TPLS.t = Date.now(); ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); clearTimeout(tplTm); tplTm = setTimeout(() => { try { opts.saveDrawings && opts.saveDrawings("__plantillas", TPLS.data, TPLS.t); } catch (e) { /* queda en este navegador */ } }, 1200); }
     async function tplSync() {
       if (TPLS.synced || !opts.loadDrawings) return; TPLS.synced = true; tplAll();
-      try { const r = await opts.loadDrawings("__plantillas"); if (r && r.list && !Array.isArray(r.list) && (r.t || 0) > TPLS.t) { TPLS.data = r.list; TPLS.t = r.t; ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); } else if (TPLS.t && (!r || (r.t || 0) < TPLS.t)) tplPush(); } catch (e) { TPLS.synced = false; }
+      try { const r = await opts.loadDrawings("__plantillas"); if (r && r.list && !Array.isArray(r.list) && (r.t || 0) > TPLS.t) { TPLS.data = r.list; TPLS.t = r.t; ls.set("tk-tpl", { t: TPLS.t, data: TPLS.data }); mirrorIn(); } else if ((TPLS.t || MIRROR.some(([, t]) => TPLS.data[t])) && (!r || (r.t || 0) < (TPLS.t || 1))) tplPush(); } catch (e) { TPLS.synced = false; }
     }
     function menuTpl(btn) {
       const o = st.sel && getOv(st.sel); if (!o) return;
@@ -2435,7 +2441,7 @@
         const b = e.target.closest("[data-tpa],[data-tpdel],[data-tpsaveas],[data-tpfac]"); if (!b) return;
         const id = st.sel;
         if (b.dataset.tpa) { tplApply(id, T.list[+b.dataset.tpa]); save(); showFloat(id, false); closePop(); return; }
-        if (b.dataset.tpdel) { T.list.splice(+b.dataset.tpdel, 1); tplPush(); menuTpl(btn); return; }
+        if (b.dataset.tpdel) { const x = T.list[+b.dataset.tpdel]; closePop(); if (!x || !(await tkConfirm(`¿Quitar la plantilla «${x.n}»?`, { ok: "Quitar", danger: true }))) return; const i = T.list.indexOf(x); if (i >= 0) T.list.splice(i, 1); tplPush(); return; }
         if (b.hasAttribute("data-tpfac")) { tplFactory(id); save(); showFloat(id, false); closePop(); return; }
         if (b.hasAttribute("data-tpsaveas")) { closePop(); const nm = await tplSaveAs(id); if (nm) { hint(`Plantilla «${nm}» guardada.`); setTimeout(() => hint(""), 2200); } }
       };
@@ -2671,14 +2677,40 @@
         i.onkeydown = e => { if (e.key === "Enter") { const b = L.querySelector("[data-sym]"); if (b) b.click(); } };
       });
     }
-    /* Plantillas de indicadores (como el ⌄ de «Indicadores» en TradingView): guardar los de ahora con un nombre y cargarlos con un clic */
+    /* Plantillas de indicadores (como el ⌄ de «Indicadores» en TradingView): guardar los de ahora con un nombre (y, si quieres, el mercado
+       y el marco), cargarlos con un clic, quitarlos, y unas plantillas de Tickora para empezar. Se guardan también en tu cuenta. */
+    const IND_PRESETS = [
+      ["Tendencia · EMA 20, 50 y 200", [{ n: "EMA", i: { len: 20 }, c: "#f2b705" }, { n: "EMA", i: { len: 50 }, c: "#2962ff" }, { n: "EMA", i: { len: 200 }, c: "#e5484d" }]],
+      ["Momento · RSI y MACD", [{ n: "RSI" }, { n: "MACD" }]],
+      ["Volatilidad · Bollinger y ATR", [{ n: "BOLL" }, { n: "ATR" }]],
+      ["Parabolic SAR y medias de color", [{ n: "PSAR" }, { n: "CEMA" }]]
+    ];
+    const indTplList = x => (Array.isArray(x) ? x : (x && x.list) || []);
+    function indTplUse(x, name) {
+      let list = JSON.parse(JSON.stringify(indTplList(x)));
+      if (window.TkInd) list = TkInd.migrate(list).list;
+      saveInd(list.filter(y => IND_BY[y.n]).map(y => Object.assign({}, y, { p: (y.p || []).slice() })));
+      if (x && x.sym && x.sym !== st.sym) { opts.onSymbol ? opts.onSymbol(x.sym) : inst.setSymbol(x.sym); }
+      if (x && x.tf && x.tf !== st.tf) setTf(x.tf);
+      hint("Plantilla «" + name + "» cargada"); setTimeout(() => hint(""), 2000);
+    }
     function menuIndTpl(btn) {
-      const T = ls.get("tk-indtpl", {}), names = Object.keys(T).sort((a, b) => a.localeCompare(b, "es")), act = activeInd();
-      openPop(btn, `<div class="gx-mh">Plantillas de indicadores</div>${names.length ? names.map(n => `<div class="gx-mrow"><button type="button" class="gx-mi" data-pick="use:${esc(n)}"><span>${esc(n)}</span><small>${esc(T[n].map(x => IND_BY[x.n] ? IND_BY[x.n][1] : x.n).join(", "))}</small></button><button type="button" class="gx-fav" data-tpldel="${esc(n)}" aria-label="Borrar ${esc(n)}" title="Borrar">${icon("x", 14)}</button></div>`).join("") : `<div class="gx-msub">Aún no tienes plantillas.</div>`}
-        <div class="gx-msep"></div>${act.length ? `<form class="gx-tplform"><input class="gx-in" maxlength="40" placeholder="Nombre de la plantilla" aria-label="Nombre de la plantilla"><button type="submit" class="gx-btn gx-pri">Guardar los ${act.length} de ahora</button></form>` : `<div class="gx-msub">Pon indicadores en el gráfico para guardarlos como plantilla.</div>`}`, k => {
-        const n = k.slice(4), t = ls.get("tk-indtpl", {})[n]; if (!t) return; saveInd(t.map(x => Object.assign({}, x, { p: (x.p || []).slice() }))); hint("Plantilla «" + n + "» cargada"); setTimeout(() => hint(""), 2000); });
-      const f = POP.querySelector(".gx-tplform"); if (f) f.onsubmit = e => { e.preventDefault(); const n = f.querySelector("input").value.trim(); if (!n) return; const T2 = ls.get("tk-indtpl", {}); T2[n] = activeInd(); ls.set("tk-indtpl", T2); closePop(); hint("Plantilla «" + n + "» guardada"); setTimeout(() => hint(""), 2000); };
-      POP.addEventListener("click", e => { const d = e.target.closest("[data-tpldel]"); if (!d) return; e.stopPropagation(); const T2 = ls.get("tk-indtpl", {}); delete T2[d.dataset.tpldel]; ls.set("tk-indtpl", T2); menuIndTpl(btn); });
+      const T = ls.get("tk-indtpl", {}), names = Object.keys(T).sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base", numeric: true })), act = activeInd();
+      const what = x => indTplList(x).map(y => IND_BY[y.n] ? IND_BY[y.n][1] : y.n).join(", ") + (x && (x.sym || x.tf) ? " · " + [x.sym, x.tf].filter(Boolean).join(" ") : "");
+      openPop(btn, `<button type="button" class="gx-mi" data-pick="save">${icon("downloadI", 15)}<span>Guardar plantilla de indicadores…</span></button>
+        <div class="gx-msep"></div><div class="gx-mh">Mis plantillas</div>${names.length ? names.map(n => `<div class="gx-mrow"><button type="button" class="gx-mi" data-pick="use:${esc(n)}"><span>${esc(n)}</span><small>${esc(what(T[n]))}</small></button><button type="button" class="gx-fav" data-tpldel="${esc(n)}" aria-label="Quitar la plantilla ${esc(n)}" title="Quitar">${icon("x", 14)}</button></div>`).join("") : `<div class="gx-msub">Aún no tienes plantillas: guarda los indicadores de ahora con un nombre.</div>`}
+        <div class="gx-mh">Plantillas de Tickora</div>${IND_PRESETS.map(([n, l], i) => `<button type="button" class="gx-mi" data-pick="pre:${i}"><span>${esc(n)}</span><small>${esc(what(l))}</small></button>`).join("")}`, async k => {
+        if (k === "save") {
+          if (!act.length) { hint("Pon algún indicador en el gráfico para guardarlo como plantilla."); setTimeout(() => hint(""), 2600); return; }
+          const r = window.tkAsk ? await window.tkAsk({ title: "Guardar plantilla de indicadores", label: "Nombre de la plantilla", exists: n => !!ls.get("tk-indtpl", {})[n], existsMsg: n => `Ya tienes una plantilla «${n}». ¿Quieres sustituirla?`, checks: [{ k: "sym", label: `Recordar el mercado (${st.sym})`, on: false }, { k: "tf", label: `Recordar el marco (${st.tf})`, on: false }] }) : null;
+          if (!r || !r.name) return; const T2 = ls.get("tk-indtpl", {}); T2[r.name] = { v: 2, list: activeInd(), sym: r.checks.sym ? st.sym : undefined, tf: r.checks.tf ? st.tf : undefined }; ls.set("tk-indtpl", T2); mirrorOut("tk-indtpl");
+          hint("Plantilla «" + r.name + "» guardada"); setTimeout(() => hint(""), 2000); return;
+        }
+        if (k.startsWith("use:")) { const n = k.slice(4), t = ls.get("tk-indtpl", {})[n]; if (t) indTplUse(t, n); return; }
+        if (k.startsWith("pre:")) { const x = IND_PRESETS[+k.slice(4)]; if (x) indTplUse({ list: x[1] }, x[0]); }
+      });
+      const base = POP.onclick; // un solo manejador: antes se sumaba uno cada vez que se abría el menú
+      POP.onclick = async e => { const d = e.target.closest("[data-tpldel]"); if (!d) return base && base(e); e.stopPropagation(); const n = d.dataset.tpldel; closePop(); if (!(await tkConfirm(`¿Quitar la plantilla «${n}»?`, { ok: "Quitar", danger: true }))) return; const T2 = ls.get("tk-indtpl", {}); delete T2[n]; ls.set("tk-indtpl", T2); mirrorOut("tk-indtpl"); };
     }
     /* Búsqueda rápida (Ctrl + K): mercados, marcos, herramientas, indicadores y acciones del gráfico */
     function modalQuick() {
@@ -2946,17 +2978,13 @@
       openModal(`<div class="gx-dh"><h3>Ajustes del gráfico</h3><button type="button" class="gx-tb gx-ic" data-ok aria-label="Cerrar">${icon("x", 18)}</button></div>
         <div class="gx-sset"><nav class="gx-stabs" role="tablist" aria-label="Apartados de los ajustes">${TABS.map(([k, l]) => `<button type="button" role="tab" data-stab="${k}" aria-selected="${SETTAB === k}">${icon(SI[k], 17)}<span>${l}</span></button>`).join("")}</nav>
         <div class="gx-set gx-sbody" role="tabpanel">${body[SETTAB]}</div></div>
-        <div class="gx-sfoot"><select class="gx-in" data-tpl aria-label="Plantillas"><option value="">Plantilla</option>${tn.map(n => `<option value="a:${esc(n)}">Aplicar «${esc(n)}»</option>`).join("")}<option value="save">Guardar estos ajustes como plantilla…</option>${tn.map(n => `<option value="d:${esc(n)}">Borrar «${esc(n)}»</option>`).join("")}</select>
-          <button type="button" class="gx-btn" data-q="reset">Restablecer todo</button><span class="gx-sp"></span><button type="button" class="gx-btn" data-cancel>Cancelar</button><button type="button" class="gx-btn gx-pri" data-ok>Aceptar</button></div>`, () => {
+        <div class="gx-sfoot"><span class="gx-ctplw"><button type="button" class="gx-btn gx-ctplb" data-ctpl aria-haspopup="menu" aria-expanded="false">Plantilla ${icon("chev", 14)}</button>
+          <div class="gx-ctplm" role="menu" hidden><button type="button" role="menuitem" data-ctsave>Guardar como…</button><button type="button" role="menuitem" data-q="reset">Aplicar valores predeterminados</button>${tn.length ? `<div class="gx-ctsep"></div>` + tn.slice().sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base", numeric: true })).map(n => `<div class="gx-ctrow"><button type="button" role="menuitem" data-ctuse="${esc(n)}">${esc(n)}</button><button type="button" class="gx-ctx" data-ctdel="${esc(n)}" aria-label="Quitar la plantilla ${esc(n)}" title="Quitar">${icon("x", 13)}</button></div>`).join("") : ""}</div></span><span class="gx-sp"></span><button type="button" class="gx-btn" data-cancel>Cancelar</button><button type="button" class="gx-btn gx-pri" data-ok>Aceptar</button></div>`, () => {
         const sb = DLG.querySelector(".gx-sbody"); if (modalSettings.top != null && again) sb.scrollTop = modalSettings.top;
         sb.addEventListener("scroll", () => { modalSettings.top = sb.scrollTop; });
         DLG.oninput = e => { const t = e.target; if (t.type === "range") { const i = t.parentElement.querySelector("i"); if (i) i.textContent = t.value + (["lgBgOp", "sndVol", "plBgOp", "nwOp"].includes(t.dataset.cfg) ? " %" : ""); } };
         DLG.onchange = e => {
           const t = e.target;
-          if (t.dataset.tpl != null) { const v = t.value, T = ls.get("tk-cfgtpl", {}); if (v === "save") { askName({ title: "Guardar plantilla de ajustes", label: "Nombre de la plantilla", exists: n => !!T[n] }).then(n => { if (n) { const c = Object.assign({}, CFG); delete c.t; T[n] = c; ls.set("tk-cfgtpl", T); cfgSave(); } modalSettings(true); }); return; }
-            else if (v.startsWith("a:") && T[v.slice(2)]) { const keep = CFG.type, fv = CFG.indFav; Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, T[v.slice(2)]); if (!CFG.type) CFG.type = keep; if (fv) CFG.indFav = fv; cfgSave(); restyleAll(); }
-            else if (v.startsWith("d:")) { delete T[v.slice(2)]; ls.set("tk-cfgtpl", T); cfgSave(); }
-            modalSettings(true); return; }
           const k = t.dataset.cfg; if (!k) return;
           let v = t.type === "checkbox" ? t.checked : t.value;
           if (t.type === "number" || t.type === "range") { v = parseFloat(v); if (!isFinite(v)) return; v = Math.max(+t.min, Math.min(+t.max, v)); }
@@ -2968,6 +2996,16 @@
           if (["body", "border", "wick", "up", "down", "bUp", "bDown", "wUp", "wDown", "bgMode", "axBgMode", "lastColMode", "rkMode", "kgMode", "pfMode", "plOver"].includes(k)) modalSettings(true);
         };
         DLG.onclick = e => {
+          /* «Plantilla ▾» como en TradingView: guardar como…, aplicar valores predeterminados y tus plantillas (con quitar) */
+          const menu = DLG.querySelector(".gx-ctplm"), m = e.target.closest("[data-ctpl],[data-ctsave],[data-ctuse],[data-ctdel]");
+          if (m) {
+            const T = ls.get("tk-cfgtpl", {});
+            if (m.hasAttribute("data-ctpl")) { menu.hidden = !menu.hidden; m.setAttribute("aria-expanded", String(!menu.hidden)); return; }
+            if (m.hasAttribute("data-ctsave")) { menu.hidden = true; askName({ title: "Guardar plantilla de ajustes", label: "Nombre de la plantilla", exists: n => !!T[n] }).then(n => { if (n) { const c = JSON.parse(JSON.stringify(CFG)); delete c.t; delete c.indFav; T[n] = c; ls.set("tk-cfgtpl", T); cfgSave(); } modalSettings(true); }); return; }
+            if (m.dataset.ctuse != null && T[m.dataset.ctuse]) { const x = T[m.dataset.ctuse], keep = CFG.type, fv = CFG.indFav; Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, JSON.parse(JSON.stringify(x))); nwMig(CFG, x); if (!CFG.type) CFG.type = keep; if (fv) CFG.indFav = fv; cfgSave(); restyleAll(); applyRight(); modalSettings(true); return; }
+            if (m.dataset.ctdel != null) { const n = m.dataset.ctdel; menu.hidden = true; tkConfirm(`¿Quitar la plantilla «${n}»?`, { ok: "Quitar", danger: true }).then(ok => { if (!ok) return; const T2 = ls.get("tk-cfgtpl", {}); delete T2[n]; ls.set("tk-cfgtpl", T2); cfgSave(); modalSettings(true); }); return; }
+          }
+          if (menu && !menu.hidden && !e.target.closest(".gx-ctplm")) { menu.hidden = true; const b0 = DLG.querySelector("[data-ctpl]"); if (b0) b0.setAttribute("aria-expanded", "false"); }
           const t = e.target.closest("[data-q],[data-ok],[data-cancel],[data-stab]"); if (!t) return;
           if (t.dataset.stab) { SETTAB = t.dataset.stab; modalSettings.top = 0; return modalSettings(true); }
           if (t.hasAttribute("data-ok")) return closeModal();
@@ -2978,7 +3016,7 @@
           if (q === "clasica") Object.assign(CFG, { up: "#26a69a", down: "#ef5350", bUp: null, bDown: null, wUp: null, wDown: null, body: true, border: true, wick: true });
           if (q === "mono") Object.assign(CFG, { up: CDK() ? "#e9edf6" : "#ffffff", down: CDK() ? "#5e6a85" : "#14213a", bUp: CDK() ? "#e9edf6" : "#14213a", bDown: CDK() ? "#5e6a85" : "#14213a", wUp: CDK() ? "#e9edf6" : "#14213a", wDown: CDK() ? "#5e6a85" : "#14213a", body: true, border: true, wick: true });
           if (q === "hueca") Object.assign(CFG, { body: false, border: true, wick: true });
-          if (q === "reset") { if (!confirm("¿Volver a los ajustes de siempre en todos los gráficos?")) return; const fv = CFG.indFav; Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF); if (fv) CFG.indFav = fv; } // los favoritos de indicadores no son un ajuste del gráfico
+          if (q === "reset") { const fv = CFG.indFav; Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF); if (fv) CFG.indFav = fv; } // los favoritos de indicadores no son un ajuste del gráfico
           cfgSave(); restyleAll(); applyRight(); modalSettings(true);
         };
       });
@@ -3299,7 +3337,7 @@
       if (a === "favbar") { st.favShow = !st.favShow; ls.set("tk-favshow", st.favShow); renderFav(); if (st.favShow && !st.fav.length) { hint("Marca herramientas con la estrella en sus menús para verlas aquí."); setTimeout(() => hint(""), 3000); } return; }
       if (a === "lockall") { st.locked = !st.locked; t.setAttribute("aria-pressed", String(st.locked)); ch.getOverlays({ groupId: "draw" }).forEach(o => ch.overrideOverlay({ id: o.id, lock: st.locked })); return; }
       if (a === "hide") { st.hidden = !st.hidden; t.setAttribute("aria-pressed", String(st.hidden)); ch.getOverlays({ groupId: "draw" }).forEach(o => ch.overrideOverlay({ id: o.id, visible: !st.hidden })); return; }
-      if (a === "clear") { if (ch.getOverlays({ groupId: "draw" }).length && window.confirm("¿Borrar todos los dibujos de " + st.sym + "? Puedes deshacerlo con la flecha de deshacer.")) { ch.removeOverlay({ groupId: "draw" }); F.hidden = true; queueSave(); } return; }
+      if (a === "clear") { if (ch.getOverlays({ groupId: "draw" }).length) tkConfirm("¿Borrar todos los dibujos de " + st.sym + "? Puedes deshacerlo con la flecha de deshacer.", { ok: "Borrar", danger: true }).then(ok => { if (ok) { ch.removeOverlay({ groupId: "draw" }); F.hidden = true; queueSave(); } }); return; }
       if (a === "exit") { exitReplay(); return; }
       if (a === "restart") { pause(); if (R.pos) { ch.removeOverlay({ id: R.pos.id }); R.pos = null; } HK.onReset && HK.onReset("restart"); R.picking = true; $(".gx-start").hidden = false; $(".gx-play").hidden = true; ch.setDataLoader(live); ch.resetData(); hint("Toca otra vela o elige una fecha."); return; }
       if (a === "play") { play(); return; }

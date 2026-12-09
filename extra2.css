@@ -4054,3 +4054,21 @@ select::-ms-expand{display:none}
 .tk-askn-c{border:1px solid var(--linea);background:transparent;color:var(--tinta)}
 .tk-askn-o{border:0;background:var(--tinta);color:var(--card)}
 .gx-msep{height:1px;background:var(--linea);margin:6px 4px}
+.tk-askn-m{margin:0;font-size:14.5px;line-height:1.5;color:var(--tinta)}
+.tk-askn-d{background:#e5484d!important;color:#fff!important}
+/* ajustes del gráfico: «Plantilla ▾» como en TradingView */
+.gx-ctplw{position:relative;display:inline-flex}
+.gx-ctplb{display:inline-flex;align-items:center;gap:4px}
+.gx-ctplm{position:absolute;left:0;bottom:calc(100% + 6px);z-index:5;min-width:240px;max-height:320px;overflow:auto;padding:6px;border:1px solid var(--linea);border-radius:12px;background:var(--card);box-shadow:0 14px 40px rgba(0,0,0,.28)}
+.gx-ctplm button[role=menuitem]{display:flex;align-items:center;width:100%;min-height:34px;border:0;border-radius:8px;background:transparent;padding:6px 10px;font:inherit;font-size:13.5px;color:var(--tinta);text-align:left;cursor:pointer}
+.gx-ctplm button[role=menuitem]:hover{background:var(--sub)}
+.gx-ctsep{height:1px;background:var(--linea);margin:6px 4px}
+.gx-ctrow{display:flex;align-items:center;gap:2px}
+.gx-ctrow button[role=menuitem]{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gx-ctx{flex:none;width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--sec);display:grid;place-items:center;cursor:pointer;opacity:.6}
+.gx-ctrow:hover .gx-ctx,.gx-ctx:focus-visible{opacity:1}
+.gx-ctx:hover{background:var(--sub);color:var(--tinta)}
+.tk-askn-k{display:flex;align-items:center;gap:9px;margin-top:12px;font-size:13.5px;color:var(--tinta);cursor:pointer}
+.tk-askn-k input{width:16px;height:16px;accent-color:var(--cobalto)}
+.gx-sfoot .gx-ctplm{width:max-content;min-width:240px;max-width:320px}
+.gx-sfoot .gx-ctplm button[role=menuitem]{white-space:nowrap}

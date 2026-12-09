@@ -178,7 +178,7 @@
         out.push({ symbol: g(ix.sym).toUpperCase().slice(0, 32), side: sd, open_time: d.toISOString(), close_time: cl ? (ct && !isNaN(ct) ? ct : d).toISOString() : null, open_price: e, close_price: x, sl, tp: nOr(g(ix.tp)), risk_pct: nOr(String(g(ix.risk)).replace("%", "")), r: cl ? r : null, status: cl ? "closed" : "open", account: selAcct() && selAcct().a.number || null });
       });
       if (!out.length) { toast("No he encontrado operaciones válidas en el archivo"); return; }
-      if (!confirm(`He encontrado ${out.length} operaciones. Se añadirán como «a mano»${selAcct() ? " a " + acctName(selAcct().a) : ""}. ¿Seguir?`)) return;
+      if (!(await tkConfirm(`He encontrado ${out.length} operaciones. Se añadirán como «a mano»${selAcct() ? " a " + acctName(selAcct().a) : ""}. ¿Seguir?`, { ok: "Añadirlas" }))) return;
       const res = await insertManual(out); if (res.error) { toast("No se pudo importar: " + res.error.message); return; }
       toast(res.n + " operaciones importadas"); S.lastView = null; render();
     };
@@ -225,7 +225,7 @@
         const sx = $("[data-hselclear]"); if (sx) sx.onclick = () => { h.sel.clear(); paint(); };
         const sd = $("[data-hseldel]"); if (sd) sd.onclick = async () => {
           const ids = S.allTrades.filter(t => h.sel.has(t.id) && t.source === "manual").map(t => t.id);
-          if (!confirm(`¿Borrar ${ids.length} operación${ids.length > 1 ? "es" : ""} añadida${ids.length > 1 ? "s" : ""} a mano? No se puede deshacer.`)) return;
+          if (!(await tkConfirm(`¿Borrar ${ids.length} operación${ids.length > 1 ? "es" : ""} añadida${ids.length > 1 ? "s" : ""} a mano? No se puede deshacer.`, { ok: "Borrar", danger: true }))) return;
           const { error } = await sb.from("trades").delete().in("id", ids).eq("source", "manual"); if (error) { toast("No se pudieron borrar"); return; }
           S.allTrades = S.allTrades.filter(t => !ids.includes(t.id)); ids.forEach(i => h.sel.delete(i)); window.TKAPP.applyAcct(); toast("Borradas"); paint();
         };
@@ -327,7 +327,7 @@
       $("#ePer").onchange = e => { S.emoPer = e.target.value; re(); };
       $("#eSort").onchange = e => { S.emoSort = e.target.value; re(); };
       $("#eNew").onclick = () => emoModal();
-      $$("[data-edel]").forEach(b => b.onclick = async () => { if (!confirm("¿Borrar este registro?")) return; const { error } = await sb.from("docs").delete().eq("col", "emo").eq("id", b.dataset.edel); if (error) { toast("No se pudo borrar"); return; } S.emoLog = S.emoLog.filter(x => x.id !== b.dataset.edel); re(); });
+      $$("[data-edel]").forEach(b => b.onclick = async () => { if (!(await tkConfirm("¿Borrar este registro?", { ok: "Borrar", danger: true }))) return; const { error } = await sb.from("docs").delete().eq("col", "emo").eq("id", b.dataset.edel); if (error) { toast("No se pudo borrar"); return; } S.emoLog = S.emoLog.filter(x => x.id !== b.dataset.edel); re(); });
       $$("[data-qfeel]").forEach(b => b.onclick = async () => {
         const row = b.closest("[data-tid]"), t = S.allTrades.find(x => x.id === row.dataset.tid); if (!t) return;
         t.review = Object.assign({}, t.review || {}, { feel: b.dataset.qfeel });
@@ -622,7 +622,7 @@
     box.querySelectorAll("[data-fimg]").forEach(b => b.onclick = () => { const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.onchange = () => setImg(inp.files[0]); inp.click(); });
     box.querySelectorAll("[data-fimgdel]").forEach(b => b.onclick = () => { v[b.dataset.fimgdel] = ""; ch(true); });
     if (FORMS[p.tpl]().some(s => s.f.some(f => f.type === "image"))) box.addEventListener("paste", e => { const it = [...((e.clipboardData || {}).items || [])].find(x => x.type.startsWith("image/")); if (it) { e.preventDefault(); setImg(it.getAsFile()); } });
-    const fd = box.querySelector("[data-fdoc]"); if (fd) fd.onclick = () => { if (!confirm("La ficha se convertirá en una página libre con lo que has escrito. Podrás editarla como quieras, pero ya no como ficha. ¿Seguir?")) return; p.mode = "doc"; onChange(); setTimeout(() => { S.lastView = null; render(); }, 50); };
+    const fd = box.querySelector("[data-fdoc]"); if (fd) fd.onclick = async () => { if (!(await tkConfirm("La ficha se convertirá en una página libre con lo que has escrito. Podrás editarla como quieras, pero ya no como ficha. ¿Seguir?", { ok: "Convertir" }))) return; p.mode = "doc"; onChange(); setTimeout(() => { S.lastView = null; render(); }, 50); };
   }
   /* -------- editor -------- */
   const SLASH = [["h1", "Título grande", "H1", "Para el título de una parte grande"], ["h2", "Título", "H2", "Para separar secciones"], ["p", "Texto", "¶", "Escribir normal"], ["ul", "Lista", "•", "Puntos sueltos"], ["ol", "Lista numerada", "1.", "Pasos en orden"], ["todo", "Casillas para marcar", "☐", "Tu checklist: márcalas al cumplirlas"], ["quote", "Cita", "❝", "Destacar una frase importante"], ["hr", "Separador", "—", "Una línea para dividir"], ["img", "Imagen", "▣", "Una captura del gráfico (o pégala con Ctrl+V)"]];
@@ -751,9 +751,9 @@
     });
     window.addEventListener("resize", placeBar); $("#main") && $("#main").addEventListener("scroll", placeBar, { passive: true }); window.addEventListener("scroll", placeBar, { passive: true });
     doc.addEventListener("keydown", e => { if (imgSel && (e.key === "Delete" || e.key === "Backspace")) { e.preventDefault(); const im = imgSel; selImg(null); im.remove(); mark(); } });
-    $("#pgTpl").onclick = () => tplModal(tpl => { if (!tpl) return; if (txt(doc.innerHTML).trim() && !confirm("La plantilla se añadirá al final de la página. ¿Seguir?")) return; doc.insertAdjacentHTML("beforeend", tpl.html); if (!title.value.trim()) title.value = tpl.title; mark(); }, { page: Object.assign({}, p, { title: title.value.trim(), html: clean(doc.innerHTML) }) });
+    $("#pgTpl").onclick = () => tplModal(async tpl => { if (!tpl) return; if (txt(doc.innerHTML).trim() && !(await tkConfirm("La plantilla se añadirá al final de la página. ¿Seguir?", { ok: "Añadir" }))) return; doc.insertAdjacentHTML("beforeend", tpl.html); if (!title.value.trim()) title.value = tpl.title; mark(); }, { page: Object.assign({}, p, { title: title.value.trim(), html: clean(doc.innerHTML) }) });
     $("#pgDel").onclick = async () => {
-      if (!confirm("¿Borrar esta página? No se puede deshacer.")) return;
+      if (!(await tkConfirm("¿Borrar esta página? No se puede deshacer.", { ok: "Borrar", danger: true }))) return;
       const { error } = await sb.from("docs").delete().eq("col", "page").eq("id", p.id); if (error) { toast("No se pudo borrar"); return; }
       S.pages = S.pages.filter(x => x.id !== p.id); S.pgFlush = null; location.hash = "#diario"; toast("Página borrada");
     };
@@ -861,7 +861,7 @@
       $$("[data-rtagain]").forEach(b => b.onclick = async () => { await retoAgain(b.dataset.rtagain); S.lastView = null; render(); });
       $$("[data-bsgo]").forEach(b => b.onclick = () => { const x = S.bts.find(y => y.id === b.dataset.bsgo), sel = $(`[data-bssym="${x.id}"]`); run(x, sel ? sel.value : null); });
       $$("[data-bsdel]").forEach(b => b.onclick = async () => {
-        if (!confirm("¿Borrar esta sesión? Sus operaciones simuladas dejarán de contar en ella.")) return;
+        if (!(await tkConfirm("¿Borrar esta sesión? Sus operaciones simuladas dejarán de contar en ella.", { ok: "Borrar", danger: true }))) return;
         const id = b.dataset.bsdel, { error } = await sb.from("docs").delete().eq("col", "bts").eq("id", id); if (error) { toast("No se pudo borrar"); return; }
         S.bts = S.bts.filter(x => x.id !== id); S.lastView = null; render();
       });

@@ -1364,7 +1364,7 @@
       $$("[data-rtagain]").forEach(b => b.onclick = async () => { if (B.retoAgain) await B.retoAgain(b.dataset.rtagain); re(); });
       $$("[data-bsgo]").forEach(b => b.onclick = () => { const x = (S.bts || []).find(y => y.id === b.dataset.bsgo); if (!x) return; const sel = $(`[data-bssym="${x.id}"]`); B.run(x, sel ? sel.value : null); });
       $$("[data-bsdel]").forEach(b => b.onclick = async () => {
-        if (!confirm("¿Borrar esta sesión? Sus operaciones simuladas dejarán de contar en ella.")) return;
+        if (!(await tkConfirm("¿Borrar esta sesión? Sus operaciones simuladas dejarán de contar en ella.", { ok: "Borrar", danger: true }))) return;
         const id = b.dataset.bsdel, { error } = await sb.from("docs").delete().eq("col", "bts").eq("id", id); if (error) { toast("No se pudo borrar"); return; }
         S.bts = S.bts.filter(x => x.id !== id); re();
       });
@@ -2003,7 +2003,7 @@
       const n = $("#finNew"); if (!n) return; n.onclick = finModal; $$("[data-fnew2]").forEach(b => b.onclick = finModal);
       $$("[data-fper]").forEach(b => b.onclick = () => { S.finPer = b.dataset.fper; re(); });
       const c = $("#finC"); if (c) c.onchange = () => { lsSet("tk-fincur", c.value); re(); };
-      $$("[data-fdel]").forEach(b => b.onclick = async () => { if (!confirm("¿Borrar este movimiento?")) return; const { error } = await sb.from("docs").delete().eq("col", "fin").eq("id", b.dataset.fdel); if (error) { toast("No se pudo borrar"); return; } S.fin = S.fin.filter(x => x.id !== b.dataset.fdel); re(); });
+      $$("[data-fdel]").forEach(b => b.onclick = async () => { if (!(await tkConfirm("¿Borrar este movimiento?", { ok: "Borrar", danger: true }))) return; const { error } = await sb.from("docs").delete().eq("col", "fin").eq("id", b.dataset.fdel); if (error) { toast("No se pudo borrar"); return; } S.fin = S.fin.filter(x => x.id !== b.dataset.fdel); re(); });
     }
   };
   /* ---------- barra de la sesión (una para toda la app, 18-nov-2026: «cinta con luz») ----------

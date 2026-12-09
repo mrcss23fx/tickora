@@ -1246,8 +1246,8 @@
         if (b.hasAttribute("data-defs")) {
           pop(b, `<div class="tvl"><button type="button" class="tvl-i" data-dreset>Restablecer la configuración</button><button type="button" class="tvl-i" data-dsave>Guardar como predeterminado</button></div>`, e2 => {
             const z = e2.target.closest("button"); if (!z) return; closePop();
-            if (z.hasAttribute("data-dreset")) { x.i = {}; x.s = {}; const D = DEFS(); delete D[S.id]; localStorage.setItem("tk-inddef", JSON.stringify(D)); set(); paint(); }
-            if (z.hasAttribute("data-dsave")) { const D = DEFS(); D[S.id] = { i: x.i || {}, s: x.s || {} }; localStorage.setItem("tk-inddef", JSON.stringify(D)); }
+            if (z.hasAttribute("data-dreset")) { x.i = {}; x.s = {}; const D = DEFS(); delete D[S.id]; localStorage.setItem("tk-inddef", JSON.stringify(D)); if (window.tkTplMirror) window.tkTplMirror("tk-inddef"); set(); paint(); }
+            if (z.hasAttribute("data-dsave")) { const D = DEFS(); D[S.id] = { i: JSON.parse(JSON.stringify(x.i || {})), s: JSON.parse(JSON.stringify(x.s || {})) }; localStorage.setItem("tk-inddef", JSON.stringify(D)); if (window.tkTplMirror) window.tkTplMirror("tk-inddef"); }
           }); return;
         }
         const st = styleOf(S, x);
