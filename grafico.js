@@ -2676,7 +2676,7 @@
         : `<div class="gxi-empty"><b>Aún no hay indicadores en el gráfico</b><span>Pulsa cualquiera de la lista para añadirlo.</span></div>`; };
       const items = () => {
         const qq = q.toLowerCase();
-        if (qq) return IND.filter(m => (m[1] + " " + m[2] + " " + m[0] + " " + m[3]).toLowerCase().includes(qq));
+        if (qq) return IND.filter(m => (m[1] + " " + m[2] + " " + m[0] + " " + m[3]).toLowerCase().includes(qq)).sort((x, y) => (y[0] === "PSAR") - (x[0] === "PSAR")); /* el PSAR de everget, el que se usa en TradingView, antes que el integrado */
         if (IND_TAB === "Favoritos") return favs().map(k => IND_BY[k]);
         return IND.filter(m => IND_TAB === "Todos" || m[3] === IND_TAB);
       };

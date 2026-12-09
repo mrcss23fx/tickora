@@ -1168,6 +1168,8 @@
       DLG.querySelectorAll("[data-tab]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
       B.classList.toggle("tvi-stl", tab === "st"); /* Estilo: columna de nombres como TradingView */
       let h = "";
+      /* el SAR integrado de TradingView no es el PSAR de la comunidad (everget): un toque lo cambia, en el mismo sitio y con sus valores */
+      if (x.n === "SAR" && SPECS.PSAR) h += `<div class="tvi-swap"><span>Este es el SAR parabólico integrado. El <b>PSAR</b> (el «Parabolic SAR» de everget) tiene además Long Start, Short Start, etiquetas Buy/Sell y relleno, con sus colores, formas y sitios.</span><button type="button" class="tvd-ok" data-swap>Cambiar por el PSAR</button></div>`;
       if (tab === "in") {
         if (!S.inputs.length) h += `<div class="tvd-note">Este indicador no tiene entradas.</div>`;
         S.inputs.forEach(q => {
@@ -1252,6 +1254,10 @@
         if (b.dataset.pc) { const id = b.dataset.pc, j = +b.dataset.j, c = st.p[id].cs[j], pp = S.plots.find(z => z.id === id), w0 = pp && pp.wKey && !st.p[id].wu ? Math.max(1, +inputsOf(S, x)[pp.wKey] || 1) : st.p[id].w;
           colorPop(b, c, ch => { const P2 = grp("p"); P2[id] = P2[id] || {}; if (ch.c || ch.op != null) { const cs = (P2[id].cs || st.p[id].cs).slice(); cs[j] = Object.assign({}, cs[j] || c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); P2[id].cs = cs; } if (ch.w) P2[id].w = ch.w; set(); paint(); },
             `<div class="tvc-sub">Grosor</div><div class="tvc-ws">${[1, 2, 3, 4].map(w => `<button type="button" data-w="${w}" aria-pressed="${w0 === w}" aria-label="${w} px">${lnPrev(w, "solid")}</button>`).join("")}</div>`); return; }
+        if (b.hasAttribute("data-swap")) {
+          const I0 = inputsOf(S, x), ni = {}; if (I0.start !== 0.02) ni.start = I0.start; if (I0.inc !== 0.02) ni.increment = I0.inc; if (I0.max !== 0.2) ni.maximum = I0.max;
+          x.n = "PSAR"; x.i = ni; delete x.s; delete x.p; delete x.c; x.ov = true; set(); dialog(X, k, done); const t2 = DLG.querySelector('[data-tab="st"]'); if (t2) t2.click(); return;
+        }
         if (b.dataset.ptb) { const id = b.dataset.ptb, ps = st.p[id];
           pop(b, `<div class="tvl tvl-ty">${PTYPES.map(([t, l]) => `<button type="button" class="tvl-i" data-ty="${t}" aria-pressed="${ps.type === t}">${TYICO(t)}<span>${esc(l)}</span></button>`).join("")}${["cols", "hist", "circles", "cross"].includes(ps.type) ? "" : `<label class="tvd-chk tvl-pl"><input type="checkbox" data-ppl2 ${ps.pl ? "checked" : ""}><span>Línea de precio</span></label>`}</div>`,
             e2 => { const z = e2.target.closest("[data-ty]"); if (!z) return; const P2 = grp("p"); P2[id] = Object.assign(P2[id] || {}, { type: z.dataset.ty }); set(); closePop(); paint(); const nb = DLG.querySelector(`[data-ptb="${id}"]`); if (nb) nb.focus(); },

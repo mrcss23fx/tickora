@@ -954,13 +954,13 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=64"></script>
+<script src="grafico.js?v=65"></script>
 <script src="grafico2.js?v=23"></script>
 <script src="grafico3.js?v=14"></script>
 <script src="grafico4.js?v=3"></script>
 <script src="grafico5.js?v=13"></script>
 <script src="grafico6.js?v=3"></script>
-<script src="indicadores.js?v=10"></script>
+<script src="indicadores.js?v=11"></script>
 <script src="alertas.js?v=2"></script>
 <script src="mercados.js?v=6"></script>
 </head>
@@ -2537,7 +2537,7 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1172">
+<link rel="stylesheet" href="extra2.css?v=1173">
 <script src="extra.js?v=29"></script>
 <script src="extra2.js?v=86"></script>
 <script src="extra3.js?v=8"></script>
@@ -2557,5 +2557,9 @@ window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS
 <script src="extra14.js?v=1"></script>
 <script src="extra15.js?v=5"></script>
 <script src="analizador.js?v=1"></script>
+<script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
+(function(){const sig=d=>Array.from(d.querySelectorAll('script[src],link[rel=stylesheet]')).map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(x=>/\?v=/.test(x)).sort().join('|');const mine=sig(document);let shown=false,last=0;
+async function check(){if(shown||Date.now()-last<90000)return;last=Date.now();try{const t=await(await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();const s=sig(new DOMParser().parseFromString(t,'text/html'));if(s&&s!==mine){shown=true;const b=document.createElement('div');b.className='tk-upd';b.setAttribute('role','status');b.innerHTML='<span>Hay una versión nueva de Tickora.</span><button type="button">Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});setInterval(check,600000);setTimeout(check,60000);window.tkCheckUpdate=()=>{last=0;return check();};})();</script>
 </body>
 </html>
