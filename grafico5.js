@@ -344,6 +344,7 @@
         h += `<div class="tvd-sub">Nivel de stop</div>` + ROW("Ticks", num('data-tk="1"', tk(P[1].value), 110, 1)) + ROW("Precio", num('data-pp="1"', (+P[1].value).toFixed(dg), 130, step));
         h += `<div class="tvd-note">${buy ? "Posición larga (compra)" : "Posición corta (venta)"}. El riesgo es lo que pierdes si toca el stop; la cantidad sale de ahí.</div>`;
       } else if (cur.tab === "st" && n === "tkPos") {
+        const buy0 = ed.side !== "sell";
         const cb = (attr, col, label) => `<button type="button" class="tvd-csw" ${attr} style="background:${esc(col)}" aria-label="${label}"></button>`;
         h += ROW("Línea de entrada", cb('data-pcol="lnC"', ed.lnC || "#8a93a8", "Color de la línea de entrada"));
         h += ROW("Fondo del objetivo", cb('data-pcol="tpC"', ed.tpC || "#2f9e6e", "Color del objetivo") + `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="tpOp" value="${ed.tpOp == null ? 20 : ed.tpOp}" aria-label="Opacidad del objetivo"><b>${ed.tpOp == null ? 20 : ed.tpOp} %</b></span>`);
@@ -358,6 +359,11 @@
         h += ROW(C2("labTp", "Objetivo"), C2("labSl", "Stop") + C2("labC", "Centro"));
         h += `<div class="tvd-note">En los carteles del objetivo y del stop:</div><div class="tvd-chks">${C2("lbDist", "Distancia")}${C2("lbPct", "Porcentaje")}${C2("lbR", "R")}${C2("lbAmt", "Importe")}</div>`;
         h += `<div class="tvd-note">En el cartel del centro:</div><div class="tvd-chks">${C2("lbSide", "Compra o venta")}${C2("lbEntry", "Entrada")}${C2("lbQty", "Cantidad")}${C2("lbRR", "Riesgo/beneficio")}${C2("lbPnl", "Resultado")}</div>`;
+        const TX = (k, ph, lab, max) => ROW(lab, `<input type="text" class="tvd-num tvd-txi" data-k="${k}" maxlength="${max || 30}" placeholder="${esc(ph)}" value="${esc(ed[k] == null ? "" : ed[k])}" aria-label="${esc(lab)}">`).replace('class="tvd-row"', 'class="tvd-row tvd-rtx"');
+        h += `<div class="tvd-sub">Textos de los carteles</div><div class="tvd-note">Escribe lo que quieras que ponga cada cartel. Si lo dejas vacío, sale el de siempre.</div>`;
+        h += TX(buy0 ? "nmBuy" : "nmSell", buy0 ? "COMPRA" : "VENTA", buy0 ? "En vez de «COMPRA»" : "En vez de «VENTA»");
+        h += TX("nmTp", "Objetivo", "En vez de «Objetivo»") + TX("nmSl", "Stop", "En vez de «Stop»");
+        h += TX("text", "Por ejemplo: ruptura de Londres", "Nota en el centro", 80);
       } else if (cur.tab === "st") {
         const lvGrid = (key, title) => { const lv = lvRaw(ed, n, key); return (title ? `<div class="tvd-sub">${title}</div>` : "") + `<div class="tvd-lv" data-lk="${key}">${lv.map((x, i) => `<div class="tvd-lvr"><input type="checkbox" data-lvon="${i}" ${x[1] ? "checked" : ""} aria-label="Ver el nivel ${esc(x[0])}"><input type="${typeof x[0] === "string" ? "text" : "number"}" step="0.001" class="tvd-num" data-lvv="${i}" value="${esc(x[0])}" aria-label="Valor del nivel"><button type="button" class="tvd-csw" data-lvc="${i}" style="background:${esc(x[2])}" aria-label="Color del nivel ${esc(x[0])}"></button></div>`).join("")}</div>`; };
         const EXT = (def) => ROW("Ampliar", SEL_("ext", ed.ext || def || "none", [["none", "No ampliar"], ["left", "Ampliar a la izquierda"], ["right", "Ampliar a la derecha"], ["both", "Ampliar a ambos lados"]]));

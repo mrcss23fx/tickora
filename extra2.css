@@ -4081,3 +4081,6 @@ select::-ms-expand{display:none}
 .gx-mtpl[aria-pressed="true"]{color:var(--tinta);background:var(--sub)}
 .gx-tplchip{top:50px}
 .tk-askn-o:disabled{opacity:.45;cursor:default}
+.tvd-txi{width:200px}
+.tvd-rtx{flex:none}
+@media (max-width:640px){.tvd-rtx>.tvd-l{flex:1 1 100%}.tvd-rtx>.tvd-c{flex:1 1 100%}.tvd-rtx .tvd-txi{width:100%}}

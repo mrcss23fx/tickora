@@ -1074,7 +1074,7 @@
       const box = (bg, col) => Object.assign({}, txt, { color: "#ffffff", backgroundColor: col, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 });
       const figs = [{ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[1].y), width: w, height: Math.abs(c[1].y - c[0].y) }, styles: { style: "fill", color: four || ex.tpC || ex.slC ? slA : p.stopA } }];
       if (t != null && c[2] && !ex.noTp) figs.push({ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[2].y), width: w, height: Math.abs(c[2].y - c[0].y) }, styles: { style: "fill", color: four || ex.tpC || ex.slC ? tpA : p.cobA } });
-      const label = buy ? "COMPRA" : "VENTA", risk = Math.abs(e - s), rr = t != null && risk ? Math.abs(t - e) / risk : null;
+      const label = String(ex[buy ? "nmBuy" : "nmSell"] || "").trim() || (buy ? "COMPRA" : "VENTA"), risk = Math.abs(e - s), rr = t != null && risk ? Math.abs(t - e) / risk : null;
       const pc = v => e ? nf(Math.abs(v - e) / e * 100, 2) + " %" : "";
       // cuánto: riesgo de la cuenta (como TradingView) → cantidad e importes
       const A = (() => { try { const h = TkChart.current && TkChart.current.hk; return h && h.acct ? h.acct() : null; } catch (x) { return null; } })(); // tu cuenta y tu riesgo de Tickora, si no se cambian aquí
@@ -1089,9 +1089,12 @@
         figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: run.line }, styles: { color: alpha(ex.lnC || p.tinta, .75), size: 1, style: "dashed", dashedValue: [4, 3] } });
       }
       const on = k => ex[k] !== false; // qué piezas salen en cada cartel (ventana de configuración)
+      // textos propios de cada cartel (Ajustes › Estilo › Textos de los carteles); vacío = el de siempre
+      const own = (k, d) => { const v = ex[k] == null ? "" : String(ex[k]).trim(); return v || d; };
+      const nmTp = own("nmTp", "Objetivo"), nmSl = own("nmSl", "Stop"), note = ex.text == null ? "" : String(ex.text).trim();
       const join = a => a.filter(Boolean).join(" · ");
-      const slTxt = ex.compact ? "Stop: " + fmtP(s) : join(["Stop" + (on("lbDist") ? ": " + fmtP(Math.abs(s - e)) + (on("lbPct") ? " (" + pc(s) + ")" : "") : on("lbPct") ? ": " + pc(s) : ""), on("lbR") && "−1 R", on("lbAmt") && "Importe: " + money(riskAmt)]);
-      const tpTxt = ex.compact ? "Objetivo: " + fmtP(t) : join(["Objetivo" + (on("lbDist") ? ": " + fmtP(Math.abs(t - e)) + (on("lbPct") ? " (" + pc(t) + ")" : "") : on("lbPct") ? ": " + pc(t) : ""), on("lbR") && rr != null && "+" + nf(rr, 2) + " R", on("lbAmt") && "Importe: " + money(riskAmt * (rr || 0))]);
+      const slTxt = ex.compact ? nmSl + ": " + fmtP(s) : join([nmSl + (on("lbDist") ? ": " + fmtP(Math.abs(s - e)) + (on("lbPct") ? " (" + pc(s) + ")" : "") : on("lbPct") ? ": " + pc(s) : ""), on("lbR") && "−1 R", on("lbAmt") && "Importe: " + money(riskAmt)]);
+      const tpTxt = ex.compact ? nmTp + ": " + fmtP(t) : join([nmTp + (on("lbDist") ? ": " + fmtP(Math.abs(t - e)) + (on("lbPct") ? " (" + pc(t) + ")" : "") : on("lbPct") ? ": " + pc(t) : ""), on("lbR") && rr != null && "+" + nf(rr, 2) + " R", on("lbAmt") && "Importe: " + money(riskAmt * (rr || 0))]);
       if (show && on("labSl") && !ex.noSl) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[1].y + (c[1].y > c[0].y ? 3 : -3), text: ex.noSl ? "Sin stop" : slTxt, align: "center", baseline: c[1].y > c[0].y ? "top" : "bottom" }, styles: four ? box(slA, slCol) : txt });
       if (show && on("labTp") && t != null && c[2] && !ex.noTp) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[2].y + (c[2].y > c[0].y ? 3 : -3), text: tpTxt, align: "center", baseline: c[2].y > c[0].y ? "top" : "bottom" }, styles: four ? box(tpA, tpCol) : Object.assign({}, txt, { color: p.cob }) });
       figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[0].y }, { x: x1, y: c[0].y }] }, styles: { color: ex.lnC || p.tinta, size: 1.5 } });
@@ -1100,7 +1103,7 @@
       const head = ex.result != null ? label + " · " + fmtR(ex.result) : (ex.pend ? (ex.pend === "lim" ? "LÍMITE " : "STOP ") : "") + label + (ex.lots ? " " + nf(ex.lots, 2) : "") + (ex.sim && !ex.pend ? " · PRÁCTICA" : "") + (ex.real ? " · MT5" : "") + (ex.frac && ex.frac < 1 ? " · " + Math.round(ex.frac * 100) + " %" : "") + " · " + (ex.plTxt != null ? ex.plTxt : ex.live != null ? fmtR(ex.live) : fmtP(e));
       if (four) {
         const pnl = !run ? "" : run.state === "pend" ? "Sin entrar: el precio no ha llegado a la entrada" : (run.state === "tp" ? "Cerrada en objetivo: " : run.state === "sl" ? "Cerrada en stop: " : "Abierta: ") + (run.r >= 0 ? "+" : "−") + nf(Math.abs(run.r), 2) + " R";
-        const cTxt = ex.compact ? join([on("lbSide") && label, on("lbEntry") && fmtP(e), on("lbRR") && rr != null && "R:B " + nf(rr, 2), on("lbPnl") && pnl]) : join([on("lbSide") && label, on("lbEntry") && "Entrada " + fmtP(e), on("lbQty") && "Cantidad: " + nf(qty, qty < 10 ? 2 : 0), on("lbRR") && rr != null && "Relación riesgo/beneficio: " + nf(rr, 2), on("lbPnl") && pnl]);
+        const cTxt = ex.compact ? join([on("lbSide") && label, on("lbEntry") && fmtP(e), on("lbRR") && rr != null && "R:B " + nf(rr, 2), on("lbPnl") && pnl, note]) : join([on("lbSide") && label, on("lbEntry") && "Entrada " + fmtP(e), on("lbQty") && "Cantidad: " + nf(qty, qty < 10 ? 2 : 0), on("lbRR") && rr != null && "Relación riesgo/beneficio: " + nf(rr, 2), on("lbPnl") && pnl, note]);
         if (show && on("labC") && cTxt) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[0].y, text: cTxt, align: "center", baseline: "middle" }, styles: Object.assign({}, txt, { backgroundColor: p.card, borderColor: ex.lnC || p.tinta, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 }) });
       } else {
         figs.push({ type: "text", ignoreEvent: true, attrs: { x: x1 - 4, y: c[0].y - 3, text: head, align: "right", baseline: "bottom" }, styles: Object.assign({}, txt, ex.result != null ? { color: "#14213a", backgroundColor: p.rot } : {}) });
