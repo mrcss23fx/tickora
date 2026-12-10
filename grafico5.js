@@ -176,6 +176,11 @@
     if (!F || !X.patchSel) return;
     const el = me.el;
     const say = (t, ms) => { X.hint(t); clearTimeout(say.t); say.t = setTimeout(() => X.hint(""), ms || 2200); };
+    /* resumen de la posición en Entradas: lotes, lo que pierdes y lo que ganas */
+    const posSum = id => { const o = X.getOv(id); if (!o || o.name !== "tkPos") return ""; const P = o.points, I = X.posInfo(o.extendData || {}, ch, P[0].value, P[1].value, P[2] ? P[2].value : null), L = I.L;
+      const lotTxt = I.lots ? `<b>${I.lots.toFixed(2).replace(".", ",")}</b>` : L && L.small ? `menos de ${String(L.min).replace(".", ",")} (el riesgo es muy pequeño para este stop)` : "no se puede calcular (falta el cambio de divisa)";
+      const src = !L ? "" : L.src === "mt5" ? "Con los datos de tu bróker en MT5." : L.src === "manual" ? "Con las unidades por lote que has puesto." : `Estimado con el contrato habitual (${L.k}): compruébalo en tu bróker y, si es distinto, cambia «Unidades por lote».`;
+      return `<div class="tvd-sub">Lo que vas a poner</div><div class="tvd-prow"><span>Lotes</span><span>${lotTxt}</span></div><div class="tvd-prow"><span>Si toca el stop</span><span class="dn">−${I.money(I.loss)}</span></div>${I.gain != null ? `<div class="tvd-prow"><span>Si toca el objetivo</span><span class="up">+${I.money(I.gain)}</span></div>` : ""}<div class="tvd-note">${src}</div>`; };
     const NAME = o => (o.extendData && o.extendData.title) || (o.name === "tkPos" ? ((o.extendData || {}).side === "sell" ? "Posición corta" : "Posición larga") : X.TOOL_NAME[o.name] || "Dibujo");
     const isTrend = n => n in TREND, isFib = n => n === "fibonacciLine";
     const LD = () => window.TkDraw6 || { LDEF: {}, LDEF2: {} };
@@ -335,10 +340,14 @@
       if (cur.tab === "in" && n === "tkPos") {
         const P = o.points, e = P[0].value, dg = Math.max(0, Math.min(8, D.digits)), step = posTick(), buy = ed.side !== "sell";
         const tk = v => Math.round(Math.abs(v - e) / step), num = (attr, v, w2, st2) => `<input type="number" class="tvd-num" style="width:${w2 || 130}px" step="${st2 || "any"}" ${attr} value="${v}">`;
-        const A = (() => { try { return HK.acct ? HK.acct() : null; } catch (x) { return null; } })();
-        h += ROW("Tamaño de la cuenta", num('data-k="acc"', ed.acc || (A && A.bal) || 10000) + (A && A.cur ? `<span class="tvd-dash">${esc(A.cur)}</span>` : ""));
-        h += ROW("Tamaño del lote", num('data-k="lot"', ed.lot || 1));
-        h += ROW("Riesgo", num('data-k="risk"', ed.risk == null ? (A && A.riskPct != null ? A.riskPct : 1) : ed.risk, 90) + SEL_("riskU", ed.riskU || "%", [["%", "%"], ["$", "Divisa"]], ' style="min-width:96px"'));
+        const PI = X.posInfo(ed, ch, e, P[1].value, P[2] ? P[2].value : null), B = PI.B, TA = window.TKAPP, C = TA && TA.posContract && PI.sym ? TA.posContract(PI.sym) : null;
+        const CURS = ["USD", "EUR", "GBP", "CHF", "JPY", "CAD", "AUD", "NZD"]; if (!CURS.includes(PI.cur)) CURS.unshift(PI.cur);
+        h += `<div class="tvd-note">Se toma de ${B.src === "cuenta" ? "tu cuenta (saldo, divisa y riesgo de tu plan)" : B.src === "reto" ? "tu reto de práctica" : "tu cuenta de práctica"}. Si cambias algo aquí, vale solo para esta posición.</div>`;
+        h += ROW("Tamaño de la cuenta", num('data-k="acc"', ed.acc || B.bal || 10000));
+        h += ROW("Divisa de la cuenta", SEL_("accCur", PI.cur, CURS.map(c => [c, c])));
+        h += ROW("Riesgo", num('data-k="risk"', ed.risk == null ? (B.riskPct != null ? B.riskPct : 1) : ed.risk, 90) + SEL_("riskU", ed.riskU || "%", [["%", "%"], ["$", "Importe"]], ' style="min-width:96px"'));
+        h += ROW("Unidades por lote", `<input type="number" class="tvd-num" style="width:130px" step="any" min="0" data-k="lot" value="${ed.lot || ""}" placeholder="${C ? C.c : 1}">`);
+        h += `<div class="tvd-psum" aria-live="polite">${posSum(cur.id)}</div>`;
         h += ROW("Precio de entrada", num('data-pp="0"', (+e).toFixed(dg), 130, step));
         h += `<div class="tvd-sub">Nivel de beneficio</div>` + ROW("Ticks", num('data-tk="2"', P[2] ? tk(P[2].value) : "", 110, 1)) + ROW("Precio", num('data-pp="2"', P[2] ? (+P[2].value).toFixed(dg) : "", 130, step));
         h += `<div class="tvd-sub">Nivel de stop</div>` + ROW("Ticks", num('data-tk="1"', tk(P[1].value), 110, 1)) + ROW("Precio", num('data-pp="1"', (+P[1].value).toFixed(dg), 130, step));
@@ -357,8 +366,8 @@
         h += ROW(CHK("compact", !!ed.compact, "Compactos"), "");
         const on2 = k => ed[k] !== false, C2 = (k, l) => `<label class="tvd-chk tvd-mini"><input type="checkbox" data-k="${k}" ${on2(k) ? "checked" : ""}><span>${l}</span></label>`;
         h += ROW(C2("labTp", "Objetivo"), C2("labSl", "Stop") + C2("labC", "Centro"));
-        h += `<div class="tvd-note">En los carteles del objetivo y del stop:</div><div class="tvd-chks">${C2("lbDist", "Distancia")}${C2("lbPct", "Porcentaje")}${C2("lbR", "R")}${C2("lbAmt", "Importe")}</div>`;
-        h += `<div class="tvd-note">En el cartel del centro:</div><div class="tvd-chks">${C2("lbSide", "Compra o venta")}${C2("lbEntry", "Entrada")}${C2("lbQty", "Cantidad")}${C2("lbRR", "Riesgo/beneficio")}${C2("lbPnl", "Resultado")}</div>`;
+        h += `<div class="tvd-note">En los carteles del objetivo y del stop:</div><div class="tvd-chks">${C2("lbDist", "Distancia")}${C2("lbPct", "Porcentaje")}${C2("lbR", "R")}${C2("lbAmt", "Dinero que ganas o pierdes")}</div>`;
+        h += `<div class="tvd-note">En el cartel del centro:</div><div class="tvd-chks">${C2("lbSide", "Compra o venta")}${C2("lbEntry", "Entrada")}${C2("lbQty", "Lotes")}${C2("lbRR", "Riesgo/beneficio")}${C2("lbPnl", "Resultado")}</div>`;
         const TX = (k, ph, lab, max) => ROW(lab, `<input type="text" class="tvd-num tvd-txi" data-k="${k}" maxlength="${max || 30}" placeholder="${esc(ph)}" value="${esc(ed[k] == null ? "" : ed[k])}" aria-label="${esc(lab)}">`).replace('class="tvd-row"', 'class="tvd-row tvd-rtx"');
         h += `<div class="tvd-sub">Textos de los carteles</div><div class="tvd-note">Escribe lo que quieras que ponga cada cartel. Si lo dejas vacío, sale el de siempre.</div>`;
         h += TX(buy0 ? "nmBuy" : "nmSell", buy0 ? "COMPRA" : "VENTA", buy0 ? "En vez de «COMPRA»" : "En vez de «VENTA»");
@@ -546,6 +555,7 @@
           if (k === "fs" || k === "size") v = +v;
           if (k === "tbgOn" || k === "tbdOn") { const kk = k.slice(0, 3), sw = DLG.querySelector(`[data-${kk}]`); preview(cur.id, { [kk]: v ? (sw && sw.style.background ? rgbHex(sw.style.background) : D.sty(o).color) : "none" }); return; }
           preview(cur.id, { [k]: v });
+          { const ps = DLG.querySelector(".tvd-psum"); if (ps) ps.innerHTML = posSum(cur.id); }
           if (t.type === "range" && t.nextElementSibling) t.nextElementSibling.textContent = t.value + " %";
           if (k === "one") repaintLb();
           return;
@@ -563,6 +573,7 @@
           if (t.dataset.pp != null) { const i = +t.dataset.pp, v = parseFloat(t.value); if (!isFinite(v) || !P[i]) return; P[i].value = v; if (i === 0 && P[3]) P[3].value = v; }
           else { const i = +t.dataset.tk, n2 = parseFloat(t.value); if (!isFinite(n2) || !P[i]) return; const up = i === 2 ? buy : !buy; P[i].value = +(P[0].value + (up ? 1 : -1) * n2 * step).toFixed(dg); }
           ch.overrideOverlay({ id: cur.id, points: P });
+          { const ps = DLG.querySelector(".tvd-psum"); if (ps) setTimeout(() => { ps.innerHTML = posSum(cur.id); }, 0); }
           const e = P[0].value;
           [1, 2].forEach(i => { if (!P[i]) return; const a = DLG.querySelector(`[data-pp="${i}"]`), b2 = DLG.querySelector(`[data-tk="${i}"]`); if (a && a !== t) a.value = (+P[i].value).toFixed(dg); if (b2 && b2 !== t) b2.value = Math.round(Math.abs(P[i].value - e) / step); });
           return;

@@ -1055,6 +1055,24 @@
     POS_SIG.set(o.id, sig); POS_CH.add(chart);
     if (!POS_RAF) POS_RAF = requestAnimationFrame(() => { POS_RAF = 0; POS_CH.forEach(c2 => { try { c2.updatePane(0, "candle_pane"); } catch (x) { /* gráfico cerrado */ } }); POS_CH.clear(); });
   }
+  /* Lo que mueve la herramienta de posición (como TradingView, pero con lotes reales):
+     la cuenta es la tuya (saldo, divisa y riesgo del plan; con un reto de práctica, la del reto; si no, la de práctica),
+     salvo lo que cambies en Entradas. Lotes con los datos de MT5 o el contrato habitual del mercado (TKAPP.posLots). */
+  function posInfo(ex, chart, e, s, t) {
+    ex = ex || {};
+    const A = (() => { try { const h = TkChart.current && TkChart.current.hk; return h && h.acct ? h.acct() : null; } catch (x) { return null; } })();
+    const T = window.TKAPP, R0 = A && A.ch ? null : (() => { try { return T && T.planRiskBal ? T.planRiskBal() : null; } catch (x) { return null; } })();
+    const B = R0 ? { bal: R0.bal, cur: R0.cur, riskPct: R0.risk, src: "cuenta" } : A ? { bal: A.bal, cur: A.cur, riskPct: A.riskPct, src: A.ch ? "reto" : "práctica" } : { bal: 10000, cur: "USD", riskPct: 1, src: "" };
+    const cur = String(ex.accCur || B.cur || "USD").toUpperCase(), acc = ex.acc || B.bal || 10000, rk = ex.risk == null ? (B.riskPct != null ? B.riskPct : 1) : ex.risk;
+    const riskAmt = ex.riskU === "$" ? rk : acc * rk / 100, risk = Math.abs(e - s), rr = t != null && risk ? Math.abs(t - e) / risk : null;
+    let sym = null; try { sym = chart && chart.getSymbol ? (chart.getSymbol() || {}).ticker : null; } catch (x) { /* nada */ }
+    if (!sym) try { sym = TkChart.current.X.st.sym; } catch (x) { /* nada */ }
+    let L = null; try { L = T && T.posLots && sym ? T.posLots(sym, e, s, riskAmt, cur, ex.lot || null) : null; } catch (x) { L = null; }
+    const lots = L && !L.small && L.lots > 0 ? L.lots : null;
+    const loss = lots ? lots * L.per : riskAmt, gain = rr == null ? null : lots ? lots * L.per * rr : riskAmt * rr;
+    const qty = risk ? riskAmt / (risk * (ex.lot || 1)) : 0;
+    return { B, cur, acc, rk, riskAmt, rr, sym, L, lots, loss, gain, qty, money: v => nf(v, 2) + " " + cur };
+  }
   KC.registerOverlay({
     name: "tkPos", totalStep: 2, needDefaultPointFigure: true, needDefaultXAxisFigure: false, needDefaultYAxisFigure: true,
     performEventPressedMove: ({ points: P, performPointIndex: i }) => {
@@ -1076,10 +1094,8 @@
       if (t != null && c[2] && !ex.noTp) figs.push({ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[2].y), width: w, height: Math.abs(c[2].y - c[0].y) }, styles: { style: "fill", color: four || ex.tpC || ex.slC ? tpA : p.cobA } });
       const label = String(ex[buy ? "nmBuy" : "nmSell"] || "").trim() || (buy ? "COMPRA" : "VENTA"), risk = Math.abs(e - s), rr = t != null && risk ? Math.abs(t - e) / risk : null;
       const pc = v => e ? nf(Math.abs(v - e) / e * 100, 2) + " %" : "";
-      // cuánto: riesgo de la cuenta (como TradingView) → cantidad e importes
-      const A = (() => { try { const h = TkChart.current && TkChart.current.hk; return h && h.acct ? h.acct() : null; } catch (x) { return null; } })(); // tu cuenta y tu riesgo de Tickora, si no se cambian aquí
-      const acc = ex.acc || (A && A.bal) || 10000, rk = ex.risk == null ? (A && A.riskPct != null ? A.riskPct : 1) : ex.risk, riskAmt = ex.riskU === "$" ? rk : acc * rk / 100, lot = ex.lot || 1;
-      const qty = risk ? riskAmt / (risk * lot) : 0, money = v => nf(v, 2) + (A && A.cur ? " " + A.cur : "");
+      // cuánto: tu cuenta, su divisa y lo que arriesgas → lotes, lo que pierdes en el stop y lo que ganas en el objetivo (posInfo)
+      const PI = posInfo(ex, chart, e, s, t), { riskAmt, qty, money, lots, L: LT, loss, gain } = PI;
       const sel = TkChart.__sel === o.id, show = ex.lab !== false && (ex.statsAlw !== false || sel);
       // recorrido del precio desde la entrada (posShade): se oscurece la zona del objetivo si va ganando o la del stop si va perdiendo
       const run = four && t != null && chart ? (() => { try { return posShade(o, chart, xAxis, yAxis); } catch (x) { return null; } })() : null;
@@ -1093,8 +1109,8 @@
       const own = (k, d) => { const v = ex[k] == null ? "" : String(ex[k]).trim(); return v || d; };
       const nmTp = own("nmTp", "Objetivo"), nmSl = own("nmSl", "Stop"), note = ex.text == null ? "" : String(ex.text).trim();
       const join = a => a.filter(Boolean).join(" · ");
-      const slTxt = ex.compact ? nmSl + ": " + fmtP(s) : join([nmSl + (on("lbDist") ? ": " + fmtP(Math.abs(s - e)) + (on("lbPct") ? " (" + pc(s) + ")" : "") : on("lbPct") ? ": " + pc(s) : ""), on("lbR") && "−1 R", on("lbAmt") && "Importe: " + money(riskAmt)]);
-      const tpTxt = ex.compact ? nmTp + ": " + fmtP(t) : join([nmTp + (on("lbDist") ? ": " + fmtP(Math.abs(t - e)) + (on("lbPct") ? " (" + pc(t) + ")" : "") : on("lbPct") ? ": " + pc(t) : ""), on("lbR") && rr != null && "+" + nf(rr, 2) + " R", on("lbAmt") && "Importe: " + money(riskAmt * (rr || 0))]);
+      const slTxt = ex.compact ? nmSl + ": " + fmtP(s) + (on("lbAmt") ? " · −" + money(loss) : "") : join([nmSl + (on("lbDist") ? ": " + fmtP(Math.abs(s - e)) + (on("lbPct") ? " (" + pc(s) + ")" : "") : on("lbPct") ? ": " + pc(s) : ""), on("lbR") && "−1 R", on("lbAmt") && "Pierdes " + money(loss)]);
+      const tpTxt = ex.compact ? nmTp + ": " + fmtP(t) + (on("lbAmt") && rr != null ? " · +" + money(gain) : "") : join([nmTp + (on("lbDist") ? ": " + fmtP(Math.abs(t - e)) + (on("lbPct") ? " (" + pc(t) + ")" : "") : on("lbPct") ? ": " + pc(t) : ""), on("lbR") && rr != null && "+" + nf(rr, 2) + " R", on("lbAmt") && rr != null && "Ganas " + money(gain)]);
       if (show && on("labSl") && !ex.noSl) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[1].y + (c[1].y > c[0].y ? 3 : -3), text: ex.noSl ? "Sin stop" : slTxt, align: "center", baseline: c[1].y > c[0].y ? "top" : "bottom" }, styles: four ? box(slA, slCol) : txt });
       if (show && on("labTp") && t != null && c[2] && !ex.noTp) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[2].y + (c[2].y > c[0].y ? 3 : -3), text: tpTxt, align: "center", baseline: c[2].y > c[0].y ? "top" : "bottom" }, styles: four ? box(tpA, tpCol) : Object.assign({}, txt, { color: p.cob }) });
       figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[0].y }, { x: x1, y: c[0].y }] }, styles: { color: ex.lnC || p.tinta, size: 1.5 } });
@@ -1103,7 +1119,7 @@
       const head = ex.result != null ? label + " · " + fmtR(ex.result) : (ex.pend ? (ex.pend === "lim" ? "LÍMITE " : "STOP ") : "") + label + (ex.lots ? " " + nf(ex.lots, 2) : "") + (ex.sim && !ex.pend ? " · PRÁCTICA" : "") + (ex.real ? " · MT5" : "") + (ex.frac && ex.frac < 1 ? " · " + Math.round(ex.frac * 100) + " %" : "") + " · " + (ex.plTxt != null ? ex.plTxt : ex.live != null ? fmtR(ex.live) : fmtP(e));
       if (four) {
         const pnl = !run ? "" : run.state === "pend" ? "Sin entrar: el precio no ha llegado a la entrada" : (run.state === "tp" ? "Cerrada en objetivo: " : run.state === "sl" ? "Cerrada en stop: " : "Abierta: ") + (run.r >= 0 ? "+" : "−") + nf(Math.abs(run.r), 2) + " R";
-        const cTxt = ex.compact ? join([on("lbSide") && label, on("lbEntry") && fmtP(e), on("lbRR") && rr != null && "R:B " + nf(rr, 2), on("lbPnl") && pnl, note]) : join([on("lbSide") && label, on("lbEntry") && "Entrada " + fmtP(e), on("lbQty") && "Cantidad: " + nf(qty, qty < 10 ? 2 : 0), on("lbRR") && rr != null && "Relación riesgo/beneficio: " + nf(rr, 2), on("lbPnl") && pnl, note]);
+        const cTxt = ex.compact ? join([on("lbSide") && label, on("lbEntry") && fmtP(e), on("lbQty") && lots && nf(lots, 2) + " lotes", on("lbRR") && rr != null && "R:B " + nf(rr, 2), on("lbPnl") && pnl, note]) : join([on("lbSide") && label, on("lbEntry") && "Entrada " + fmtP(e), on("lbQty") && (lots ? "Lotes: " + nf(lots, 2) : LT && LT.small ? "Lotes: menos de " + nf(LT.min, 2) : "Cantidad: " + nf(qty, qty < 10 ? 2 : 0)), on("lbRR") && rr != null && "Relación riesgo/beneficio: " + nf(rr, 2), on("lbPnl") && pnl, note]);
         if (show && on("labC") && cTxt) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[0].y, text: cTxt, align: "center", baseline: "middle" }, styles: Object.assign({}, txt, { backgroundColor: p.card, borderColor: ex.lnC || p.tinta, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 }) });
       } else {
         figs.push({ type: "text", ignoreEvent: true, attrs: { x: x1 - 4, y: c[0].y - 3, text: head, align: "right", baseline: "bottom" }, styles: Object.assign({}, txt, ex.result != null ? { color: "#14213a", backgroundColor: p.rot } : {}) });
@@ -3462,7 +3478,7 @@
       stop() { pause(); fpReset(); if (st.unsub) { st.unsub(); st.unsub = null; } }
     };
     me.hk = HK;
-    me.X = { st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
+    me.X = { posInfo, st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
       TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));

@@ -954,11 +954,11 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=73"></script>
+<script src="grafico.js?v=74"></script>
 <script src="grafico2.js?v=25"></script>
 <script src="grafico3.js?v=18"></script>
 <script src="grafico4.js?v=3"></script>
-<script src="grafico5.js?v=18"></script>
+<script src="grafico5.js?v=19"></script>
 <script src="grafico6.js?v=3"></script>
 <script src="indicadores.js?v=12"></script>
 <script src="alertas.js?v=2"></script>
@@ -2562,10 +2562,30 @@ if(SB_OK){
   sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>onSession(session,event),0)});
   sb.auth.getSession().then(({data})=>onSession(data.session,"INIT"));
 }else render();
-window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
+/* Lotes de la herramienta de posición: cuánto vale 1 lote entre dos precios, en la divisa de tu cuenta.
+   Con MT5 conectado usa los datos del bróker (tamaño y valor del tick); si no, el contrato habitual de cada mercado
+   (divisas 100 000, oro 100 onzas, plata 5000, petróleo 1000 barriles, índices y cripto 1) y el cambio del día. */
+const FXC=["USD","EUR","GBP","JPY","CHF","CAD","AUD","NZD","SEK","NOK","DKK","PLN","MXN","ZAR","TRY","HKD","SGD","CNH","CZK","HUF"];
+function posContract(sym){sym=String(sym||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const fxq=sym.length>=6&&FXC.includes(sym.slice(0,3))&&FXC.includes(sym.slice(3,6))?sym.slice(3,6):null;
+  if(fxq)return{c:100000,q:fxq,k:"divisa"};
+  if(/^XAU/.test(sym))return{c:100,q:sym.slice(3,6)||"USD",k:"oro"};if(/^XAG/.test(sym))return{c:5000,q:sym.slice(3,6)||"USD",k:"plata"};if(/^XP[TD]/.test(sym))return{c:100,q:"USD",k:"metal"};
+  if(/OIL|WTI|BRENT|XTI|XBR|^CL/.test(sym))return{c:1000,q:"USD",k:"petróleo"};if(/NGAS|XNG/.test(sym))return{c:10000,q:"USD",k:"gas"};
+  if(/^(BTC|ETH|SOL|XRP|LTC|ADA|DOGE|BNB|DOT|AVAX|LINK|BCH)/.test(sym))return{c:1,q:"USD",k:"cripto"};
+  if(/^(GER|DE|DAX|EU|ESTX|FRA|CAC|ESP|IBEX|IT|NETH|AEX)/.test(sym))return{c:1,q:"EUR",k:"índice"};if(/^(UK|FTSE)/.test(sym))return{c:1,q:"GBP",k:"índice"};
+  if(/^(JP|JPN|NIK)/.test(sym))return{c:1,q:"JPY",k:"índice"};if(/^(AUS|ASX)/.test(sym))return{c:1,q:"AUD",k:"índice"};if(/^(SWI|SMI)/.test(sym))return{c:1,q:"CHF",k:"índice"};
+  if(/^(NAS|US|SPX|SP5|DJ|NDX|USTEC|RUS)/.test(sym))return{c:1,q:"USD",k:"índice"};
+  return{c:1,q:"USD",k:"otro"}}
+function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>0))return null;cur=(cur||"USD").toUpperCase();
+  const info=contract?null:symbolsInfo().find(x=>x.s===sym),bc=S.bridge;let per=null,src="",step=.01,min=.01,max=null;
+  if(info&&info.ts&&info.tv){per=fx(d/info.ts*info.tv,(bc&&bc.last_info&&bc.last_info.currency)||cur,cur);src="mt5";step=info.vstep||.01;min=info.vmin||.01;max=info.vmax||null}
+  let k=null;if(per==null){const C=posContract(sym);k=C.k;per=fx(d*(contract||C.c),C.q,cur);src=contract?"manual":"est"}
+  if(per==null||!(per>0))return null;let l=Math.floor(risk/per/step+1e-9)*step;if(max)l=Math.min(l,max);l=+l.toFixed(2);
+  return{lots:l,per,small:l<min,src,k,min}}
+window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1178">
+<link rel="stylesheet" href="extra2.css?v=1179">
 <script src="extra.js?v=31"></script>
 <script src="extra2.js?v=88"></script>
 <script src="extra3.js?v=9"></script>
