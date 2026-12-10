@@ -528,8 +528,9 @@
     });
   }
   /* ===== barra lateral con todas las categorías (botón pequeño arriba a la izquierda) ===== */
-  function navDrawer() {
-    const old = document.querySelector(".xdrawer.navd"); if (old) { old.remove(); return; }
+  function navDrawer(o) {
+    o = o || {};
+    const old = document.querySelector(".xdrawer.navd"); if (old) { if (!o.hover) old.remove(); return; }
     const cur = (location.hash || "#inicio").slice(1).split("/")[0] || "inicio", curApp = appOf(cur);
     const box = document.createElement("div"); box.className = "xdrawer navd nv2"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Todas las categorías");
     let D = null, X = null; try { D = hData(); X = dayX(D); } catch (e) { }
@@ -593,9 +594,12 @@
     });
     document.addEventListener("keydown", ek); document.body.appendChild(box);
     const tt = box.querySelector("[data-theme-toggle]"); if (tt) tt.onclick = () => { const g = document.querySelector(".hbtop [data-theme-toggle]"); if (g) g.click(); };
-    requestAnimationFrame(() => box.classList.add("in")); setTimeout(() => { const a = box.querySelector('.nv-it.on [aria-current="page"]') || box.querySelector('.nv-it.on .nv-a') || box.querySelector(".nv-a"); a && a.focus({ preventScroll: true }); }, 80);
+    // abierta al llevar el ratón al borde izquierdo del gráfico: se cierra sola al sacar el ratón de ella
+    if (o.hover) { const pnl = box.querySelector(".nv-p"); let lt = null; pnl.addEventListener("pointerleave", e => { if (e.pointerType === "touch" || box.querySelector(":focus-visible")) return; lt = setTimeout(close, 260); }); pnl.addEventListener("pointerenter", () => clearTimeout(lt)); }
+    requestAnimationFrame(() => box.classList.add("in")); if (!o.hover) setTimeout(() => { const a = box.querySelector('.nv-it.on [aria-current="page"]') || box.querySelector('.nv-it.on .nv-a') || box.querySelector(".nv-a"); a && a.focus({ preventScroll: true }); }, 80);
   }
   document.addEventListener("click", e => { if (e.target.closest("[data-navd]")) navDrawer(); });
+  window.tkNavDrawer = navDrawer; // el gráfico la abre desde su borde izquierdo
 
   // ---------- Objetivos: corto, medio y largo plazo. Las barras crecen con lo que haces bien ----------
   const GH = [

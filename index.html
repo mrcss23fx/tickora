@@ -571,6 +571,7 @@ textarea.input{height:auto;padding:9px 11px;resize:vertical;line-height:1.5}
   .side-auto .side{position:fixed;left:0;top:0;bottom:0;z-index:60;width:232px;border-right:1px solid var(--linea);
     clip-path:inset(0 calc(100% + 30px) 0 0);will-change:clip-path;transition:clip-path .26s cubic-bezier(.22,.8,.24,1) .12s,box-shadow .26s ease .12s}
   .side-hot{display:block;position:fixed;left:0;top:0;bottom:0;width:6px;z-index:59}
+  .side-auto .side{display:none}
   .side-tab{display:none}
   @media (hover:none){.side-tab{display:flex;position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:59;width:22px;height:56px;align-items:center;justify-content:center;border:1px solid var(--linea);border-left:0;border-radius:0 10px 10px 0;background:var(--card);color:var(--suave);padding:0;cursor:pointer}}
   .side-auto .side.open,.side-auto .side:has(:focus-visible),.side-auto .side:has(.acsw.open){clip-path:inset(0 -80px 0 0);box-shadow:20px 0 44px -14px rgba(0,0,0,.55);transition-delay:.05s}
@@ -1362,7 +1363,7 @@ function shell(view,content){
   const side=NAV_APPS.map(([ak,al,items])=>{const on=cur&&cur[0]===ak, one=items.length===1;
     return `<a class="navlink navapp ${on?"on":""}" href="#${items[0][0]}" title="${al}" ${one&&on?'aria-current="page"':""} ${on&&!one?'aria-expanded="true"':""}>${ico(ak,19)}<span class="nl">${al}</span>${one?"":`<svg class="nl navchev" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 5l5 5-5 5"/></svg>`}</a>`+
       (on&&!one?`<div class="navsub">${items.map(([k,l])=>`<a class="navlink navsubl" href="#${k}" title="${l}" ${view===k?'aria-current="page"':""}>${ico(k,17)}<span class="nl">${l}</span></a>`).join("")}</div>`:"")}).join("");
-  return `<div class="shell ${view==="analizar"?"side-auto":""}">${view==="analizar"?`<div class="side-hot" aria-hidden="true"></div><button type="button" class="side-tab" aria-label="Abrir el menú" title="Menú">${ico("menu",18)}</button>`:""}
+  return `<div class="shell ${view==="analizar"?"side-auto":""}">${view==="analizar"?`<div class="side-hot" aria-hidden="true"></div><button type="button" class="side-tab" data-navd aria-label="Abrir el menú" title="Menú">${ico("menu",18)}</button>`:""}
   <aside class="side" aria-label="Secciones">
     <a class="brand2" href="#inicio"><svg class="tlogo" viewBox="0 0 28 24" aria-hidden="true"><path d="M2 3h24l-2.6 4.6H4.6z" fill="var(--cobalto)"/><path d="M11.2 9.4h6.2L13.6 21H7.4z" fill="var(--cobalto)"/><path d="M19 9.4h4.2L21.6 12H17.5z" fill="var(--cobalto2)" opacity=".8"/></svg><span>TICKORA</span></a>
     ${acctSwitch()}
@@ -2349,8 +2350,9 @@ function render(){
     sd.addEventListener("pointerleave",e=>{if(e.pointerType!=="touch")shut()});
     /* en el gráfico el menú está escondido: sale al llevar el ratón al borde izquierdo (o con el botón, en pantallas táctiles) */
     const hot=document.querySelector(".side-hot"),tab=document.querySelector(".side-tab");
-    if(hot){hot.addEventListener("pointerenter",e=>{if(e.pointerType!=="touch")arm(90)});hot.addEventListener("pointerleave",e=>{if(!sd.matches(":hover"))clearTimeout(t),t=null})}
-    if(tab)tab.onclick=()=>{sd.classList.toggle("open")};
+    /* la barra que se abre es la nueva (la misma de las demás páginas, navDrawer en extra2.js); la antigua (.side) queda escondida */
+    let ht=null;
+    if(hot){hot.addEventListener("pointerenter",e=>{if(e.pointerType==="touch"||e.buttons)return;clearTimeout(ht);ht=setTimeout(()=>{if(window.tkNavDrawer)tkNavDrawer({hover:true})},140)});hot.addEventListener("pointerleave",()=>{clearTimeout(ht)})}
     document.addEventListener("pointerdown",e=>{if(sd.classList.contains("open")&&!sd.contains(e.target)&&e.target!==tab&&!(tab&&tab.contains(e.target)))shut()},{capture:true});
     if(hot&&!lsGet("tk-sidehint",0)&&matchMedia("(min-width:1024px) and (hover:hover)").matches){lsSet("tk-sidehint",1);setTimeout(()=>toast("El menú está escondido para que el gráfico se vea más grande: lleva el ratón al borde izquierdo para verlo."),1200)}
   }
@@ -2594,7 +2596,7 @@ window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={posLots,
 </script>
 <link rel="stylesheet" href="extra2.css?v=1180">
 <script src="extra.js?v=31"></script>
-<script src="extra2.js?v=88"></script>
+<script src="extra2.js?v=89"></script>
 <script src="extra3.js?v=9"></script>
 <script src="extra4.js?v=1"></script>
 <script src="extra5.js?v=2"></script>
