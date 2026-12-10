@@ -427,6 +427,7 @@
     { const pr = HK.onRestyle; HK.onRestyle = () => { pr && pr(); paintNews(); redrawAll(); paintLegend(); paintCd(); }; }
     HK.stats = () => paintPanel(true);
     HK.place = place; HK.P = P; HK.acct = acct; HK.atr = atrNow; HK.paintQo = () => paintQo();
+    HK.quote = () => { const px = nowPrice(); if (px == null) return null; const sp = slipPx(); return { sell: fmtP(px - sp), buy: fmtP(px + sp) }; }; // precios de Vender y Comprar (la barra del backtesting los enseña)
 
     /* ===== botones de comprar y vender sobre el gráfico ===== */
     let qo = null;

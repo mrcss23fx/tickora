@@ -899,12 +899,37 @@ button.gx-row:hover{background:var(--sub)}
 .gx-replay .gx-scrub:hover .gx-range::-webkit-slider-thumb{margin-top:-3.5px}
 .gx-replay .gx-stats{font-size:11.5px;gap:10px;justify-content:center;color:var(--suave)}
 .gx-replay .gx-stats:empty{display:none}
-.gx-pmin svg{transition:transform .2s}
 .gx-replay.min .gx-pfull,.gx-replay.min .gx-stats{display:none}
-.gx-replay.min .gx-pmin svg{transform:rotate(180deg)}
+.gx-replay .gx-pround{width:36px;height:36px;border-radius:50%;font-size:14px;margin-right:4px}
+.gx-replay .gx-pround:hover{background:var(--tinta);opacity:.9}
+.gx-replay .gx-when{color:var(--tinta);font-size:12px;padding:0 4px}
+.gx-pgrow{flex:1 1 auto;min-width:14px}
+.gx-replay .gx-pq{height:36px;display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:0 12px;line-height:1.1;font-family:var(--mono);font-size:13px;font-weight:700}
+.gx-replay .gx-pq small{font-family:Inter,system-ui,sans-serif;font-size:9.5px;font-weight:600;letter-spacing:.04em;opacity:.75}
+.gx-replay .gx-sell.gx-pq{background:var(--sub);color:var(--tinta);border:1px solid var(--borde)}
+.gx-replay .gx-buy.gx-pq{background:var(--g2buy,#2443c7);color:#fff;border:1px solid transparent}
+:root[data-theme="dark"] .gx-replay .gx-buy.gx-pq{--g2buy:#86a9ff;color:#0b0b10}
+.gx-pfull.gx-pmw{display:inline-flex;position:relative}
+.gx-pmenu{position:absolute;top:calc(100% + 6px);right:0;z-index:8;min-width:210px;display:flex;flex-direction:column;padding:5px;border-radius:12px;border:1px solid var(--linea);background:var(--card);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.gx-pmenu[hidden]{display:none}
+.gx-pmi{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--tinta);font:inherit;font-size:13px;text-align:left;cursor:pointer;white-space:nowrap}
+.gx-pmi:hover{background:var(--sub)}
+.gx-pmi.gx-cutb[aria-pressed="true"]{background:#e9b949;color:#1b1503}
+.gx.cut .gx-pmore{background:#e9b949;color:#1b1503}
+.gx-replay .gx-pexp{display:none}
+.gx-replay.min .gx-pexp{display:inline-flex}
+.gx-replay.min .gx-pround{width:30px;height:30px}
+.gx-replay .gx-scrub{padding:0 6px 2px}
 @media (max-width:640px){
   .gx-canvas>.gx-replay{left:8px;right:8px;transform:none;width:auto;max-width:none;bottom:34px;padding:5px}
-  .gx-pmain{flex-wrap:wrap;row-gap:4px}
+  .gx-pmain{flex-wrap:wrap;row-gap:6px}
+  .gx-replay .gx-psep{display:none}
+  .gx-pfull.gx-pmw{order:1;margin-left:auto}
+  .gx-pgrow{order:2;flex-basis:100%;height:0;min-width:0}
+  .gx-replay .gx-when{order:3}
+  .gx-pfull.gx-ptr{order:4;margin-left:auto}
+  .gx-replay.min .gx-pmain{flex-wrap:nowrap}
+  .gx-replay.min .gx-pgrow{display:none}
   .gx-replay .gx-sb{padding:0 10px}
   .gx.bt .gx-canvas>.gx-replay{left:8px;right:8px}
   .gx.bt .gx-canvas>.gx-replay.min{right:auto}
@@ -996,8 +1021,8 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=78"></script>
-<script src="grafico2.js?v=26"></script>
+<script src="grafico.js?v=79"></script>
+<script src="grafico2.js?v=27"></script>
 <script src="grafico3.js?v=20"></script>
 <script src="grafico4.js?v=3"></script>
 <script src="grafico5.js?v=20"></script>
