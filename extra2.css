@@ -4089,3 +4089,5 @@ select::-ms-expand{display:none}
 .tvd-prow b{font-weight:700}
 .tvd-prow .up{color:var(--g2up,#4c7dff);font-weight:600}.tvd-prow .dn{color:var(--g2dn,#d6363c);font-weight:600}
 :root[data-theme="dark"] .tvd-prow{--g2up:#86a9ff;--g2dn:#ff8c8c}
+.tvd-pc{display:inline-flex;align-items:center;gap:6px}
+.tvd-pcl{font-size:13px;color:var(--tinta2,var(--tinta));opacity:.8}

@@ -1090,12 +1090,20 @@
       const tpA = alpha(tpCol, (ex.tpOp == null ? 20 : ex.tpOp) / 100), slA = alpha(slCol, (ex.slOp == null ? 20 : ex.slOp) / 100);
       const fz = ex.fs || 11, txt = { color: ex.tcolor || p.tinta, size: fz, family: NUMF, backgroundColor: "transparent", borderSize: 0, paddingLeft: 4, paddingRight: 4, paddingTop: 2, paddingBottom: 2 };
       const box = (bg, col) => Object.assign({}, txt, { color: "#ffffff", backgroundColor: col, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 });
+      // cada cartel con su fondo, borde y color de texto (Ajustes › Estilo › Carteles); sin tocar, como siempre
+      const own3 = (k, base) => { const st = Object.assign({}, base), bg = ex[k + "Bg"], tx = ex[k + "Tx"], bd = ex[k + "BdOn"];
+        if (bg) Object.assign(st, { backgroundColor: bg, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 });
+        if (tx) st.color = tx;
+        if (bd === true) Object.assign(st, { borderColor: ex[k + "Bd"] || p.tinta, borderSize: 1, borderRadius: 3 }); else if (bd === false) st.borderSize = 0;
+        return st; };
       const figs = [{ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[1].y), width: w, height: Math.abs(c[1].y - c[0].y) }, styles: { style: "fill", color: four || ex.tpC || ex.slC ? slA : p.stopA } }];
       if (t != null && c[2] && !ex.noTp) figs.push({ type: "rect", attrs: { x: x0, y: Math.min(c[0].y, c[2].y), width: w, height: Math.abs(c[2].y - c[0].y) }, styles: { style: "fill", color: four || ex.tpC || ex.slC ? tpA : p.cobA } });
       const label = String(ex[buy ? "nmBuy" : "nmSell"] || "").trim() || (buy ? "COMPRA" : "VENTA"), risk = Math.abs(e - s), rr = t != null && risk ? Math.abs(t - e) / risk : null;
       const pc = v => e ? nf(Math.abs(v - e) / e * 100, 2) + " %" : "";
       // cuánto: tu cuenta, su divisa y lo que arriesgas → lotes, lo que pierdes en el stop y lo que ganas en el objetivo (posInfo)
       const PI = posInfo(ex, chart, e, s, t), { riskAmt, qty, money, lots, L: LT, loss, gain } = PI;
+      const UN = LT && LT.u || "lotes", U1 = UN.charAt(0).toUpperCase() + UN.slice(1);
+      const lotsTxt = lots ? U1 + ": " + nf(lots, LT.min >= 1 ? 0 : 2) : LT && LT.small ? U1 + ": menos de " + nf(LT.min, LT.min >= 1 ? 0 : 2) : "Cantidad: " + nf(qty, qty < 10 ? 2 : 0);
       const sel = TkChart.__sel === o.id, show = ex.lab !== false && (ex.statsAlw !== false || sel);
       // recorrido del precio desde la entrada (posShade): se oscurece la zona del objetivo si va ganando o la del stop si va perdiendo
       const run = four && t != null && chart ? (() => { try { return posShade(o, chart, xAxis, yAxis); } catch (x) { return null; } })() : null;
@@ -1111,16 +1119,19 @@
       const join = a => a.filter(Boolean).join(" · ");
       const slTxt = ex.compact ? nmSl + ": " + fmtP(s) + (on("lbAmt") ? " · −" + money(loss) : "") : join([nmSl + (on("lbDist") ? ": " + fmtP(Math.abs(s - e)) + (on("lbPct") ? " (" + pc(s) + ")" : "") : on("lbPct") ? ": " + pc(s) : ""), on("lbR") && "−1 R", on("lbAmt") && "Pierdes " + money(loss)]);
       const tpTxt = ex.compact ? nmTp + ": " + fmtP(t) + (on("lbAmt") && rr != null ? " · +" + money(gain) : "") : join([nmTp + (on("lbDist") ? ": " + fmtP(Math.abs(t - e)) + (on("lbPct") ? " (" + pc(t) + ")" : "") : on("lbPct") ? ": " + pc(t) : ""), on("lbR") && rr != null && "+" + nf(rr, 2) + " R", on("lbAmt") && rr != null && "Ganas " + money(gain)]);
-      if (show && on("labSl") && !ex.noSl) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[1].y + (c[1].y > c[0].y ? 3 : -3), text: ex.noSl ? "Sin stop" : slTxt, align: "center", baseline: c[1].y > c[0].y ? "top" : "bottom" }, styles: four ? box(slA, slCol) : txt });
-      if (show && on("labTp") && t != null && c[2] && !ex.noTp) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[2].y + (c[2].y > c[0].y ? 3 : -3), text: tpTxt, align: "center", baseline: c[2].y > c[0].y ? "top" : "bottom" }, styles: four ? box(tpA, tpCol) : Object.assign({}, txt, { color: p.cob }) });
+      const OM = !!ex.onlyMoney; // «Solo el dinero»: el stop y el objetivo dicen solo lo que pierdes o ganas, y el centro solo los lotes
+      const slT = OM ? "−" + money(loss) : slTxt, tpT = OM ? (gain != null ? "+" + money(gain) : "") : tpTxt;
+      if (show && on("labSl") && !ex.noSl) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[1].y + (c[1].y > c[0].y ? 3 : -3), text: ex.noSl ? "Sin stop" : slT, align: "center", baseline: c[1].y > c[0].y ? "top" : "bottom" }, styles: own3("sl", four ? box(slA, slCol) : txt) });
+      if (show && on("labTp") && t != null && c[2] && !ex.noTp) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[2].y + (c[2].y > c[0].y ? 3 : -3), text: tpT, align: "center", baseline: c[2].y > c[0].y ? "top" : "bottom" }, styles: own3("tp", four ? box(tpA, tpCol) : Object.assign({}, txt, { color: p.cob })) });
       figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[0].y }, { x: x1, y: c[0].y }] }, styles: { color: ex.lnC || p.tinta, size: 1.5 } });
       if (t != null && c[2]) figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[2].y }, { x: x1, y: c[2].y }] }, styles: { color: four ? tpCol : "transparent", size: 1 } });
       figs.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: x0, y: c[1].y }, { x: x1, y: c[1].y }] }, styles: { color: four && !ex.noSl ? slCol : "transparent", size: 1 } });
       const head = ex.result != null ? label + " · " + fmtR(ex.result) : (ex.pend ? (ex.pend === "lim" ? "LÍMITE " : "STOP ") : "") + label + (ex.lots ? " " + nf(ex.lots, 2) : "") + (ex.sim && !ex.pend ? " · PRÁCTICA" : "") + (ex.real ? " · MT5" : "") + (ex.frac && ex.frac < 1 ? " · " + Math.round(ex.frac * 100) + " %" : "") + " · " + (ex.plTxt != null ? ex.plTxt : ex.live != null ? fmtR(ex.live) : fmtP(e));
       if (four) {
         const pnl = !run ? "" : run.state === "pend" ? "Sin entrar: el precio no ha llegado a la entrada" : (run.state === "tp" ? "Cerrada en objetivo: " : run.state === "sl" ? "Cerrada en stop: " : "Abierta: ") + (run.r >= 0 ? "+" : "−") + nf(Math.abs(run.r), 2) + " R";
-        const cTxt = ex.compact ? join([on("lbSide") && label, on("lbEntry") && fmtP(e), on("lbQty") && lots && nf(lots, 2) + " lotes", on("lbRR") && rr != null && "R:B " + nf(rr, 2), on("lbPnl") && pnl, note]) : join([on("lbSide") && label, on("lbEntry") && "Entrada " + fmtP(e), on("lbQty") && (lots ? "Lotes: " + nf(lots, 2) : LT && LT.small ? "Lotes: menos de " + nf(LT.min, 2) : "Cantidad: " + nf(qty, qty < 10 ? 2 : 0)), on("lbRR") && rr != null && "Relación riesgo/beneficio: " + nf(rr, 2), on("lbPnl") && pnl, note]);
-        if (show && on("labC") && cTxt) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[0].y, text: cTxt, align: "center", baseline: "middle" }, styles: Object.assign({}, txt, { backgroundColor: p.card, borderColor: ex.lnC || p.tinta, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 }) });
+        const cTxt = ex.compact ? join([on("lbSide") && label, on("lbEntry") && fmtP(e), on("lbQty") && LT && lotsTxt, on("lbRR") && rr != null && "R:B " + nf(rr, 2), on("lbPnl") && pnl, note]) : join([on("lbSide") && label, on("lbEntry") && "Entrada " + fmtP(e), on("lbQty") && lotsTxt, on("lbRR") && rr != null && "Relación riesgo/beneficio: " + nf(rr, 2), on("lbPnl") && pnl, note]);
+        const cT = OM ? (on("lbQty") && LT ? lotsTxt : "") + (note ? (on("lbQty") && LT ? " · " : "") + note : "") : cTxt;
+        if (show && on("labC") && cT) figs.push({ type: "text", ignoreEvent: true, attrs: { x: x0 + w / 2, y: c[0].y, text: cT, align: "center", baseline: "middle" }, styles: own3("c", Object.assign({}, txt, { backgroundColor: p.card, borderColor: ex.lnC || p.tinta, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 })) });
       } else {
         figs.push({ type: "text", ignoreEvent: true, attrs: { x: x1 - 4, y: c[0].y - 3, text: head, align: "right", baseline: "bottom" }, styles: Object.assign({}, txt, ex.result != null ? { color: "#14213a", backgroundColor: p.rot } : {}) });
       }
