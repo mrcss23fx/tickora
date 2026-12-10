@@ -81,7 +81,7 @@
     comofuncionas: "Tu mejor y tu peor versión, y lo que las separa", rendimiento: "Todos tus números, en dinero y en R", progreso: "Cuánto cumples tu plan y qué normas rompes", emociones: "Qué emociones te ayudan y cuáles te cuestan", historial: "Todas tus operaciones en una tabla", calendario: "Tu resultado de cada día; toca uno para ver su informe",
     diario: "Tus páginas", cuentas: "Demo, fondeo y capital propio", finanzas: "Lo que pagas y cobras", asistente: "Pregunta por tus números"
   };
-  const MAINV = { calendario: "calendario", hoy: "hoy", diario: "diario", resultados: "ahorro", plan: "plan" };
+  const MAINV = { calendario: "calendario", hoy: "hoy", diario: A.NAV_SIMPLE ? "calendario" : "diario", resultados: "ahorro", plan: "plan" };
   const appHref = k => "#" + (MAINV[k] || appDef(k)[2][0][0]);
   const rbtn = (href, label) => `<a class="hb-go" href="${href}" aria-label="Entrar en ${esc(label)}" title="Entrar en ${esc(label)}" data-stop>${I(ARW, 16, 2)}</a>`;
   const tFoot = (name, sub, href) => `<div class="hb-tf"><span><b>${esc(name)}</b><small>${sub}</small></span>${rbtn(href, name)}</div>`;
