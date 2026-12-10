@@ -163,7 +163,7 @@
     lgLogo: true, lgTitle: "ticker", lgMkt: true, lgVol: false, lgDay: false, lgBg: false, lgBgOp: 70, lgIp: true,
     qoShow: true, oneClick: true, snd: false, sndVol: 60, onlyRej: false, execMk: true, execLbl: false,
     plusBtn: true, prevDay: "off", prevDayCol: null, xDow: true, xDate: "dmy", xH12: false, keepLeft: false, zoomOut: false,
-    gridColV: null, gridColH: null, gridStyleV: null, gridStyleH: null, axLine: null, navBtns: "hover",
+    gridColV: null, gridColH: null, gridStyleV: null, gridStyleH: null, axLine: null, axLineOn: false, navBtns: "off",
     ethBg: true, ethCol: null, sessBreak: false, sessCol: null, sessStyle: "dashed", alertCol: null, alertActive: true, alertAutoHide: true, newsWarn: 0,
     rkMode: "atr", rkAtr: 14, rkBox: null, rkPct: 1, kgMode: "atr", kgAtr: 14, kgRev: null, kgPct: 1, pfMode: "atr", pfAtr: 14, pfBox: null, pfPct: 1, pfRev: 3, pfSrc: "close", lbN: 3,
     fpMode: "bs", fpRows: 0, fpImb: 300, fpPoc: true, fpSum: true,
@@ -176,8 +176,11 @@
     nwChart: true, nwStrip: true, nwZone: true, nwBefore: 15, nwAfter: 15, nwMine: true, nwLine: false, nwOp: 14, nwV: 2 };
   /* la primera versión (9-dic, 1 h publicada) guardaba otros valores por defecto: se pasan a los nuevos una vez */
   const NW_KEYS = ["plOn", "plCol", "plLbl", "plOver", "plBg", "plBgCol", "plBgOp", "plLines", "plStyle", "nwOn", "nwHigh", "nwMed", "nwLow", "nwColH", "nwColM", "nwColL", "nwChart", "nwStrip", "nwZone", "nwBefore", "nwAfter", "nwMine", "nwLine", "nwOp"];
+  // 10 dic: los botones −, +, ←, → y restablecer del gráfico se quitan (casi nadie los usaba); quien quiera, los vuelve a poner en Ajustes
+  const uiMig = (C, sv) => { if (!sv || (sv.uiV || 0) >= 1) return; C.navBtns = "off"; C.axLineOn = false; C.uiV = 1; };
   const nwMig = (C, sv) => { if (!sv || (sv.nwV || 0) >= 2) return; NW_KEYS.forEach(k => { C[k] = CFG_DEF[k]; }); C.nwV = 2; if (sv.showNews === false) C.nwOn = false; };
   let CFG = Object.assign({}, CFG_DEF, ls.get("tk-cfg", {}));
+  uiMig(CFG, ls.get("tk-cfg", {}) || {});
   nwMig(CFG, ls.get("tk-cfg", {}) || {}); // quien había quitado las noticias del gráfico no las vuelve a ver de golpe
   if (CFG.grid === false) { CFG.gridV = false; CFG.gridH = false; CFG.grid = true; } // antes había un interruptor general de la cuadrícula
   /* ¿el fondo del gráfico es oscuro? Con un fondo propio (Ajustes › Lienzo) manda ese color y no el tema de Tickora,
@@ -333,7 +336,8 @@
   });
   function styles() {
     const p = pal(), up = upC(), down = downC();
-    const axis = { axisLine: { color: CFG.axLine || p.borde }, tickLine: { color: CFG.axLine || p.borde }, tickText: { color: CFG.axCol || p.suave, family: NUMF, size: +CFG.axSize || (matchMedia("(max-width: 760px)").matches ? 9.5 : 11) } };
+    const axOn = CFG.axLineOn === true; // como TradingView: sin línea entre el gráfico y las escalas, para que parezca más grande
+    const axis = { axisLine: { show: axOn, color: CFG.axLine || p.borde }, tickLine: { show: axOn, color: CFG.axLine || p.borde }, tickText: { color: CFG.axCol || p.suave, family: NUMF, size: +CFG.axSize || (matchMedia("(max-width: 760px)").matches ? 9.5 : 11) } };
     const T0 = "rgba(0,0,0,0)", dashOf = k => k === "solid" ? { style: "solid" } : { style: "dashed", dashedValue: k === "dotted" ? [1, 3] : [4, 4] };
     const bUp = CFG.body !== false ? up : T0, bDn = CFG.body !== false ? down : T0;
     const brUp = CFG.border !== false ? (CFG.bUp || up) : bUp, brDn = CFG.border !== false ? (CFG.bDown || down) : bDn;
@@ -1825,27 +1829,31 @@
           <span class="gx-rhelp">o toca una vela del gráfico</span>
         </div>
         <div class="gx-play" hidden>
-          <div class="gx-rrow">
-            <button type="button" class="gx-pb gx-w" data-act="back10" aria-label="Retroceder 10 velas" title="Retroceder 10 velas (Mayús + ←)">−10</button>
-            <button type="button" class="gx-pb" data-act="prev" aria-label="Retroceder una vela" title="Retroceder una vela (←)">◀︎</button>
+          <div class="gx-rrow gx-pmain">
+            <span class="gx-pfull"><button type="button" class="gx-pb gx-w" data-act="back10" aria-label="Retroceder 10 velas" title="Retroceder 10 velas (Mayús + ←)">−10</button></span>
+            <span class="gx-pfull"><button type="button" class="gx-pb" data-act="prev" aria-label="Retroceder una vela" title="Retroceder una vela (←)">◀︎</button></span>
             <button type="button" class="gx-pb gx-main" data-act="play" aria-label="Reproducir" title="Reproducir / pausa (espacio)">▶︎</button>
-            <button type="button" class="gx-pb" data-act="next" aria-label="Avanzar una vela" title="Avanzar una vela (→)">▶︎▏</button>
-            <button type="button" class="gx-pb gx-w" data-act="fwd10" aria-label="Avanzar 10 velas" title="Avanzar 10 velas (Mayús + →)">+10</button>
-            <button type="button" class="gx-pb gx-w gx-cutb" data-act="cut" aria-pressed="false" title="Elegir punto: toca cualquier vela, atrás o adelante, y sigue desde ahí (C)">${icon("cut", 16)}<span>Elegir punto</span></button>
-            <label class="gx-spd"><span class="sr">Velocidad</span><select class="gx-in" data-act="speed">${[1, 2, 5, 10, 20].map(v => `<option value="${v}" ${v === R.speed ? "selected" : ""}>${v} velas/s</option>`).join("")}</select></label>
+            <span class="gx-pfull"><button type="button" class="gx-pb" data-act="next" aria-label="Avanzar una vela" title="Avanzar una vela (→)">▶︎▏</button></span>
+            <span class="gx-pfull"><button type="button" class="gx-pb gx-w" data-act="fwd10" aria-label="Avanzar 10 velas" title="Avanzar 10 velas (Mayús + →)">+10</button></span>
+            <span class="gx-pfull gx-psep"></span>
+            <span class="gx-pfull"><button type="button" class="gx-pb gx-cutb" data-act="cut" aria-pressed="false" aria-label="Elegir punto" title="Elegir punto: toca cualquier vela, atrás o adelante, y sigue desde ahí (C)">${icon("cut", 16)}</button></span>
+            <label class="gx-spd gx-pfull" title="Velocidad (velas por segundo)"><span class="sr">Velocidad</span><select class="gx-in" data-act="speed">${[1, 2, 5, 10, 20].map(v => `<option value="${v}" ${v === R.speed ? "selected" : ""}>${v}×</option>`).join("")}</select></label>
             <span class="gx-when"></span>
-            <span class="gx-sp"></span>
-            <button type="button" class="gx-sb gx-sell" data-sim="sell">Vender</button><button type="button" class="gx-sb gx-buy" data-sim="buy">Comprar</button>
-            <button type="button" class="gx-btn" data-act="closesim" hidden>Cerrar ahora</button>
-            <button type="button" class="gx-btn" data-act="restart">Otra fecha</button>
+            <span class="gx-pfull gx-psep"></span>
+            <span class="gx-pfull gx-ptr"><button type="button" class="gx-sb gx-sell" data-sim="sell" title="Abrir una simulada en venta. Mueve el stop y el objetivo arrastrando sus puntos; se guardan aparte de tus operaciones reales.">Vender</button><button type="button" class="gx-sb gx-buy" data-sim="buy" title="Abrir una simulada en compra. Mueve el stop y el objetivo arrastrando sus puntos; se guardan aparte de tus operaciones reales.">Comprar</button>
+            <button type="button" class="gx-btn" data-act="closesim" hidden>Cerrar ahora</button></span>
+            <span class="gx-pfull"><button type="button" class="gx-pb" data-act="restart" aria-label="Otra fecha" title="Empezar en otra fecha"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2.5"/><path d="M3.5 8.5h13M7 3v3M13 3v3"/></svg></button></span>
+            <button type="button" class="gx-pb gx-pmin" data-act="pmin" aria-label="Hacer pequeña la barra" title="Hacer pequeña la barra" aria-expanded="true"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></button>
           </div>
-          <div class="gx-rrow gx-scrub"><span class="gx-s0"></span><input type="range" class="gx-range" min="1" max="2" value="1" step="1" aria-label="Arrastra para ir a cualquier punto"><span class="gx-s1">Ahora</span></div>
+          <div class="gx-scrub" title="Arrastra para ir a cualquier punto"><span class="gx-s0" hidden></span><input type="range" class="gx-range" min="1" max="2" value="1" step="1" aria-label="Arrastra para ir a cualquier punto"><span class="gx-s1" hidden>Ahora</span></div>
         </div>
         <div class="gx-rrow gx-stats"></div>
       </div>
     </div>`;
     const $ = s => el.querySelector(s), $$ = s => Array.from(el.querySelectorAll(s));
     const box = $(".gx-chart");
+    // la barra del backtesting flota sobre el gráfico (como en TradingView) en lugar de quitarle alto
+    { const rp = $(".gx-replay"), cv = $(".gx-canvas"); if (rp && cv) { cv.appendChild(rp); if (ls.get("tk-btmin", false)) { rp.classList.add("min"); } } }
     const ch = KC.init(box, { locale: "es-ES", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid", styles: styles(), decimalFold: { threshold: 99 } });
     /* las líneas de la librería (horizontal, vertical, línea de precio, canal…) se pintan con «styles»: al cambiar su estilo
        desde cualquier sitio (ventana de ajustes, plantillas, barra) se rehace a partir de extendData, para que lo que ves sea lo guardado */
@@ -2859,7 +2867,7 @@
     const cfgSave = () => { CFG.t = Date.now(); ls.set("tk-cfg", CFG); clearTimeout(cfgSave.tm); cfgSave.tm = setTimeout(() => { try { opts.saveDrawings && opts.saveDrawings("__ajustes", { cfg: CFG, tpl: ls.get("tk-cfgtpl", {}) }, CFG.t); } catch (e) { /* queda en este navegador */ } }, 800); };
     async function cfgSync() {
       if (cfgSync.done || !opts.loadDrawings) return; cfgSync.done = true;
-      try { const r = await opts.loadDrawings("__ajustes"); const d = r && r.list; if (d && d.cfg && (d.cfg.t || 0) > (CFG.t || 0)) { Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, d.cfg); nwMig(CFG, d.cfg); if (d.tpl) ls.set("tk-cfgtpl", d.tpl); ls.set("tk-cfg", CFG); ALL.forEach(x => x.restyle && x.restyle()); } } catch (e) { /* sin conexión */ }
+      try { const r = await opts.loadDrawings("__ajustes"); const d = r && r.list; if (d && d.cfg && (d.cfg.t || 0) > (CFG.t || 0)) { Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, d.cfg); uiMig(CFG, d.cfg); nwMig(CFG, d.cfg); if (d.tpl) ls.set("tk-cfgtpl", d.tpl); ls.set("tk-cfg", CFG); ALL.forEach(x => x.restyle && x.restyle()); } } catch (e) { /* sin conexión */ }
     }
     const restyleAll = () => { ALL.forEach(x => { try { x.restyle(); } catch (e) { /* gráfico cerrado */ } }); };
     let SETSNAP = null; // ajustes al abrir la ventana (para «Cancelar»)
@@ -2961,7 +2969,7 @@
           <label class="gx-srow"><span class="gx-sl">Separador de paneles</span>${col("sepCol", lineC)}</label>
           ${sec("Escalas")}
           <label class="gx-srow"><span class="gx-sl">Texto</span><span class="gx-spair">${col("axCol", softC)}${selI("axSize", [["", "Automático"], ...[9, 10, 11, 12, 13, 14].map(n => [String(n), n + " px"])])}</span></label>
-          <label class="gx-srow"><span class="gx-sl">Líneas</span>${col("axLine", hex(p.borde, lineC))}</label>
+          <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="axLineOn" ${CFG.axLineOn === true ? "checked" : ""}> Línea de separación</span>${col("axLine", hex(p.borde, lineC))}</label>
           ${sec("Botones")}
           ${sel("navBtns", [["hover", "Al pasar el ratón"], ["always", "Siempre"], ["off", "Ocultos"]], "Navegación (acercar, alejar, mover)")}
           ${sec("Márgenes")}
@@ -3104,8 +3112,8 @@
     const fmtWhen = ts => new Date(ts).toLocaleString("es-ES", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
     function stats() {
       const n = R.trades.length, tot = R.trades.reduce((a, t) => a + t.r, 0), win = R.trades.filter(t => t.r > 0).length;
-      $(".gx-stats").innerHTML = n ? `<span>Práctica de hoy: <b>${n}</b> simulada${n > 1 ? "s" : ""}</span><span>Resultado <b class="gx-hl">${fmtR(tot)}</b></span><span>Acierto <b>${Math.round(win / n * 100)} %</b></span><span class="gx-muted">Se guardan aparte: nunca cuentan como operaciones reales.</span>`
-        : `<span class="gx-muted">Pulsa Comprar o Vender para abrir una simulada. Mueve el stop y el objetivo arrastrando sus puntos. Se guardan aparte de tus operaciones reales.</span>`;
+      $(".gx-stats").innerHTML = n ? `<span title="Se guardan aparte: nunca cuentan como operaciones reales">Hoy: <b>${n}</b> simulada${n > 1 ? "s" : ""}</span><span>Resultado <b class="gx-hl">${fmtR(tot)}</b></span><span>Acierto <b>${Math.round(win / n * 100)} %</b></span>`
+        : "";
       $('[data-act="closesim"]').hidden = !R.pos;
       $$("[data-sim]").forEach(b => { b.disabled = !HK.openSim && !!R.pos; });
       if (R.on && bar()) { const w = fmtWhen(bar().timestamp); $(".gx-when").textContent = w; $(".gx-btbadge span").textContent = w; }
@@ -3374,6 +3382,7 @@
       if (a === "clear") { if (ch.getOverlays({ groupId: "draw" }).length) tkConfirm("¿Borrar todos los dibujos de " + st.sym + "? Puedes deshacerlo con la flecha de deshacer.", { ok: "Borrar", danger: true }).then(ok => { if (ok) { ch.removeOverlay({ groupId: "draw" }); F.hidden = true; queueSave(); } }); return; }
       if (a === "exit") { exitReplay(); return; }
       if (a === "restart") { pause(); if (R.pos) { ch.removeOverlay({ id: R.pos.id }); R.pos = null; } HK.onReset && HK.onReset("restart"); R.picking = true; $(".gx-start").hidden = false; $(".gx-play").hidden = true; ch.setDataLoader(live); ch.resetData(); hint("Toca otra vela o elige una fecha."); return; }
+      if (a === "pmin") { const rp = $(".gx-replay"), m = !rp.classList.contains("min"); rp.classList.toggle("min", m); ls.set("tk-btmin", m); t.setAttribute("aria-expanded", String(!m)); t.title = m ? "Ver toda la barra" : "Hacer pequeña la barra"; t.setAttribute("aria-label", t.title); return; }
       if (a === "play") { play(); return; }
       if (a === "next") { pause(); step(); return; }
       if (a === "prev") { back(); return; }
