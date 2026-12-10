@@ -199,6 +199,7 @@
     const BAR = document.createElement("div"); BAR.className = "tvb"; BAR.setAttribute("role", "group"); F.appendChild(BAR);
     const btn = (k, title, inner, extra) => `<button type="button" class="tvb-b" data-menu="tvb" data-tv="${k}" title="${esc(title)}" aria-label="${esc(title)}"${extra || ""}>${inner}</button>`;
     const sw = c => `<i class="tvb-sw" style="background:${esc(c)}"></i>`;
+    X.tvbRender = () => render(); // tras poner una plantilla desde el menú, la barra enseña los colores nuevos
     function render() {
       const o = sel(); if (!o) return;
       SEL.id = o.id; TkChart.__sel = o.id;
@@ -580,26 +581,26 @@
       const o = X.getOv(cur.id); if (!o) return;
       const A = X.tplAll(), T = A[o.name] || (A[o.name] = { list: [], def: null }), L = X.tplSorted(T);
       dlgPop(anchor, `<div class="tvl">
-        <button type="button" class="tvl-i" data-tps><span>Guardar plantilla de dibujo como…</span></button>
-        <button type="button" class="tvl-i" data-tpd><span>Aplicar plantilla predeterminada</span></button>
-        ${L.length ? `<div class="tvl-sep"></div>` + L.map(([x, i]) => `<div class="tvl-row"><button type="button" class="tvl-i" data-tpa="${i}"><span>${esc(x.n)}</span></button><button type="button" class="tvl-x" data-tpdel="${i}" aria-label="Quitar la plantilla ${esc(x.n)}" title="Quitar">${ic("x", 13)}</button></div>`).join("") : ""}</div>`,
+        <button type="button" class="tvl-i" data-tps><span>Guardar como…</span></button>
+        <button type="button" class="tvl-i" data-tpd><span>Aplicar valores predeterminados</span></button>
+        ${L.length ? `<div class="tvl-sep"></div>` + L.map(([x, i]) => `<div class="tvl-row"><button type="button" class="tvl-i" data-tpa="${i}"><span>${esc(x.n)}</span></button><button type="button" class="tvl-x" data-tpdel="${i}" aria-label="Eliminar la plantilla ${esc(x.n)}" title="Eliminar">${ic("trash", 14)}</button></div>`).join("") : ""}</div>`,
         async e => {
           const b = e.target.closest("button"); if (!b || !cur) return; const id = cur.id;
           if (b.hasAttribute("data-tps")) { closeDlgPop(); const nm = await X.tplSaveAs(id); if (nm) say(`Plantilla «${nm}» guardada.`); return; }
-          if (b.hasAttribute("data-tpd")) { X.tplFactory(id, false); closeDlgPop(); paintBody(); return; }
-          if (b.dataset.tpa) { X.tplApply(id, T.list[+b.dataset.tpa], false); closeDlgPop(); paintBody(); return; }
-          if (b.dataset.tpdel) { const x = T.list[+b.dataset.tpdel]; closeDlgPop(); if (!x || !(await tkConfirm(`¿Quitar la plantilla «${x.n}»?`, { ok: "Quitar", danger: true }))) return; const i = T.list.indexOf(x); if (i >= 0) T.list.splice(i, 1); X.tplPush(); }
+          if (b.hasAttribute("data-tpd")) { X.tplFactory(id, false); cur.tplUsed = false; closeDlgPop(); paintBody(); return; }
+          if (b.dataset.tpa) { X.tplApply(id, T.list[+b.dataset.tpa], false); cur.tplUsed = true; closeDlgPop(); paintBody(); return; }
+          if (b.dataset.tpdel) { const x = T.list[+b.dataset.tpdel]; closeDlgPop(); if (!x || !(await tkConfirm(`¿Eliminar la plantilla de dibujo «${x.n}»?`, { ok: "Eliminar", danger: true }))) return; const i = T.list.indexOf(x); if (i >= 0) T.list.splice(i, 1); X.tplPush(); }
         });
     }
     function ok() {
-      if (!cur) return; const id = cur.id; cur = null;
+      if (!cur) return; const id = cur.id, tplUsed = !!cur.tplUsed; cur = null;
       const op = X.getOv(id); if (op && op.name === "tkPos" && op.groupId === "draw" && !(op.extendData || {}).sim && op.points.length >= 3 && X.opts && X.opts.onPosition) { try { X.opts.onPosition({ side: (op.extendData || {}).side, entry: op.points[0].value, stop: op.points[1].value, tp: op.points[2].value, digits: X.digits() }); } catch (e) { /* sin boleto */ } }
-      DLG.classList.remove("tvdlg"); X.closeModal(); X.save(); X.tplRemember(id); // como TradingView: el próximo dibujo de esta herramienta sale con este estilo
+      DLG.classList.remove("tvdlg"); X.closeModal(); X.save(); X.tplRemember(id, tplUsed); // como TradingView: el próximo dibujo de esta herramienta sale así (con el texto si pusiste una plantilla)
       if (st.sel === id) { X.showFloat(id, false); render(); }
     }
     function cancel(silent) {
       if (!cur) return; const c = cur; cur = null;
-      try { ch.overrideOverlay({ id: c.id, extendData: c.snap.ed, points: c.snap.pts }); st.tfsById = st.tfsById || {}; if (c.snap.tfs.length) st.tfsById[c.id] = c.snap.tfs; else delete st.tfsById[c.id]; ch.overrideOverlay({ id: c.id, visible: c.snap.vis && !st.hidden }); } catch (e) { /* ya no existe */ }
+      try { ch.overrideOverlay({ id: c.id, extendData: c.snap.ed, points: c.snap.pts, __replace: true }); st.tfsById = st.tfsById || {}; if (c.snap.tfs.length) st.tfsById[c.id] = c.snap.tfs; else delete st.tfsById[c.id]; ch.overrideOverlay({ id: c.id, visible: c.snap.vis && !st.hidden }); } catch (e) { /* ya no existe */ }
       if (!silent) { DLG.classList.remove("tvdlg"); X.closeModal(); }
       if (st.sel === c.id) render();
     }

@@ -954,11 +954,11 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=71"></script>
+<script src="grafico.js?v=72"></script>
 <script src="grafico2.js?v=25"></script>
 <script src="grafico3.js?v=18"></script>
 <script src="grafico4.js?v=3"></script>
-<script src="grafico5.js?v=16"></script>
+<script src="grafico5.js?v=17"></script>
 <script src="grafico6.js?v=3"></script>
 <script src="indicadores.js?v=12"></script>
 <script src="alertas.js?v=2"></script>
@@ -982,7 +982,7 @@ body.bt-mode .live-only{display:none!important}
     const go=()=>{const n=inp.value.trim().slice(0,o.max||40);if(!n){w.hidden=false;w.textContent="Escribe un nombre.";inp.focus();return}
       if(o.exists&&o.exists(n)&&conf!==n){conf=n;w.hidden=false;w.textContent=o.existsMsg?o.existsMsg(n):"Ya tienes uno con el nombre «"+n+"». ¿Quieres sustituirlo?";ok.textContent="Sustituir";return}done(o.checks?{name:n,checks:Object.fromEntries(CH.map(([k,cb])=>[k,cb.checked]))}:n)};
     const kd=e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();done(null)}else if(e.key==="Enter"&&M.contains(e.target)){e.preventDefault();e.stopPropagation();go()}};
-    document.addEventListener("keydown",kd,true);inp.oninput=()=>{conf="";w.hidden=true;ok.textContent=o.okTxt||"Guardar"};
+    document.addEventListener("keydown",kd,true);const en=()=>{ok.disabled=!inp.value.trim()};en();inp.oninput=()=>{conf="";w.hidden=true;ok.textContent=o.okTxt||"Guardar";en()};
     c.onclick=()=>done(null);ok.onclick=go;M.onclick=e=>{if(e.target===M)done(null)};setTimeout(()=>{inp.focus();inp.select()},30)})};
   window.tkConfirm=function(msg,o){o=o||{};return new Promise(res=>{const M=box(o.title||"Confirmar"),B=document.createElement("div");B.className="tk-askn-b";if(o.title){const h=document.createElement("div");h.className="tk-askn-h";h.textContent=o.title;B.append(h)}
     const p=document.createElement("p");p.className="tk-askn-m";p.textContent=msg;const {f,c,o:ok}=btns(o.ok||"Aceptar",o.cancel,o.danger);B.append(p,f);M.append(B);document.body.append(M);
@@ -2565,7 +2565,7 @@ if(SB_OK){
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1176">
+<link rel="stylesheet" href="extra2.css?v=1177">
 <script src="extra.js?v=31"></script>
 <script src="extra2.js?v=88"></script>
 <script src="extra3.js?v=9"></script>

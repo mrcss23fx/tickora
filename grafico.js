@@ -1819,7 +1819,9 @@
     const ch = KC.init(box, { locale: "es-ES", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid", styles: styles(), decimalFold: { threshold: 99 } });
     /* las líneas de la librería (horizontal, vertical, línea de precio, canal…) se pintan con «styles»: al cambiar su estilo
        desde cualquier sitio (ventana de ajustes, plantillas, barra) se rehace a partir de extendData, para que lo que ves sea lo guardado */
-    { const oo0 = ch.overrideOverlay.bind(ch); ch.overrideOverlay = f => { try { if (f && f.id && f.extendData && !f.styles) { const o = (ch.getOverlays({ id: f.id }) || [])[0]; if (o && BUILTIN.includes(o.name)) f = Object.assign({}, f, { styles: { line: lineSt(sty({ extendData: f.extendData })), text: { color: f.extendData.color || pal().cob } } }); } } catch (e) { /* tal cual */ } return oo0(f); }; }
+    /* ojo: la librería MEZCLA extendData (lo que no viene se queda, y en listas y objetos por dentro también). Con __replace se sustituye entero:
+       para plantillas, «predeterminados» y Cancelar, que el dibujo quede exactamente como se pide */
+    { const oo0 = ch.overrideOverlay.bind(ch); ch.overrideOverlay = f => { if (f && f.__replace && f.id && f.extendData) { const g = Object.assign({}, f); delete g.__replace; try { oo0({ id: f.id, extendData: null }); } catch (e) { /* sigue */ } f = g; } try { if (f && f.id && f.extendData && !f.styles) { const o = (ch.getOverlays({ id: f.id }) || [])[0]; if (o && BUILTIN.includes(o.name)) f = Object.assign({}, f, { styles: { line: lineSt(sty({ extendData: f.extendData })), text: { color: f.extendData.color || pal().cob } } }); } } catch (e) { /* tal cual */ } return oo0(f); }; }
     const markBg = () => { const cv = box.closest(".gx-canvas") || box.parentNode, cd = CDK(); if (!cv) return; if (cd !== DARK) cv.dataset.cbg = cd ? "dark" : "light"; else delete cv.dataset.cbg; };
     let cd0 = CDK(); // si el fondo pasa de claro a oscuro (o al revés) se rehacen los indicadores con sus colores legibles
     // color propio de la escala de precios (la barra con los precios), en el panel de velas y en los de indicadores
@@ -2173,7 +2175,7 @@
       if (name === "tkComment") { ed.text = "Comentario"; ed.size = 13; }
       if (name === "tkPriceNote" || name === "tkFlag" || name === "tkArrowUp" || name === "tkArrowDown") { ed.text = ""; ed.size = 12; }
       if (name === "tkEmoji") { ed.text = st.emoji || "🙂"; ed.size = 28; }
-      const def = !factory && (tplAll()[name] || {}).def; if (def) { const d = JSON.parse(JSON.stringify(def)); delete d.text; Object.assign(ed, d); } // como TradingView: el último estilo que usaste en esta herramienta
+      const def = !factory && (tplAll()[name] || {}).def; if (def) Object.assign(ed, JSON.parse(JSON.stringify(def))); // como TradingView: el último estilo que usaste en esta herramienta
       return ed;
     }
     /* Cursor de demostración (como en TradingView): deja un rastro que se desvanece, para enseñar el gráfico a otros */
@@ -2230,9 +2232,9 @@
       const TD = tplAll()[name] || {};
       const ed = k === "tkLong" || k === "tkShort" ? Object.assign(TD.def ? JSON.parse(JSON.stringify(TD.def)) : {}, { side: k === "tkLong" ? "buy" : "sell" }) : newStyle(name);
       const o = { name, groupId: "draw", extendData: ed, mode: magMode() };
-      if (BUILTIN.includes(name)) o.styles = { line: lineSt(sty({ extendData: ed })), text: { color: ed.color } };
+      if (BUILTIN.includes(name)) o.styles = { line: lineSt(sty({ extendData: ed })), text: { color: ed.color || pal().cob } };
       const nid = ch.createOverlay(Object.assign(o, evs(name)));
-      if (nid && typeof nid === "string" && TD.def && TD.defV && TD.defV.length) { st.tfsById = st.tfsById || {}; st.tfsById[nid] = TD.defV.slice(); } // visibilidad del estilo por defecto
+      if (nid && typeof nid === "string" && TD.def && TD.defV && TD.defV.length) { st.tfsById = st.tfsById || {}; st.tfsById[nid] = TD.defV.slice(); } // visibilidad de lo último usado
     }
     const doneTool = k => setTool(st.stay && k && !CURSORS.includes(k) ? k : "__base");
     /* favoritos */
@@ -2374,9 +2376,11 @@
     const pickStyle = ed => { const r = {}; Object.keys(ed || {}).forEach(k => { if (!TPL_SKIP.includes(k) && ed[k] !== undefined) r[k] = ed[k]; }); return JSON.parse(JSON.stringify(r)); };
     const tplOf = id => { const o = getOv(id); if (!o) return null; const t = { v: 2, ed: pickStyle(o.extendData) }, v = (st.tfsById || {})[id]; if (v && v.length) t.tfs = v.slice(); return t; };
     /* como TradingView: cada herramienta recuerda el último estilo que usaste y los dibujos nuevos salen así */
-    function tplRemember(id) {
+    /* como TradingView, la herramienta recuerda lo último que usaste. Si lo último fue poner una plantilla, se recuerda entera, también su texto:
+       así, tras ponerla una vez, cada dibujo nuevo de esa herramienta sale igual. Si cambias algo a mano, se recuerda el estilo sin el texto. */
+    function tplRemember(id, withText) {
       const o = getOv(id); if (!o || o.groupId !== "draw" || !o.name) return; const t = tplOf(id); if (!t) return;
-      delete t.ed.text; // el dibujo nuevo sale con el estilo, no con lo que escribiste (como TradingView)
+      if (!withText) delete t.ed.text;
       const A = tplAll(), T = A[o.name] || (A[o.name] = { list: [], def: null });
       if (JSON.stringify(T.def) === JSON.stringify(t.ed) && JSON.stringify(T.defV || null) === JSON.stringify(t.tfs || null)) return;
       T.def = t.ed; T.defV = t.tfs || null; tplPush();
@@ -2413,10 +2417,10 @@
       if (!(x.v >= 2) && cur.text !== undefined && ed.text === undefined) ed.text = cur.text; // las plantillas de antes (y la predeterminada) no traen texto: se deja el que tenía
       st.tfsById = st.tfsById || {};
       if (x.tfs && x.tfs.length) st.tfsById[id] = x.tfs.slice(); else delete st.tfsById[id];
-      const upd = { id, extendData: ed, visible: !st.hidden && tfOk(st.tfsById[id]) };
+      const upd = { id, extendData: ed, visible: !st.hidden && tfOk(st.tfsById[id]), __replace: true };
       if (BUILTIN.includes(o.name)) upd.styles = { line: lineSt(sty({ extendData: ed })), text: { color: ed.color || pal().cob } };
       ch.overrideOverlay(upd);
-      if (remember !== false) tplRemember(id);
+      if (remember !== false) tplRemember(id, !!(x.n && x.v >= 2)); // una plantilla guardada: se recuerda con su texto
     }
     /* las plantillas de indicadores y los «predeterminados» de cada indicador viajan con las de dibujos a tu cuenta (antes solo en este navegador) */
     const MIRROR = [["tk-indtpl", "@ind"], ["tk-inddef", "@inddef"]];
@@ -2434,15 +2438,15 @@
       const o = st.sel && getOv(st.sel); if (!o) return;
       const n = o.name, A = tplAll(), T = A[n] || (A[n] = { list: [], def: null }), L = tplSorted(T);
       openPop(btn, `<button type="button" class="gx-mi" data-tpsaveas>${icon("downloadI", 15)}<span>Guardar plantilla de dibujo como…</span></button>
-        <button type="button" class="gx-mi" data-tpfac>${icon("undo", 15)}<span>Aplicar plantilla predeterminada</span></button>
-        ${L.length ? `<div class="gx-msep"></div>` + L.map(([x, i]) => `<div class="gx-mrow"><button type="button" class="gx-mi" data-tpa="${i}"><span>${esc(x.n)}</span></button><button type="button" class="gx-star" data-tpdel="${i}" aria-label="Quitar la plantilla ${esc(x.n)}" title="Quitar">${icon("x", 13)}</button></div>`).join("") : ""}`);
+        <button type="button" class="gx-mi" data-tpfac>${icon("undo", 15)}<span>Aplicar plantilla de dibujo predeterminada</span></button>
+        ${L.length ? `<div class="gx-msep"></div>` + L.map(([x, i]) => `<div class="gx-mrow"><button type="button" class="gx-mi" data-tpa="${i}"><span>${esc(x.n)}</span></button><button type="button" class="gx-star" data-tpdel="${i}" aria-label="Eliminar la plantilla ${esc(x.n)}" title="Eliminar">${icon("trash", 14)}</button></div>`).join("") : ""}`);
       POP.dataset.kind = "sel";
       POP.onclick = async e => {
         const b = e.target.closest("[data-tpa],[data-tpdel],[data-tpsaveas],[data-tpfac]"); if (!b) return;
         const id = st.sel;
-        if (b.dataset.tpa) { tplApply(id, T.list[+b.dataset.tpa]); save(); showFloat(id, false); closePop(); return; }
-        if (b.dataset.tpdel) { const x = T.list[+b.dataset.tpdel]; closePop(); if (!x || !(await tkConfirm(`¿Quitar la plantilla «${x.n}»?`, { ok: "Quitar", danger: true }))) return; const i = T.list.indexOf(x); if (i >= 0) T.list.splice(i, 1); tplPush(); return; }
-        if (b.hasAttribute("data-tpfac")) { tplFactory(id); save(); showFloat(id, false); closePop(); return; }
+        if (b.dataset.tpa) { tplApply(id, T.list[+b.dataset.tpa]); save(); showFloat(id, false); closePop(); try { me.X.tvbRender && me.X.tvbRender(); } catch (e2) { /* sin barra nueva */ } return; }
+        if (b.dataset.tpdel) { const x = T.list[+b.dataset.tpdel]; closePop(); if (!x || !(await tkConfirm(`¿Eliminar la plantilla de dibujo «${x.n}»?`, { ok: "Eliminar", danger: true }))) return; const i = T.list.indexOf(x); if (i >= 0) T.list.splice(i, 1); tplPush(); return; }
+        if (b.hasAttribute("data-tpfac")) { tplFactory(id); save(); showFloat(id, false); closePop(); try { me.X.tvbRender && me.X.tvbRender(); } catch (e2) { /* sin barra nueva */ } return; }
         if (b.hasAttribute("data-tpsaveas")) { closePop(); const nm = await tplSaveAs(id); if (nm) { hint(`Plantilla «${nm}» guardada.`); setTimeout(() => hint(""), 2200); } }
       };
     }
