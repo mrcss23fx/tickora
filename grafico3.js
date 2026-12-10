@@ -813,7 +813,7 @@
       const x = c.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h); return { ctx: x, w, h };
     }
     function axClear() { AXS.hits = []; if (!AXS.cv) return; const x = AXS.cv.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, AXS.cv.width, AXS.cv.height); }
-    const hitAt = (x, y) => { if (!AXS.cv) return null; const h = AXS.cv.clientHeight; if (y < h - 15) return null; let best = null; AXS.hits.forEach(t => { if (x >= t.x0 - 3 && x <= t.x1 + 3 && (!best || t.rk > best.rk || (t.rk === best.rk && Math.abs(x - t.xm) < Math.abs(x - best.xm)))) best = t; }); return best; };
+    const hitAt = (x, y) => { if (!AXS.cv) return null; const h = AXS.cv.clientHeight; if (y < h - 19) return null; let best = null; AXS.hits.forEach(t => { if (x >= t.x0 - 3 && x <= t.x1 + 3 && (!best || t.rk > best.rk || (t.rk === best.rk && Math.abs(x - t.xm) < Math.abs(x - best.xm)))) best = t; }); return best; };
     function axBind(d) {
       let down = null;
       d.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY }; }, true);
@@ -864,18 +864,20 @@
       const RK = { High: 3, Medium: 2, Low: 1 }, ev = nOn ? oneAt(TkG2.newsList(st.sym).filter(e => e.ts + aft >= t0 && e.ts - bef <= t1)).sort((x, y) => (RK[x.impact] || 0) - (RK[y.impact] || 0)) : [];
       const A2 = axCv(); AXS.hits = []; if (!A2) return;
       if (!iv.length && !ev.length) return;
-      const g = A2.ctx, W = Math.min(A2.w, b.width), H = 4, y = A2.h - H - 5, bg = dk ? "#16161d" : "#ffffff";
+      /* diseño D (elegido por Marcos el 10-dic): tu horario es una raya fina abajo del todo; cada noticia, un punto a su hora con su zona
+         de no operar en suave, encima de la raya y sin pisarla. Nada se mezcla: hay aire entre las horas, las noticias y el horario. */
+      const g = A2.ctx, W = Math.min(A2.w, b.width), LH = 2, ly = A2.h - 3 - LH, ZH = 9, zy = ly - 3 - ZH, cy = zy + ZH / 2, bg = dk ? "#16161d" : "#ffffff";
       const cob = (U.pal && U.pal().cob) || "#2443c7", lc = CFG.plCol || (/^#/.test(cob) ? cob : "#2443c7");
       const colOf = e => ({ High: CFG.nwColH || "#e5484d", Medium: CFG.nwColM || "#f2994a", Low: CFG.nwColL || "#30a46c" })[e.impact] || "#8a93a8";
-      const bar = (x0, x1) => { x0 = Math.max(0, x0); x1 = Math.min(W, x1); if (x1 - x0 < .5) return null; g.beginPath(); if (g.roundRect) g.roundRect(x0, y, x1 - x0, H, 2); else g.rect(x0, y, x1 - x0, H); g.fill(); return [x0, x1]; };
-      const seg = (a, z) => { const x0 = xo(a), x1 = xo(z); if (x0 == null && x1 == null) return null; return bar(x0 == null ? W : x0, x1 == null ? W : x1); };
+      const box = (x0, x1, y0, hh, r) => { x0 = Math.max(0, x0); x1 = Math.min(W, x1); if (x1 - x0 < .5) return null; g.beginPath(); if (g.roundRect) g.roundRect(x0, y0, x1 - x0, hh, r); else g.rect(x0, y0, x1 - x0, hh); g.fill(); return [x0, x1]; };
+      const span = (a, z) => { const x0 = xo(a), x1 = xo(z); if (x0 == null && x1 == null) return null; return [x0 == null ? W : x0, x1 == null ? W : x1]; };
       g.save();
-      g.fillStyle = dk ? "rgba(255,255,255,.06)" : "rgba(20,33,58,.07)"; bar(0, W); // la pista
-      g.fillStyle = rgba(lc, .9); iv.forEach(([a, z]) => seg(a, z)); // tu horario
-      const za = Math.max(.15, Math.min(.95, (Math.max(2, Math.min(60, +CFG.nwOp || 14)) / 100) * 4)), zon = CFG.nwZone !== false && (bef || aft);
-      ev.forEach(e => { const c = colOf(e), xm = xo(e.ts); let r = null; if (zon) { g.fillStyle = bg; seg(e.ts - bef, e.ts + aft); g.fillStyle = rgba(c, za); r = seg(e.ts - bef, e.ts + aft); }
-        if (xm != null && xm > -8 && xm < W + 8) AXS.hits.push({ x0: r ? r[0] : xm - 6, x1: r ? r[1] : xm + 6, xm, e, rk: RK[e.impact] || 0 }); });
-      ev.forEach(e => { const x = xo(e.ts); if (zon && CFG.nwLine !== true) return; if (x == null || x < -4 || x > W + 4) return; g.fillStyle = colOf(e); g.strokeStyle = bg; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y + H / 2, 3.4, 0, 7); g.fill(); g.stroke(); }); // la hora de la noticia
+      g.fillStyle = rgba(lc, .9); iv.forEach(([a, z]) => { const q = span(a, z); if (q) box(q[0], q[1], ly, LH, 1); }); // tu horario
+      const za = Math.max(.1, Math.min(.6, (Math.max(2, Math.min(60, +CFG.nwOp || 14)) / 100) * 1.6)), zon = CFG.nwZone !== false && (bef || aft);
+      ev.forEach(e => { const c = colOf(e), xm = xo(e.ts); let r = null;
+        if (zon) { const q = span(e.ts - bef, e.ts + aft); if (q) { g.fillStyle = rgba(c, za); r = box(q[0], q[1], zy, ZH, 3); } }
+        if (xm != null && xm > -8 && xm < W + 8) AXS.hits.push({ x0: r ? Math.min(r[0], xm - 7) : xm - 7, x1: r ? Math.max(r[1], xm + 7) : xm + 7, xm, e, rk: RK[e.impact] || 0 }); });
+      ev.forEach(e => { const x = xo(e.ts); if (x == null || x < -4 || x > W + 4) return; g.fillStyle = colOf(e); g.strokeStyle = bg; g.lineWidth = 1.5; g.beginPath(); g.arc(x, cy, 3.5, 0, 7); g.fill(); g.stroke(); }); // la hora de la noticia
       g.restore();
       const now = nowTs();
       if (pOn && CFG.plLbl !== false && now != null && iv.length) { // cuenta atrás: un texto pequeño abajo, encima de las horas

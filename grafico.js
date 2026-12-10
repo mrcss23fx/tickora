@@ -354,7 +354,7 @@
       },
       indicator: { tooltip: { showRule: window.TkChartLegend ? "none" : "always", text: { color: p.suave, family: NUMF, size: 11 } }, lastValueMark: { show: CFG.indLbl !== false, text: { show: CFG.indLbl !== false, family: NUMF, size: 11, paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2 } }, lines: IND_COLORS().map(c => ({ color: c, size: 1.5, style: "solid", smooth: false, dashedValue: [2, 2] })) },
       // la franja de tu horario y las noticias va debajo de las horas: el eje de tiempo se hace un poco más alto para que quepa
-      xAxis: (CFG.plOn !== false || (CFG.nwOn !== false && CFG.nwStrip !== false)) ? Object.assign({}, axis, { tickText: Object.assign({}, axis.tickText, { marginStart: 3, marginEnd: 13 }) }) : axis, yAxis: axis,
+      xAxis: (CFG.plOn !== false || (CFG.nwOn !== false && CFG.nwStrip !== false)) ? Object.assign({}, axis, { tickText: Object.assign({}, axis.tickText, { marginStart: 3, marginEnd: 20 }) }) : axis, yAxis: axis,
       separator: { color: CFG.sepCol || p.linea, activeBackgroundColor: p.cobA },
       crosshair: { horizontal: { line: Object.assign({ color: CFG.crossCol || p.suave, size: 1 }, dashOf(CFG.crossStyle || "dashed")), text: ctext }, vertical: { line: Object.assign({ color: CFG.crossCol || p.suave, size: 1 }, dashOf(CFG.crossStyle || "dashed")), text: ctext } },
       overlay: {
