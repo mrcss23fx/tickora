@@ -1830,37 +1830,30 @@
           <span class="gx-rhelp">o toca una vela del gráfico</span>
         </div>
         <div class="gx-play" hidden>
-          <div class="gx-rrow gx-pmain">
-            <button type="button" class="gx-pb gx-main gx-pround" data-act="play" aria-label="Reproducir" title="Reproducir / pausa (espacio)">▶︎</button>
-            <span class="gx-pfull gx-pkeys">
-              <button type="button" class="gx-pb gx-w" data-act="back10" aria-label="Retroceder 10 velas" title="Retroceder 10 velas (Mayús + ←)">−10</button>
-              <button type="button" class="gx-pb" data-act="prev" aria-label="Retroceder una vela" title="Retroceder una vela (←)">◀︎</button>
-              <button type="button" class="gx-pb" data-act="next" aria-label="Avanzar una vela" title="Avanzar una vela (→)">▶︎▏</button>
-              <button type="button" class="gx-pb gx-w" data-act="fwd10" aria-label="Avanzar 10 velas" title="Avanzar 10 velas (Mayús + →)">+10</button>
-              <label class="gx-spd" title="Velocidad (velas por segundo)"><span class="sr">Velocidad</span><select class="gx-in" data-act="speed">${[1, 2, 5, 10, 20].map(v => `<option value="${v}" ${v === R.speed ? "selected" : ""}>${v}×</option>`).join("")}</select></label>
-            </span>
-            <span class="gx-pfull gx-psep"></span>
+          <div class="gx-pmain">
+            <button type="button" class="gx-pb" data-act="back10" aria-label="Retroceder 10 velas" title="Retroceder 10 velas (Mayús + ←)"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 5l-5 5 5 5M15.5 5l-5 5 5 5"/></svg></button>
+            <button type="button" class="gx-pb" data-act="prev" aria-label="Retroceder una vela" title="Retroceder una vela (←)"><svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4.5v11L6 10z"/></svg></button>
+            <button type="button" class="gx-pb gx-main gx-pround" data-act="play" aria-label="Reproducir" title="Reproducir / pausa (espacio)"><svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.8v12.4L16.5 10z"/></svg></button>
+            <button type="button" class="gx-pb" data-act="next" aria-label="Avanzar una vela" title="Avanzar una vela (→)"><svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" stroke="currentColor" stroke-width="0" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4.5v11L12.5 10zM13.6 4.5h2.2v11h-2.2z"/></svg></button>
+            <button type="button" class="gx-pb" data-act="fwd10" aria-label="Avanzar 10 velas" title="Avanzar 10 velas (Mayús + →)"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 5l5 5-5 5M9.5 5l5 5-5 5"/></svg></button>
+            <label class="gx-spd" title="Velocidad (velas por segundo)"><span class="sr">Velocidad</span><select class="gx-in" data-act="speed">${[1, 2, 5, 10, 20].map(v => `<option value="${v}" ${v === R.speed ? "selected" : ""}>${v}×</option>`).join("")}</select></label>
+            <span class="gx-pbrk"></span>
+            <div class="gx-scrub" title="Arrastra para ir a cualquier punto"><span class="gx-s0" hidden></span><input type="range" class="gx-range" min="1" max="2" value="1" step="1" aria-label="Arrastra para ir a cualquier punto"><span class="gx-s1" hidden>Ahora</span></div>
             <span class="gx-when"></span>
-            <span class="gx-pgrow"></span>
-            <span class="gx-pfull gx-ptr"><button type="button" class="gx-sb gx-sell gx-pq" data-sim="sell" title="Abrir una simulada en venta. Mueve el stop y el objetivo arrastrando sus puntos; se guardan aparte de tus operaciones reales."><small>VENDER</small><b class="gx-pqs">—</b></button><button type="button" class="gx-sb gx-buy gx-pq" data-sim="buy" title="Abrir una simulada en compra. Mueve el stop y el objetivo arrastrando sus puntos; se guardan aparte de tus operaciones reales."><small>COMPRAR</small><b class="gx-pqb">—</b></button>
+            <span class="gx-ptr"><button type="button" class="gx-sb gx-sell gx-pq" data-sim="sell" title="Vender: abre una simulada en venta. Mueve el stop y el objetivo arrastrando sus puntos; se guardan aparte de tus operaciones reales."><small>V</small><b class="gx-pqs">—</b></button><button type="button" class="gx-sb gx-buy gx-pq" data-sim="buy" title="Comprar: abre una simulada en compra. Mueve el stop y el objetivo arrastrando sus puntos; se guardan aparte de tus operaciones reales."><small>C</small><b class="gx-pqb">—</b></button>
             <button type="button" class="gx-btn" data-act="closesim" hidden>Cerrar ahora</button></span>
-            <span class="gx-pfull gx-pmw"><button type="button" class="gx-pb gx-pmore" data-act="pmore" aria-haspopup="menu" aria-expanded="false" aria-label="Más opciones" title="Más: elegir punto, otra fecha…">···</button>
+            <span class="gx-pmw"><button type="button" class="gx-pb gx-pmore" data-act="pmore" aria-haspopup="menu" aria-expanded="false" aria-label="Más opciones" title="Más: elegir punto, otra fecha y tu práctica de hoy">···</button>
               <span class="gx-pmenu" role="menu" hidden>
+                <span class="gx-rrow gx-stats"></span>
                 <button type="button" role="menuitemcheckbox" class="gx-pmi gx-cutb" data-act="cut" aria-pressed="false" title="Toca cualquier vela, atrás o adelante, y sigue desde ahí (C)">${icon("cut", 16)}<span>Elegir punto</span></button>
                 <button type="button" role="menuitem" class="gx-pmi" data-act="restart"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2.5"/><path d="M3.5 8.5h13M7 3v3M13 3v3"/></svg><span>Otra fecha</span></button>
-                <button type="button" role="menuitem" class="gx-pmi" data-act="pmin"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg><span>Hacer pequeña la barra</span></button>
               </span></span>
-            <button type="button" class="gx-pb gx-pexp" data-act="pmin" aria-label="Ver toda la barra" title="Ver toda la barra"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12l4-4 4 4"/></svg></button>
           </div>
-          <div class="gx-scrub" title="Arrastra para ir a cualquier punto"><span class="gx-s0" hidden></span><input type="range" class="gx-range" min="1" max="2" value="1" step="1" aria-label="Arrastra para ir a cualquier punto"><span class="gx-s1" hidden>Ahora</span></div>
         </div>
-        <div class="gx-rrow gx-stats"></div>
       </div>
     </div>`;
     const $ = s => el.querySelector(s), $$ = s => Array.from(el.querySelectorAll(s));
     const box = $(".gx-chart");
-    // la barra del backtesting flota sobre el gráfico (como en TradingView) en lugar de quitarle alto
-    { const rp = $(".gx-replay"), cv = $(".gx-canvas"); if (rp && cv) { cv.appendChild(rp); if (ls.get("tk-btmin", false)) { rp.classList.add("min"); } } }
     const ch = KC.init(box, { locale: "es-ES", timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Madrid", styles: styles(), decimalFold: { threshold: 99 } });
     /* las líneas de la librería (horizontal, vertical, línea de precio, canal…) se pintan con «styles»: al cambiar su estilo
        desde cualquier sitio (ventana de ajustes, plantillas, barra) se rehace a partir de extendData, para que lo que ves sea lo guardado */
@@ -3116,16 +3109,8 @@
 
     /* ---------- volver atrás y simuladas ---------- */
     const bar = () => R.all[R.idx];
-    /* la barra de dibujos favoritos está, si no la has movido, arriba en el centro: en el backtesting se aparta a la derecha
-       (o debajo de la barra del backtesting si no cabe) para que no se pisen */
-    function favBt() {
-      const fb = $(".gx-favbar"), rp = $(".gx-replay"); if (!fb || ls.get("tk-favpos", null)) return;
-      ["top", "left", "right", "transform"].forEach(k => fb.style.removeProperty(k));
-      if (!R.on || !rp || rp.hidden || fb.hidden || !fb.offsetWidth) return;
-      fb.style.left = "auto"; fb.style.right = "80px"; fb.style.transform = "none";
-      const a = fb.getBoundingClientRect(), b = rp.getBoundingClientRect();
-      if (a.left < b.right + 8 && a.top < b.bottom + 8) { fb.style.right = "auto"; fb.style.left = rp.offsetLeft + "px"; fb.style.top = (rp.offsetTop + rp.offsetHeight + 8) + "px"; }
-    }
+    function favBt() { const fb = $(".gx-favbar"); if (!fb || ls.get("tk-favpos", null)) return; ["top", "left", "right", "transform"].forEach(k => fb.style.removeProperty(k)); } // la barra ya no tapa nada: la de favoritos se queda en su sitio
+
     // menú «···» de la barra del backtesting: elegir punto, otra fecha y hacerla pequeña
     const pmOut = e => { if (!e.target.closest(".gx-pmw")) pmenu(false); };
     function pmenu(open) { const m = $(".gx-pmenu"), b = $(".gx-pmore"); if (!m) return; m.hidden = !open; if (b) b.setAttribute("aria-expanded", String(!!open)); if (open) setTimeout(() => document.addEventListener("pointerdown", pmOut, true), 0); else document.removeEventListener("pointerdown", pmOut, true); }
@@ -3136,7 +3121,7 @@
         : "";
       $('[data-act="closesim"]').hidden = !R.pos;
       $$("[data-sim]").forEach(b => { b.disabled = !HK.openSim && !!R.pos; });
-      if (R.on && bar()) { const w = fmtWhen(bar().timestamp); $(".gx-when").textContent = w; $(".gx-btbadge span").textContent = w;
+      if (R.on && bar()) { const w = fmtWhen(bar().timestamp); { const we = $(".gx-when"); we.textContent = new Date(bar().timestamp).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }); we.title = w; } $(".gx-btbadge span").textContent = w;
         const q = HK.quote ? HK.quote() : null, qs = $(".gx-pqs"), qb = $(".gx-pqb"); if (qs && qb) { qs.textContent = q ? q.sell : "—"; qb.textContent = q ? q.buy : "—"; } } // Vender y Comprar con el precio de esta vela
       favBt();
       HK.stats && HK.stats();
@@ -3257,8 +3242,9 @@
       if (R.pos && R.idx < R.pos.entryIdx) { ch.removeOverlay({ id: R.pos.id }); R.pos = null; hint("Simulada anulada: has vuelto a antes de la entrada."); setTimeout(() => hint(""), 2500); }
       ch.resetData(); stats();
     }
-    function play() { if (R.timer) { pause(); return; } $('[data-act="play"]').textContent = "❚❚"; $('[data-act="play"]').setAttribute("aria-label", "Pausa"); R.timer = setInterval(() => { if (!step()) pause(); }, 1000 / R.speed); }
-    function pause() { if (R.timer) clearInterval(R.timer); R.timer = null; const b = $('[data-act="play"]'); if (b) { b.textContent = "▶︎"; b.setAttribute("aria-label", "Reproducir"); } }
+    const PLAY_I = '<svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M6 3.8v12.4L16.5 10z"/></svg>', PAUSE_I = '<svg width="12" height="12" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5.5 4h3v12h-3zM11.5 4h3v12h-3z"/></svg>';
+    function play() { if (R.timer) { pause(); return; } $('[data-act="play"]').innerHTML = PAUSE_I; $('[data-act="play"]').setAttribute("aria-label", "Pausa"); R.timer = setInterval(() => { if (!step()) pause(); }, 1000 / R.speed); }
+    function pause() { if (R.timer) clearInterval(R.timer); R.timer = null; const b = $('[data-act="play"]'); if (b) { b.innerHTML = PLAY_I; b.setAttribute("aria-label", "Reproducir"); } }
     function exitReplay() {
       R.tok++; R.more = false; R.fetching = false; R.at = null; msg("");
       pause(); if (R.cut) { R.cut = false; ch.removeOverlay({ id: "tkfog" }); el.querySelector(".gx").classList.remove("cut"); $('[data-act="cut"]').setAttribute("aria-pressed", "false"); } if (R.pos) { ch.removeOverlay({ id: R.pos.id }); R.pos = null; }
@@ -3406,7 +3392,6 @@
       if (a === "restart") { pmenu(false); }
       if (a === "restart") { pause(); if (R.pos) { ch.removeOverlay({ id: R.pos.id }); R.pos = null; } HK.onReset && HK.onReset("restart"); R.picking = true; $(".gx-start").hidden = false; $(".gx-play").hidden = true; ch.setDataLoader(live); ch.resetData(); hint("Toca otra vela o elige una fecha."); return; }
       if (a === "pmore") { const m = $(".gx-pmenu"), open = m.hidden; pmenu(open); return; }
-      if (a === "pmin") { pmenu(false); const rp = $(".gx-replay"), m = !rp.classList.contains("min"); rp.classList.toggle("min", m); ls.set("tk-btmin", m); favBt(); return; }
       if (a === "play") { play(); return; }
       if (a === "next") { pause(); step(); return; }
       if (a === "prev") { back(); return; }

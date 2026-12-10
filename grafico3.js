@@ -351,6 +351,7 @@
       <button type="button" class="g3-b" data-g3="log" aria-pressed="false" title="Escala logarítmica (${ALT} + L)">log</button>
       <button type="button" class="g3-b" data-g3="auto" aria-pressed="true" title="Ajustar el precio a la pantalla automáticamente">auto</button>`;
     body.after(bot);
+    { const rp = $(".gx-replay"); if (rp) bot.after(rp); } // la barra del backtesting va justo donde esta (y la sustituye mientras dura)
     const clockT = bot.querySelector(".g3-t"), clockZ = bot.querySelector(".g3-z");
     let lastAuto = null;
     function paintBot() {

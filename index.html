@@ -866,73 +866,60 @@ button.gx-row:hover{background:var(--sub)}
 .gx-chk input{width:16px;height:16px;margin:0;accent-color:var(--cobalto)}
 .gx-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--borde);background:var(--card);color:var(--tinta);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .gx-btn:hover{border-color:var(--cobalto)}
-/* barra del backtesting: flota sobre el gráfico, abajo en el centro, sin quitarle alto (como la de TradingView) */
-.gx-canvas>.gx-replay{position:absolute;left:50%;bottom:40px;transform:translateX(-50%);z-index:6;width:max-content;max-width:calc(100% - 24px);padding:6px;display:flex;flex-direction:column;gap:4px;border-radius:14px;border:1px solid var(--linea);background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:0 8px 28px rgba(0,0,0,.28)}
-/* en el modo backtesting va arriba a la izquierda, en el sitio de Vender/Comprar (que ya están dentro de la barra) */
+/* barra del backtesting, versión «2D» (elegida por Marcos el 11-dic): en el modo backtesting ocupa el sitio de la barra de abajo
+   (1D 5D…), con el mismo alto, así no tapa las velas ni le quita alto al gráfico. Solo iconos: «, ◀, ▶, ▶▏, », velocidad,
+   la línea del tiempo, la hora, Vender y Comprar con su precio y «···» */
+.gx.bt .g3-bot{display:none}
 .gx.bt .gx-qo{display:none!important}
-.gx.bt .gx-canvas>.gx-replay{top:var(--qtop,40px);left:10px;bottom:auto;transform:none}
-.gx.bt .gx-hint{top:auto;bottom:44px}
-.gx-replay .gx-start{padding:4px 6px;max-width:760px}
-.gx-replay .gx-rrow{gap:4px}
-.gx-pmain{flex-wrap:nowrap;justify-content:center}
-.gx-pfull{display:contents}
-.gx-replay .gx-pb{width:32px;height:30px;border:0;border-radius:8px;background:transparent;display:inline-flex;align-items:center;justify-content:center;flex:none}
-.gx-replay .gx-pb:hover{background:var(--sub)}
-.gx-replay .gx-pb.gx-w{padding:0 8px}
-.gx-replay .gx-pb.gx-main{background:var(--tinta);color:var(--card)}
-.gx-replay .gx-cutb[aria-pressed="true"]{background:#e9b949;color:#1b1503}
-.gx-replay .gx-spd .gx-in{height:30px;border:0;background:transparent;padding:0 4px;font-size:12px}
-.gx-replay .gx-spd .gx-in:hover{background:var(--sub)}
-.gx-replay .gx-when{padding:0 8px 0 2px;white-space:nowrap;font-size:11.5px;color:var(--suave)}
 .gx.bt .gx-btbadge{display:none}
-.gx-psep{width:1px;height:18px;background:var(--linea);margin:0 3px;flex:none}
-.gx-replay .gx-sb{height:30px;padding:0 11px;border-radius:8px}
-.gx-ptr{display:inline-flex;gap:4px}
-.gx-replay .gx-btn{height:30px}
-.gx-replay .gx-scrub{padding:0 6px;height:18px;display:flex;align-items:center}
-.gx-replay .gx-range{height:12px}
+.gx-replay{flex:none;border-top:1px solid var(--linea);padding:0 8px;display:flex;flex-direction:column;justify-content:center;min-height:34px;font-variant-numeric:tabular-nums}
+.gx-replay .gx-start{padding:3px 0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px}
+.gx-replay .gx-start .gx-btn{height:26px;padding:0 9px;font-size:12.5px}
+.gx-replay .gx-start .gx-in{height:26px}
+.gx-replay .gx-rtitle{font-size:13px;white-space:nowrap}
+.gx-pmain{display:flex;align-items:center;gap:2px;height:34px;flex-wrap:nowrap}
+.gx-replay .gx-pb{min-width:28px;height:26px;padding:0 4px;border:0;border-radius:6px;background:transparent;color:var(--tinta2,var(--tinta));font-size:13px;display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer}
+.gx-replay .gx-pb:hover{background:var(--sub);color:var(--tinta)}
+.gx-replay .gx-pround{width:26px;min-width:26px;height:26px;padding:0;margin:0 3px;border-radius:50%;background:var(--tinta);color:var(--card)}
+.gx-replay .gx-pround:hover{background:var(--tinta);color:var(--card);opacity:.88}
+.gx-replay .gx-spd .gx-in{height:26px;border:0;background:transparent;padding:0 2px;font-size:12px;color:var(--tinta2,var(--tinta));cursor:pointer}
+.gx-replay .gx-spd .gx-in:hover{background:var(--sub)}
+.gx-replay .gx-scrub{flex:1 1 auto;min-width:80px;display:flex;align-items:center;height:26px;margin:0 10px}
+.gx-replay .gx-range{width:100%;height:14px}
 .gx-replay .gx-range::-webkit-slider-runnable-track{height:3px}
 .gx-replay .gx-range::-moz-range-track,.gx-replay .gx-range::-moz-range-progress{height:3px}
 .gx-replay .gx-range::-webkit-slider-thumb{width:12px;height:12px;margin-top:-4.5px;border-width:2px}
 .gx-replay .gx-range::-moz-range-thumb{width:9px;height:9px;border-width:2px}
 .gx-replay .gx-scrub:hover .gx-range::-webkit-slider-runnable-track{height:5px}
 .gx-replay .gx-scrub:hover .gx-range::-webkit-slider-thumb{margin-top:-3.5px}
-.gx-replay .gx-stats{font-size:11.5px;gap:10px;justify-content:center;color:var(--suave)}
-.gx-replay .gx-stats:empty{display:none}
-.gx-replay.min .gx-pfull,.gx-replay.min .gx-stats{display:none}
-.gx-replay .gx-pround{width:36px;height:36px;border-radius:50%;font-size:14px;margin-right:4px}
-.gx-replay .gx-pround:hover{background:var(--tinta);opacity:.9}
-.gx-replay .gx-when{color:var(--tinta);font-size:12px;padding:0 4px}
-.gx-pgrow{flex:1 1 auto;min-width:14px}
-.gx-replay .gx-pq{height:36px;display:inline-flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;padding:0 12px;line-height:1.1;font-family:var(--mono);font-size:13px;font-weight:700}
-.gx-replay .gx-pq small{font-family:Inter,system-ui,sans-serif;font-size:9.5px;font-weight:600;letter-spacing:.04em;opacity:.75}
+.gx-replay .gx-when{color:var(--tinta);font-size:12px;white-space:nowrap;margin-right:8px;cursor:default}
+.gx-ptr{display:inline-flex;gap:4px;align-items:center}
+.gx-replay .gx-pq{height:26px;display:inline-flex;align-items:center;gap:5px;padding:0 8px;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:700;cursor:pointer}
+.gx-replay .gx-pq small{font-family:Inter,system-ui,sans-serif;font-size:11px;font-weight:600}
 .gx-replay .gx-sell.gx-pq{background:var(--sub);color:var(--tinta);border:1px solid var(--borde)}
 .gx-replay .gx-buy.gx-pq{background:var(--g2buy,#2443c7);color:#fff;border:1px solid transparent}
 :root[data-theme="dark"] .gx-replay .gx-buy.gx-pq{--g2buy:#86a9ff;color:#0b0b10}
-.gx-pfull.gx-pmw{display:inline-flex;position:relative}
-.gx-pmenu{position:absolute;top:calc(100% + 6px);right:0;z-index:8;min-width:210px;display:flex;flex-direction:column;padding:5px;border-radius:12px;border:1px solid var(--linea);background:var(--card);box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.gx-replay .gx-pq:disabled{opacity:.4;cursor:default}
+.gx-replay .gx-btn{height:26px;font-size:12px;padding:0 9px}
+.gx-pmw{display:inline-flex;position:relative;margin-left:2px}
+.gx-pmenu{position:absolute;bottom:calc(100% + 8px);right:0;z-index:30;min-width:230px;display:flex;flex-direction:column;padding:5px;border-radius:12px;border:1px solid var(--linea);background:var(--card);box-shadow:0 10px 30px rgba(0,0,0,.3)}
 .gx-pmenu[hidden]{display:none}
+.gx-pmenu .gx-stats{display:flex;flex-wrap:wrap;gap:4px 10px;padding:6px 10px 8px;margin-bottom:4px;border-bottom:1px solid var(--linea);font-size:12px;color:var(--suave)}
+.gx-pmenu .gx-stats:empty{display:none}
 .gx-pmi{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:var(--tinta);font:inherit;font-size:13px;text-align:left;cursor:pointer;white-space:nowrap}
 .gx-pmi:hover{background:var(--sub)}
 .gx-pmi.gx-cutb[aria-pressed="true"]{background:#e9b949;color:#1b1503}
+.gx-pmi.gx-cutb span{display:inline!important}
 .gx.cut .gx-pmore{background:#e9b949;color:#1b1503}
-.gx-replay .gx-pexp{display:none}
-.gx-replay.min .gx-pexp{display:inline-flex}
-.gx-replay.min .gx-pround{width:30px;height:30px}
-.gx-replay .gx-scrub{padding:0 6px 2px}
-@media (max-width:640px){
-  .gx-canvas>.gx-replay{left:8px;right:8px;transform:none;width:auto;max-width:none;bottom:34px;padding:5px}
-  .gx-pmain{flex-wrap:wrap;row-gap:6px}
-  .gx-replay .gx-psep{display:none}
-  .gx-pfull.gx-pmw{order:1;margin-left:auto}
-  .gx-pgrow{order:2;flex-basis:100%;height:0;min-width:0}
-  .gx-replay .gx-when{order:3}
-  .gx-pfull.gx-ptr{order:4;margin-left:auto}
-  .gx-replay.min .gx-pmain{flex-wrap:nowrap}
-  .gx-replay.min .gx-pgrow{display:none}
-  .gx-replay .gx-sb{padding:0 10px}
-  .gx.bt .gx-canvas>.gx-replay{left:8px;right:8px}
-  .gx.bt .gx-canvas>.gx-replay.min{right:auto}
+.gx-pbrk{display:none}
+@media (max-width:760px){
+  .gx-pmain{flex-wrap:wrap;height:auto;padding:4px 0;row-gap:4px}
+  .gx-pbrk{display:block;order:2;flex-basis:100%;height:0}
+  .gx-replay .gx-when{order:1;margin-left:auto;margin-right:2px}
+  .gx-pmw{order:1}
+  .gx-replay .gx-scrub{order:3;margin:0 10px 0 4px}
+  .gx-ptr{order:4}
+  .gx-replay .gx-start{flex-wrap:wrap;padding:6px 0}
 }
 .gx-mode{display:flex;padding:3px;border-radius:10px;background:var(--sub);border:1px solid var(--linea);gap:2px;flex:none}
 .gx-mode button{height:30px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--suave);font:inherit;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
@@ -1021,9 +1008,9 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=79"></script>
+<script src="grafico.js?v=80"></script>
 <script src="grafico2.js?v=27"></script>
-<script src="grafico3.js?v=20"></script>
+<script src="grafico3.js?v=21"></script>
 <script src="grafico4.js?v=3"></script>
 <script src="grafico5.js?v=20"></script>
 <script src="grafico6.js?v=3"></script>
