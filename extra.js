@@ -1130,6 +1130,7 @@
     [/holiday/i, "Día festivo en ese país.", "Hay menos dinero moviéndose: el mercado puede ir lento o dar saltos raros."]
   ];
   const explain = e => { const x = EXPL.find(([r]) => r.test(e.title || "")); return x ? [x[1], x[2]] : [e.impact === "High" ? "Una noticia de impacto alto." : "Una noticia económica.", e.impact === "High" ? "Puede mover con fuerza la divisa del país y lo que se cruza con ella." : "Normalmente mueve poco."]; };
+  window.tkNewsExplain = explain; window.tkNewsSurprise = surprise; // el gráfico las usa al tocar una noticia de la franja
   const IDX = { USD: /NAS|US30|US100|US500|SPX|SP500|USTEC|DJ|DOW|XAU|XAG|GOLD|SILVER|WTI|USOIL|OIL|BRENT|BTC|ETH|CRYPTO/, EUR: /GER|DE30|DE40|DAX|EU50|STOXX|FRA40|ESP35|IT40/, GBP: /UK100|FTSE/, JPY: /JP225|JPN225|NIK/, AUD: /AUS200/, CNY: /CHINA|HK50|CN50/, CHF: /SWI20|SMI/ };
   const affects = (sym, cur) => { const s = String(sym || "").toUpperCase(); return !!cur && (s.includes(cur) || (IDX[cur] && IDX[cur].test(s))); };
   const mySyms = () => { const c = {}; (S.trades || []).filter(t => new Date(t.open_time) >= Date.now() - 90 * 864e5).forEach(t => { const s = String(t.symbol || "").toUpperCase(); if (s) c[s] = (c[s] || 0) + 1; }); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(x => x[0]); };

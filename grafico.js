@@ -353,7 +353,8 @@
         tooltip: { showRule: window.TkChartLegend ? "none" : "always", text: { color: p.suave, family: NUMF, size: 11 } }
       },
       indicator: { tooltip: { showRule: window.TkChartLegend ? "none" : "always", text: { color: p.suave, family: NUMF, size: 11 } }, lastValueMark: { show: CFG.indLbl !== false, text: { show: CFG.indLbl !== false, family: NUMF, size: 11, paddingLeft: 4, paddingRight: 4, paddingTop: 3, paddingBottom: 3, borderRadius: 2 } }, lines: IND_COLORS().map(c => ({ color: c, size: 1.5, style: "solid", smooth: false, dashedValue: [2, 2] })) },
-      xAxis: axis, yAxis: axis,
+      // la franja de tu horario y las noticias va debajo de las horas: el eje de tiempo se hace un poco más alto para que quepa
+      xAxis: (CFG.plOn !== false || (CFG.nwOn !== false && CFG.nwStrip !== false)) ? Object.assign({}, axis, { tickText: Object.assign({}, axis.tickText, { marginStart: 3, marginEnd: 13 }) }) : axis, yAxis: axis,
       separator: { color: CFG.sepCol || p.linea, activeBackgroundColor: p.cobA },
       crosshair: { horizontal: { line: Object.assign({ color: CFG.crossCol || p.suave, size: 1 }, dashOf(CFG.crossStyle || "dashed")), text: ctext }, vertical: { line: Object.assign({ color: CFG.crossCol || p.suave, size: 1 }, dashOf(CFG.crossStyle || "dashed")), text: ctext } },
       overlay: {
@@ -1838,14 +1839,13 @@
             <span class="gx-pfull gx-psep"></span>
             <span class="gx-pfull"><button type="button" class="gx-pb gx-cutb" data-act="cut" aria-pressed="false" aria-label="Elegir punto" title="Elegir punto: toca cualquier vela, atrás o adelante, y sigue desde ahí (C)">${icon("cut", 16)}</button></span>
             <label class="gx-spd gx-pfull" title="Velocidad (velas por segundo)"><span class="sr">Velocidad</span><select class="gx-in" data-act="speed">${[1, 2, 5, 10, 20].map(v => `<option value="${v}" ${v === R.speed ? "selected" : ""}>${v}×</option>`).join("")}</select></label>
-            <span class="gx-when"></span>
             <span class="gx-pfull gx-psep"></span>
             <span class="gx-pfull gx-ptr"><button type="button" class="gx-sb gx-sell" data-sim="sell" title="Abrir una simulada en venta. Mueve el stop y el objetivo arrastrando sus puntos; se guardan aparte de tus operaciones reales.">Vender</button><button type="button" class="gx-sb gx-buy" data-sim="buy" title="Abrir una simulada en compra. Mueve el stop y el objetivo arrastrando sus puntos; se guardan aparte de tus operaciones reales.">Comprar</button>
             <button type="button" class="gx-btn" data-act="closesim" hidden>Cerrar ahora</button></span>
             <span class="gx-pfull"><button type="button" class="gx-pb" data-act="restart" aria-label="Otra fecha" title="Empezar en otra fecha"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="13" height="12" rx="2.5"/><path d="M3.5 8.5h13M7 3v3M13 3v3"/></svg></button></span>
             <button type="button" class="gx-pb gx-pmin" data-act="pmin" aria-label="Hacer pequeña la barra" title="Hacer pequeña la barra" aria-expanded="true"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4"/></svg></button>
           </div>
-          <div class="gx-scrub" title="Arrastra para ir a cualquier punto"><span class="gx-s0" hidden></span><input type="range" class="gx-range" min="1" max="2" value="1" step="1" aria-label="Arrastra para ir a cualquier punto"><span class="gx-s1" hidden>Ahora</span></div>
+          <div class="gx-scrub" title="Arrastra para ir a cualquier punto"><span class="gx-when"></span><span class="gx-s0" hidden></span><input type="range" class="gx-range" min="1" max="2" value="1" step="1" aria-label="Arrastra para ir a cualquier punto"><span class="gx-s1" hidden>Ahora</span></div>
         </div>
         <div class="gx-rrow gx-stats"></div>
       </div>

@@ -798,36 +798,96 @@
     }
     /* la franja (opción A, elegida por Marcos): una tira fina encima del eje de tiempo con tu horario en cobalto y cada noticia
        con su zona de no operar y un punto a su hora, del color de su impacto. Encima de las velas no se dibuja nada (salvo que se pida). */
+    /* la franja va en la zona de las horas, debajo de ellas (10-dic, pedido de Marcos: «que aparezca en la zona del horario, abajo, no encima»).
+       Se pinta en un lienzo propio dentro del eje de tiempo; el eje es más alto para que quepa (grafico.js, styles). Las noticias se pueden tocar. */
+    const AXS = { cv: null, dom: null, hits: [] };
+    function axCv() {
+      let d = null; try { d = ch.getDom("x_axis_pane", "main"); } catch (e) { /* aún montando */ } if (!d) return null;
+      if (!AXS.cv || AXS.cv.parentNode !== d) {
+        if (getComputedStyle(d).position === "static") d.style.position = "relative";
+        const c = document.createElement("canvas"); c.className = "g3-axs"; c.setAttribute("aria-hidden", "true"); c.style.cssText = "position:absolute;left:0;top:0;pointer-events:none;z-index:3"; d.appendChild(c); AXS.cv = c;
+        if (AXS.dom !== d) { AXS.dom = d; axBind(d); }
+      }
+      const w = d.clientWidth, h = d.clientHeight, r = window.devicePixelRatio || 1, c = AXS.cv;
+      if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); c.style.width = w + "px"; c.style.height = h + "px"; }
+      const x = c.getContext("2d"); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h); return { ctx: x, w, h };
+    }
+    function axClear() { AXS.hits = []; if (!AXS.cv) return; const x = AXS.cv.getContext("2d"); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, AXS.cv.width, AXS.cv.height); }
+    const hitAt = (x, y) => { if (!AXS.cv) return null; const h = AXS.cv.clientHeight; if (y < h - 15) return null; let best = null; AXS.hits.forEach(t => { if (x >= t.x0 - 3 && x <= t.x1 + 3 && (!best || t.rk > best.rk || (t.rk === best.rk && Math.abs(x - t.xm) < Math.abs(x - best.xm)))) best = t; }); return best; };
+    function axBind(d) {
+      let down = null;
+      d.addEventListener("pointerdown", e => { down = { x: e.clientX, y: e.clientY }; }, true);
+      d.addEventListener("pointerup", e => {
+        const s0 = down; down = null; if (!s0 || Math.abs(e.clientX - s0.x) > 4 || Math.abs(e.clientY - s0.y) > 4) return;
+        const r = d.getBoundingClientRect(), t = hitAt(e.clientX - r.left, e.clientY - r.top); if (t) { nwPop(t, e.clientX - canvas.getBoundingClientRect().left); e.stopPropagation(); }
+      }, true);
+      d.addEventListener("pointermove", e => { if (e.buttons) return; const r = d.getBoundingClientRect(), t = hitAt(e.clientX - r.left, e.clientY - r.top); d.style.cursor = t ? "pointer" : ""; d.title = t ? "Toca para ver la noticia" : ""; });
+      d.addEventListener("pointerleave", () => { d.style.cursor = ""; });
+    }
+    /* el detalle de una noticia: qué es, por qué importa, su hora, la zona de no operar y los datos */
+    const IMPN = { High: "alto", Medium: "medio", Low: "bajo" };
+    function nwPop(t, px) {
+      nwPopClose();
+      const e0 = t.e, k = Math.round(e0.ts / 6e4), all = TkG2.newsList(st.sym).filter(x => Math.round(x.ts / 6e4) === k), RK = { High: 3, Medium: 2, Low: 1 };
+      all.sort((a, b) => (RK[b.impact] || 0) - (RK[a.impact] || 0));
+      const colOf = e => ({ High: CFG.nwColH || "#e5484d", Medium: CFG.nwColM || "#f2994a", Low: CFG.nwColL || "#30a46c" })[e.impact] || "#8a93a8";
+      const bef = Math.max(0, +CFG.nwBefore || 0), aft = Math.max(0, +CFG.nwAfter || 0), hm = ts => new Date(ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+      const day = new Date(e0.ts).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }), m = Math.round((e0.ts - Date.now()) / 6e4);
+      const when = X.R && X.R.on ? "" : m > 0 ? (m < 60 ? `dentro de ${m} min` : m < 1440 ? `dentro de ${Math.floor(m / 60)} h${m % 60 ? " " + (m % 60) + " min" : ""}` : `dentro de ${Math.floor(m / 1440)} d`) : m > -60 ? (m === 0 ? "ahora" : `hace ${-m} min`) : "ya ha salido";
+      const ex = window.tkNewsExplain, sp = window.tkNewsSurprise;
+      const one = e => { const x = ex ? ex(e) : null, su = sp ? sp(e) : "—", has = e.actual || e.forecast || e.previous;
+        return `<div class="g3-nwe"><div class="g3-nwt"><i style="background:${esc(colOf(e))}"></i><b>${esc(e.title || "Noticia")}</b></div>
+          <div class="g3-nwm">${esc(e.country || "")} · impacto ${IMPN[e.impact] || "alto"}</div>
+          ${x ? `<p class="g3-nwx">${esc(x[0])}</p><p class="g3-nwx g3-nwy">${esc(x[1])}</p>` : ""}
+          ${has ? `<div class="g3-nwd"><span><em>Real</em><b>${esc(e.actual || "—")}</b></span><span><em>Previsión</em><b>${esc(e.forecast || "—")}</b></span><span><em>Anterior</em><b>${esc(e.previous || "—")}</b></span>${e.actual && su !== "—" ? `<span><em>Sorpresa</em><b>${esc(su)}</b></span>` : ""}</div>` : ""}</div>`; };
+      const p = document.createElement("div"); p.className = "g3-nwpop"; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", "Noticia");
+      p.innerHTML = `<div class="g3-nwh"><span>${esc(day.charAt(0).toUpperCase() + day.slice(1))} · <b>${hm(e0.ts)}</b>${when ? ` · ${esc(when)}` : ""}</span><button type="button" class="g3-nwc" aria-label="Cerrar">${SV('<path d="M5 5l10 10M15 5L5 15"/>', 14)}</button></div>
+        ${all.map(one).join("")}
+        ${CFG.nwZone !== false && (bef || aft) ? `<div class="g3-nwz">Zona de no operar: de ${hm(e0.ts - bef * 6e4)} a ${hm(e0.ts + aft * 6e4)}</div>` : ""}
+        <a class="g3-nwl" href="#noticias">Ver todas las noticias</a>`;
+      canvas.appendChild(p);
+      const W = canvas.clientWidth, pw = p.offsetWidth; p.style.left = Math.max(8, Math.min(W - pw - 8, px - pw / 2)) + "px";
+      const ax = AXS.dom ? AXS.dom.getBoundingClientRect() : null, cb = canvas.getBoundingClientRect(); p.style.bottom = (ax ? cb.bottom - ax.top + 8 : 40) + "px";
+      p.querySelector(".g3-nwc").onclick = nwPopClose;
+      setTimeout(() => { document.addEventListener("pointerdown", nwOut, true); document.addEventListener("keydown", nwKey, true); }, 0);
+    }
+    const nwOut = e => { if (!e.target.closest(".g3-nwpop")) nwPopClose(); };
+    const nwKey = e => { if (e.key === "Escape") { nwPopClose(); e.stopPropagation(); } };
+    function nwPopClose() { canvas.querySelectorAll(".g3-nwpop").forEach(n => n.remove()); document.removeEventListener("pointerdown", nwOut, true); document.removeEventListener("keydown", nwKey, true); }
+
     function stripPaint({ ctx, chart, bounding: b, xAxis }) {
-      if (!intra()) return; const L = chart.getDataList(); if (!L.length) return;
-      const pOn = CFG.plOn !== false, nOn = CFG.nwOn !== false && CFG.nwStrip !== false && !!(window.TkG2 && TkG2.newsList); if (!pOn && !nOn) return;
+      if (!intra()) { axClear(); return; } const L = chart.getDataList(); if (!L.length) { axClear(); return; }
+      const pOn = CFG.plOn !== false, nOn = CFG.nwOn !== false && CFG.nwStrip !== false && !!(window.TkG2 && TkG2.newsList); if (!pOn && !nOn) { axClear(); return; }
       const { t0, t1 } = spanOf(chart, xAxis, b), xo = ts => tsX(chart, xAxis, ts), dk = darkBg();
       const iv = pOn ? planIv(t0, t1) : [], bef = Math.max(0, +CFG.nwBefore || 0) * 6e4, aft = Math.max(0, +CFG.nwAfter || 0) * 6e4;
       if (nOn) { const A = window.TKAPP; if (A && A.S && !A.S.news && window.tkLoadNews && Date.now() - PL.nl > 6e4) { PL.nl = Date.now(); window.tkLoadNews().then(() => { try { HK.onRestyle && HK.onRestyle(); } catch (e) { /* nada */ } }, () => {}); } }
       const RK = { High: 3, Medium: 2, Low: 1 }, ev = nOn ? oneAt(TkG2.newsList(st.sym).filter(e => e.ts + aft >= t0 && e.ts - bef <= t1)).sort((x, y) => (RK[x.impact] || 0) - (RK[y.impact] || 0)) : [];
+      const A2 = axCv(); AXS.hits = []; if (!A2) return;
       if (!iv.length && !ev.length) return;
-      const cob = (U.pal && U.pal().cob) || "#2443c7", lc = CFG.plCol || (/^#/.test(cob) ? cob : "#2443c7"), H = 5, y = b.height - H - 6, bg = dk ? "#16161d" : "#ffffff";
+      const g = A2.ctx, W = Math.min(A2.w, b.width), H = 4, y = A2.h - H - 5, bg = dk ? "#16161d" : "#ffffff";
+      const cob = (U.pal && U.pal().cob) || "#2443c7", lc = CFG.plCol || (/^#/.test(cob) ? cob : "#2443c7");
       const colOf = e => ({ High: CFG.nwColH || "#e5484d", Medium: CFG.nwColM || "#f2994a", Low: CFG.nwColL || "#30a46c" })[e.impact] || "#8a93a8";
-      const bar = (x0, x1) => { x0 = Math.max(0, x0); x1 = Math.min(b.width, x1); if (x1 - x0 < .5) return; ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x0, y, x1 - x0, H, 2.5); else ctx.rect(x0, y, x1 - x0, H); ctx.fill(); };
-      const seg = (a, z) => { const x0 = xo(a), x1 = xo(z); if (x0 == null && x1 == null) return; bar(x0 == null ? b.width : x0, x1 == null ? b.width : x1); };
-      ctx.save(); ctx.setLineDash([]);
-      ctx.fillStyle = dk ? "rgba(255,255,255,.07)" : "rgba(20,33,58,.08)"; bar(0, b.width); // la pista
-      ctx.fillStyle = rgba(lc, .9); iv.forEach(([a, z]) => seg(a, z)); // tu horario
+      const bar = (x0, x1) => { x0 = Math.max(0, x0); x1 = Math.min(W, x1); if (x1 - x0 < .5) return null; g.beginPath(); if (g.roundRect) g.roundRect(x0, y, x1 - x0, H, 2); else g.rect(x0, y, x1 - x0, H); g.fill(); return [x0, x1]; };
+      const seg = (a, z) => { const x0 = xo(a), x1 = xo(z); if (x0 == null && x1 == null) return null; return bar(x0 == null ? W : x0, x1 == null ? W : x1); };
+      g.save();
+      g.fillStyle = dk ? "rgba(255,255,255,.06)" : "rgba(20,33,58,.07)"; bar(0, W); // la pista
+      g.fillStyle = rgba(lc, .9); iv.forEach(([a, z]) => seg(a, z)); // tu horario
       const za = Math.max(.15, Math.min(.95, (Math.max(2, Math.min(60, +CFG.nwOp || 14)) / 100) * 4)), zon = CFG.nwZone !== false && (bef || aft);
-      ev.forEach(e => { const c = colOf(e); if (zon) { ctx.fillStyle = bg; seg(e.ts - bef, e.ts + aft); ctx.fillStyle = rgba(c, za); seg(e.ts - bef, e.ts + aft); } }); // zona de no operar (sin mezclarse con el azul del horario)
-      ev.forEach(e => { const x = xo(e.ts); if (zon && CFG.nwLine !== true) return; if (x == null || x < -4 || x > b.width + 4) return; ctx.fillStyle = colOf(e); ctx.strokeStyle = bg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y + H / 2, 3.6, 0, 7); ctx.fill(); ctx.stroke(); }); // la hora de la noticia
+      ev.forEach(e => { const c = colOf(e), xm = xo(e.ts); let r = null; if (zon) { g.fillStyle = bg; seg(e.ts - bef, e.ts + aft); g.fillStyle = rgba(c, za); r = seg(e.ts - bef, e.ts + aft); }
+        if (xm != null && xm > -8 && xm < W + 8) AXS.hits.push({ x0: r ? r[0] : xm - 6, x1: r ? r[1] : xm + 6, xm, e, rk: RK[e.impact] || 0 }); });
+      ev.forEach(e => { const x = xo(e.ts); if (zon && CFG.nwLine !== true) return; if (x == null || x < -4 || x > W + 4) return; g.fillStyle = colOf(e); g.strokeStyle = bg; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y + H / 2, 3.4, 0, 7); g.fill(); g.stroke(); }); // la hora de la noticia
+      g.restore();
       const now = nowTs();
-      if (pOn && CFG.plLbl !== false && now != null && iv.length) { // cuenta atrás encima de la franja
+      if (pOn && CFG.plLbl !== false && now != null && iv.length) { // cuenta atrás: un texto pequeño abajo, encima de las horas
         const w = iv.find(([a, z]) => now >= a && now < z), nx = w ? null : iv.filter(([a]) => a > now).sort((p1, p2) => p1[0] - p2[0])[0];
         const t = w ? w[1] : nx ? nx[0] : null;
         if (t != null && t - now < 864e5) {
-          let x = xo(t); const txt = w ? "quedan " + durTxt((t - now) / 6e4) : "tu horario empieza en " + durTxt((t - now) / 6e4);
-          ctx.font = "500 10.5px Inter, system-ui, sans-serif"; ctx.textBaseline = "bottom"; const tw = ctx.measureText(txt).width;
-          if (x == null || x > b.width - 4) x = b.width - 4; let tx = w ? x - tw - 2 : x + 2; tx = Math.max(4, Math.min(b.width - tw - 4, tx));
-          ctx.fillStyle = bg; ctx.globalAlpha = .75; ctx.fillRect(tx - 3, y - 16, tw + 6, 14); ctx.globalAlpha = 1; ctx.fillStyle = lc; ctx.textAlign = "left"; ctx.fillText(txt, tx, y - 3);
+          let x = xo(t); const txt = w ? "quedan " + durTxt((t - now) / 6e4) : "tu horario empieza en " + durTxt((t - now) / 6e4), yb = b.height - 4;
+          ctx.save(); ctx.font = "500 10.5px Inter, system-ui, sans-serif"; ctx.textBaseline = "bottom"; const tw = ctx.measureText(txt).width;
+          if (x == null || x > b.width - 4) x = b.width - 4; let tx = w ? x - tw - 4 : x + 4; tx = Math.max(4, Math.min(b.width - tw - 4, tx));
+          ctx.fillStyle = bg; ctx.globalAlpha = .75; ctx.fillRect(tx - 3, yb - 14, tw + 6, 14); ctx.globalAlpha = 1; ctx.fillStyle = lc; ctx.textAlign = "left"; ctx.fillText(txt, tx, yb - 1); ctx.restore();
         }
       }
-      ctx.restore();
     }
     LAY[me.key] = {
       TKPLAN: a => planPaint(a, false),
@@ -929,6 +989,7 @@
         const has = ch.getIndicators({ name: n }).length > 0;
         if (want[n] && !has) { try { ch.createIndicator({ name: n, paneId: "candle_pane", zLevel: n === "TKBRK" || n === "TKSESS" || n === "TKPOSBG" || n === "TKDRAWBG" || n === "TKPLAN" || n === "TKNEWS" ? -1 : 1, extendData: { key: me.key } }, true); } catch (e) { /* nada */ } }
         else if (!want[n] && has) { try { ch.removeIndicator({ name: n }); } catch (e) { /* nada */ } }
+        if (n === "TKPLANL" && !want[n]) { axClear(); nwPopClose(); }
       });
       nav.dataset.mode = CFG.navBtns || "hover";
       if (CFG.plusBtn === false) plus.hidden = true;
@@ -1033,7 +1094,7 @@
     /* en práctica no hay rangos ni comparados (se verían velas del futuro); al volver, todo vuelve */
     { const pm = HK.onMode; HK.onMode = m => { pm && pm(m); MENU.close(true); setTimeout(() => { if (!alive) return; X.applyScale(); paintBot(); HK.repaint && HK.repaint(); dwPaint(); }, 60); }; }
     { const prevOD2 = HK.onData; HK.onData = () => { prevOD2 && prevOD2(); setTimeout(() => { if (alive) { paintBot(); dwPaint(); g3apply(); } }, 80); }; }
-    { const pd = HK.destroy; HK.destroy = () => { alive = false; clearInterval(tick); clearInterval(slow); if (plusRo) plusRo.disconnect(); document.removeEventListener("keydown", onKey3); PAINT.delete(paintBot); delete CALC[me.key]; delete LAY[me.key]; MENU.close(true); pd && pd(); }; }
+    { const pd = HK.destroy; HK.destroy = () => { alive = false; try { nwPopClose(); } catch (e) { /* nada */ } clearInterval(tick); clearInterval(slow); if (plusRo) plusRo.disconnect(); document.removeEventListener("keydown", onKey3); PAINT.delete(paintBot); delete CALC[me.key]; delete LAY[me.key]; MENU.close(true); pd && pd(); }; }
     setTimeout(g3apply, 0); setTimeout(newsWarn, 4000);
     setTimeout(() => { try { ch.resize(); } catch (e) { /* nada */ } }, 30);
   }

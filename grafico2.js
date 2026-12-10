@@ -244,7 +244,7 @@
         ${nw && on("lgNews") ? `<div class="gx-lgn">${Gn.nwOn !== false ? `<i class="gx-lgnd" style="background:${esc(({ High: Gn.nwColH, Medium: Gn.nwColM, Low: Gn.nwColL })[nw.impact] || "#8a93a8")}"></i>` : ""}Noticia ${new Date(nw.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })} · ${esc(nw.country)}${Gn.nwOn !== false ? " · impacto " + ({ High: "alto", Medium: "medio", Low: "bajo" }[nw.impact] || "alto") : ""} · ${esc(nw.title || "")}${nw.actual ? " · Real " + esc(nw.actual) : ""}${nw.forecast ? " · Previsión " + esc(nw.forecast) : ""}${nw.previous ? " · Anterior " + esc(nw.previous) : ""}</div>` : ""}
         ${HK.lgExtra ? HK.lgExtra(i, b) : ""}
         ${fold || !on("lgInd") ? "" : on("lgIv") ? rows : rows.replace(/<i style="[^"]*">[^<]*<\/i>/g, "")}`;
-      if (qo) qo.style.top = (lg.offsetTop + lg.offsetHeight + 6) + "px";
+      { const qt = (lg.offsetTop + lg.offsetHeight + 6) + "px"; if (qo) qo.style.top = qt; if (lg.parentElement) lg.parentElement.style.setProperty("--qtop", qt); } // la barra del backtesting se pone en el mismo sitio
     }
     lg.addEventListener("click", e => {
       const b = e.target.closest("[data-lgi]"); if (!b) return; e.stopPropagation();
