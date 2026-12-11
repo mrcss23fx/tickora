@@ -5,6 +5,10 @@
 (function () {
   "use strict";
   const KC = window.klinecharts;
+  /* el texto de un dibujo es parte del dibujo (como en TradingView): pulsarlo lo elige y arrastrarlo lo mueve.
+     La librería no deja pulsar figuras con ignoreEvent: en los dibujos (grupo «draw») se les quita a los textos. */
+  if (KC && !KC.__tkTxClick) { const RO = KC.registerOverlay.bind(KC); KC.__tkTxClick = true;
+    KC.registerOverlay = t => { if (t && typeof t.createPointFigures === "function") { const f0 = t.createPointFigures; t = Object.assign({}, t, { createPointFigures: function (p) { const r = f0.call(this, p); try { const o = p && p.overlay; if (o && o.groupId === "draw" && r) [].concat(r).forEach(g => { if (g && g.ignoreEvent === true && (g.type === "text" || g.type === "tkRotText")) g.ignoreEvent = false; }); } catch (e) { /* tal cual */ } return r; } }); } return RO(t); }; }
   if (!KC) { window.TkChart = null; return; }
 
   const NUMF = "Inter, system-ui, -apple-system, sans-serif";
@@ -405,10 +409,19 @@
   /* Texto de los dibujos que se está escribiendo ahí mismo (grafico5.js): su texto no se pinta en el lienzo (lo enseña el
      cuadro de escritura, encima), pero sí su fondo. TXR guarda dónde se pintó por última vez el texto de cada dibujo
      (para saber si se ha pulsado encima y colocar el cuadro de escritura exactamente en su sitio). */
-  const TXR = new Map(), TXE = { id: null }, LHK = 1.25;
+  const TXR = new Map(), TXE = { id: null }, LHK = 1.25; let MCR = null;
   const lineH = size => Math.round((size || 12) * LHK);
   KC.registerFigure({
-    name: "tkRotText", checkEventOn: () => false,
+    name: "tkRotText",
+    checkEventOn: (c, a0, st0) => [].concat(a0).some(a => { // el rectángulo del texto, girado con la línea
+      if (!a || a.text == null || a.text === "") return false;
+      const size = st0.size || 13, lines = String(a.text).split("\n"), n = lines.length, lh = lineH(size), dy = a.dy || 0, bl = a.baseline || "middle";
+      MCR = MCR || document.createElement("canvas").getContext("2d"); MCR.font = `${st0.weight || 500} ${size}px ${st0.family || "Inter, sans-serif"}`;
+      const w = Math.max(0, ...lines.map(l => MCR.measureText(l).width)), ang = a.angle || 0, dx = c.x - a.x, dy2 = c.y - a.y;
+      const u = dx * Math.cos(ang) + dy2 * Math.sin(ang), v = -dx * Math.sin(ang) + dy2 * Math.cos(ang), H = size + (n - 1) * lh;
+      const u0 = a.align === "left" ? 0 : a.align === "right" ? -w : -w / 2, v0 = bl === "bottom" ? dy - H : bl === "top" ? dy : dy - H / 2;
+      return u >= u0 - 4 && u <= u0 + w + 4 && v >= v0 - 4 && v <= v0 + H + 4;
+    }),
     draw: (ctx, a, st0) => {
       const size = st0.size || 13, lines = String(a.text == null ? "" : a.text).split("\n"), n = lines.length, lh = lineH(size), dy = a.dy || 0, bl = a.baseline || "middle";
       ctx.save(); ctx.translate(a.x, a.y); ctx.rotate(a.angle || 0);
@@ -863,7 +876,7 @@
       for (let j = 1; j <= n; j++) { const op = va + (vb - va) * (j - 1) / n, cl = va + (vb - va) * j / n, sp = Math.abs(cl - op) * .45 + Math.abs(vb - va) * .02;
         list.push({ open: op, close: cl, high: Math.max(op, cl) + sp * (j % 2 ? .6 : 1), low: Math.min(op, cl) - sp * (j % 3 ? .8 : .4) }); xs.push(a.x + (b.x - a.x) * j / n); }
     }
-    return [LNi(c, s, Object.assign({ color: alpha(s.color, .35) }, DASH))].concat(candleFigs(list, i => xs[i], v => yAxis.convertToPixel(v), bw, s, .5));
+    return [LN(c, s, Object.assign({ color: alpha(s.color, .35) }, DASH))].concat(candleFigs(list, i => xs[i], v => yAxis.convertToPixel(v), bw, s, .5)); // su recorrido se puede pulsar para elegirla
   }, { needDefaultXAxisFigure: false });
   // Perfil de volumen: de rango fijo (2 puntos) o anclado (desde un punto hasta la última vela)
   function vpFigs(c, o, chart, yAxis, xAxis, anchored) {
@@ -883,12 +896,12 @@
     for (let i = 0; i < N; i++) {
       const yt = y(lo + st * (i + 1)), yb = y(lo + st * i), hgt = Math.max(1, yb - yt - 1), inVa = i >= va0 && i <= va1, wu = W * up[i] / mx, wd = W * dn[i] / mx;
       const x0 = right ? xb - wu - wd : xa;
-      f.push({ type: "rect", ignoreEvent: true, attrs: { x: x0, y: yt, width: wu, height: hgt }, styles: { style: "fill", color: alpha(cu, inVa ? .55 : .25) } },
-        { type: "rect", ignoreEvent: true, attrs: { x: x0 + wu, y: yt, width: wd, height: hgt }, styles: { style: "fill", color: alpha(cd, inVa ? .55 : .25) } });
+      f.push({ type: "rect", attrs: { x: x0, y: yt, width: wu, height: hgt }, styles: { style: "fill", color: alpha(cu, inVa ? .55 : .25) } },
+        { type: "rect", attrs: { x: x0 + wu, y: yt, width: wd, height: hgt }, styles: { style: "fill", color: alpha(cd, inVa ? .55 : .25) } });
     }
     const yp = y(lo + st * (poc + .5));
-    f.push(LNi([{ x: xa, y: yp }, { x: xb, y: yp }], s, { size: 1.5 }), TX(right ? xb + 4 : xa + W + 4, yp, "POC " + fmtP(lo + st * (poc + .5)), s, { color: s.color, weight: 600 }));
-    if (anchored) f.push({ type: "circle", ignoreEvent: true, attrs: { x: c[0].x, y: c[0].y, r: 4 }, styles: { style: "fill", color: s.color } }, LNi([{ x: xa, y: 0 }, { x: xa, y: 4000 }], s, Object.assign({ color: alpha(s.color, .35) }, DASH)));
+    f.push(LN([{ x: xa, y: yp }, { x: xb, y: yp }], s, { size: 1.5 }), TX(right ? xb + 4 : xa + W + 4, yp, "POC " + fmtP(lo + st * (poc + .5)), s, { color: s.color, weight: 600 }));
+    if (anchored) f.push({ type: "circle", attrs: { x: c[0].x, y: c[0].y, r: 4 }, styles: { style: "fill", color: s.color } }, LNi([{ x: xa, y: 0 }, { x: xa, y: 4000 }], s, Object.assign({ color: alpha(s.color, .35) }, DASH)));
     return f;
   }
   reg("tkVPFixed", 3, ({ coordinates: c, overlay: o, chart, yAxis, xAxis }) => c.length < 2 ? [LN(c.concat(c), sty(o))] : vpFigs(c, o, chart, yAxis, xAxis, false), { needDefaultXAxisFigure: true });
@@ -984,10 +997,10 @@
       const s = sty(o), p = o.points, x = Math.min(c[0].x, c[1].x), y = Math.min(c[0].y, c[1].y), w = Math.abs(c[1].x - c[0].x), h = Math.abs(c[1].y - c[0].y);
       const dp = p[1].value - p[0].value, pct = p[0].value ? dp / p[0].value * 100 : 0, dt = (p[1].timestamp || 0) - (p[0].timestamp || 0), bars = Math.round(Math.abs(dt) / (TF_MS[CUR_TF] || 3e5));
       const col = kind === "date" ? s.color : dp >= 0 ? s.color : (CDK() ? "#c6cee0" : "#14213a");
-      const f = [{ type: "rect", ignoreEvent: true, attrs: { x, y, width: w, height: h }, styles: { style: "fill", color: s.fill === false ? "transparent" : alpha(s.fc || col, s.fopSet ? s.fop / 100 : .12) } }];
+      const f = [{ type: "rect", attrs: { x, y, width: w, height: h }, styles: { style: "fill", color: s.fill === false ? "rgba(0,0,0,0.001)" : alpha(s.fc || col, s.fopSet ? s.fop / 100 : .12) } }]; // pulsar dentro lo elige, como en TradingView
       const midX = x + w / 2, midY = y + h / 2;
-      if (kind !== "date") f.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: midX, y: c[0].y }, { x: midX, y: c[1].y }] }, styles: { color: col, size: 1.5 } });
-      if (kind !== "price") f.push({ type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: c[0].x, y: midY }, { x: c[1].x, y: midY }] }, styles: { color: col, size: 1.5 } });
+      if (kind !== "date") f.push({ type: "line", attrs: { coordinates: [{ x: midX, y: c[0].y }, { x: midX, y: c[1].y }] }, styles: { color: col, size: 1.5 } });
+      if (kind !== "price") f.push({ type: "line", attrs: { coordinates: [{ x: c[0].x, y: midY }, { x: c[1].x, y: midY }] }, styles: { color: col, size: 1.5 } });
       const parts = [];
       if (kind !== "date") parts.push((dp >= 0 ? "+" : "−") + nf(Math.abs(dp), CUR_DIGITS) + " (" + (pct >= 0 ? "+" : "−") + nf(Math.abs(pct), 2) + " %)");
       if (kind !== "price") parts.push(bars + " velas · " + dur(dt));
@@ -2140,8 +2153,11 @@
       onRemoved: () => { if (!st.quiet) queueSave(); },
       onRightClick: e => { const o = e.overlay; if (HK.ovMenu && o && o.groupId === "draw" && !(o.isDrawing && o.isDrawing())) { try { e.preventDefault && e.preventDefault(); } catch (x) { /* nada */ } HK.ovMenu(o, e); return true; } removeSel(o.id); return true; }, // botón derecho: menú del dibujo (grafico3.js)
       onSelected: e => { if (st.tool === "eraser") { removeSel(e.overlay.id); return; } showFloat(e.overlay.id, false); },
-      onDeselected: () => hideFloat(),
-      onPressedMoveStart: e => { st.dragging = true; const k = e && e.figure && e.figure.key; SIDE = /^side(?=[TBLR])[TB]?[LR]?$/.test(k || "") ? { k, snap: e.overlay.points.map(q => Object.assign({}, q)) } : null; },
+      onDeselected: () => hideFloat(true), // lo avisa la librería: ella ya sabe a cuál pasa (no hay que tocar su selección)
+      /* la librería solo avisa «elegido» la primera vez: si lo quitaste con Esc o pulsando fuera del lienzo, para ella seguía elegido
+         y al volver a pulsarlo no se marcaba (y Supr no lo borraba). Pulsarlo o arrastrarlo lo elige siempre. */
+      onClick: e => { const o = e && e.overlay; if (o && o.groupId === "draw" && st.sel !== o.id && st.tool !== "eraser" && !(o.isDrawing && o.isDrawing())) showFloat(o.id, false); return false; },
+      onPressedMoveStart: e => { const o0 = e && e.overlay; if (o0 && o0.groupId === "draw" && st.sel !== o0.id) showFloat(o0.id, false); st.dragging = true; const k = e && e.figure && e.figure.key; SIDE = /^side(?=[TBLR])[TB]?[LR]?$/.test(k || "") ? { k, snap: e.overlay.points.map(q => Object.assign({}, q)) } : null; },
       onPressedMoving: e => { st.dragging = true; if (SIDE && e && e.overlay) sideMove(e.overlay, SIDE); }
     }, snapHooks(name));
     function posComplete(o) {
@@ -2379,7 +2395,11 @@
     }
     /* los cuadros de texto crecen con las líneas que se escriben (Intro hace una línea nueva), hasta 4 */
     function fitTa(t) { if (t && t.tagName === "TEXTAREA") t.rows = Math.min(4, Math.max(1, t.value.split("\n").length)); }
-    function hideFloat() { if (F.contains(document.activeElement)) document.activeElement.blur(); F.hidden = true; st.sel = null; if (POP.dataset.kind === "sel") closePop(); }
+    function hideFloat(fromLib) { if (F.contains(document.activeElement)) document.activeElement.blur(); F.hidden = true; st.sel = null; if (!fromLib) libDesel(); if (POP.dataset.kind === "sel") closePop(); }
+    /* quitar también la selección de la librería (Esc, pulsar fuera del lienzo…): si no, el dibujo seguía con sus puntos a la vista,
+       parecía elegido y Supr no hacía nada */
+    function libDesel() { try { const S0 = ch.getChartStore(), c = S0.getClickOverlayInfo(); if (c && c.overlay && c.overlay.groupId === "draw") S0.setClickOverlayInfo({ paneId: c.paneId, overlay: null, figureType: "none", figureIndex: -1, figure: null }, () => {}, () => {}); } catch (e) { /* versión sin esto */ } }
+    const libSel = () => { try { const c = ch.getChartStore().getClickOverlayInfo(); return c && c.overlay && c.overlay.groupId === "draw" ? c.overlay.id : null; } catch (e) { return null; } };
     /* ---------- opciones de texto del dibujo elegido ---------- */
     const hex6 = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : "#2443c7";
     function menuText(btn) {
@@ -3472,7 +3492,7 @@
       if (mod && String(e.key || "").toLowerCase() === "v" && st.clip) { e.preventDefault(); pasteClip(); return; }
       if (mod && String(e.key || "").toLowerCase() === "d" && st.sel) { e.preventDefault(); dupSel(); return; }
       if (mod && String(e.key || "").toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
-      if ((e.key === "Delete" || e.key === "Backspace") && st.sel) { e.preventDefault(); removeSel(); return; }
+      if ((e.key === "Delete" || e.key === "Backspace") && (st.sel || libSel())) { e.preventDefault(); removeSel(st.sel || libSel()); return; }
       if ((e.key === "Delete" || e.key === "Backspace") && !typing && HK.delSel && HK.delSel()) e.preventDefault();
     };
     document.addEventListener("keydown", onKey);

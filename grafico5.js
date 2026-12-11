@@ -658,11 +658,21 @@
       if (atEd || !st.sel || st.dragging) return null;
       if (st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool)) return null;
       const o = X.getOv(st.sel);
-      return o && o.groupId === "draw" && !o.lock && !(o.extendData && o.extendData.text) && (AT_LINES.includes(o.name) || AT_BOX.includes(o.name)) ? o : null;
+      return o && o.groupId === "draw" && !o.lock && !(o.extendData && o.extendData.text) && (AT_LINES.includes(o.name) || AT_BOX.includes(o.name)) && bigEnough(o) ? o : null;
+    };
+    /* como en TradingView: en un dibujo pequeño no sale «+ Añadir texto» (taparía el dibujo y no dejaría moverlo ni estirarlo);
+       el texto se le pone con doble clic (su configuración) o desde la barra */
+    const bigEnough = o => {
+      if (/^horizontal|^priceLine$|^verticalStraightLine$/.test(o.name)) return true;
+      const px = ch.convertToPixel(o.points.slice(0, 2).map(q => ({ timestamp: q.timestamp, value: q.value })), { paneId: "candle_pane" });
+      if (!px || !px[0] || !px[1]) return o.name === "tkCircle";
+      const w = Math.abs(px[1].x - px[0].x), h = Math.abs(px[1].y - px[0].y);
+      if (o.name === "tkCircle") return Math.hypot(w, h) >= 45;
+      return AT_BOX.includes(o.name) ? w >= 110 && h >= 46 : Math.hypot(w, h) >= 130;
     };
     const place = (el2, a) => { const d = atOff(); el2.style.left = (d.x + a.x) + "px"; el2.style.top = (d.y + a.y) + "px"; el2.style.transform = a.box ? "translate(-50%, -50%)" : `rotate(${a.ang}rad) translate(-50%, calc(-100% - 3px))`; };
     if (canHover && atHost && chartBox) atHost.addEventListener("mousemove", e => {
-      if (e.target === HINT) return;
+      if (e.buttons) { atHide(); return; }
       const o = atCand(); if (!o) { atHide(); return; }
       const cr = chartBox.getBoundingClientRect(), m = { x: e.clientX - cr.left, y: e.clientY - cr.top };
       const a = atAnchor(o, m); if (!a) { atHide(); return; }
@@ -673,9 +683,50 @@
       HINT.style.color = s.tcolor || s.color; HINT.style.fontSize = Math.max(11, Math.min(16, s.size || 13)) + "px"; HINT.classList.toggle("box", !!a.box); place(HINT, a); HINT.hidden = false;
     });
     if (atHost) atHost.addEventListener("mouseleave", atHide);
-    HINT.addEventListener("pointerdown", e => e.stopPropagation());
-    HINT.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); if (atA) txEdit(atA.id, { at: atA.a }); });
-    if (chartBox) chartBox.addEventListener("pointerdown", e => { if (e.target !== HINT) atHide(); }, true);
+    /* «+ Añadir texto» no se queda con el ratón: pulsar y arrastrar encima mueve el dibujo como siempre;
+       solo un clic quieto encima de él abre la escritura */
+    const inHint = e => { if (HINT.hidden) return false; const r = HINT.getBoundingClientRect(); return e.clientX >= r.left - 3 && e.clientX <= r.right + 3 && e.clientY >= r.top - 3 && e.clientY <= r.bottom + 3; };
+    let atHit = null;
+    if (chartBox) {
+      chartBox.addEventListener("pointerdown", e => { let hi = null; try { hi = ch.getChartStore().getHoverOverlayInfo(); } catch (x) { /* nada */ } atHit = e.button === 0 && atA && inHint(e) && !onHandle(hi) ? { id: atA.id, a: atA.a, x: e.clientX, y: e.clientY, t: performance.now() } : null; atHide(); }, true);
+      chartBox.addEventListener("pointerup", e => { const h = atHit; atHit = null; if (!h || atEd) return; if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 5 || performance.now() - h.t > 700) return; setTimeout(() => { if (X.getOv(h.id) && !atEd) txEdit(h.id, { at: h.a }); }, 0); }, true);
+    }
+    /* ---------- el cursor dice qué vas a hacer, como en TradingView ----------
+       Encima de un asa: flechas de estirar (a lo ancho, a lo alto o en diagonal; o en cruz si el punto va libre).
+       Encima del dibujo: la mano; al arrastrarlo, la mano cerrada. Encima de «+ Añadir texto», el de escribir.
+       Se pinta con un atributo en .gx-chart (y !important en el CSS) porque la librería pone el suyo en cada movimiento. */
+    const BOXY = ["tkRect", "tkEllipse", "tkCircle", "tkGannBox", "tkGannSquare", "tkGannSq", "tkVPFixed", "tkTable", "tkPriceRange", "tkDateRange", "tkMeasure"];
+    const curFor = info => {
+      const o = info && info.overlay; if (!o || o.groupId !== "draw" || o.lock || o.visible === false || (o.isDrawing && o.isDrawing())) return "";
+      const n = o.name, k = (info.figure && info.figure.key) || "", sm = /^side([TB]?)([LR]?)$/.exec(k);
+      if (sm) return sm[1] && sm[2] ? ((sm[1] === "T") === (sm[2] === "L") ? "nwse-resize" : "nesw-resize") : sm[1] ? "ns-resize" : "ew-resize";
+      if (info.figureType === "point") {
+        const i = info.figureIndex;
+        if (/^horizontal|^priceLine$/.test(n)) return "ns-resize";
+        if (n === "verticalStraightLine") return "ew-resize";
+        if (n === "tkPos") return i === 0 ? "move" : i === 3 ? "ew-resize" : "ns-resize";
+        if (BOXY.includes(n) && o.points.length >= 2 && i < 2) { const px = ch.convertToPixel(o.points.slice(0, 2).map(q => ({ timestamp: q.timestamp, value: q.value })), { paneId: "candle_pane" }); const a = px && px[i], b = px && px[1 - i]; if (a && b) return (a.x - b.x) * (a.y - b.y) >= 0 ? "nwse-resize" : "nesw-resize"; }
+        return "move";
+      }
+      return "pointer";
+    };
+    const onHandle = info => !!(info && info.overlay && (info.figureType === "point" || /^side/.test((info.figure && info.figure.key) || "")));
+    const drawingTool = () => st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool);
+    const setCur = c => { if (!chartBox) return; if (c) { if (chartBox.dataset.tkcur !== c) { chartBox.dataset.tkcur = c; chartBox.style.setProperty("--tkcur", c); } } else if (chartBox.dataset.tkcur) { delete chartBox.dataset.tkcur; chartBox.style.removeProperty("--tkcur"); } };
+    let curDown = null;
+    if (chartBox) {
+      chartBox.addEventListener("mousemove", e => {
+        if (curDown) return; // mientras arrastras, se queda el que había al pulsar
+        if (drawingTool() || st.tool === "eraser") { setCur(""); return; }
+        let info = null; try { info = ch.getChartStore().getHoverOverlayInfo(); } catch (x) { /* nada */ }
+        if (!onHandle(info) && inHint(e)) { setCur("text"); return; } // las asas mandan sobre «+ Añadir texto»
+        setCur(curFor(info));
+      });
+      chartBox.addEventListener("pointerdown", e => { if (e.button !== 0 || drawingTool()) return; const c = chartBox.dataset.tkcur || ""; curDown = c || "none"; if (c === "pointer") setCur("grabbing"); });
+      const up = () => { if (!document.body.contains(chartBox)) { window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); return; } if (!curDown) return; curDown = null; setTimeout(() => { let info = null; try { info = ch.getChartStore().getHoverOverlayInfo(); } catch (x) { /* nada */ } setCur(drawingTool() ? "" : curFor(info)); }, 0); };
+      window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+      chartBox.addEventListener("mouseleave", () => { if (!curDown) setCur(""); });
+    }
     /* ---------- escribir el texto de un dibujo ahí mismo, como en TradingView ----------
        Sale un cuadro de escritura justo donde va el texto, con su letra, tamaño, color y giro:
        - al pulsar «+ Añadir texto»;
