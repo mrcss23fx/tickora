@@ -351,7 +351,7 @@
       <button type="button" class="g3-b" data-g3="log" aria-pressed="false" title="Escala logarítmica (${ALT} + L)">log</button>
       <button type="button" class="g3-b" data-g3="auto" aria-pressed="true" title="Ajustar el precio a la pantalla automáticamente">auto</button>`;
     body.after(bot);
-    { const rp = $(".gx-replay"); if (rp) bot.after(rp); } // la barra del backtesting va justo donde esta (y la sustituye mientras dura)
+    { const rp = $(".gx-replay"); if (rp) bot.before(rp); } // la barra del backtesting va justo debajo del gráfico, encima de esta
     const clockT = bot.querySelector(".g3-t"), clockZ = bot.querySelector(".g3-z");
     let lastAuto = null;
     function paintBot() {
@@ -361,7 +361,7 @@
       bot.querySelector('[data-g3="log"]').setAttribute("aria-pressed", String(sc === "logarithm"));
       bot.querySelector('[data-g3="auto"]').setAttribute("aria-pressed", String(a));
       bot.querySelector('[data-g3="dw"]').setAttribute("aria-pressed", String(dwOn));
-      bot.querySelectorAll("[data-g3r]").forEach(b => { b.disabled = !!X.R.on; });
+      bot.querySelectorAll("[data-g3r]").forEach((b, i) => { b.disabled = !!X.R.on; b.title = X.R.on ? "En el backtesting el rango lo marca la línea del tiempo de arriba" : RANGES[i][3]; });
     }
     function paintClock() { const tz = tzOf(); clockT.textContent = fmt(tz, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).format(new Date()); clockZ.textContent = " (" + offLabel(tz) + ")"; clockZ.parentElement.title = "Zona horaria del gráfico: " + tzName(tz) + ". Toca para cambiarla."; }
     PAINT.add(paintBot);

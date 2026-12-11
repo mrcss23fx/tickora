@@ -866,10 +866,9 @@ button.gx-row:hover{background:var(--sub)}
 .gx-chk input{width:16px;height:16px;margin:0;accent-color:var(--cobalto)}
 .gx-btn{display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 11px;border-radius:9px;border:1px solid var(--borde);background:var(--card);color:var(--tinta);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .gx-btn:hover{border-color:var(--cobalto)}
-/* barra del backtesting, versión «2D» (elegida por Marcos el 11-dic): en el modo backtesting ocupa el sitio de la barra de abajo
-   (1D 5D…), con el mismo alto, así no tapa las velas ni le quita alto al gráfico. Solo iconos: «, ◀, ▶, ▶▏, », velocidad,
+/* barra del backtesting, versión «2D» (elegida por Marcos el 11-dic): en el modo backtesting va justo debajo del gráfico,
+   encima de la barra de 1D 5D… (que sigue a la vista), sin tapar las velas. Solo iconos: «, ◀, ▶, ▶▏, », velocidad,
    la línea del tiempo, la hora, Vender y Comprar con su precio y «···» */
-.gx.bt .g3-bot{display:none}
 .gx.bt .gx-qo{display:none!important}
 .gx.bt .gx-btbadge{display:none}
 .gx-replay{flex:none;border-top:1px solid var(--linea);padding:0 8px;display:flex;flex-direction:column;justify-content:center;min-height:34px;font-variant-numeric:tabular-nums}
@@ -1010,7 +1009,7 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
 <script src="grafico.js?v=80"></script>
 <script src="grafico2.js?v=27"></script>
-<script src="grafico3.js?v=21"></script>
+<script src="grafico3.js?v=22"></script>
 <script src="grafico4.js?v=3"></script>
 <script src="grafico5.js?v=20"></script>
 <script src="grafico6.js?v=3"></script>
