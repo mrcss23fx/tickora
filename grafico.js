@@ -3245,7 +3245,27 @@
       ch.setDataLoader(replayLoader); ch.resetData(); syncMode();
       stats(); renderTfq(); const h0 = $(".gx-hint").textContent; setTimeout(() => { if ($(".gx-hint").textContent === h0) hint(""); }, 4000); // no borra un aviso nuevo
     }
-    function step() {
+    /* el gráfico se queda quieto en la pantalla al ir hacia atrás: las velas se borran por la derecha y queda el hueco
+       (como en TradingView). Al avanzar, las nuevas van llenando ese hueco y, cuando llegan al margen derecho de siempre,
+       el gráfico corre con ellas. Si te habías ido a mirar velas antiguas, tampoco se mueve. */
+    const iniOff = () => { try { const S0 = ch.getChartStore(); return S0.getInitialOffsetRightDistance ? S0.getInitialOffsetRightDistance() : null; } catch (e) { return null; } };
+    function viewKeep(fn) {
+      const i0 = R.idx, ref = R.all[1] && R.all[1].timestamp;
+      const xAt = t => { try { const q = ch.convertToPixel({ timestamp: t, value: 1 }, { paneId: "candle_pane" }); return q && isFinite(q.x) ? q.x : null; } catch (e) { return null; } };
+      const x0 = ref != null && R.on && !R.picking ? xAt(ref) : null, lx0 = x0 != null && R.all[i0] ? xAt(R.all[i0].timestamp) : null;
+      const out = fn();
+      if (x0 == null || !R.on || R.idx === i0) return out;
+      const x1 = xAt(ref); if (x1 == null) return out;
+      let dx = x0 - x1;
+      if (R.idx > i0 && lx0 != null && R.all[R.idx]) {
+        const lx1 = xAt(R.all[R.idx].timestamp), w = ((ch.getSize && ch.getSize("candle_pane", "main")) || {}).width || box.clientWidth || 800, maxX = w - (iniOff() || 80); // el margen derecho de siempre (no el de ahora, que cambia al desplazar)
+        if (lx1 != null && lx0 <= maxX + 1 && lx1 + dx > maxX) dx -= lx1 + dx - maxX;
+      }
+      if (Math.abs(dx) >= 0.5) { try { ch.scrollByDistance(dx, 0); } catch (e) { /* sin mover */ } }
+      return out;
+    }
+    const step = () => viewKeep(step0), back = () => viewKeep(back0), jumpTo = i => viewKeep(() => jumpTo0(i)), cutAt = ts => viewKeep(() => cutAt0(ts));
+    function step0() {
       if (R.cut) cutMode(false);
       if (R.idx >= R.all.length - 1) {
         if (R.more) { ahead(); hint("Cargando más velas…"); setTimeout(() => { if (/Cargando más velas/.test($(".gx-hint").textContent)) hint(""); }, 1500); return true; }
@@ -3256,7 +3276,7 @@
       if (R.more && R.all.length - 1 - R.idx < 150) ahead();
       return true;
     }
-    function back() {
+    function back0() {
       if (R.cut) cutMode(false);
       if (R.idx <= 1) return; pause(); R.idx--; HK.onBack && HK.onBack(R.idx);
       if (R.pos && R.idx < R.pos.entryIdx) { ch.removeOverlay({ id: R.pos.id }); R.pos = null; hint("Simulada anulada: has vuelto a antes de la entrada."); setTimeout(() => hint(""), 2500); }
@@ -3290,14 +3310,14 @@
         hint("Toca la vela desde la que quieres seguir: a la izquierda vuelves atrás, en la zona oculta avanzas. Esc para cancelar.");
       } else { ch.setDataLoader(replayLoader); ch.resetData(); hint(""); stats(); }
     }
-    function cutAt(ts) {
+    function cutAt0(ts) {
       const i = R.all.findIndex(b => b.timestamp === ts); if (i < 1) return;
       ch.removeOverlay({ id: "tkfog" }); R.cut = false; $('[data-act="cut"]').setAttribute("aria-pressed", "false"); el.querySelector(".gx").classList.remove("cut");
       ch.setDataLoader(replayLoader);
-      const old = R.idx; R.idx = old; jumpTo(i); if (i === old) { ch.resetData(); stats(); }
+      const old = R.idx; R.idx = old; jumpTo0(i); if (i === old) { ch.resetData(); stats(); }
       hint(""); 
     }
-    function jumpTo(i) {
+    function jumpTo0(i) {
       if (!R.all.length) return;
       if (R.cut) { R.cut = false; ch.removeOverlay({ id: "tkfog" }); el.querySelector(".gx").classList.remove("cut"); $('[data-act="cut"]').setAttribute("aria-pressed", "false"); ch.setDataLoader(replayLoader); }
       i = Math.max(1, Math.min(i, R.all.length - 1)); if (i === R.idx) return; pause();
@@ -3496,6 +3516,15 @@
       if ((e.key === "Delete" || e.key === "Backspace") && !typing && HK.delSel && HK.delSel()) e.preventDefault();
     };
     document.addEventListener("keydown", onKey);
+    /* en el backtesting, Mayús + flecha salta 10 velas: la librería tiene su propio atajo con esas teclas (mueve el gráfico 3 velas)
+       y escucha antes que nosotros; aquí se atiende primero y no le llega */
+    const btShiftArrow = e => {
+      if (!R.on || R.picking || !MOD.hidden || !e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+      if (!document.body.contains(el) || (me && inst !== me)) return;
+      if ((e.target.matches && e.target.matches("input,textarea,select")) || e.target.isContentEditable) return;
+      e.preventDefault(); e.stopPropagation(); jumpTo(R.idx + (e.key === "ArrowRight" ? 10 : -10));
+    };
+    window.addEventListener("keydown", btShiftArrow, true);
     const shiftTrack = e => { st.shift = !!e.shiftKey; };
     document.addEventListener("keyup", shiftTrack); document.addEventListener("keydown", shiftTrack, true);
     box.addEventListener("pointermove", shiftTrack, true); box.addEventListener("pointerdown", shiftTrack, true);
