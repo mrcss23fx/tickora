@@ -805,7 +805,7 @@
       chartBox.addEventListener("pointerdown", e => { pdn = e.button === 0 && !atEd ? { x: e.clientX, y: e.clientY, t: performance.now(), sel: st.sel } : null; }, true);
       chartBox.addEventListener("pointerup", e => {
         const p = pdn; pdn = null; if (!p || atEd || !p.sel) return;
-        if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5 || performance.now() - p.t > 700) return;
+        if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > (e.pointerType === "touch" ? 12 : 5) || performance.now() - p.t > 700) return;
         if (st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool)) return;
         const o = X.getOv(p.sel); if (!o || o.lock || o.groupId !== "draw" || o.visible === false || !TX_EDIT.includes(o.name)) return;
         const r = D.TXR.get(o.id), cr = chartBox.getBoundingClientRect(); if (!r || !inRec(r, e.clientX - cr.left, e.clientY - cr.top)) return;

@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<script>/* iPhone y iPad: al tocar un campo con letra pequeña, Safari ampliaba la página y luego había que deshacerlo a mano (pellizcar sigue ampliando) */(function(){var u=navigator.userAgent||"";if(/iPhone|iPad|iPod/.test(u)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1)){var m=document.querySelector('meta[name="viewport"]');if(m&&!/maximum-scale/.test(m.content))m.content+=",maximum-scale=1"}})();</script>
 <title>Tickora</title>
 <meta name="description" content="Tickora: tu diario de trading. Tus operaciones se apuntan solas desde MT5 y la app te ayuda a cumplir tu plan.">
 <meta name="theme-color" content="#f2f4f7" media="(prefers-color-scheme: light)">
@@ -1007,11 +1008,11 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=83"></script>
+<script src="grafico.js?v=84"></script>
 <script src="grafico2.js?v=27"></script>
 <script src="grafico3.js?v=22"></script>
 <script src="grafico4.js?v=3"></script>
-<script src="grafico5.js?v=21"></script>
+<script src="grafico5.js?v=22"></script>
 <script src="grafico6.js?v=3"></script>
 <script src="indicadores.js?v=12"></script>
 <script src="alertas.js?v=2"></script>
@@ -1939,11 +1940,21 @@ function bindLayout(){
   lm.querySelectorAll("[data-lay]").forEach(b=>b.onclick=()=>{const L=layState();L.k=b.dataset.lay;saveLay();if(window.TkChart)TkChart.destroy();S.lastView=null;render();if(isNarrow()&&L.k!=="1")toast("En el móvil se ve un gráfico; los demás aparecen en el ordenador")});
   const card=document.getElementById("tvcard"),fb=document.getElementById("fullBtn");
   /* pantalla completa de verdad (como Mayús + F en TradingView): solo el gráfico y sus opciones, sin el menú de Tickora ni las barras del navegador */
-  const full=on=>{card.classList.toggle("full",on);document.body.classList.toggle("tk-fullchart",on);document.body.style.overflow=on?"hidden":"";fb.setAttribute("aria-pressed",String(on));fb.title=on?"Salir de pantalla completa (Mayús + F o Esc)":"Pantalla completa (Mayús + F)";
-    try{const d=document,de=d.documentElement;if(on&&de.requestFullscreen&&!d.fullscreenElement)de.requestFullscreen({navigationUI:"hide"}).catch(()=>{});else if(!on&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{})}catch(e){/* sin pantalla completa: ocupa la ventana */}
+  const full=(on,auto)=>{card.classList.toggle("full",on);document.body.classList.toggle("tk-fullchart",on);document.body.style.overflow=on?"hidden":"";fb.setAttribute("aria-pressed",String(on));fb.title=on?"Salir de pantalla completa (Mayús + F o Esc)":"Pantalla completa (Mayús + F)";
+    if(!auto)try{const d=document,de=d.documentElement;if(on&&de.requestFullscreen&&!d.fullscreenElement)de.requestFullscreen({navigationUI:"hide"}).catch(()=>{});else if(!on&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{})}catch(e){/* sin pantalla completa: ocupa la ventana */}
     setTimeout(()=>TkChart.all.forEach(x=>x.ch.resize()),60)};
   document.onfullscreenchange=()=>{if(!document.fullscreenElement&&card.classList.contains("full"))full(false)};
-  fb.onclick=()=>full(!card.classList.contains("full"));
+  fb.onclick=()=>{delete card.dataset.landAuto;full(!card.classList.contains("full"))};
+  /* móvil en horizontal (13-dic): el gráfico ocupa toda la pantalla y, al volver a vertical, todo queda como estaba.
+     Se quita en Ajustes del gráfico › Lienzo › Móvil. */
+  const landQ=matchMedia("(orientation:landscape) and (max-height:540px) and (pointer:coarse)");
+  const landOn=()=>{try{return (JSON.parse(localStorage.getItem("tk-cfg")||"{}")||{}).landFull!==false}catch(e){return true}};
+  const land=()=>{if(!card.isConnected){landQ.removeEventListener("change",land);removeEventListener("tk-land",land);removeEventListener("resize",landR);return}
+    const want=landQ.matches&&landOn();document.body.classList.toggle("tk-land",want);
+    if(want&&!card.classList.contains("full")){card.dataset.landAuto="1";full(true,true)}
+    else if(!want&&card.dataset.landAuto){delete card.dataset.landAuto;if(card.classList.contains("full"))full(false,true)}};
+  let landT=0;const landR=()=>{clearTimeout(landT);landT=setTimeout(()=>{if(card.isConnected&&card.classList.contains("full"))TkChart.all.forEach(x=>{try{x.ch.resize()}catch(e){}})},120)};
+  landQ.addEventListener("change",land);addEventListener("tk-land",land);addEventListener("resize",landR);land();
   document.onkeydown=e=>{if(e.key==="Escape"&&card.classList.contains("full")&&!document.querySelector(".gx-modal:not([hidden]),.gx-pop:not([hidden])"))full(false)};
   if(w.open)refreshQuotes();
   clearInterval(S.qTimer);S.qTimer=setInterval(()=>{if(location.hash.startsWith("#analizar"))refreshQuotes()},90000);
@@ -2377,7 +2388,7 @@ function render(){
   if(S.lastView===key&&ae&&ae.closest&&ae.closest("#main")&&ae.matches("input,textarea,select,[contenteditable]"))return; // no borrar lo que estás escribiendo
   if(key==="analizar"&&S.lastView==="analizar"&&document.getElementById("tkchart")){paintAnalizar();return} // no recargar el gráfico
   S.lastView=key;
-  document.documentElement.classList.toggle("an-lock",r.view==="analizar");   // en el gráfico la página no se desplaza
+  document.documentElement.classList.toggle("an-lock",r.view==="analizar");if(r.view!=="analizar"&&document.body.classList.contains("tk-fullchart")){document.body.classList.remove("tk-fullchart","tk-land");document.body.style.overflow=""}   // en el gráfico la página no se desplaza
   if(r.view!=="analizar"&&window.TkChart&&TkChart.current){TkChart.destroy();document.body.style.overflow=""}
   const XV=window.TK_VIEWS&&TK_VIEWS[r.view];
   const NEWV=["app","analizador","backtest","historial","emociones","diario","noticias","asistente","inicio","btanalisis","btops","btcal","btnotas","rendimiento","calendario","informe","finanzas","aprender","errores","comofuncionas","bienvenida","ahorro"];
@@ -2646,7 +2657,7 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
 window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1182">
+<link rel="stylesheet" href="extra2.css?v=1183">
 <script src="extra.js?v=32"></script>
 <script src="extra2.js?v=90"></script>
 <script src="extra3.js?v=9"></script>

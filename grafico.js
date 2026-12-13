@@ -10,6 +10,35 @@
   if (KC && !KC.__tkTxClick) { const RO = KC.registerOverlay.bind(KC); KC.__tkTxClick = true;
     KC.registerOverlay = t => { if (t && typeof t.createPointFigures === "function") { const f0 = t.createPointFigures; t = Object.assign({}, t, { createPointFigures: function (p) { const r = f0.call(this, p); try { const o = p && p.overlay; if (o && o.groupId === "draw" && r) [].concat(r).forEach(g => { if (g && g.ignoreEvent === true && (g.type === "text" || g.type === "tkRotText")) g.ignoreEvent = false; }); } catch (e) { /* tal cual */ } return r; } }); } return RO(t); }; }
   if (!KC) { window.TkChart = null; return; }
+  /* ---------- con el dedo (móvil y tableta), como en TradingView (13-dic) ----------
+     1) La librería solo da por tocado un dibujo si el toque cae a 2 px de su línea: con el dedo casi nunca se acierta y
+        había que pulsar varias veces. Con el dedo vale hasta TKFAT px alrededor (con el ratón, igual que antes).
+     2) Si el dedo se mueve más de 5 px al tocar (lo normal), la librería no lo cuenta como toque: no se ponía el punto
+        del dibujo, no se quitaba la selección… Los movimientos pequeños del principio no le llegan (TKSLOP). */
+  const TKFAT = 10, TKSLOP = 12;
+  if (!KC.__tkFat) { KC.__tkFat = true;
+    let fatPx = 0;
+    const on = e => { fatPx = e.pointerType === "touch" ? TKFAT : e.pointerType === "pen" ? 6 : 0; };
+    window.addEventListener("pointerdown", on, true);
+    window.addEventListener("pointermove", e => { if (e.pointerType === "mouse" && fatPx) fatPx = 0; }, { capture: true, passive: true });
+    const RAD = [], DIR = []; for (let r = 2; r <= TKFAT; r += 2) RAD.push(r); for (let k = 0; k < 8; k++) DIR.push([Math.cos(k * Math.PI / 4), Math.sin(k * Math.PI / 4)]);
+    const fat = C => { const P = C && C.prototype; if (!P || P.__tkFat || typeof P.checkEventOnImp !== "function") return; const f0 = P.checkEventOnImp; P.__tkFat = true;
+      P.checkEventOnImp = function (c, a, s) {
+        if (f0.call(this, c, a, s)) return true; if (!fatPx || !c) return false;
+        for (const r of RAD) { if (r > fatPx) break; for (const [dx, dy] of DIR) if (f0.call(this, Object.assign({}, c, { x: c.x + r * dx, y: c.y + r * dy }), a, s)) return true; }
+        return false;
+      }; };
+    try { (KC.getSupportedFigures ? KC.getSupportedFigures() : ["line", "circle", "arc", "rect", "polygon", "text", "path"]).forEach(n => fat(KC.getFigureClass(n))); } catch (e) { /* tal cual */ }
+    const RF = KC.registerFigure.bind(KC); KC.registerFigure = f => { const r = RF(f); try { fat(KC.getFigureClass(f.name)); } catch (e) { /* tal cual */ } return r; };
+    let slop = null;
+    window.addEventListener("touchstart", e => { slop = e.touches.length === 1 && e.target.closest && e.target.closest(".gx-chart") ? { x: e.touches[0].clientX, y: e.touches[0].clientY, id: e.touches[0].identifier, out: false } : null; }, { capture: true, passive: true });
+    window.addEventListener("touchmove", e => {
+      if (!slop || slop.out) return; const t = e.touches.length === 1 ? e.touches[0] : null;
+      if (!t || t.identifier !== slop.id) { slop.out = true; return; }
+      if (Math.abs(t.clientX - slop.x) + Math.abs(t.clientY - slop.y) < TKSLOP) e.stopPropagation(); else slop.out = true;
+    }, { capture: true, passive: true });
+    const end = () => { slop = null; }; window.addEventListener("touchend", end, true); window.addEventListener("touchcancel", end, true);
+  }
 
   const NUMF = "Inter, system-ui, -apple-system, sans-serif";
   const TFS = [["1m", "1 minuto", { type: "minute", span: 1 }], ["3m", "3 minutos", { type: "minute", span: 3 }], ["5m", "5 minutos", { type: "minute", span: 5 }], ["15m", "15 minutos", { type: "minute", span: 15 }],
@@ -167,7 +196,7 @@
     lgLogo: true, lgTitle: "ticker", lgMkt: true, lgVol: false, lgDay: false, lgBg: false, lgBgOp: 70, lgIp: true,
     qoShow: true, oneClick: true, snd: false, sndVol: 60, onlyRej: false, execMk: true, execLbl: false,
     plusBtn: true, prevDay: "off", prevDayCol: null, xDow: true, xDate: "dmy", xH12: false, keepLeft: false, zoomOut: false,
-    gridColV: null, gridColH: null, gridStyleV: null, gridStyleH: null, axLine: null, axLineOn: false, navBtns: "off",
+    gridColV: null, gridColH: null, gridStyleV: null, gridStyleH: null, axLine: null, axLineOn: false, navBtns: "off", landFull: true,
     ethBg: true, ethCol: null, sessBreak: false, sessCol: null, sessStyle: "dashed", alertCol: null, alertActive: true, alertAutoHide: true, newsWarn: 0,
     rkMode: "atr", rkAtr: 14, rkBox: null, rkPct: 1, kgMode: "atr", kgAtr: 14, kgRev: null, kgPct: 1, pfMode: "atr", pfAtr: 14, pfBox: null, pfPct: 1, pfRev: 3, pfSrc: "close", lbN: 3,
     fpMode: "bs", fpRows: 0, fpImb: 300, fpPoc: true, fpSum: true,
@@ -1764,7 +1793,9 @@
     let MODE = MODES[KEY] || "live";
     let me = null;
     DARK = !!opts.dark;
-    const st = { sym: opts.sym, tf: ls.get(TFK, opts.tf || "5m"), tool: "cursor", magnet: ls.get("tk-magnet", false), stay: ls.get("tk-stay", false), favShow: ls.get("tk-favshow", !matchMedia("(max-width: 760px)").matches), fav: ls.get("tk-fav", ["segment", "horizontalStraightLine", "fibonacciLine", "tkRect", "tkLong", "tkShort", "tkText"]), baseCur: ["cursor", "cursorDot", "cursorArrow"].includes(ls.get("tk-cur", "cursor")) ? ls.get("tk-cur", "cursor") : "cursor", emoji: "🚀", hidden: false, locked: false, sel: null, prov: null, unsub: null, quiet: false, price: null,
+    /* la barra de favoritos sale también en el móvil y la tableta (13-dic: en el móvil venía quitada y no había forma de verla) */
+    function favShow0() { if (matchMedia("(hover: none)").matches && !ls.get("tk-favm1", false)) { ls.set("tk-favm1", 1); ls.set("tk-favshow", true); return true; } return ls.get("tk-favshow", true); }
+    const st = { sym: opts.sym, tf: ls.get(TFK, opts.tf || "5m"), tool: "cursor", magnet: ls.get("tk-magnet", false), stay: ls.get("tk-stay", false), favShow: favShow0(), fav: ls.get("tk-fav", ["segment", "horizontalStraightLine", "fibonacciLine", "tkRect", "tkLong", "tkShort", "tkText"]), baseCur: ["cursor", "cursorDot", "cursorArrow"].includes(ls.get("tk-cur", "cursor")) ? ls.get("tk-cur", "cursor") : "cursor", emoji: "🚀", hidden: false, locked: false, sel: null, prov: null, unsub: null, quiet: false, price: null,
       color: ls.get("tk-color", null), last: LAST_SES, hist: [], fut: [] };
     if (!TF_MS[st.tf]) st.tf = "5m";
     CUR_TF = st.tf;
@@ -2301,9 +2332,19 @@
       const bar = $(".gx-favbar"), box2 = $(".gx-favs");
       box2.innerHTML = st.fav.filter(k => TOOL_NAME[k]).map(k => `<button type="button" class="gx-tool" data-tool="${k}" aria-pressed="${st.tool === k}" aria-label="${esc(TOOL_NAME[k])}" title="${esc(TOOL_NAME[k])}">${icon(k)}</button>`).join("");
       bar.hidden = !st.favShow || !st.fav.length;
-      const p = ls.get("tk-favpos", null); if (p) { bar.style.left = p.x + "px"; bar.style.top = p.y + "px"; bar.style.transform = "none"; }
+      const p = ls.get("tk-favpos", null);
+      if (p) { const pr = bar.parentNode, mw = pr ? pr.clientWidth - bar.offsetWidth : 1e9, mh = pr ? pr.clientHeight - bar.offsetHeight : 1e9; bar.style.left = Math.max(0, Math.min(mw, p.x)) + "px"; bar.style.top = Math.max(0, Math.min(mh, p.y)) + "px"; bar.style.transform = "none"; }
+      favLow();
       const fb = $('[data-act="favbar"]'); if (fb) { fb.setAttribute("aria-pressed", String(st.favShow)); fb.innerHTML = icon(st.favShow ? "starOn" : "star"); }
     }
+    /* con el dedo (móvil y tableta) va abajo, encima del eje de tiempo: arriba tapaba la leyenda y los botones de compra y venta */
+    const FAVLOW = matchMedia("(hover: none)");
+    function favLow() {
+      const bar = $(".gx-favbar"); if (!bar) return; const low = FAVLOW.matches && !ls.get("tk-favpos", null); bar.classList.toggle("lowfav", low); if (!low) return;
+      let ax = 30; try { const d = ch.getDom("x_axis_pane", "main") || ch.getDom("x_axis_pane"); if (d) ax = d.getBoundingClientRect().height || ax; } catch (e) { /* lo de siempre */ }
+      bar.style.setProperty("--favb", Math.round(ax + 10) + "px");
+    }
+    window.addEventListener("resize", () => { if (document.body.contains(el)) setTimeout(renderFav, 150); });
     (() => {
       const grip = $(".gx-fgrip"), bar = $(".gx-favbar"); let d = null;
       grip.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); const r = bar.getBoundingClientRect(), pr = bar.parentNode.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top, pr }; grip.setPointerCapture(e.pointerId); });
@@ -2316,7 +2357,7 @@
     }
     /* trazos libres */
     const SVGF = $(".gx-free"); let FR = null;
-    function startFree(k) { FR = { k, px: [], down: false, hover: null }; SVGF.hidden = false; SVGF.innerHTML = ""; el.querySelector(".gx").classList.add("free"); hint(k === "tkBrush" || k === "tkHighlighter" ? "Arrastra sobre el gráfico para dibujar." : "Haz clic para añadir puntos. Doble clic o Intro para terminar" + (k === "tkPolyline" ? ", o toca el primer punto para cerrarla" : "") + ". Esc cancela."); }
+    function startFree(k) { FR = { k, px: [], down: false, hover: null }; SVGF.hidden = false; SVGF.innerHTML = ""; el.querySelector(".gx").classList.add("free"); hint(k === "tkBrush" || k === "tkHighlighter" ? "Arrastra sobre el gráfico para dibujar." : (matchMedia("(hover: none)").matches ? "Toca para añadir puntos. Dos toques seguidos para terminar" + (k === "tkPolyline" ? ", o toca el primer punto para cerrarla" : "") + "." : "Haz clic para añadir puntos. Doble clic o Intro para terminar" + (k === "tkPolyline" ? ", o toca el primer punto para cerrarla" : "") + ". Esc cancela.")); }
     function drawFree() {
       if (!FR) return; const pts = FR.px.concat(FR.down || !FR.hover ? [] : [FR.hover]), col = curColor();
       SVGF.innerHTML = pts.length ? `<polyline points="${pts.map(p => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ")}" fill="none" stroke="${col}" stroke-opacity="${FR.k === "tkHighlighter" ? .35 : 1}" stroke-width="${FR.k === "tkHighlighter" ? 10 : 2}" stroke-linecap="round" stroke-linejoin="round"/>` + (FR.k === "tkPath" || FR.k === "tkPolyline" ? FR.px.map(p => `<circle cx="${p.x}" cy="${p.y}" r="3" fill="${col}"/>`).join("") : "") : "";
@@ -2346,7 +2387,14 @@
       box.addEventListener("pointerdown", e => {
         if (!FR) return; e.stopPropagation(); e.preventDefault(); const p = pos(e);
         if (FR.k === "tkBrush" || FR.k === "tkHighlighter") { FR.down = true; FR.px = [p]; try { box.setPointerCapture(e.pointerId); } catch (x) { /* sin captura */ } }
-        else { if (FR.k === "tkPolyline" && FR.px.length > 2 && Math.hypot(p.x - FR.px[0].x, p.y - FR.px[0].y) < 9) { FR.closed = true; endFree(true); return; } FR.px.push(p); }
+        else {
+          const near = e.pointerType === "touch" ? 22 : 9;
+          if (FR.k === "tkPolyline" && FR.px.length > 2 && Math.hypot(p.x - FR.px[0].x, p.y - FR.px[0].y) < near) { FR.closed = true; endFree(true); return; }
+          /* con el dedo no hay doble clic: dos toques seguidos en el mismo sitio terminan la ruta o la polilínea */
+          const lt = FR.lastTap, now = performance.now(); FR.lastTap = e.pointerType === "touch" ? { x: p.x, y: p.y, t: now } : null;
+          if (lt && now - lt.t < 450 && Math.hypot(p.x - lt.x, p.y - lt.y) < 24 && FR.px.length >= 2) { endFree(true); return; }
+          FR.px.push(p);
+        }
         drawFree();
       }, true);
       box.addEventListener("pointermove", e => { if (!FR) return; e.stopPropagation(); const p = pos(e); if (FR.down) { const l = FR.px[FR.px.length - 1]; if (Math.hypot(p.x - l.x, p.y - l.y) > 2.5) FR.px.push(p); } else FR.hover = p; drawFree(); }, true);
@@ -2888,7 +2936,7 @@
     }
     /* ---------- ajustes del gráfico (como en las plataformas profesionales) ---------- */
     let SETTAB = "simbolo";
-    const cfgSave = () => { CFG.t = Date.now(); ls.set("tk-cfg", CFG); clearTimeout(cfgSave.tm); cfgSave.tm = setTimeout(() => { try { opts.saveDrawings && opts.saveDrawings("__ajustes", { cfg: CFG, tpl: ls.get("tk-cfgtpl", {}) }, CFG.t); } catch (e) { /* queda en este navegador */ } }, 800); };
+    const cfgSave = () => { CFG.t = Date.now(); ls.set("tk-cfg", CFG); try { window.dispatchEvent(new Event("tk-land")); } catch (e) { /* nada */ } clearTimeout(cfgSave.tm); cfgSave.tm = setTimeout(() => { try { opts.saveDrawings && opts.saveDrawings("__ajustes", { cfg: CFG, tpl: ls.get("tk-cfgtpl", {}) }, CFG.t); } catch (e) { /* queda en este navegador */ } }, 800); };
     async function cfgSync() {
       if (cfgSync.done || !opts.loadDrawings) return; cfgSync.done = true;
       try { const r = await opts.loadDrawings("__ajustes"); const d = r && r.list; if (d && d.cfg && (d.cfg.t || 0) > (CFG.t || 0)) { Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, d.cfg); uiMig(CFG, d.cfg); nwMig(CFG, d.cfg); if (d.tpl) ls.set("tk-cfgtpl", d.tpl); ls.set("tk-cfg", CFG); ALL.forEach(x => x.restyle && x.restyle()); } } catch (e) { /* sin conexión */ }
@@ -2996,6 +3044,8 @@
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="axLineOn" ${CFG.axLineOn === true ? "checked" : ""}> Línea de separación</span>${col("axLine", hex(p.borde, lineC))}</label>
           ${sec("Botones")}
           ${sel("navBtns", [["hover", "Al pasar el ratón"], ["always", "Siempre"], ["off", "Ocultos"]], "Navegación (acercar, alejar, mover)")}
+          ${sec("Móvil")}
+          ${chk("landFull", "Al girar el móvil, el gráfico a pantalla completa")}${desc("Con el móvil en horizontal se esconden los menús de Tickora y el gráfico ocupa toda la pantalla. Al ponerlo en vertical, todo vuelve a su sitio.")}
           ${sec("Márgenes")}
           ${num("mTop", "Arriba", 0, 45, "%")}${num("mBot", "Abajo", 0, 45, "%")}${num("mRight", "A la derecha", 0, 100, "velas")}`,
         trading: `${desc("Comprar y Vender van a la cuenta de práctica. Con tu MT5 conectado (programa 2.2), toca «Práctica» para operar en tu MT5: al principio solo en cuentas demo, siempre con stop y respetando tu plan.")}${sec("General")}
@@ -3378,8 +3428,13 @@
       else if (g.querySelector("[data-more]")) menuGroup(main, gid);
       POP.dataset.grp = gid;
     });
+    /* con el dedo, la flechita de cada grupo (14 px en una esquina) casi no se acierta: tocar el grupo abre su lista,
+       como en TradingView en el móvil (con el ratón sigue igual: clic elige, la flechita abre la lista) */
+    let lastPT = "mouse"; el.addEventListener("pointerdown", e => { lastPT = e.pointerType || "mouse"; }, true);
     el.addEventListener("click", e => {
       if (!e.target.isConnected) return; // el menú se volvió a pintar con este clic
+      const tg = lastPT === "touch" && e.target.closest ? e.target.closest(".gx-tools [data-grp] > .gx-tool") : null;
+      if (tg) { const gid = tg.closest("[data-grp]").dataset.grp; if (el.querySelector(`[data-more="${gid}"]`)) { const was = !POP.hidden && POP.dataset.grp === gid; closePop(); if (!was) { if (tg.dataset.tool === "tkEmoji") menuEmoji(tg); else menuGroup(tg, gid); POP.dataset.grp = gid; } return; } }
       if (!POP.hidden && !e.target.closest(".gx-pop,[data-menu],[data-more]")) closePop();
       if (e.target === MOD) { closeModal(); return; }
       const t = e.target.closest("button,input,select,label");

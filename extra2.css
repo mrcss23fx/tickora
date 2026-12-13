@@ -4115,3 +4115,35 @@ select::-ms-expand{display:none}
 .gx-chart[data-tkcur],.gx-chart[data-tkcur] *{cursor:var(--tkcur)!important}
 /* «+ Añadir texto» no se queda con el ratón: se puede mover el dibujo desde encima */
 .tvat{pointer-events:none}
+/* ===== Móvil y tableta (13-dic) ===== */
+/* dos toques seguidos no amplían la página: en el iPhone el segundo toque (pasar velas, deshacer…) se perdía; pellizcar sigue ampliando */
+html{touch-action:manipulation}
+/* mantener el dedo en el gráfico no selecciona texto ni saca el menú del iPhone */
+.gx-canvas,.gx-top,.gx-tools,.gx-replay,.g3-bot{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.gx-canvas :is(input,textarea),.gx-replay :is(input,textarea){-webkit-user-select:text;user-select:text}
+/* en el iPhone y el iPad, si al tocar algo aparece otra cosa «al pasar por encima», Safari se queda ahí y no pulsa:
+   había que tocar dos veces. Con el dedo, lo que se enseñaba al pasar el ratón se ve siempre */
+@media (hover:none){
+  .pgcovers,.wl-del,.tplpin,.aschat .xib{opacity:1}
+  .nv-sub a svg{opacity:.55}
+}
+/* en la tableta en vertical, el gráfico usa todo el ancho (antes se quedaba en 620 px con bandas negras a los lados) */
+@media (max-width:1023px){.main.an{max-width:none}}
+/* pantalla completa (botón de abajo o al girar el móvil): el estilo de la tarjeta le ganaba y no crecía */
+#tvcard.full{position:fixed!important;inset:0!important;z-index:70!important;width:auto!important;max-width:none!important;height:100vh!important;height:100dvh!important;min-height:0!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;display:flex!important;flex-direction:column;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)!important}
+#tvcard.full>.anlay{flex:1 1 auto;height:auto!important;min-height:0}
+#tvcard.full .tkgrid{flex:1 1 auto;min-height:0}
+#tvcard.full .gx-canvas{height:auto!important;flex:1 1 auto!important;min-height:0!important}
+body.tk-fullchart nav.tabs,body.tk-fullchart .hbnav{display:none!important}
+/* el móvil en horizontal: los iconos van en columna a la derecha y se quita la barra de 1D 5D… para ganar alto */
+body.tk-land #tvcard.full>.anlay{flex-direction:row}
+body.tk-land #tvcard.full .rail{order:3;flex-direction:column;justify-content:flex-start;width:44px;height:auto!important;padding:6px 0;gap:4px;border-top:0;border-left:1px solid var(--linea);overflow-y:auto}
+body.tk-land #tvcard.full .g3-bot{display:none!important}
+body.tk-land .main.an :is(.wl,.anside,.gx-bp.open){left:auto!important;right:calc(44px + env(safe-area-inset-right,0px))!important;top:env(safe-area-inset-top,0px)!important;bottom:env(safe-area-inset-bottom,0px)!important;width:min(380px,62vw)!important;max-height:none!important;border-radius:0!important;border:0!important;border-left:1px solid var(--borde)!important}
+body.tk-land .main.an .gx-bp.open .gx-bpb{max-height:calc(100dvh - 56px)!important}
+/* la barra de favoritos en el móvil: abajo, encima del eje de tiempo, y con botones algo más grandes para el dedo */
+.gx-favbar.lowfav{top:auto;bottom:var(--favb,40px)}
+@media (hover:none){.gx-favs .gx-tool{width:36px;height:36px}.gx-fgrip{width:20px;height:36px}}
+/* en horizontal, «¿Desde cuándo quieres practicar?» en una sola fila (se desliza si no cabe) */
+body.tk-land .gx-replay .gx-start{flex-wrap:nowrap;padding:3px 0}
+body.tk-land .gx-replay .gx-start .gx-rhelp{width:auto;flex:none}
