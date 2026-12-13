@@ -1691,6 +1691,7 @@
       }
     };
   }
+  const PXT = {}, PXN = { "USATECH.IDX": "el Nasdaq 100 de contado", "USA500.IDX": "el S&P 500 de contado", "USA30.IDX": "el Dow Jones de contado", "USSC2000.IDX": "el Russell 2000 de contado", "JPN.IDX": "el Nikkei de contado", XAU: "el oro de contado", XAG: "la plata de contado", "XPT.CMD": "el platino de contado", "XPD.CMD": "el paladio de contado", "COPPER.CMD": "el cobre de contado", "LIGHT.CMD": "el petróleo WTI de contado", "BRENT.CMD": "el Brent de contado", "GAS.CMD": "el gas natural de contado", EUR: "el euro-dólar", GBP: "la libra-dólar", AUD: "el dólar australiano", NZD: "el dólar neozelandés", USD: "el cambio de contado", BTC: "el bitcoin de contado", ETH: "el ether de contado" };
   function publico(invoke, digits, live) {
     let delayed = false, deep = false, flowAt = 0;
     const round = v => +(+v).toFixed(digits);
@@ -1704,6 +1705,9 @@
         const { data, error } = await invoke("velas", { sym, tf, to: to ? Math.floor(to / 1000) - 1 : undefined, toMs: to && isTR(tf) ? to - 1 : undefined, last: last ? 1 : undefined });
         if (error || !data || data.error) throw new Error((data && data.error) || (error && error.message) || "sin datos");
         delayed = !!data.delayed; deep = !!data.deep; if (data.digits != null && window.TkMarkets) TkMarkets.learn(sym, data.digits);
+        if (data.proxy && !PXT[sym + "|" + tf]) { PXT[sym + "|" + tf] = 1; // futuro antiguo en minutos: se dice una vez de dónde salen las velas
+          const nm = PXN[String(data.proxy).split("/")[0]] || data.proxy;
+          try { window.toast && window.toast(`Velas antiguas de ${sym} en ${tf}: Yahoo no las guarda, así que salen de ${nm}, con el mismo movimiento y llevadas cada día al cierre del futuro.`); } catch (e) { /* nada */ } }
         const bars = tidyBars(data.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })), tf, data.src !== "dukascopy");
         const asof = +data.asof || 0;
         if (!to && bars.length) snap[sym + "|" + tf] = { bar: Object.assign({}, bars[bars.length - 1]), asof, cnt: +data.cnt || 0, size: +data.rs || 0, digits: data.digits != null ? +data.digits : digits };
@@ -3556,7 +3560,7 @@
       stop() { pause(); fpReset(); if (st.unsub) { st.unsub(); st.unsub = null; } }
     };
     me.hk = HK;
-    me.X = { posInfo, st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
+    me.X = { posInfo, tfOff, st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
       TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));

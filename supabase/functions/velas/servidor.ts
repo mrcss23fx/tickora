@@ -1,5 +1,9 @@
 // Velas públicas (respaldo cuando MT5 está cerrado). Se publica con index.ts, que importa este archivo del repositorio en una
 // versión fija (así no hay que copiar todo el código en cada publicación).
+// v13 (13-dic-2026): futuros con todos los marcos en cualquier fecha. Yahoo solo guarda 30 días de velas de 1 min, 60 días de
+// 5-30 min y 2 años de 1 h. Más atrás, el futuro se reconstruye con su mercado de contado en Dukascopy (MNQ/NQ → Nasdaq 100,
+// ES/MES → S&P 500, GC → oro, CL → petróleo, 6E → euro…), que tiene años de historial en todos los marcos, ajustado cada día al
+// cierre diario del futuro (Yahoo guarda 30 años de diarias): mismo movimiento minuto a minuto y el precio del futuro al cierre.
 // v12 (4-dic-2026): huella de volumen ({tf:"fp", bt, fromMs, toMs, step}): compras y ventas por nivel de precio dentro de cada
 // vela. Con marcos de hasta 5 min, los ticks de Dukascopy (cada tick cuenta como compra si sube y como venta si baja: en divisas no
 // hay volumen central); con marcos mayores, velas de 1 min, 5 min o 1 h (la que sube, compra; la que baja, venta).
@@ -249,6 +253,74 @@ async function fromDuka(sym: string, tf: string, toSec: number | null, last: boo
   if (tf !== "1d" && tf !== "1w") bars = tidy(bars, cfg[1] * 1000, true, false); // Dukascopy: cada vela abre en su primer tick
   return { bars, more, digits: dg(), asof };
 }
+/* ---------- futuros antiguos en minutos y horas: su mercado de contado, ajustado al cierre del futuro ---------- */
+// raíz del futuro → [mercado de Dukascopy, al revés] («al revés»: el futuro cotiza la otra divisa, p. ej. 6J = 1 / USDJPY)
+const FUTPX: Record<string, [string, boolean]> = {
+  NQ: ["USATECH.IDX/USD", false], MNQ: ["USATECH.IDX/USD", false], ES: ["USA500.IDX/USD", false], MES: ["USA500.IDX/USD", false],
+  YM: ["USA30.IDX/USD", false], MYM: ["USA30.IDX/USD", false], RTY: ["USSC2000.IDX/USD", false], M2K: ["USSC2000.IDX/USD", false],
+  NKD: ["JPN.IDX/JPY", false], GC: ["XAU/USD", false], MGC: ["XAU/USD", false], SI: ["XAG/USD", false], SIL: ["XAG/USD", false],
+  PL: ["XPT.CMD/USD", false], PA: ["XPD.CMD/USD", false], HG: ["COPPER.CMD/USD", false], CL: ["LIGHT.CMD/USD", false],
+  MCL: ["LIGHT.CMD/USD", false], BZ: ["BRENT.CMD/USD", false], NG: ["GAS.CMD/USD", false],
+  "6E": ["EUR/USD", false], "6B": ["GBP/USD", false], "6A": ["AUD/USD", false], "6N": ["NZD/USD", false],
+  "6C": ["USD/CAD", true], "6S": ["USD/CHF", true], "6J": ["USD/JPY", true],
+  BTC: ["BTC/USD", false], MBT: ["BTC/USD", false], ETH: ["ETH/USD", false], MET: ["ETH/USD", false],
+  KC: ["COFFEE.CMD/USX", false], CC: ["COCOA.CMD/USD", false], SB: ["SUGAR.CMD/USD", false], CT: ["COTTON.CMD/USX", false],
+  OJ: ["OJUICE.CMD/USX", false], ZS: ["SOYBEAN.CMD/USX", false],
+};
+export function futProxyOf(sym: string): [string, boolean] | null {
+  const m = String(sym || "").toUpperCase().trim().match(/^([A-Z0-9]{1,4})1!$/);
+  return m && futOf(sym) && FUTPX[m[1]] ? FUTPX[m[1]] : null;
+}
+const NYD = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+const nyDay = (ms: number) => NYD.format(new Date(ms)); // «2026-12-09»
+const utcDay = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+// el día de sesión de una vela de futuros: la sesión empieza a las 18:00 de Nueva York de la víspera
+export const sessDay = (ms: number) => nyDay(ms + 6 * 3600e3);
+async function yahooDaily(y: string, fromSec: number, toSec: number): Promise<Map<string, number>> {
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?interval=1d&period1=${fromSec}&period2=${toSec}`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; Tickora/1.0)", "Accept": "application/json" } });
+  if (!r.ok) throw new Error("yahoo " + r.status);
+  const d = await r.json(), res = d?.chart?.result?.[0], out = new Map<string, number>();
+  const ts: number[] = res?.timestamp || [], c: (number | null)[] = res?.indicators?.quote?.[0]?.close || [];
+  ts.forEach((t, i) => { if (c[i] != null) out.set(nyDay(t * 1000), c[i] as number); });
+  return out;
+}
+/* la «base» de cada día: cierre del futuro / cierre del contado; para un día sin dato, el más cercano (antes o después) */
+export function basisFor(days: string[], fut: Map<string, number>, spot: Map<string, number>): Map<string, number> {
+  const known: [string, number][] = [];
+  for (const [d, f] of fut) { const s = spot.get(d); if (s && f && isFinite(f / s)) known.push([d, f / s]); }
+  known.sort((a, b) => a[0] < b[0] ? -1 : 1);
+  const out = new Map<string, number>();
+  for (const d of days) {
+    if (!known.length) break;
+    let best = known[0]; for (const k of known) { if (k[0] <= d) best = k; else { if (best[0] > d || (Date.parse(k[0]) - Date.parse(d) < Date.parse(d) - Date.parse(best[0]))) best = k; break; } }
+    out.set(d, best[1]);
+  }
+  return out;
+}
+export function applyBasis(bars: number[][], inv: boolean, basis: Map<string, number>): number[][] {
+  const out: number[][] = [];
+  for (const b0 of bars) {
+    const b = inv ? [b0[0], 1 / b0[1], 1 / b0[3], 1 / b0[2], 1 / b0[4], b0[5]] : b0.slice();
+    const k = basis.get(sessDay(b[0])); if (!k) continue;
+    out.push([b[0], b[1] * k, b[2] * k, b[3] * k, b[4] * k, b[5]]);
+  }
+  return out;
+}
+async function fromFutProxy(sym: string, tf: string, toSec: number) {
+  const px = futProxyOf(sym), cfg = DTF[tf], y = futOf(sym); if (!px || !cfg || !y || tf === "1d" || tf === "1w") return null;
+  const [code, inv] = px, toMs = toSec * 1000, limit = tf === "1m" ? 1500 : 1000;
+  const raw = await duka(code, cfg[0], toMs, limit);
+  if (!raw.length) return { bars: [] as number[][], more: false, proxy: code };
+  const t0 = raw[0][0], t1 = raw[raw.length - 1][0], nd = Math.ceil((t1 - t0) / 864e5) + 14;
+  const [fut, spotRaw] = await Promise.all([
+    yahooDaily(y, Math.floor((t0 - 8 * 864e5) / 1000), Math.floor((t1 + 3 * 864e5) / 1000)),
+    duka(code, "1DAY", t1 + 3 * 864e5, nd),
+  ]);
+  const spot = new Map<string, number>(); spotRaw.forEach(b => spot.set(utcDay(b[0]), inv ? 1 / b[4] : b[4]));
+  const days = Array.from(new Set(raw.map(b => sessDay(b[0]))));
+  const bars = tidy(applyBasis(raw, inv, basisFor(days, fut, spot)), cfg[1] * 1000, true, false);
+  return { bars, more: raw.length >= limit * 0.9, proxy: code };
+}
 function json(body: unknown, status = 200, maxAge = 15) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=" + maxAge } });
 }
@@ -367,6 +439,13 @@ Deno.serve(async (req) => {
   const now = Math.floor(Date.now() / 1000);
   const to = Number(q.to) > 0 ? Math.min(Number(q.to), now) : now;
   const oldest = now - cfg[2];
+  const px = cfg[3] < 86400 ? futProxyOf(sym) : null; // futuro con su contado para ir más atrás de lo que guarda Yahoo
+  if (px && to - oldest < cfg[3] * 60) { // ya casi no quedan velas de Yahoo: toda la página, del contado (sin huecos ni bucles)
+    try {
+      const P = await fromFutProxy(sym, tf, to);
+      if (P) return json({ sym, src: "dukascopy-futuro", proxy: P.proxy, yahoo: y, tf, bars: P.bars, more: P.more, delayed: false, deep: true }, 200, 300);
+    } catch (_e) { return json({ error: "La fuente pública no respondió" }, 502); }
+  }
   if (to <= oldest) return json({ sym, yahoo: y, tf, bars: [], more: false, delayed: DELAYED.has(y) || /=F$/.test(y) });
   // «last»: solo las últimas velas (para actualizar el gráfico cada 15 s sin descargar días enteros)
   const span = q.last ? Math.min(cfg[1], Math.max(cfg[3] * 120, 6 * 3600)) : cfg[1];
@@ -376,7 +455,7 @@ Deno.serve(async (req) => {
   if (!r.ok) return json({ error: "La fuente pública no respondió (" + r.status + ")" }, 502);
   const d = await r.json();
   const res = d?.chart?.result?.[0];
-  if (!res || !res.timestamp) return json({ sym, yahoo: y, tf, bars: [], more: from > oldest, delayed: DELAYED.has(y) || /=F$/.test(y) });
+  if (!res || !res.timestamp) return json({ sym, yahoo: y, tf, bars: [], more: from > oldest || !!px, delayed: DELAYED.has(y) || /=F$/.test(y), deep: !!px });
   const qq = res.indicators?.quote?.[0] || {};
   let bars: number[][] = [];
   for (let i = 0; i < res.timestamp.length; i++) {
@@ -395,5 +474,5 @@ Deno.serve(async (req) => {
     }
     bars = out;
   }
-  return json({ sym, src: "yahoo", yahoo: y, tf, bars, more: from > oldest, delayed: DELAYED.has(y) || /=F$/.test(y), digits: futOf(sym) ? null : (res.meta?.priceHint ?? null) }); // futuros: decimales del buscador
+  return json({ sym, src: "yahoo", yahoo: y, tf, bars, more: from > oldest || !!px, deep: !!px || cfg[3] >= 86400, delayed: DELAYED.has(y) || /=F$/.test(y), digits: futOf(sym) ? null : (res.meta?.priceHint ?? null) }); // futuros: decimales del buscador
 });
