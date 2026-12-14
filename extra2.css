@@ -4147,3 +4147,18 @@ body.tk-land .main.an .gx-bp.open .gx-bpb{max-height:calc(100dvh - 56px)!importa
 /* en horizontal, «¿Desde cuándo quieres practicar?» en una sola fila (se desliza si no cabe) */
 body.tk-land .gx-replay .gx-start{flex-wrap:nowrap;padding:3px 0}
 body.tk-land .gx-replay .gx-start .gx-rhelp{width:auto;flex:none}
+/* ===== Cuentas: las de verdad y las de práctica en un solo sitio (14-dic) ===== */
+.acm-g{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--suave);padding:10px 10px 4px;border-top:1px solid var(--linea);margin-top:6px}
+.acsel.prac .aic{border:1px dashed var(--borde)}
+.acc2.prac{border-style:dashed}
+.anew-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.anew-o{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;row-gap:3px;align-items:start;text-align:left;padding:14px;border:1px solid var(--borde);border-radius:14px;background:var(--sub);color:var(--tinta);font:inherit;cursor:pointer}
+.anew-o .aic{grid-row:1/3}
+.anew-o b{font-size:15px}
+.anew-o small{font-size:12.5px;color:var(--suave);line-height:1.4}
+.anew-o:hover{border-color:var(--tinta2)}
+.anew-o:focus-visible{outline:2px solid var(--cobalto);outline-offset:2px}
+/* en el móvil la barra de abajo se queda en cinco apartados: Cuentas se abre desde el selector de la cabecera */
+nav.tabs a[href="#cuentas"]{display:none}
+/* en el móvil la lista de cuentas ocupa el ancho de la pantalla (antes se salía por la izquierda) */
+@media (max-width:760px){.acsw.mini .acmenu{position:fixed;left:10px;right:10px;top:calc(env(safe-area-inset-top,0px) + 66px);width:auto;max-height:calc(100dvh - 150px)}}

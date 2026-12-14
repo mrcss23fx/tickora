@@ -1083,7 +1083,7 @@ let ONER={k:"",v:null};
    no crece si arriesgas de más. Solo si Tickora aún no sabe tu saldo se estima con tus operaciones (oneRSrc() = "estimado"). */
 let ONERS=null;
 let PRB={t:0,v:null};function planRiskBal(){if(Date.now()-PRB.t<400)return PRB.v;PRB={t:Date.now(),v:planRiskBal0()};return PRB.v}
-function planRiskBal0(){const P=S.basePlan||S.plan||{},L=[];try{const sa=selAcct();if(sa&&sa.a)L.push(sa.a);acctList().forEach(x=>{if(x&&x.a&&!/archivada|perdida/.test(x.a.status||""))L.push(x.a)})}catch(e){}
+function planRiskBal0(){const P=S.basePlan||S.plan||{},L=[];try{const sa=selAcct();if(sa&&sa.a&&sa.a.prac){const v=+sa.a.bal>0?+sa.a.bal:+sa.a.size;if(v)return{risk:+P.riskPct||.5,bal:v,cur:sa.a.currency||"USD"}}else if(sa&&sa.a)L.push(sa.a);acctList().forEach(x=>{if(x&&x.a&&!/archivada|perdida/.test(x.a.status||""))L.push(x.a)})}catch(e){}
   for(const a of L){const br=bridgeOf(a.number),i=(br&&br.last_info)||{},bal=+i.balance>0?+i.balance:(+a.size>0?+a.size:0);if(bal)return{risk:+a.risk||+P.riskPct||.5,bal,cur:i.currency||a.currency||"USD"}}
   const b=(S.bridges||[]).find(x=>x.last_info&&+x.last_info.balance>0);if(b)return{risk:+P.riskPct||.5,bal:+b.last_info.balance,cur:b.last_info.currency||"USD"};return null}
 function oneRSrc(){oneR();return ONERS}
@@ -1180,7 +1180,7 @@ const ico=(n,s=20,w=1.8,c="currentColor")=>`<svg width="${s}" height="${s}" view
 /* Navegación sencilla (30-nov-2026): 5 apartados que siguen el día del trader (Hoy, Gráfico, Diario, Progreso, Plan).
    La de antes sigue en «tk-nav» = "old" (se cambia desde el menú de todas las categorías). */
 const NAV_SIMPLE=(()=>{try{return JSON.parse(localStorage.getItem("tk-nav")||'"5"')!=="old"}catch(e){return true}})();document.documentElement.classList.toggle("nav5",NAV_SIMPLE);
-const NAV=NAV_SIMPLE?[["inicio","Hoy","inicio"],["analizar","Gráfico","analizar"],["calendario","Diario","diario"],["comofuncionas","Progreso","resultados"],["plan","Plan","plan"]]:[["inicio","Inicio"],["hoy","Hoy"],["analizar","Gráfico"],["diario","Diario"],["mas","Más"]];
+const NAV=NAV_SIMPLE?[["inicio","Hoy","inicio"],["analizar","Gráfico","analizar"],["calendario","Diario","diario"],["comofuncionas","Progreso","resultados"],["plan","Plan","plan"],["cuentas","Cuentas","cuentas"]]:[["inicio","Inicio"],["hoy","Hoy"],["analizar","Gráfico"],["diario","Diario"],["mas","Más"]];
 const OSDEF=(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?"mac":"win");
 const APP_DEFS=[
  ["inicio","Inicio",[["inicio","Inicio"]]],
@@ -1197,14 +1197,15 @@ const APP_DEFS=[
  ["ajustes","Ajustes",[["ajustes","Ajustes"]]]];
 const NAV_APPS=NAV_SIMPLE?[
  ["hoy","Hoy",[["inicio","Inicio"],["hoy","Mi día"],["noticias","Noticias"]]],
- ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"],["backtest","Backtesting"],["btanalisis","Análisis del backtesting"],["btops","Operaciones simuladas"],["btnotas","Cuaderno de práctica"]]],
+ ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"],["backtest","Backtesting"],["btanalisis","Análisis del backtesting"],["btnotas","Cuaderno de práctica"]]],
  ["diario","Diario",[["calendario","Calendario"],["historial","Operaciones"],["diario","Notas"]]],
  ["resultados","Progreso",[["comofuncionas","Cómo funcionas tú"],["progreso","Disciplina"],["rendimiento","Rendimiento"],["emociones","Emociones"],["ahorro","Lo que te ahorras"],["aprender","Tus decisiones"],["errores","Tus errores"]]],
- ["plan","Plan",[["plan","Reglas"],["estrategias","Estrategias"],["cuentas","Cuentas"],["finanzas","Finanzas"]]],
+ ["plan","Plan",[["plan","Reglas"],["estrategias","Estrategias"]]],
+ ["cuentas","Cuentas",[["cuentas","Cuentas"],["finanzas","Finanzas"]]],
  ["asistente","Asistente",[["asistente","Asistente"]]],
  ["ajustes","Ajustes",[["ajustes","Ajustes"]]]]:APP_DEFS;
 /* páginas que existen pero no salen en el menú (se llega desde otras) */
-const NAV_HIDDEN=["informe","btcal","grupo","conocete","comofuncionas","bienvenida"];
+const NAV_HIDDEN=["informe","btcal","btops","grupo","conocete","comofuncionas","bienvenida"];
 const NAV_GROUPS=NAV_APPS.map(a=>[a[1],a[2]]);
 const appOf=v=>NAV_APPS.find(a=>a[2].some(x=>x[0]===v));
 const NAV_SIDE=NAV_GROUPS.flatMap(g=>g[1]).concat(NAV_HIDDEN.map(k=>[k,k]));
@@ -1264,7 +1265,9 @@ async function loadAll(){
   if(trades.error&&/relation|does not exist|schema cache/i.test(trades.error.message)){S.dbMissing=true}
   S.planDoc=plan.data?plan.data.data:null;S.basePlan=effectivePlan();S.plan=S.basePlan;
   S.consents={};(cons.data||[]).forEach(c=>{if(c.version===LEGAL_VERSION)S.consents[c.kind]=c.granted});
-  S.allTrades=trades.data||[];S.bridges=keys.data||[];S.accts=(accts&&accts.data||[]).map(d=>Object.assign({id:d.id},d.data)).sort((a,b)=>(a.created||0)-(b.created||0));try{S.acctSel=localStorage.getItem("tk-acct")||""}catch(e){S.acctSel=""}applyAcct();S.loaded=true;
+  S.allTrades=trades.data||[];S.bridges=keys.data||[];S.accts=(accts&&accts.data||[]).map(d=>Object.assign({id:d.id},d.data)).sort((a,b)=>(a.created||0)-(b.created||0));try{S.acctSel=localStorage.getItem("tk-acct")||""}catch(e){S.acctSel=""}
+  const wantP=isPrac(S.acctSel);await loadPrac(wantP);applyAcct();S.loaded=true;
+  if(!wantP)loadPrac(true).then(()=>{refreshAcctSwitch()});
   drainInbox();
 }
 async function drainInbox(){
@@ -1398,7 +1401,7 @@ function bridgeChip(){
 
 /* ---------- pantallas ---------- */
 function initials(){const n=(S.name||"").trim().split(/\s+/);return ((n[0]||"?")[0]+(n[1]?n[1][0]:(n[0]||"?")[1]||"")).toUpperCase()}
-function pgEye(view){const G={hoy:["Operar","#86a9ff"],analizar:["Operar","#86a9ff"],backtest:["Operar","#86a9ff"],plan:["Operar","#86a9ff"],resultados:["Revisar","#c49dff"],calendario:["Revisar","#c49dff"],diario:["Revisar","#c49dff"],cartera:["Tú","#5fd4c0"],asistente:["Tú","#5fd4c0"],ajustes:["Tú","#5fd4c0"]};
+function pgEye(view){const G={hoy:["Operar","#86a9ff"],analizar:["Operar","#86a9ff"],backtest:["Operar","#86a9ff"],plan:["Operar","#86a9ff"],resultados:["Revisar","#c49dff"],calendario:["Revisar","#c49dff"],diario:["Revisar","#c49dff"],cartera:["Tú","#5fd4c0"],cuentas:["Tú","#5fd4c0"],asistente:["Tú","#5fd4c0"],ajustes:["Tú","#5fd4c0"]};
   const a=typeof appOf==="function"?appOf(view):null,k=a?a[0]:view,g=G[k]||["Tickora","#9a9aa3"],n=a?a[1]:"";
   return ` data-grp="${k}" style="--pg:${g[1]};--pg-eye:'${(g[0]+(n?" · "+n:"")).replace(/'/g,"")}'"`}
 function homeShell(content,view){
@@ -1505,8 +1508,8 @@ function horarioCard(p){
     <div class="between small" style="color:var(--suave)"><span>${d(s0)}</span>${W&&W.n>1?`<span>Tramo ${W.i+1} de ${W.n}</span>`:""}<span>${d(e0)}</span></div></div>`;
 }
 /* ---------- cuentas: demo, fondeo, capital propio ---------- */
-const ATIPO={fondeo:"Fondeo",propia:"Capital propio",demo:"Demo",otra:"Otra"}, AFASE={f1:"Fase 1",f2:"Fase 2",fin:"Financiada"}, AEST={activa:"Activa",superada:"Superada",perdida:"Perdida",archivada:"Archivada"};
-const ICA={fondeo:'<path d="M6 3h8v4a4 4 0 01-8 0zM6 5H3a3 3 0 003 3M14 5h3a3 3 0 01-3 3M10 11v3M7 17h6"/>',propia:'<rect x="3" y="5" width="14" height="11" rx="2"/><path d="M13 10.5h4"/>',demo:'<path d="M7 3h6M8 3v5l-4.5 7.5A1.5 1.5 0 004.8 18h10.4a1.5 1.5 0 001.3-2.5L12 8V3"/><path d="M6 13h8"/>',otra:'<circle cx="10" cy="10" r="7"/><path d="M7 10h6"/>'};
+const ATIPO={fondeo:"Fondeo",propia:"Capital propio",demo:"Demo del bróker",otra:"Otra",practica:"Práctica",reto:"Reto de práctica",bt:"Backtesting"}, AFASE={f1:"Fase 1",f2:"Fase 2",fin:"Financiada"}, AEST={activa:"Activa",superada:"Superada",perdida:"Perdida",archivada:"Archivada"};
+const ICA={practica:'<circle cx="10" cy="10" r="7"/><circle cx="10" cy="10" r="3.5"/><circle cx="10" cy="10" r=".7"/>',reto:'<path d="M5 17.5V3.5M5 4h9.5l-2.2 3.2 2.2 3.3H5"/>',bt:'<path d="M3.6 10a6.4 6.4 0 106.4-6.4 6.5 6.5 0 00-5.2 2.6"/><path d="M4.4 3.4v3h3M10 6.6V10l2.4 1.6"/>',fondeo:'<path d="M6 3h8v4a4 4 0 01-8 0zM6 5H3a3 3 0 003 3M14 5h3a3 3 0 01-3 3M10 11v3M7 17h6"/>',propia:'<rect x="3" y="5" width="14" height="11" rx="2"/><path d="M13 10.5h4"/>',demo:'<path d="M7 3h6M8 3v5l-4.5 7.5A1.5 1.5 0 004.8 18h10.4a1.5 1.5 0 001.3-2.5L12 8V3"/><path d="M6 13h8"/>',otra:'<circle cx="10" cy="10" r="7"/><path d="M7 10h6"/>'};
 const nOr=v=>{const x=parseFloat(String(v==null?"":v).replace(",","."));return isFinite(x)?x:null};
 const isLive=b=>b&&b.last_seen&&(Date.now()-new Date(b.last_seen))<15*60*1000;
 function bridgeOf(num){return num?(S.bridges||[]).find(b=>String((b.last_info||{}).account||"")===String(num))||null:null}
@@ -1516,7 +1519,36 @@ function acctList(){
   const loose=(S.bridges||[]).filter(b=>(b.last_info||{}).account&&!known.has(String(b.last_info.account))).map(b=>({a:{id:null,type:null,number:String(b.last_info.account),broker:b.last_info.broker||"",currency:b.last_info.currency},b}));
   return reg.concat(loose);
 }
-function acctTrades(a){return (S.allTrades||S.trades).filter(t=>a.number&&String(t.account||"")===String(a.number)&&t.status==="closed"&&t.r!=null&&(!a.start||dayKey(t.open_time)>=a.start))}
+/* ---------- la práctica también son cuentas (14-dic) ----------
+   Antes la práctica en directo, cada reto de práctica y el backtesting tenían su propio calendario, sus operaciones y su análisis
+   (copias de las páginas de verdad). Ahora son cuentas: el selector de arriba las elige y todas las páginas las enseñan igual.
+   «Todas tus cuentas» son solo las de verdad: la práctica nunca se mezcla con el dinero real. */
+const isPrac=k=>/^p:/.test(String(k||""));
+function pracKeyOf(t){const sid=t.session_id,x=t.x||{};if(sid){const ss=(S.bts||[]).find(y=>y.id===sid);return ss&&ss.mode==="fondeo"?"p:"+sid:ss?"p:bt":x.mode==="live"?"p:"+sid:"p:bt"}if(x.ch&&x.ch.sid)return "p:"+x.ch.sid;return x.mode==="live"?"p:live":"p:bt"}
+let PRN={k:"",v:[]};
+function pracTrades(){const T=S.btTrades||[],k=T.length+"|"+(S.bts||[]).length+"|"+(T[0]&&T[0].id||"")+"|"+(T.length&&T[T.length-1].id||"");if(PRN.k===k)return PRN.v;
+  const cur=(S.paperDoc&&S.paperDoc.cur)||"USD";
+  PRN={k,v:T.filter(t=>t.r!=null&&t.exit_time).map(t=>{const x=t.x||{};return {id:t.id,sim:true,_x:x,session_id:t.session_id||null,source:"practica",account:pracKeyOf(t),broker:"Tickora",symbol:t.symbol,side:t.side,volume:x.lots!=null?x.lots:null,open_time:t.entry_time,close_time:t.exit_time,open_price:+t.entry,close_price:+t.exit,sl:t.stop!=null?+t.stop:null,tp:t.tp!=null?+t.tp:null,sl_moved:false,profit:x.money!=null?+x.money:null,commission:x.com?-x.com:0,swap:0,currency:cur,balance_at_open:x.bal_before!=null?+x.bal_before:null,risk_money:x.risk_money!=null?+x.risk_money:null,risk_pct:x.risk_pct!=null?+x.risk_pct:null,r:+t.r,status:"closed",review:x.review||null,tf:t.tf,updated_at:t.created_at}}).sort((a,b)=>new Date(b.open_time)-new Date(a.open_time))};return PRN.v}
+function pracList(){
+  const pp=S.paperDoc||{},cur=pp.cur||"USD",L=[{a:{id:"p:live",prac:"live",type:"practica",name:"Práctica en directo",broker:"Tickora",currency:cur,size:+pp.start||10000,bal:pp.bal!=null?+pp.bal:null,status:"activa"},b:null}];
+  (S.bts||[]).filter(x=>x.mode==="fondeo").sort((a,b)=>(b.updated||b.created||0)-(a.updated||a.created||0)).forEach(x=>{const c=x.ch||{},f=window.TkRetos&&x.firm&&TkRetos.firm(x.firm);
+    L.push({a:{id:"p:"+x.id,prac:"reto",sid:x.id,type:"reto",name:x.name||"Reto",broker:f?f.name:"Normas propias",currency:"USD",size:+x.size||null,bal:c.bal!=null?+c.bal:null,when:x.when==="live"?"live":"replay",firm:!!(x.firm&&x.ch),status:c.st==="fail"?"perdida":c.st==="done"?"superada":"activa"},b:null})});
+  const ns=(S.bts||[]).filter(x=>x.mode!=="fondeo").length;
+  if(ns||(S.btTrades||[]).some(t=>pracKeyOf(t)==="p:bt"))L.push({a:{id:"p:bt",prac:"bt",type:"bt",name:"Backtesting",broker:"Tickora",currency:"USD",sessions:ns,status:"activa"},b:null});
+  return L;
+}
+const pracSub=a=>a.prac==="live"?"En directo, con precios de ahora":a.prac==="bt"?(a.sessions?a.sessions+" sesi"+(a.sessions===1?"ón":"ones")+" con datos pasados":"Con datos pasados"):(a.when==="live"?"En directo":"Con datos pasados")+(a.status==="perdida"?" · suspendido":a.status==="superada"?" · superado":"");
+async function loadPrac(withTrades){
+  const q=[sb.from("docs").select("id,data").eq("col","bts"),sb.from("docs").select("data").eq("col","paper").eq("id","acct").maybeSingle()];
+  if(withTrades)q.push(sb.from("sim_trades").select("id,session_id,symbol,tf,side,entry_time,entry,stop,tp,exit_time,exit,r,created_at,x").order("created_at",{ascending:false}).limit(3000));
+  try{const [a,b,c]=await Promise.all(q);if(a&&!a.error)S.bts=(a.data||[]).map(d=>Object.assign({id:d.id},d.data));if(b&&!b.error&&b.data)S.paperDoc=b.data.data||null;if(c&&!c.error){S.btTrades=c.data||[];S.btLoaded=true}}catch(e){}
+}
+async function saveTradeReview(t){
+  if(t.sim){const x=Object.assign({},t._x||{},{review:t.review});const res=await sb.from("sim_trades").update({x}).eq("id",t.id);if(!res.error){t._x=x;const o=(S.btTrades||[]).find(y=>y.id===t.id);if(o)o.x=x}return res}
+  return sb.from("trades").update({review:t.review}).eq("id",t.id);
+}
+const realSel=()=>{const x=selAcct();return x&&!x.a.prac?x:null};
+function acctTrades(a){if(a&&a.prac)return pracTrades().filter(t=>t.account===a.id&&t.r!=null);return (S.allTrades||S.trades).filter(t=>a.number&&String(t.account||"")===String(a.number)&&t.status==="closed"&&t.r!=null&&(!a.start||dayKey(t.open_time)>=a.start))}
 function acctStats(a){
   if(typeof a!=="object")a={number:a};
   const L=acctTrades(a), tk=todayKey(), st=tradeStats(L), T=L.filter(t=>dayKey(t.open_time)===tk);
@@ -1537,6 +1569,7 @@ function metricVal(L,m){
 }
 const fmtM=(m,v)=>v==null?"—":METR[m][1]==="R"?fmtV(v):METR[m][1]==="%"?num(v,0)+" %":m==="pf"?num(v,2):String(Math.round(v));
 function goalsBlock(a,x){
+  if(a.prac)return "";
   const BP=S.basePlan||S.plan, rp=nOr(a.risk)||BP.riskPct||1, toR=(v,u)=>u==="R"?v:v/rp, out=[];
   const bar=(label,val,frac,state,hint)=>`<div class="pbar"><div class="between"><span>${label}</span><b class="${state==="ok"?"okc":state==="warn"?"wc":""}">${state==="ok"?SVG(IC2.check,14,2.4)+" ":""}${val}</b></div><div class="pbt ${state==="warn"?"warn":""}"><i style="width:${(Math.max(0,Math.min(1,frac||0))*100).toFixed(1)}%"></i></div>${hint?`<div class="pbh">${hint}</div>`:""}</div>`;
   const uTxt=(v,u)=>u==="R"?num(v,1)+" R":fmtPct(v)+" ≈ "+num(v/rp,1)+" R";
@@ -1554,7 +1587,7 @@ function goalsBlock(a,x){
 }
 const acctKey=x=>x.a.id||("n:"+x.a.number);
 const acctName=a=>a.name||(a.number?"#"+a.number:"Cuenta");
-function selAcct(){return S.acctSel?acctList().find(x=>acctKey(x)===S.acctSel)||null:null}
+function selAcct(){return S.acctSel?(isPrac(S.acctSel)?pracList():acctList()).find(x=>acctKey(x)===S.acctSel)||null:null}
 function planWith(a){
   const p=Object.assign({},S.basePlan||effectivePlan());p.acct=null;if(!a)return p;
   const rp=nOr(a.risk),mt=nOr(a.maxTradesDay),dd=nOr(a.dailyDD),b0=p.dayLimitR;
@@ -1564,6 +1597,9 @@ function planWith(a){
 function planFor(num){const a=num?(S.accts||[]).find(x=>String(x.number||"")===String(num)):null;return a?planWith(a):(S.basePlan||S.plan)}
 function applyAcct(){
   if(!S.basePlan)S.basePlan=effectivePlan();
+  if(isPrac(S.acctSel)){const ps=selAcct();
+    if(ps||!S.btLoaded){S.trades=S.btLoaded?pracTrades().filter(t=>t.account===S.acctSel):[];S.bridge=null;S.plan=Object.assign({},S.basePlan,{acct:ps?{name:acctName(ps.a),type:ps.a.type,id:ps.a.id,prac:true}:null});return}
+    S.acctSel="";try{localStorage.setItem("tk-acct","")}catch(e){}}
   let sel=selAcct();if(S.acctSel&&!sel&&S.accts){S.acctSel="";sel=null}
   const all=S.allTrades||[];
   S.trades=sel?all.filter(t=>sel.a.number&&String(t.account||"")===String(sel.a.number)):all;
@@ -1585,30 +1621,39 @@ function bindAcctMenus(){
   });
   if(!bindAcctMenus.doc){bindAcctMenus.doc=true;document.addEventListener("click",e=>{document.querySelectorAll(".acsw.open").forEach(w=>{if(!w.contains(e.target))w.querySelector("[data-acct-open]").click()})})}
 }
-function setAcct(v){
+function setAcct(v,quiet){
   S.acctSel=v||"";try{localStorage.setItem("tk-acct",S.acctSel)}catch(e){}
+  /* elegir la práctica en directo o un reto en directo decide adónde van Comprar y Vender del gráfico */
+  if(S.acctSel==="p:live"){S.chLive=null;lsSet("tk-chlive",null);lsSet("tk-qomode","sim")}
+  else if(isPrac(S.acctSel)&&S.acctSel!=="p:bt"){const x=(S.bts||[]).find(y=>"p:"+y.id===S.acctSel);if(x&&x.when==="live"&&x.firm&&x.ch&&!/fail|done/.test(x.ch.st||"")){S.chLive=x.id;lsSet("tk-chlive",x.id);lsSet("tk-qomode","sim")}}
+  if(isPrac(S.acctSel)&&!S.btLoaded){loadPrac(true).then(()=>{applyAcct();S.lastView=null;render()})}
   if(window.TkChart&&TkChart.current){TkChart.destroy();document.body.style.overflow=""}
   applyAcct();S.lastView=null;render();
-  const sel=selAcct();toast(sel?"Viendo "+acctName(sel.a)+(sel.a.type?" · "+ATIPO[sel.a.type]:""):"Viendo todas las cuentas");
+  const sel=selAcct();if(!quiet)toast(sel?"Viendo "+acctName(sel.a)+(sel.a.type&&sel.a.type!=="bt"&&sel.a.type!=="practica"?" · "+ATIPO[sel.a.type]:""):"Viendo todas tus cuentas de verdad");
 }
-function acctNote(){const sel=selAcct();return sel?`<div class="small muted">Solo <b style="color:var(--tinta)">${esc(acctName(sel.a))}</b>${sel.a.type?" · "+ATIPO[sel.a.type]:""} · <button type="button" class="link" data-acct-all style="font-size:inherit">ver todas</button></div>`:`<div class="small muted">Todas tus cuentas juntas</div>`}
+/* ir a una página con una cuenta elegida (desde Cuentas, Backtesting o las direcciones antiguas de práctica) */
+window.tkUseAcct=(k,hash)=>{const go=()=>{if(hash&&location.hash!==hash)location.hash=hash};if((S.acctSel||"")!==(k||"")){setAcct(k);setTimeout(go,0)}else go()};
+function refreshAcctSwitch(){document.querySelectorAll(".acsw").forEach(w=>{const c=w.dataset.cls||"";w.outerHTML=acctSwitch(c)});bindAcctMenus()}
+function acctNote(){const sel=selAcct();return sel?`<div class="small muted">Solo <b style="color:var(--tinta)">${esc(acctName(sel.a))}</b>${sel.a.type?" · "+ATIPO[sel.a.type]:""} · <button type="button" class="link" data-acct-all style="font-size:inherit">ver todas</button></div>`:`<div class="small muted">Todas tus cuentas de verdad juntas</div>`}
 const ICGRID='<rect x="3" y="4" width="6" height="5" rx="1.2"/><rect x="11" y="4" width="6" height="5" rx="1.2"/><rect x="3" y="11" width="6" height="5" rx="1.2"/><rect x="11" y="11" width="6" height="5" rx="1.2"/>';
 function acctSwitch(cls){
-  const l=acctList().filter(x=>x.a.status!=="archivada"),sel=selAcct(),t=sel&&sel.a.type,uid="acm"+(cls||"s");
+  /* una sola lista con todas las cuentas: las de verdad y las de práctica (14-dic) */
+  const l=acctList().filter(x=>x.a.status!=="archivada"),pl=pracList(),sel=selAcct(),t=sel&&sel.a.type,uid="acm"+(cls||"s");
   const opt=(key,icon,name,sub,live)=>`<button type="button" class="acm-o" role="option" data-acct-opt="${esc(key)}" aria-selected="${(S.acctSel||"")===key}" tabindex="-1">
       <span class="aic">${SVG(icon,17)}</span><span class="acm-t"><b>${esc(name)}</b><small>${sub}</small></span>
       ${live==null?"":`<span class="acm-dot ${live?"on":""}" title="${live?"MT5 conectado":"Sin MT5"}"></span>`}<span class="acm-ck">${SVG('<path d="M4.5 10.5l3.5 3.5 7.5-8"/>',16,2.2)}</span></button>`;
-  return `<div class="acsw ${cls||""}">
-    <button type="button" class="acsel ${cls||""}" data-acct-open aria-haspopup="listbox" aria-expanded="false" aria-controls="${uid}" title="Cambia de cuenta: todo se adapta a ella">
-      <span class="aic">${SVG(sel?(ICA[t]||ICA.otra):ICGRID)}</span><span class="acsel-t"><small>Cuenta</small><b>${sel?esc(acctName(sel.a)):"Todas las cuentas"}</b></span>${SVG('<path d="M6 8l4 4 4-4"/>',16,2)}
+  return `<div class="acsw ${cls||""}" data-cls="${esc(cls||"")}">
+    <button type="button" class="acsel ${cls||""} ${sel&&sel.a.prac?"prac":""}" data-acct-open aria-haspopup="listbox" aria-expanded="false" aria-controls="${uid}" title="Cambia de cuenta: todo se adapta a ella">
+      <span class="aic">${SVG(sel?(ICA[t]||ICA.otra):ICGRID)}</span><span class="acsel-t"><small>${sel&&sel.a.prac?"Práctica":"Cuenta"}</small><b>${sel?esc(acctName(sel.a)):"Todas las cuentas"}</b></span>${SVG('<path d="M6 8l4 4 4-4"/>',16,2)}
     </button>
     <div class="acmenu" id="${uid}" role="listbox" aria-label="Cuenta que estás viendo" hidden>
       <div class="acm-h">Ver la app con</div>
-      ${opt("",ICGRID,"Todas las cuentas",l.length+" cuenta"+(l.length===1?"":"s")+" juntas",null)}
-      ${l.length?`<div class="acm-sep"></div>`:""}
-      ${l.map(x=>opt(acctKey(x),ICA[x.a.type]||ICA.otra,acctName(x.a),esc([x.a.type?ATIPO[x.a.type]+(x.a.type==="fondeo"&&x.a.phase?" · "+AFASE[x.a.phase]:""):"Sin datos",x.a.number?"#"+x.a.number:""].filter(Boolean).join(" · ")),isLive(x.b))).join("")}
+      ${opt("",ICGRID,"Todas tus cuentas",l.length?l.length+" de verdad juntas · sin la práctica":"Las de verdad, juntas",null)}
+      ${l.length?`<div class="acm-g">De verdad</div>`+l.map(x=>opt(acctKey(x),ICA[x.a.type]||ICA.otra,acctName(x.a),esc([x.a.type?ATIPO[x.a.type]+(x.a.type==="fondeo"&&x.a.phase?" · "+AFASE[x.a.phase]:""):"Sin datos",x.a.number?"#"+x.a.number:""].filter(Boolean).join(" · ")),isLive(x.b))).join(""):""}
+      <div class="acm-g">Práctica en Tickora</div>
+      ${pl.map(x=>opt(acctKey(x),ICA[x.a.type],acctName(x.a),esc(pracSub(x.a)),null)).join("")}
       <div class="acm-sep"></div>
-      <a class="acm-m" href="#cuentas" data-acct-manage>${SVG('<path d="M10 4v12M4 10h12"/>',16,2)}<span>Añadir o gestionar cuentas</span></a>
+      <a class="acm-m" href="#cuentas" data-acct-manage>${SVG('<path d="M10 4v12M4 10h12"/>',16,2)}<span>Nueva cuenta o gestionar las tuyas</span></a>
     </div></div>`;
 }
 function acctCard({a,b}){
@@ -1666,18 +1711,44 @@ function acctForm(){
     <div class="row" style="gap:10px;flex-wrap:wrap"><button type="submit" class="btn" style="flex:1;min-width:180px">Guardar cuenta</button>${a.id?`<button type="button" class="btn2" id="acctDel" style="height:48px">Borrar</button>`:""}</div>
   </form>`;
 }
+function pracCard({a}){
+  const x=acctStats(a),key=a.id,cur=S.acctSel===key,bal=a.bal!=null?a.bal:a.size,act=a.status==="activa";
+  const head=`<div class="between" style="align-items:flex-start;gap:10px"><div class="row" style="gap:12px;min-width:0"><span class="aic">${SVG(ICA[a.type],20)}</span><div style="min-width:0"><b class="anum" style="font-size:17px">${esc(a.name)}</b><div class="abro">${esc(a.broker)} · ${esc(pracSub(a))}</div></div></div>
+    <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end"><span class="tag">${ATIPO[a.type]}</span>${a.status!=="activa"?`<span class="tag muted">${a.status==="perdida"?"Suspendido":"Superado"}</span>`:""}</div></div>`;
+  const nums=`<div class="anums"><div><span>Operaciones</span><b>${x.st.n}</b></div><div><span>Acierto</span><b>${x.st.win==null?"—":num(x.st.win,0)+"%"}</b></div><div><span>Resultado</span><b>${x.st.n?fmtV(x.sum, x.msum):"—"}</b></div><div><span>${a.prac==="bt"?"Sesiones":"Saldo"}</span><b>${a.prac==="bt"?String(a.sessions||0):bal!=null?esc(money(bal,a.currency)):"—"}</b></div></div>`;
+  const go=(k,h,l,pri)=>`<button type="button" class="${pri?"btn":"btn2"}" data-pgo="${esc(k)}|${h}" style="height:36px;font-size:13.5px">${l}</button>`;
+  const main=a.prac==="live"?go(key,"#analizar","Operar en el gráfico",1)
+    :a.prac==="bt"?`<a class="btn" href="#backtest" style="height:36px;font-size:13.5px">Ver tus sesiones</a>`
+    :act&&a.when==="live"&&a.firm?go(key,"#analizar","Seguir en el gráfico",1)
+    :act?`<button type="button" class="btn" data-prun="${esc(a.sid)}" style="height:36px;font-size:13.5px">Seguir el reto</button>`
+    :a.firm?`<button type="button" class="btn" data-pagain="${esc(a.sid)}" style="height:36px;font-size:13.5px">Intentarlo de nuevo</button>`:"";
+  return `<article class="card stack acc2 prac ${cur?"cur":""}" style="gap:14px">${head}${nums}<div class="row" style="gap:8px;flex-wrap:wrap">${main}${go(key,"#historial","Ver sus operaciones")}${cur?`<span class="tag" style="height:36px;padding:0 12px">${SVG(IC2.check,14,2.4)} La estás viendo</span>`:""}</div></article>`;
+}
 function viewCuentas(){
   const all=acctList(), f=S.acctT||"todas", show=all.filter(x=>f==="todas"?(x.a.status!=="archivada"):f==="archivadas"?x.a.status==="archivada":x.a.type===f&&x.a.status!=="archivada");
-  const cnt=k=>all.filter(x=>x.a.type===k&&x.a.status!=="archivada").length;
+  const cnt=k=>all.filter(x=>x.a.type===k&&x.a.status!=="archivada").length, pl=pracList();
+  const opt=(k,ic,t,d)=>`<button type="button" class="anew-o" data-anew-k="${k}"><span class="aic">${SVG(ic,20)}</span><b>${t}</b><small>${d}</small></button>`;
+  const chooser=S.acctNew?`<div class="card stack anew" style="gap:12px"><div class="between"><div><b style="font-size:16px">Nueva cuenta</b><div class="small muted">¿Qué quieres hacer?</div></div><button type="button" class="btn2" data-anew-x style="height:34px">Cerrar</button></div>
+    <div class="anew-g">${opt("real",ICA.fondeo,"Registrar mi cuenta de verdad","Fondeo, capital propio o la demo de tu bróker. Sus operaciones llegan solas desde MetaTrader 5, o las apuntas a mano.")}
+    ${opt("live",ICA.practica,"Practicar en directo","Con los precios de ahora y dinero ficticio. Ya la tienes: es tu «Práctica en directo».")}
+    ${opt("bt",ICA.bt,"Practicar con el pasado","Backtesting: eliges las fechas y avanzas vela a vela.")}
+    ${opt("reto",ICA.reto,"Reto de fondeo de práctica","FTMO, Topstep, Apex… con sus normas, gratis, con datos pasados o en directo.")}</div></div>`:"";
   return `<div class="stack" style="gap:18px">
-    <div class="ptop"><div class="stack" style="gap:4px"><h1>Cuentas</h1><div class="small muted">Demo, fondeo y capital propio, cada una con sus números</div></div>${S.acctEdit?"":`<button type="button" class="btn" id="acctAdd" style="height:42px">+ Añadir cuenta</button>`}</div>
-    ${S.acctEdit?acctForm():""}
-    <div class="pills" role="group" aria-label="Filtrar por tipo">${[["todas","Todas ("+all.filter(x=>x.a.status!=="archivada").length+")"],["fondeo","Fondeo ("+cnt("fondeo")+")"],["propia","Capital propio ("+cnt("propia")+")"],["demo","Demo ("+cnt("demo")+")"],["archivadas","Archivadas"]].map(([k,l])=>`<button type="button" data-acctt="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div>
-    ${show.length?`<div class="agrid">${show.map(acctCard).join("")}</div>`:`<div class="card stack" style="gap:8px;align-items:flex-start"><b>${all.length?"No hay cuentas en este filtro.":"Aún no tienes cuentas."}</b><span class="small muted">Añade tu cuenta demo, tu reto de fondeo o tu cuenta propia. Si pones el número de MetaTrader, sus operaciones se unen solas.</span></div>`}
-    <div class="small muted">Si una cuenta está conectada con el programa de MT5, sus operaciones aparecen solas. Para conectar otra cuenta, ve a <a href="#ajustes">Ajustes → Conectar MetaTrader 5</a> y repite el código en esa cuenta.</div>
+    <div class="ptop"><div class="stack" style="gap:4px"><h1>Cuentas</h1><div class="small muted">Tus cuentas de verdad y tu práctica, en un solo sitio. Elige una arriba y toda la app se adapta a ella.</div></div>${S.acctEdit?"":`<div class="row" style="gap:8px;flex-wrap:wrap"><a class="btn2" href="#ajustes" data-mt5go style="height:42px">Conectar MetaTrader 5</a><button type="button" class="btn" id="acctAdd" style="height:42px">+ Nueva cuenta</button></div>`}</div>
+    ${S.acctEdit?acctForm():chooser}
+    <section class="stack" style="gap:12px"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:baseline"><h2 class="h2b">De verdad</h2><span class="small muted">Las de tu bróker y tus empresas de fondeo</span></div>
+    <div class="pills" role="group" aria-label="Filtrar por tipo">${[["todas","Todas ("+all.filter(x=>x.a.status!=="archivada").length+")"],["fondeo","Fondeo ("+cnt("fondeo")+")"],["propia","Capital propio ("+cnt("propia")+")"],["demo","Demo del bróker ("+cnt("demo")+")"],["archivadas","Archivadas"]].map(([k,l])=>`<button type="button" data-acctt="${k}" aria-pressed="${f===k}">${l}</button>`).join("")}</div>
+    ${show.length?`<div class="agrid">${show.map(acctCard).join("")}</div>`:`<div class="card stack" style="gap:8px;align-items:flex-start"><b>${all.length?"No hay cuentas en este filtro.":"Aún no tienes cuentas de verdad."}</b><span class="small muted">Registra tu reto de fondeo, tu cuenta propia o la demo de tu bróker. Si pones el número de MetaTrader, sus operaciones se unen solas.</span></div>`}</section>
+    <section class="stack" style="gap:12px"><div class="row" style="gap:12px;flex-wrap:wrap;align-items:baseline"><h2 class="h2b">Práctica en Tickora</h2><span class="small muted">Dinero ficticio: nunca se mezcla con tus cuentas de verdad</span></div>
+    <div class="agrid">${pl.map(pracCard).join("")}</div></section>
+    <div class="small muted">Si una cuenta de verdad está conectada con el programa de MT5, sus operaciones aparecen solas. Para conectar otra, usa «Conectar MetaTrader 5» y repite el código en esa cuenta.</div>
   </div>`;
 }
 function acctRowsHtml(list){const p=S.plan,hide=inSession(p);return list.map(({a,b})=>{const i=(b&&b.last_info)||{},on=isLive(b),x=acctStats(a);
+    if(a.prac)return `<div class="arow"><div style="min-width:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b class="anum">${esc(a.name)}</b><span class="tag">${ATIPO[a.type]}</span></div><div class="abro">${esc(pracSub(a))}</div></div>
+      <div class="ast on"><span class="dot"></span>En Tickora</div>
+      <div class="abal2"><div>${a.prac==="bt"?"Sesiones":"Saldo"}: <b>${a.prac==="bt"?String(a.sessions||0):(a.bal!=null?a.bal:a.size)!=null?esc(money(a.bal!=null?a.bal:a.size,a.currency)):"—"}</b></div><div>Hoy: <b class="acc">${fmtV(x.today, x.mToday)}</b></div></div>
+      <a class="amore" href="#cuentas" aria-label="Ver la cuenta">${SVG(IC2.dots,18)}</a></div>`;
     return `<div class="arow"><div style="min-width:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b class="anum">${esc(a.name||"#"+(a.number||"—"))}</b>${a.type?`<span class="tag">${ATIPO[a.type]}${a.type==="fondeo"&&a.phase?" · "+AFASE[a.phase]:""}</span>`:`<a class="tag warn" href="#cuentas">Añadir datos</a>`}</div><div class="abro">${esc(a.broker||i.broker||"Bróker")}${a.name&&a.number?" · #"+esc(a.number):""}</div></div>
       <div class="ast ${on?"on":""}"><span class="dot" style="${b?"":"background:var(--borde)"}"></span>${b?(on?"Conectada":"Sin señal"):"Sin MT5"}</div>
       <div class="abal2"><div>Saldo: <b>${hide?"———":i.balance!=null?esc(money(i.balance,i.currency)):nOr(a.size)?esc(money(a.size,a.currency)):"—"}</b></div><div>Hoy: <b class="acc">${fmtV(x.today, x.mToday)}</b></div></div>
@@ -2466,8 +2537,18 @@ function bindView(r){
   if(window.TK_VIEWS&&TK_VIEWS[r.view]&&TK_VIEWS[r.view].bind){try{TK_VIEWS[r.view].bind(r)}catch(e){console.error(e)}}
   if(r.view==="cuentas"){
     document.querySelectorAll("[data-acctt]").forEach(b=>b.onclick=()=>{S.acctT=b.dataset.acctt;S.lastView=null;render()});
-    const open=v=>{S.acctEdit=v;S.lastView=null;render();window.scrollTo({top:0,behavior:"smooth"})};
-    const add=document.getElementById("acctAdd");if(add)add.onclick=()=>open("new");
+    const open=v=>{S.acctEdit=v;S.acctNew=false;S.lastView=null;render();window.scrollTo({top:0,behavior:"smooth"})};
+    const add=document.getElementById("acctAdd");if(add)add.onclick=()=>{S.acctNew=!S.acctNew;S.lastView=null;render()};
+    document.querySelectorAll("[data-anew-x]").forEach(b=>b.onclick=()=>{S.acctNew=false;S.lastView=null;render()});
+    const BTx=()=>window.TK_BT;
+    document.querySelectorAll("[data-anew-k]").forEach(b=>b.onclick=()=>{const k=b.dataset.anewK;S.acctNew=false;
+      if(k==="real")return open("new");
+      if(k==="live")return tkUseAcct("p:live","#analizar");
+      location.hash="#backtest";setTimeout(()=>{if(BTx())BTx().drawer(k==="reto"?"fondeo":undefined)},80)});
+    document.querySelectorAll("[data-pgo]").forEach(b=>b.onclick=()=>{const [k,h]=b.dataset.pgo.split("|");tkUseAcct(k,h)});
+    document.querySelectorAll("[data-prun]").forEach(b=>b.onclick=async()=>{if(!BTx())return;if(!S.btLoaded)await BTx().loadSessions();const x=(S.bts||[]).find(y=>y.id===b.dataset.prun);if(x){setAcct("p:"+x.id,true);BTx().run(x)}});
+    document.querySelectorAll("[data-pagain]").forEach(b=>b.onclick=async()=>{if(!BTx())return;await BTx().retoAgain(b.dataset.pagain);S.lastView=null;render()});
+    document.querySelectorAll("[data-mt5go]").forEach(a=>a.onclick=e=>{e.preventDefault();location.hash="#ajustes";setTimeout(()=>{const m=document.getElementById("mt5");if(m)m.scrollIntoView({behavior:"smooth",block:"start"})},250)});
     document.querySelectorAll("[data-aedit]").forEach(b=>b.onclick=()=>open(b.dataset.aedit));
     document.querySelectorAll("[data-anew]").forEach(b=>b.onclick=()=>{const br=bridgeOf(b.dataset.anew),i=(br&&br.last_info)||{};open({type:"fondeo",status:"activa",phase:"f1",fresh:1,...ATPL.reto,number:b.dataset.anew,broker:i.broker||"",currency:i.currency||"USD",size:i.balance!=null?String(Math.round(i.balance)):""})});
     const f=document.getElementById("acctForm");
@@ -2521,7 +2602,7 @@ function bindView(r){
   if(r.view==="hoy"){document.querySelectorAll(".heat").forEach(h=>h.scrollLeft=h.scrollWidth);document.querySelectorAll("[data-acctf]").forEach(b=>b.onclick=()=>{S.acctF=b.dataset.acctf;S.lastView=null;render()})}
   if(r.view==="op"){
     const t=S.trades.find(x=>x.id===r.id);if(!t)return;
-    const saveReview=async patch=>{t.review=Object.assign({},t.review||{},patch);const {error}=await sb.from("trades").update({review:t.review}).eq("id",t.id);if(error)toast("No se pudo guardar")};
+    const saveReview=async patch=>{t.review=Object.assign({},t.review||{},patch);const {error}=await saveTradeReview(t);if(error)toast("No se pudo guardar")};
     document.querySelectorAll("[data-int]").forEach(b=>b.onclick=()=>{const n=+b.dataset.int;saveReview({int:(t.review||{}).int===n?null:n});document.querySelectorAll("[data-int]").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.int===(t.review||{}).int)))});
     document.querySelectorAll("[data-feel]").forEach(b=>b.onclick=()=>{const f=b.dataset.feel;saveReview({feel:(t.review||{}).feel===f?null:f});document.querySelectorAll("[data-feel]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.feel===(t.review||{}).feel)))});
     const why=document.getElementById("why");if(why)why.onchange=()=>saveReview({why:why.value.slice(0,2000)});
@@ -2654,13 +2735,13 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
   let k=null,u="lotes";if(per==null){const C=posContract(sym);k=C.k;u=C.u||"lotes";if(C.step){step=C.step;min=C.min}per=fx(d*(contract||C.c),C.q,cur);src=contract?"manual":"est";if(per==null&&C.q!==cur)return{noFx:true,k,u,min,q:C.q}}
   if(per==null||!(per>0))return null;let l=Math.floor(risk/per/step+1e-9)*step;if(max)l=Math.min(l,max);l=+l.toFixed(2);
   return{lots:l,per,small:l<min,src,k,u,min}}
-window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
+window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1183">
-<script src="extra.js?v=32"></script>
-<script src="extra2.js?v=90"></script>
-<script src="extra3.js?v=9"></script>
+<link rel="stylesheet" href="extra2.css?v=1184">
+<script src="extra.js?v=33"></script>
+<script src="extra2.js?v=91"></script>
+<script src="extra3.js?v=10"></script>
 <script src="extra4.js?v=1"></script>
 <script src="extra5.js?v=2"></script>
 <script src="extra6.js?v=3"></script>

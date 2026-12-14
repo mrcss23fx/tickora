@@ -79,7 +79,7 @@
     hoy: "Lo que llevas hoy, tus límites y tu horario", noticias: "Noticias que mueven el mercado esta semana", plan: "Tus normas, tus límites y tu horario",
     analizar: "Gráfico en directo", backtest: "Crea y continúa tus sesiones", btanalisis: "Tus estadísticas de práctica", btops: "Todo lo que has operado practicando", btnotas: "Tus notas de cada sesión",
     comofuncionas: "Tu mejor y tu peor versión, y lo que las separa", rendimiento: "Todos tus números, en dinero y en R", progreso: "Cuánto cumples tu plan y qué normas rompes", emociones: "Qué emociones te ayudan y cuáles te cuestan", historial: "Todas tus operaciones en una tabla", calendario: "Tu resultado de cada día; toca uno para ver su informe",
-    diario: "Tus páginas", cuentas: "Demo, fondeo y capital propio", finanzas: "Lo que pagas y cobras", asistente: "Pregunta por tus números"
+    diario: "Tus páginas", cuentas: "De verdad y de práctica, en un solo sitio", finanzas: "Lo que pagas y cobras", asistente: "Pregunta por tus números"
   };
   const MAINV = { calendario: "calendario", hoy: "hoy", diario: A.NAV_SIMPLE ? "calendario" : "diario", resultados: "ahorro", plan: "plan" };
   const appHref = k => "#" + (MAINV[k] || appDef(k)[2][0][0]);
@@ -534,7 +534,7 @@
     const cur = (location.hash || "#inicio").slice(1).split("/")[0] || "inicio", curApp = appOf(cur);
     const box = document.createElement("div"); box.className = "xdrawer navd nv2"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Todas las categorías");
     let D = null, X = null; try { D = hData(); X = dayX(D); } catch (e) { }
-    const GRP = A.NAV_SIMPLE ? [["Operar", "#86a9ff", ["hoy", "analizar", "plan"]], ["Revisar", "#c49dff", ["diario", "resultados"]], ["Tú", "#5fd4c0", ["asistente", "ajustes"]]] : [["Operar", "#86a9ff", ["hoy", "analizar", "backtest", "plan"]], ["Revisar", "#c49dff", ["resultados", "calendario", "diario"]], ["Tú", "#5fd4c0", ["cartera", "asistente", "ajustes"]]];
+    const GRP = A.NAV_SIMPLE ? [["Operar", "#86a9ff", ["hoy", "analizar", "plan"]], ["Revisar", "#c49dff", ["diario", "resultados"]], ["Tú", "#5fd4c0", ["cuentas", "asistente", "ajustes"]]] : [["Operar", "#86a9ff", ["hoy", "analizar", "backtest", "plan"]], ["Revisar", "#c49dff", ["resultados", "calendario", "diario"]], ["Tú", "#5fd4c0", ["cartera", "asistente", "ajustes"]]];
     const tk = todayKey();
     // mini dibujos en vivo de cada apartado
     const mv = k => {
@@ -552,6 +552,7 @@
         if (k === "calendario") { const by = {}; closed(S.trades || []).forEach(t => { const d = dayKey(t.open_time); by[d] = (by[d] || 0) + (+t.r || 0); }); const days = []; for (let n = 6; n >= 0; n--) { const d = new Date(); d.setDate(d.getDate() - n); days.push(dayKey(d)); }
           return `<span class="nv-wk">${days.map(d => `<i class="${by[d] == null ? "" : by[d] > 0 ? "p" : by[d] < 0 ? "n" : "z"}${d === tk ? " t" : ""}"></i>`).join("")}</span>`; }
         if (k === "diario" && D && D.pages[0]) { const u = D.pages[0].updated || D.pages[0].created, dd = Math.round((new Date(tk + "T12:00") - new Date(dayKey(u) + "T12:00")) / 864e5); return `<em>${dd <= 0 ? "hoy" : dd === 1 ? "ayer" : "hace " + dd + " d"}</em>`; }
+        if (k === "cuentas") { const n = (A.acctList ? A.acctList().length : 0), p = A.pracList ? A.pracList().length : 0; return `<em>${n ? n + " de verdad · " : ""}${p} de práctica</em>`; }
         if (k === "cartera") { const n = (S.accts || []).length || (typeof acctList === "function" ? acctList().length : 0); return n ? `<em>${n} ${n === 1 ? "cuenta" : "cuentas"}</em>` : ""; }
         if (k === "asistente") return `<span class="nv-spk">${I('<path d="M10 3l1.6 4.4L16 9l-4.4 1.6L10 15l-1.6-4.4L4 9l4.4-1.6z"/>', 12, 1.8)}</span>`;
       } catch (e) { }
@@ -1702,13 +1703,14 @@
     bind() { $$("[data-rper]").forEach(b => b.onclick = () => { S.rendPer = b.dataset.rper; re(); }); }
   };
 
-  /* ======================= CALENDARIO: real o práctica, en grande; al tocar un día se abre su informe ======================= */
+  /* ======================= CALENDARIO: el de la cuenta elegida arriba (de verdad o de práctica); al tocar un día se abre su informe =======================
+     14-dic: antes tenía su propio interruptor «Real | Práctica» y una copia para la práctica (btcal). Ahora la práctica es una cuenta más. */
   const cR = (v, m) => `<b class="mono ${v > 0 ? "cpos" : v < 0 ? "cneg" : ""}">${fmtV(v, m)}</b>`;
-  const calSrcL = () => S.calSrc === "bt" ? simAll() : closed(S.trades);
+  const calSrcL = () => closed(S.trades);
   function calendar(key, L, opts) {
     const st = S[key] || (S[key] = { y: new Date().getFullYear(), m: new Date().getMonth(), mode: "mes" });
     const byDay = {}; L.forEach(t => { const d = dayKey(dateOf(t)); (byDay[d] = byDay[d] || []).push(t); });
-    const src = `<div class="pseg calsrc" role="group" aria-label="Qué operaciones"><button type="button" data-csrc="real" aria-pressed="${S.calSrc !== "bt"}">Real</button><button type="button" data-csrc="bt" aria-pressed="${S.calSrc === "bt"}">Práctica</button></div>`;
+    const src = "";
     const modeB = `<div class="pseg" role="group" aria-label="Vista"><button type="button" data-cmode="mes" aria-pressed="${st.mode !== "anio"}">Mes</button><button type="button" data-cmode="anio" aria-pressed="${st.mode === "anio"}">Año</button></div>`;
     const leg = `<div class="cleg"><span><i class="pos"></i>Día positivo</span><span><i class="neg"></i>Día negativo</span><span><i></i>Sin operar</span><span class="muted">Más intenso = más R</span></div>`;
     if (st.mode === "anio") {
@@ -1718,7 +1720,7 @@
         <div class="row" style="gap:8px;flex-wrap:wrap">${src}${modeB}<div class="calnav"><button type="button" class="xpb" data-cnav="-1" aria-label="Año anterior">${I(IC.left, 16, 2)}</button><b>${st.y}</b><button type="button" class="xpb" data-cnav="1" aria-label="Año siguiente">${I(IC.right, 16, 2)}</button></div></div></div>
         <div class="calyear">${months.map(x => `<button type="button" class="calm ${x.st.n ? (x.st.tot < 0 ? "neg" : "pos") : ""}" style="--a:${x.st.n ? (.15 + Math.abs(x.st.tot) / mx * .55).toFixed(2) : 0}" data-cmonth="${x.m}"><b>${cap(x.ml)}</b><span class="mono">${x.st.n ? fmtV(x.st.tot, x.st.mt) : "—"}</span><small>${x.st.n ? x.st.n + " op. · " + num(x.st.win, 0) + " % acierto" : "sin operaciones"}</small></button>`).join("")}</div>${leg}</div>`;
     }
-    const rich = S.calSrc !== "bt" && !(opts && opts.plain);
+    const rich = !(opts && opts.plain);
     const first = new Date(st.y, st.m, 1), off = (first.getDay() + 6) % 7, days = new Date(st.y, st.m + 1, 0).getDate(), weeks = Math.ceil((off + days) / 7);
     const monthL = L.filter(t => { const d = new Date(dateOf(t)); return d.getFullYear() === st.y && d.getMonth() === st.m; }), mst = tradeStats(monthL);
     const inMonth = Object.entries(byDay).filter(([k]) => k.startsWith(st.y + "-" + String(st.m + 1).padStart(2, "0"))), mxAbs = Math.max(.5, ...inMonth.map(([, l]) => Math.abs(tradeStats(l).tot)));
@@ -1745,7 +1747,6 @@
   }
   function bindCal(key, onDay) {
     const st = S[key];
-    $$("[data-csrc]").forEach(b => b.onclick = () => { S.calSrc = b.dataset.csrc === "bt" ? "bt" : ""; if (S.calSrc === "bt" && !S.btLoaded && BT()) BT().loadSessions().then(re); re(); });
     $$("[data-cmode]").forEach(b => b.onclick = () => { st.mode = b.dataset.cmode; re(); });
     $$("[data-cnav]").forEach(b => b.onclick = () => { const d = +b.dataset.cnav; if (st.mode === "anio") st.y += d; else { st.m += d; if (st.m < 0) { st.m = 11; st.y--; } if (st.m > 11) { st.m = 0; st.y++; } } re(); });
     const t = $("[data-ctoday]"); if (t) t.onclick = () => { const n = new Date(); st.y = n.getFullYear(); st.m = n.getMonth(); re(); };
@@ -1755,8 +1756,8 @@
   /* informe del día en un panel lateral */
   function dayPanel(k) {
     S.calSel = k; $$(".calc.sel").forEach(x => x.classList.remove("sel")); const cell = $(`[data-cday="${k}"]`); if (cell) cell.classList.add("sel");
-    const bt = S.calSrc === "bt", dt = new Date(k + "T12:00");
-    const L = (bt ? simAll() : S.trades.filter(t => t.open_time)).filter(t => dayKey(dateOf(t)) === k).sort((a, b) => new Date(dateOf(a)) - new Date(dateOf(b)));
+    const bt = false, dt = new Date(k + "T12:00");
+    const L = S.trades.filter(t => t.open_time).filter(t => dayKey(dateOf(t)) === k).sort((a, b) => new Date(dateOf(a)) - new Date(dateOf(b)));
     const C = bt ? L : closed(L), st = tradeStats(C), good = bt ? 0 : C.filter(t => evaluate(t).good).length;
     const emo = !bt && healthOk() ? C.filter(t => (t.review || {}).feel) : [], notes = bt ? [] : (S.pages || []).filter(p => !p.isTpl && p.day === k);
     const news = !bt && S.news ? (S.news.events || []).filter(e => dayKey(e.ts) === k && e.impact === "High" && (!window.TKAPP || !TKAPP.newsMine || TKAPP.newsMine(e))) : [];
@@ -1813,11 +1814,10 @@
   }
   V.calendario = {
     view() {
-      if (S.calSrc === "bt" && !S.btLoaded && BT()) BT().loadSessions().then(() => { if (location.hash.startsWith("#calendario")) re(); });
       if (!S.pagesLoaded && DI()) DI().loadPages();
       let h = calendar("calS", calSrcL(), {}); const st = S.calS || {};
-      if (S.calSrc !== "bt" && st.mode !== "anio") { const i = h.indexOf('<div class="card stack" style="gap:10px"><h2 class="h2b">Resumen por semanas'); if (i > 0) h = `<div class="cal-2">${h.slice(0, i)}${calSide(calSrcL())}</div>` + h.slice(i); }
-      return `<div class="stack" style="gap:18px"><div class="xhead"><div><h1>Calendario</h1><div class="small muted">${S.calSrc === "bt" ? "Tus operaciones de práctica (backtesting)" : "Tus operaciones reales, con lo que pasó cada día"} · toca un día para ver su informe</div></div></div>${h}</div>`;
+      if (st.mode !== "anio") { const i = h.indexOf('<div class="card stack" style="gap:10px"><h2 class="h2b">Resumen por semanas'); if (i > 0) h = `<div class="cal-2">${h.slice(0, i)}${calSide(calSrcL())}</div>` + h.slice(i); }
+      return `<div class="stack" style="gap:18px"><div class="xhead"><div><h1>Calendario</h1><div class="small muted">${A.selAcct() ? "Las operaciones de " + esc(A.acctName(A.selAcct().a)) : "Tus operaciones de verdad, de todas tus cuentas"}, con lo que pasó cada día · toca un día para ver su informe</div></div></div>${h}</div>`;
     },
     bind() { bindCal("calS", dayPanel); }
   };
@@ -1905,37 +1905,9 @@
     },
     bind() { const s = $("#btaF"); if (s) s.onchange = () => { S.btaF = s.value; re(); }; }
   };
-  V.btops = {
-    view() {
-      if (needBt("btops")) return `<div class="stack" style="gap:18px"><div class="xhead"><div><h1>Operaciones simuladas</h1></div></div>${loading()}</div>`;
-      const o = S.bto || (S.bto = { f: "", q: "", side: "", page: 0, per: 25 });
-      let L = bySess((S.btTrades || []).slice(), o.f); const q = norm(o.q);
-      if (q) L = L.filter(t => norm(t.symbol + " " + sessName(t.session_id)).includes(q)); if (o.side) L = L.filter(t => t.side === o.side);
-      L.sort((a, b) => new Date(b.exit_time || b.entry_time) - new Date(a.exit_time || a.entry_time));
-      const st = tradeStats(L.filter(t => t.r != null).map(t => ({ r: +t.r, status: "closed", open_time: t.exit_time }))), pages = Math.max(1, Math.ceil(L.length / o.per)); if (o.page >= pages) o.page = pages - 1;
-      const P = L.slice(o.page * o.per, (o.page + 1) * o.per);
-      return `<div class="stack" style="gap:18px">
-        <div class="xhead"><div><h1>Operaciones simuladas</h1><div class="small muted">Todo lo que has operado en backtesting, separado de tus operaciones reales</div></div><button type="button" class="btn2" id="btoCsv" style="height:38px">${I(IC.down, 16)} Exportar CSV</button></div>
-        <div class="xkgrid">${kpi("Resultado neto", st.n ? fmtV(st.tot, st.mt) : "—", st.n + " operaciones", spark(st.curve, 96, 40))}${kpi("Factor de beneficio", fpf(st.pf), "", ring(st.pf == null ? 0 : Math.min(100, (st.pf === Infinity ? 3 : st.pf) / 3 * 100)))}${kpi("Acierto", st.win == null ? "—" : num(st.win, 0) + " %", "", ring(st.win))}${kpi("Relación ganancia / pérdida", st.avgW != null && st.avgL ? num(Math.abs(st.avgW / st.avgL), 2) : "—", "", "")}</div>
-        <div class="card xcard"><div class="xtools"><label class="xsearch">${I(IC.search, 16)}<input id="btoQ" placeholder="Buscar operaciones…" value="${esc(o.q)}" aria-label="Buscar"></label>
-          <div class="xfil">${sessSel(o.f, "btoF")}<select class="xsel" id="btoS" aria-label="Dirección"><option value="">Compras y ventas</option><option value="buy" ${o.side === "buy" ? "selected" : ""}>Solo compras</option><option value="sell" ${o.side === "sell" ? "selected" : ""}>Solo ventas</option></select></div></div>
-          <div class="xtablewrap"><table class="xtable"><thead><tr class="xgrp"><th colspan="4"><span>Información</span></th><th colspan="2"><span>Rendimiento</span></th><th colspan="4"><span>Precios</span></th><th colspan="2"><span>Fechas</span></th></tr>
-            <tr><th>Símbolo</th><th>Sesión</th><th>Dirección</th><th>Marco</th><th>Resultado</th><th>Duración</th><th>Entrada</th><th>Stop</th><th>Objetivo</th><th>Salida</th><th>Fecha de entrada</th><th>Fecha de salida</th></tr></thead>
-            <tbody>${P.length ? P.map(t => `<tr><td><b>${esc(t.symbol)}</b></td><td class="muted">${esc(sessName(t.session_id))}</td><td><span class="xside ${t.side}">${t.side === "buy" ? "Compra" : "Venta"}</span></td><td class="mono">${esc(t.tf || "—")}</td><td class="mono"><b>${t.r != null ? fmtV(+t.r, mOf(t)) : "Abierta"}</b></td><td class="mono">${dur(t.entry_time, t.exit_time)}</td><td class="mono">${px(t.entry)}</td><td class="mono">${px(t.stop)}</td><td class="mono">${px(t.tp)}</td><td class="mono">${px(t.exit)}</td><td class="mono">${t.entry_time ? fmtDT(t.entry_time) : "—"}</td><td class="mono">${t.exit_time ? fmtDT(t.exit_time) : "—"}</td></tr>`).join("") : `<tr><td colspan="12">${empty("Aún no hay operaciones simuladas", "Crea una sesión en Backtesting, avanza velas y opera desde el gráfico.", `<a class="btn" href="#backtest" style="height:38px">Ir a sesiones</a>`)}</td></tr>`}</tbody></table></div>
-          <div class="xfoot"><span class="muted small">Mostrando ${L.length ? o.page * o.per + 1 : 0}–${Math.min(L.length, (o.page + 1) * o.per)} de ${L.length} operaciones</span><div class="xpager"><button type="button" class="xpb" data-bpg="-1" ${o.page ? "" : "disabled"} aria-label="Página anterior">${I(IC.left, 16, 2)}</button><span class="xpn">${o.page + 1} / ${pages}</span><button type="button" class="xpb" data-bpg="1" ${o.page < pages - 1 ? "" : "disabled"} aria-label="Página siguiente">${I(IC.right, 16, 2)}</button></div>
-          <label class="small muted">Filas <select class="xsel" id="btoP">${[10, 25, 50, 100].map(n => `<option ${n === o.per ? "selected" : ""}>${n}</option>`).join("")}</select></label></div></div></div>`;
-    },
-    bind() {
-      const o = S.bto; if (!o) return;
-      const f = $("#btoF"); if (!f) return;
-      f.onchange = () => { o.f = f.value; o.page = 0; re(); }; $("#btoS").onchange = e => { o.side = e.target.value; o.page = 0; re(); };
-      const q = $("#btoQ"); q.oninput = () => { o.q = q.value; o.page = 0; const pos = q.selectionStart; re(); const n = $("#btoQ"); n.focus(); n.setSelectionRange(pos, pos); };
-      $$("[data-bpg]").forEach(b => b.onclick = () => { o.page += +b.dataset.bpg; re(); });
-      $("#btoP").onchange = e => { o.per = +e.target.value; o.page = 0; re(); };
-      $("#btoCsv").onclick = () => { const qq = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`; const L = bySess(S.btTrades || [], o.f); download("tickora-backtesting-" + todayKey() + ".csv", "﻿" + [["Símbolo", "Sesión", "Dirección", "Marco", "R", "Entrada", "Stop", "Objetivo", "Salida", "Fecha entrada", "Fecha salida"]].concat(L.map(t => [t.symbol, sessName(t.session_id), t.side === "buy" ? "Compra" : "Venta", t.tf, t.r, t.entry, t.stop, t.tp, t.exit, t.entry_time, t.exit_time])).map(r => r.map(qq).join(";")).join("\n")); };
-    }
-  };
-  V.btcal = { view() { S.calSrc = "bt"; setTimeout(() => { location.replace("#calendario"); }, 0); return `<div class="muted">Abriendo el calendario…</div>`; }, bind() {} };
+  /* 14-dic: las operaciones de práctica están en Diario › Operaciones con la cuenta «Backtesting» (o la que elijas arriba) */
+  V.btops = { view() { setTimeout(() => { window.tkUseAcct("p:bt"); location.replace("#historial"); }, 0); return `<div class="muted">Abriendo tus operaciones…</div>`; }, bind() {} };
+  V.btcal = { view() { setTimeout(() => { window.tkUseAcct("p:bt"); location.replace("#calendario"); }, 0); return `<div class="muted">Abriendo el calendario…</div>`; }, bind() {} };
   V.btnotas = {
     view() {
       const D = DI(); if (!S.pagesLoaded) D.loadPages().then(() => { if (location.hash.startsWith("#btnotas")) re(); }); needBt("btnotas");

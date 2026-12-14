@@ -29,7 +29,7 @@
   async function setDlog(k, patch) { const cur = Object.assign({}, dlogOf(k), patch); S.dlog = S.dlog || {}; S.dlog["d" + k] = cur; await saveDoc("dlog", "d" + k, cur); if (X2.gRefresh) X2.gRefresh(); }
   async function setReview(t, patch) {
     t.review = Object.assign({}, t.review || {}, patch, { wts: Date.now() });
-    const { error } = await sb.from("trades").update({ review: t.review }).eq("id", t.id);
+    const { error } = await window.TKAPP.saveTradeReview(t);
     if (error) toast("No se pudo guardar"); if (X2.gRefresh) X2.gRefresh();
   }
   const answered = t => { const r = t.review || {}; return !!((r.mot && r.mot.length) || r.wtxt || r.strat || r.err || (typeof r.why === "string" && r.why.trim())); };

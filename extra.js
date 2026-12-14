@@ -33,7 +33,7 @@
   const statCard = (label, val, sub, vis, tip) => `<div class="xk"><div class="xk-l">${label}${tip ? `<span class="xk-i" title="${esc(tip)}">${I('<circle cx="10" cy="10" r="7"/><path d="M10 9v4.5M10 6.5v.01"/>', 13)}</span>` : ""}</div><div class="xk-m"><div><div class="xk-v">${val}</div>${sub ? `<div class="xk-s">${sub}</div>` : ""}</div>${vis || ""}</div></div>`;
   const empty = (title, text, act) => `<div class="xempty">${I('<path d="M4 15l3-4 3 2 4-6 2 3"/><rect x="2.5" y="3" width="15" height="14" rx="2"/>', 30, 1.4)}<b>${title}</b><span>${text}</span>${act || ""}</div>`;
   const download = (name, text, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: type || "text/csv;charset=utf-8" })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
-  const acctLabel = num => { if (!num) return "—"; const a = (S.accts || []).find(x => String(x.number || "") === String(num)); return a ? acctName(a) : "#" + num; };
+  const acctLabel = num => { if (!num) return "—"; if (/^p:/.test(String(num))) { const p = (window.TKAPP.pracList ? window.TKAPP.pracList() : []).find(x => x.a.id === num); return p ? p.a.name : "Práctica"; } const a = (S.accts || []).find(x => String(x.number || "") === String(num)); return a ? acctName(a) : "#" + num; };
   const healthOk = () => S.consents && S.consents.health === true;
 
   /* ======================= HISTORIAL ======================= */
@@ -49,6 +49,7 @@
     if (h.from) L = L.filter(t => dayKey(t.open_time) >= h.from);
     if (h.to) L = L.filter(t => dayKey(t.open_time) <= h.to);
     if (h.side) L = L.filter(t => t.side === h.side);
+    if (S.acctSel === "p:bt" && h.sess) L = L.filter(t => h.sess === "__none" ? !t.session_id : t.session_id === h.sess);
     if (h.st) L = L.filter(t => (t.status === "closed" ? "closed" : "open") === h.st);
     if (h.plan) L = L.filter(t => t.status === "closed" && (evaluate(t).good ? "in" : "out") === h.plan);
     if (h.quick && !noQuick) L = L.filter(t => quickOk(t, h.quick));
@@ -175,10 +176,10 @@
         const sd = /^(c|b|long|compra)/i.test(g(ix.side)) ? "buy" : /^(v|s|short|venta)/i.test(g(ix.side)) ? "sell" : null; if (!sd || !g(ix.sym)) return;
         const ct = g(ix.ct) ? new Date(g(ix.ct)) : null, e = nOr(g(ix.e)), sl = nOr(g(ix.sl)), x = nOr(g(ix.x)); let r = nOr(g(ix.r)); if (r == null) r = calcR(sd, e, sl, x);
         const cl = r != null && (ct ? !isNaN(ct) : true);
-        out.push({ symbol: g(ix.sym).toUpperCase().slice(0, 32), side: sd, open_time: d.toISOString(), close_time: cl ? (ct && !isNaN(ct) ? ct : d).toISOString() : null, open_price: e, close_price: x, sl, tp: nOr(g(ix.tp)), risk_pct: nOr(String(g(ix.risk)).replace("%", "")), r: cl ? r : null, status: cl ? "closed" : "open", account: selAcct() && selAcct().a.number || null });
+        out.push({ symbol: g(ix.sym).toUpperCase().slice(0, 32), side: sd, open_time: d.toISOString(), close_time: cl ? (ct && !isNaN(ct) ? ct : d).toISOString() : null, open_price: e, close_price: x, sl, tp: nOr(g(ix.tp)), risk_pct: nOr(String(g(ix.risk)).replace("%", "")), r: cl ? r : null, status: cl ? "closed" : "open", account: window.TKAPP.realSel() && window.TKAPP.realSel().a.number || null });
       });
       if (!out.length) { toast("No he encontrado operaciones válidas en el archivo"); return; }
-      if (!(await tkConfirm(`He encontrado ${out.length} operaciones. Se añadirán como «a mano»${selAcct() ? " a " + acctName(selAcct().a) : ""}. ¿Seguir?`, { ok: "Añadirlas" }))) return;
+      if (!(await tkConfirm(`He encontrado ${out.length} operaciones. Se añadirán como «a mano»${window.TKAPP.realSel() ? " a " + acctName(window.TKAPP.realSel().a) : ""}. ¿Seguir?`, { ok: "Añadirlas" }))) return;
       const res = await insertManual(out); if (res.error) { toast("No se pudo importar: " + res.error.message); return; }
       toast(res.n + " operaciones importadas"); S.lastView = null; render();
     };
@@ -197,6 +198,7 @@
             <div class="xfil">
               <label class="xdate"><span>Desde</span><input type="date" id="hFrom" value="${esc(h.from)}"></label>
               <label class="xdate"><span>Hasta</span><input type="date" id="hTo" value="${esc(h.to)}"></label>
+              ${S.acctSel === "p:bt" ? `<select class="xsel" id="hSess" aria-label="Sesión"><option value="">Todas las sesiones</option><option value="__none" ${h.sess === "__none" ? "selected" : ""}>Práctica sin sesión</option>${(S.bts || []).filter(x => x.mode !== "fondeo").map(x => `<option value="${esc(x.id)}" ${h.sess === x.id ? "selected" : ""}>${esc(x.name || "Sesión")}</option>`).join("")}</select>` : ""}
               <select class="xsel" id="hSide" aria-label="Dirección"><option value="">Compras y ventas</option><option value="buy" ${h.side === "buy" ? "selected" : ""}>Solo compras</option><option value="sell" ${h.side === "sell" ? "selected" : ""}>Solo ventas</option></select>
               <select class="xsel" id="hSt" aria-label="Estado"><option value="">Todas</option><option value="closed" ${h.st === "closed" ? "selected" : ""}>Cerradas</option><option value="open" ${h.st === "open" ? "selected" : ""}>Abiertas</option></select>
               <select class="xsel" id="hPlan" aria-label="Plan"><option value="">Con y sin plan</option><option value="in" ${h.plan === "in" ? "selected" : ""}>Dentro del plan</option><option value="out" ${h.plan === "out" ? "selected" : ""}>Fuera del plan</option></select>
@@ -230,8 +232,8 @@
           S.allTrades = S.allTrades.filter(t => !ids.includes(t.id)); ids.forEach(i => h.sel.delete(i)); window.TKAPP.applyAcct(); toast("Borradas"); paint();
         };
       };
-      const on = (id, k) => { const x = $(id); x.oninput = x.onchange = () => { h[k] = x.value; h.page = 0; paint(); }; };
-      on("#hQ", "q"); on("#hFrom", "from"); on("#hTo", "to"); on("#hSide", "side"); on("#hSt", "st"); on("#hPlan", "plan");
+      const on = (id, k) => { const x = $(id); if (!x) return; x.oninput = x.onchange = () => { h[k] = x.value; h.page = 0; paint(); }; };
+      on("#hQ", "q"); on("#hFrom", "from"); on("#hTo", "to"); on("#hSide", "side"); on("#hSess", "sess"); on("#hSt", "st"); on("#hPlan", "plan");
       $("#hReset").onclick = () => { Object.assign(h, { q: "", from: "", to: "", side: "", st: "", plan: "", quick: "", page: 0 }); S.lastView = null; render(); };
       $("#hCsv").onclick = () => download("tickora-operaciones-" + todayKey() + ".csv", csvOf(histRows()));
       $("#hImp").onclick = importCsv;
@@ -331,7 +333,7 @@
       $$("[data-qfeel]").forEach(b => b.onclick = async () => {
         const row = b.closest("[data-tid]"), t = S.allTrades.find(x => x.id === row.dataset.tid); if (!t) return;
         t.review = Object.assign({}, t.review || {}, { feel: b.dataset.qfeel });
-        const { error } = await sb.from("trades").update({ review: t.review }).eq("id", t.id);
+        const { error } = await window.TKAPP.saveTradeReview(t);
         if (error) { toast("No se pudo guardar"); return; }
         toast("Anotado: " + b.dataset.qfeel); re();
       });
@@ -869,7 +871,7 @@
   };
   function run(x, sym) {
     if (RTP(x) && x.when === "live") {
-      S.chLive = x.id; lsSet("tk-chlive", x.id); S.btRun = null;
+      S.chLive = x.id; lsSet("tk-chlive", x.id); S.btRun = null; if (S.acctSel !== "p:" + x.id) { S.acctSel = "p:" + x.id; try { localStorage.setItem("tk-acct", S.acctSel); } catch (e) { } if (window.TKAPP.applyAcct) window.TKAPP.applyAcct(); }
       const m = window.TkChart && TkChart.all.find(c => c.key === "main"); if (m && document.body.classList.contains("bt-mode") && m.stopBacktest) m.stopBacktest();
       if (sym || (x.syms || [])[0]) lsSet("tk-rtsym", sym || x.syms[0]);
       toast("Reto en directo: tus operaciones de práctica cuentan para " + x.name); S.lastView = null; if (location.hash.startsWith("#analizar")) render(); else location.hash = "#analizar"; return;
@@ -1041,7 +1043,7 @@
     equity(o) { const x = chFor(o.mode), pr = RTP(x); if (!pr) return null; const r = TkRetos.tick(pr, x.ch, o); paintLive(x, pr, o.eq); if (r) chEvent(x, pr, r); else saveCh(x); return r && (r.ev === "fail" || r.ev === "pause") ? { closeAll: true } : null; },
     opened(o) { const x = chFor(o.mode), pr = RTP(x); if (!pr) return; TkRetos.opened(pr, x.ch, o.ts); saveCh(x, true); },
     closed(o) { const x = chFor(o.mode), pr = RTP(x); if (!pr) return; if (o.ch && (o.ch.sid !== x.id || o.ch.att !== x.ch.att || o.ch.ph !== x.ch.ph)) return; const r = TkRetos.closed(pr, x.ch, o); paintT = 0; paintLive(x, pr); if (r) chEvent(x, pr, r); else saveCh(x, true); },
-    leave() { S.chLive = null; lsSet("tk-chlive", null); }
+    leave() { const was = S.chLive; S.chLive = null; lsSet("tk-chlive", null); if (was && S.acctSel === "p:" + was) { S.acctSel = "p:live"; try { localStorage.setItem("tk-acct", S.acctSel); } catch (e) { } if (window.TKAPP.applyAcct) window.TKAPP.applyAcct(); } }
   };
   /* -------- banda de la sesión bajo el gráfico -------- */
   window.tkSessionBand = function () {
