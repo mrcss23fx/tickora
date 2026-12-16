@@ -1,0 +1,24 @@
+# Pruebas de Tickora (Playwright)
+
+1. Instala, una vez, dentro de esta carpeta:
+   ```
+   npm i playwright
+   npx playwright install chromium
+   ```
+2. Arranca la web en local desde la raíz del repositorio. Se para entre respuestas, así que arráncala en la misma orden que la prueba:
+   ```
+   (python3 -m http.server 8123 >/tmp/srv.log 2>&1 &)
+   ```
+3. Ejecuta una prueba: `node t-cuentas.js`. Con `MOB=1` se ejecuta en el móvil, y con `W=` y `H=` cambias el tamaño de pantalla en las que lo admiten.
+
+## Qué hay
+- `harness.js`: `open({ mobile, w, h, hash, ls, init })` abre la app en http://localhost:8123.
+  - Simula Supabase.
+  - La función `velas` devuelve velas sintéticas, siempre con `deep: true`.
+- `mockcuentas.js`: datos de ejemplo de cuentas de verdad, práctica en directo, un reto en directo, un reto con datos pasados y backtesting.
+- `t-*.js`: cada una escribe OK o NO, y muchas acaban con «TODO BIEN» o «HAY FALLOS».
+  - Algunas son de diagnóstico: solo escriben datos y «errores: []».
+  - `t-seldel` da 2 avisos que ya estaban: tridente de Schiff y VWAP anclado.
+- `proxytest.ts` y `proxy-e2e.ts`: pruebas de Deno del servidor de velas (`supabase/functions/velas/servidor.ts`), con `deno run -A`.
+
+Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el repositorio es público.

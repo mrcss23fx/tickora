@@ -1,0 +1,20 @@
+const { open } = require("./harness");
+(async () => {
+  const { browser, page, errors } = await open({ mobile: true, hash: "#analizar", ls: { "tk-onb-done": 1, "tk-hint-boleto": 1 } });
+  await page.waitForTimeout(4500);
+  const box = await page.evaluate(() => { const r = document.querySelector(".gx-chart").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const T = { x: box.x + box.w * .3, y: box.y + box.h * .45 };
+  await page.evaluate(() => TkChart.current.X.setTool("tkText")); await page.touchscreen.tap(T.x, T.y); await page.waitForTimeout(500);
+  const ed = () => page.evaluate(() => { const t = document.querySelector(".tvat-in"); return t ? { v: t.value, focus: document.activeElement === t } : null; });
+  console.log("al colocar:", JSON.stringify(await ed()));
+  await page.keyboard.type("Entrada"); await page.keyboard.press("Enter"); await page.keyboard.type("tras la noticia");
+  await page.screenshot({ path: "txm-1.png" });
+  await page.touchscreen.tap(box.x + 20, box.y + box.h - 40); await page.waitForTimeout(400);
+  const txt = () => page.evaluate(() => TkChart.current.X.ch.getOverlays({ name: "tkText" }).pop().extendData.text);
+  console.log("guardado:", JSON.stringify(await txt()));
+  await page.touchscreen.tap(T.x + 20, T.y); await page.waitForTimeout(400); await page.touchscreen.tap(T.x + 20, T.y); await page.waitForTimeout(600);
+  console.log("tocar el texto elegido:", JSON.stringify(await ed()));
+  await page.screenshot({ path: "txm-2.png" });
+  console.log("errores:", errors.filter(e => !/TUNNEL|WebSocket|Failed to load|ERR_|503/.test(e)).slice(0, 5));
+  await browser.close();
+})();

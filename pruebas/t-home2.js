@@ -1,0 +1,20 @@
+const { open } = require("./harness");
+(async () => {
+  const { browser, page, errors } = await open({ mobile: false, hash: "#inicio", ls: { "tk-onb-done": 1 } });
+  await page.waitForTimeout(3500);
+  console.log("selector:", await page.$eval("#main .hx-sw", e => e.innerHTML.length > 0 && [...e.querySelectorAll("button")].map(b => b.className || b.dataset.home3 || b.dataset.home).join(",")));
+  page.once("dialog", d => d.accept("Día de trading"));
+  await page.click(".hz-plus"); await page.waitForTimeout(1500);
+  console.log("tras +:", await page.evaluate(() => ({ grid: !!document.querySelector(".hb-grid.hz-edit"), sw: [...document.querySelectorAll("#main .hx-sw button")].map(b => (b.textContent || b.dataset.home || b.dataset.home3) + ":" + b.getAttribute("aria-pressed")).join(" "), act: JSON.parse(localStorage.getItem("tk-hlay")).active })));
+  await page.click('[data-hzx="asistente"]'); await page.waitForTimeout(200); await page.click('[data-hz="done"]'); await page.waitForTimeout(300);
+  page.once("dialog", d => d.accept("Estudio"));
+  await page.click(".hz-plus"); await page.waitForTimeout(1500);
+  await page.click('[data-hzx="calendario"]'); await page.waitForTimeout(200); await page.click('[data-hz="done"]'); await page.waitForTimeout(300);
+  const vis = () => page.evaluate(() => [...document.querySelectorAll(".hb-grid > .hb-t:not([hidden])")].map(t => t.dataset.hc).join(","));
+  await page.click('[data-hzd="Día de trading"]'); await page.waitForTimeout(1500); console.log("Día de trading:", await vis());
+  await page.click('[data-hzd="Estudio"]'); await page.waitForTimeout(1500); console.log("Estudio:", await vis());
+  await page.click('#main .hx-sw [data-home3="grid"], #main .hx-sw [data-home="grid"]'); await page.waitForTimeout(1500); console.log("Cuadros:", await vis());
+  await page.screenshot({ path: "home-sw.png", clip: { x: 0, y: 60, width: 1440, height: 120 } });
+  console.log("errores:", errors.filter(e => !/TUNNEL|WebSocket|Failed to load/.test(e)).slice(0, 5));
+  await browser.close();
+})();

@@ -1,0 +1,84 @@
+# Tickora: guía para Claude
+
+Tickora es un diario de trading en español centrado en la psicología y la disciplina («Disciplina antes que dinero»).
+Es una app web estática servida por GitHub Pages desde este repositorio (https://mrcss23fx.github.io/tickora/), con Supabase detrás.
+
+**Contexto completo:** documento `claude/traspaso-tickora.md` del proyecto «Trading» de claude.ai (y los demás `claude/*.md` de ese proyecto). Léelo antes de cambiar nada. Si no lo ves, pídeselo al dueño.
+
+## Cómo hablar con el dueño
+- Siempre en español, con palabras sencillas y ejemplos; nada de jerga técnica.
+- Al terminar, explica en pocas líneas qué ha cambiado y cómo probarlo.
+- En diseño, enseña bocetos (móvil y ordenador) para elegir.
+- Decide por cómo funciona mejor para todo el mundo y explica por qué; no lo hagas solo porque te lo pida él.
+- Lo que pida «como TradingView» debe funcionar igual que en TradingView (función, campos y orden), con el aspecto de Tickora.
+
+## Normas que no se rompen
+- Nunca escribir contraseñas ni iniciar sesión en sus cuentas.
+- No crear cuentas.
+- No buscar otra vía si se rechaza un permiso.
+- **Nunca ejecutar operaciones, ni en demo.** Se prueba con un MT5 falso o con SQL que se deshace.
+- Operar desde Tickora: solo demo por defecto (`PermitirCuentaReal=false`), `LoteMaximo` y nunca sin stop. Elegir una cuenta de verdad en el selector **no** activa operar en MT5.
+- Claves del servidor (push/VAPID, cron) solo en `public.app_secrets`; nunca en el cliente, salvo la pública VAPID.
+- Este repositorio es **público**: sin datos personales (correos, números de cuenta, id de usuario).
+- Contenido:
+  - nada de consejo de inversión;
+  - las frases del día no se atribuyen a personas reales;
+  - no usar estrategias de usuarios sin permiso;
+  - empresas de fondeo: solo nombres, sin logos, con el aviso de que no hay relación.
+- Diseño:
+  - se juzga el proceso (en R), no el dinero;
+  - rojo y verde solo en sitios concretos;
+  - nada de naranja (salvo el semáforo y el impacto medio de las noticias);
+  - nada de emojis como iconos.
+- Sin IA de pago (LLM) hasta que haya presupuesto.
+
+## Estructura
+- `index.html`: núcleo, estado `S`, vistas `V.*`, cuentas, menús (`NAV`, `NAV_APPS`), `window.TKAPP` (lo que usan los demás archivos).
+- `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
+- `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
+  - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.
+  - `grafico2.js`: práctica y órdenes.
+  - `grafico3.js`: franja del eje y barra de abajo.
+  - `grafico4.js`: MT5.
+  - `grafico5.js`: ajustes de dibujos y cursores.
+- `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
+- `mt5/`: programa puente `Tickora.mq5` (2.21) e instaladores.
+- `supabase/functions/velas/servidor.ts`: velas públicas (Dukascopy y Yahoo).
+- `tests/`: tests de Node (GitHub Actions «Tests»).
+- `pruebas/`: pruebas de Playwright (lee `pruebas/LEEME.md`).
+
+### Cuentas (desde el 14-dic-2026)
+- La práctica también son cuentas:
+  - `p:live`: práctica en directo;
+  - `p:<id de la sesión>`: cada reto de práctica;
+  - `p:bt`: backtesting, con las sesiones dentro.
+- El selector de arriba (`acctSwitch`, `setAcct`) filtra todas las páginas. «Todas las cuentas» son solo las de verdad.
+- Funciones: `pracList`, `pracTrades`, `isPrac`, `realSel`, `saveTradeReview`, `tkUseAcct(clave, ruta)`.
+- No vuelvas a crear páginas «de práctica» aparte: atajos sí, copias no.
+
+## Cómo publicar un cambio
+1. Sube el número `?v=` de cada archivo cambiado en `index.html`; si no, la caché del navegador sirve el antiguo.
+2. Prueba con Playwright: `pruebas/`, servidor local en el puerto 8123.
+3. Commit con este autor y estos dos trailers:
+   ```
+   git -c user.name="mrcss23fx" -c user.email="mrcss23fx@users.noreply.github.com" commit -m "Mensaje en español que diga qué cambia para el usuario
+
+   Co-Authored-By: Claude <noreply@anthropic.com>
+   Claude-Session: <enlace de la sesión>"
+   git -c push.negotiate=true push -q origin main
+   ```
+4. Comprueba `gh api "repos/mrcss23fx/tickora/actions/runs?head_sha=<sha>"`: «Tests» y «pages build and deployment» deben salir `success`.
+
+### Función `velas` (Supabase)
+- Su `index.ts` solo importa `servidor.ts` desde `raw.githubusercontent.com/mrcss23fx/tickora/<commit>/supabase/functions/velas/servidor.ts`.
+- Para publicarla: sube el commit, cambia el hash en `index.ts` y despliega con `verify_jwt: true`.
+- Ahora apunta a `579df7507e0a5dff4a1fc4967ecbc4e0ffb75b63` (v13).
+
+## Pruebas
+- Servidor: `(cd <repo> && (nohup python3 -m http.server 8123 >/tmp/srv.log 2>&1 &))`. Se para entre respuestas: arráncalo en la misma orden que la prueba.
+- `pruebas/harness.js` simula Supabase y las velas.
+- Ejecuta las de lo que toques y, además, `t-cuentas`, `t-cuentas2`, `t-touch`, `t-land`, `t-btbar` y `t-btview`.
+
+## Siguiente trabajo (al 16-dic-2026)
+Simplificar Tickora, parte 2: Progreso pasa de 7 páginas a 3 (Números, Disciplina, Tu mente). El plan completo está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
+Antes de empezar, pregunta al dueño qué le pareció la parte 1 (Cuentas y Diario).

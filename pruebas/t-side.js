@@ -1,0 +1,27 @@
+const { open } = require("./harness");
+(async () => {
+  const { browser, page, errors } = await open({ mobile: false, hash: "#analizar", ls: { "tk-onb-done": 1, "tk-lasttool": { fib: "tkGannFan" } } });
+  await page.waitForTimeout(4500);
+  const grp = () => page.evaluate(() => [...document.querySelectorAll(".gx-grp")].map(g => g.dataset.grp + "=" + g.querySelector(".gx-tool").dataset.tool).join(" "));
+  const pop = () => page.evaluate(() => { const p = document.querySelector(".gx-pop:not([hidden])") || [...document.querySelectorAll("[data-pick]")].map(b => b.closest("div[class]")).find(Boolean); const P = TkChart.current.X.POP; return P.hidden ? "cerrado" : P.querySelectorAll("[data-pick]").length + " herramientas · " + (P.querySelector(".gx-mh") || {}).textContent; });
+  console.log("inicio (con un tk-lasttool viejo guardado):", await grp());
+  await page.click('[data-grp="lines"] .gx-tool', { button: "right" }); await page.waitForTimeout(200);
+  console.log("clic derecho en líneas:", await pop());
+  await page.screenshot({ path: "side-1.png", clip: { x: 0, y: 40, width: 520, height: 700 } });
+  await page.click('[data-pick="tkRegression"]'); await page.waitForTimeout(200);
+  console.log("tras elegir:", await grp(), "herramienta:", await page.evaluate(() => TkChart.current.X.st.tool), "pop:", await pop());
+  await page.keyboard.press("Escape");
+  await page.click('[data-grp="fib"] .gx-tool', { button: "right" }); await page.waitForTimeout(150);
+  console.log("clic derecho en fib:", await pop());
+  await page.click('[data-grp="fib"] .gx-tool', { button: "right" }); await page.waitForTimeout(150);
+  console.log("otra vez clic derecho:", await pop());
+  await page.click('[data-grp="cursor"] .gx-tool', { button: "right" }); await page.waitForTimeout(150);
+  console.log("clic derecho en cursores:", await pop());
+  await page.click('[data-pick="cursorDot"]'); await page.waitForTimeout(150);
+  await page.click('[data-grp="measure"] .gx-more'); await page.waitForTimeout(150); await page.click('[data-pick="tkAvwap"]'); await page.keyboard.press("Escape");
+  console.log("antes de recargar:", await grp(), "guardado:", await page.evaluate(() => localStorage.getItem("tk-lasttool")));
+  await page.reload({ waitUntil: "domcontentloaded" }); await page.waitForTimeout(4500);
+  console.log("tras recargar:", await grp());
+  console.log("errores:", errors.filter(e => !/TUNNEL|WebSocket|Failed to load|ERR_/.test(e)).slice(0, 5));
+  await browser.close();
+})();

@@ -1,0 +1,45 @@
+const { open } = require("./harness");
+(async () => {
+  let ok = true; const chk = (c, m, x) => { console.log((c ? "OK  " : "NO  ") + m + (x !== undefined && !c ? " → " + JSON.stringify(x) : "")); if (!c) ok = false; };
+  for (const mobile of [false, true]) {
+    const tag = mobile ? "móvil" : "pc";
+    const { browser, page, errors } = await open({ mobile, hash: "#analizar", ls: { "tk-onb-done": 1, "tk-sidehint": 1 } });
+    await page.waitForTimeout(4500); await page.addStyleTag({ content: "#toast{display:none!important}" });
+    const h0 = await page.evaluate(() => document.querySelector(".gx-chart").getBoundingClientRect().height);
+    await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find(x => /Reproducción/.test(x.textContent)); b && b.click(); });
+    await page.waitForTimeout(1200);
+    const st = await page.evaluate(() => { const r = document.querySelector(".gx-replay"), b = document.querySelector(".g3-bot"); return { nextIsBot: r.nextElementSibling === b, botShown: getComputedStyle(b).display !== "none", start: !document.querySelector(".gx-start").hidden, rngOff: [...b.querySelectorAll("[data-g3r]")].every(x => x.disabled) }; });
+    chk(st.nextIsBot && st.botShown && st.start && st.rngOff, tag + ": en backtesting la barra va debajo del gráfico y la de 1D 5D… sigue debajo", st);
+    await page.screenshot({ path: `/tmp/b2-${tag}-start.png` });
+    const box = await page.evaluate(() => { const r = document.querySelector(".gx-chart").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+    await page.mouse.click(box.x + box.w * 0.5, box.y + box.h * 0.5); await page.waitForTimeout(1500);
+    const h1 = await page.evaluate(() => document.querySelector(".gx-chart").getBoundingClientRect().height);
+    chk(mobile ? h0 - h1 <= 72 : h0 - h1 <= 36, tag + ": el gráfico solo pierde el alto de la barra", { h0, h1 });
+    chk(await page.evaluate(() => { const c = document.querySelector(".gx-chart").getBoundingClientRect(), r = document.querySelector(".gx-replay").getBoundingClientRect(); return r.top >= c.bottom - 1; }), tag + ": la barra no tapa las velas");
+    const q = await page.evaluate(() => ({ s: document.querySelector(".gx-pqs").textContent, b: document.querySelector(".gx-pqb").textContent, w: document.querySelector(".gx-replay .gx-when").textContent, t: document.querySelector(".gx-replay .gx-when").title }));
+    chk(/\d/.test(q.s) && /\d/.test(q.b) && /^\d\d:\d\d$/.test(q.w) && q.t.length > 8, tag + ": V y C con su precio, la hora (y la fecha al pasar el ratón)", q);
+    await page.click('.gx-replay [data-act="next"]'); await page.waitForTimeout(400);
+    chk(await page.evaluate(w => document.querySelector(".gx-replay .gx-when").title !== w, q.t), tag + ": ▶▏ avanza una vela");
+    await page.click('.gx-replay [data-act="fwd10"]'); await page.waitForTimeout(400);
+    await page.click('.gx-replay [data-act="back10"]'); await page.waitForTimeout(400);
+    await page.screenshot({ path: `/tmp/b2-${tag}.png` });
+    await page.click('.gx-replay [data-sim="buy"]'); await page.waitForTimeout(400);
+    chk(await page.evaluate(() => TkChart.current.X.HK.P.list.length > 0), tag + ": C abre una simulada");
+    await page.click('.gx-replay [data-act="pmore"]'); await page.waitForTimeout(250);
+    const mo = await page.evaluate(() => { const m = document.querySelector(".gx-pmenu"), r = m.getBoundingClientRect(); return { open: !m.hidden, inView: r.top >= 0 && r.bottom <= innerHeight, txt: m.innerText.replace(/\s+/g, " ") }; });
+    chk(mo.open && mo.inView && /Elegir punto/.test(mo.txt) && /Otra fecha/.test(mo.txt), tag + ": «···» abre el menú hacia arriba", mo);
+    await page.screenshot({ path: `/tmp/b2-${tag}-menu.png` });
+    await page.click('.gx-pmenu [data-act="cut"]'); await page.waitForTimeout(300);
+    chk(await page.evaluate(() => document.querySelector(".gx").classList.contains("cut")), tag + ": Elegir punto desde el menú");
+    await page.click('.gx-replay [data-act="pmore"]'); await page.waitForTimeout(150);
+    await page.click('.gx-pmenu [data-act="cut"]'); await page.waitForTimeout(200);
+    await page.click('.gx-replay [data-act="pmore"]'); await page.waitForTimeout(150);
+    await page.click('.gx-pmenu [data-act="restart"]'); await page.waitForTimeout(500);
+    chk(await page.evaluate(() => !document.querySelector(".gx-start").hidden), tag + ": Otra fecha");
+    await page.evaluate(() => { const b = [...document.querySelectorAll("button")].find(x => /Reproducción/.test(x.textContent)); b && b.click(); }); await page.waitForTimeout(800);
+    chk(await page.evaluate(() => document.querySelector(".gx-replay").hidden && [...document.querySelectorAll(".g3-bot [data-g3r]")].every(x => !x.disabled)), tag + ": al salir se quita la barra y vuelven los rangos");
+    chk(errors.filter(e => !/TUNNEL|WebSocket|Failed to load|ERR_/.test(e)).length === 0, tag + ": sin errores", errors.slice(0, 3));
+    await browser.close();
+  }
+  console.log(ok ? "TODO BIEN" : "HAY FALLOS");
+})();

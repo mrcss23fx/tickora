@@ -1,0 +1,21 @@
+const { open } = require("./harness");
+(async () => {
+  const { browser, page, errors } = await open({ mobile: false, hash: "#inicio", ls: { "tk-onb-done": 1 } });
+  await page.waitForTimeout(3500);
+  console.log("inicio:", JSON.stringify(await page.evaluate(() => window.tkBgInfo())));
+  await page.evaluate(() => { location.hash = "#analizar"; }); await page.waitForTimeout(3500);
+  console.log("gráfico:", JSON.stringify(await page.evaluate(() => ({ i: window.tkBgInfo(), chart: !!document.querySelector(".gx-top") }))));
+  await page.evaluate(() => { location.hash = "#diario"; }); await page.waitForTimeout(2500);
+  console.log("diario:", JSON.stringify(await page.evaluate(() => window.tkBgInfo())));
+  await page.screenshot({ path: "malla-diario.png" });
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; }); await page.waitForTimeout(800);
+  console.log("claro:", JSON.stringify(await page.evaluate(() => window.tkBgInfo())));
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; }); await page.waitForTimeout(500);
+  const b = await page.$('[title*="stilo"], [aria-label*="stilo"]'); await b.click(); await page.waitForTimeout(600);
+  console.log("estilo:", JSON.stringify(await page.evaluate(() => ({ malla: !!document.querySelector('[data-bgv="malla"][aria-pressed="true"]'), toggle: [...document.querySelectorAll("[data-bgmove]")].map(x => x.textContent + ":" + x.getAttribute("aria-pressed")) }))));
+  await page.click('[data-bgmove="0"]'); await page.waitForTimeout(1500);
+  console.log("quieta:", JSON.stringify(await page.evaluate(() => ({ i: window.tkBgInfo(), ls: localStorage.getItem("tk-bgmove") }))));
+  await page.screenshot({ path: "malla-estilo.png" });
+  console.log("errores:", errors.filter(e => !/TUNNEL|WebSocket|Failed to load/.test(e)).slice(0, 5));
+  await browser.close();
+})();
