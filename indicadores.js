@@ -712,7 +712,8 @@
     inputs: [In.g("Periodo"), In.o("per", "Periodo", "Session", [["1H", "1 hora"], ["4H", "4 horas"], ["Session", "1 día"], ["Week", "1 semana"], ["Month", "1 mes"]])].concat(VP_IN()), shapes: VP_SH,
     calc: (B, I) => vpCalc(B, I), paint: vpPaint });
 
-  /* ----- sesiones (19-dic-2026): como «Trading Sessions» de TradingView. Tres sesiones (Tokio, Londres y Nueva York) con su horario
+  /* ----- sesiones (19-dic-2026): como «Trading Sessions» de TradingView, con los horarios del mercado de divisas (Tokio 9-18 h,
+     Londres 8-17 h y Nueva York 8-17 h, cada una en su hora local; Londres y Nueva York se solapan 4 horas, como en la realidad). Tres sesiones (Tokio, Londres y Nueva York) con su horario
      y su zona horaria (con el cambio de hora de cada país), cada una en una caja del máximo al mínimo; solo en marcos de menos de un día ----- */
   const TZS = [["UTC", "UTC"], ["Asia/Tokyo", "Tokio (Asia/Tokyo)"], ["Asia/Hong_Kong", "Hong Kong (Asia/Hong_Kong)"], ["Asia/Singapore", "Singapur (Asia/Singapore)"],
     ["Australia/Sydney", "Sídney (Australia/Sydney)"], ["Europe/London", "Londres (Europe/London)"], ["Europe/Madrid", "Madrid (Europe/Madrid)"], ["Europe/Berlin", "Fráncfort (Europe/Berlin)"],
@@ -724,8 +725,8 @@
     let o = 0; const f = F[tz]; if (f) { const p = {}; f.formatToParts(h * 36e5).forEach(z => { p[z.type] = z.value; }); o = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - h * 36e5; }
     return (C[k] = o); }; })();
   const sessMin = s => { const m = /^(\d{2}):?(\d{2})-(\d{2}):?(\d{2})$/.exec(String(s || "")); return m ? [Math.min(1439, +m[1] * 60 + +m[2]), Math.min(1439, +m[3] * 60 + +m[4])] : null; };
-  const SESS = [["Primera sesión", "Tokio", "0900-1500", "Asia/Tokyo", "rgba(41,98,255,0.15)"], ["Segunda sesión", "Londres", "0830-1630", "Europe/London", "rgba(156,39,176,0.15)"],
-    ["Tercera sesión", "Nueva York", "0930-1600", "America/New_York", "rgba(0,188,212,0.15)"]];
+  const SESS = [["Primera sesión", "Tokio", "0900-1800", "Asia/Tokyo", "rgba(41,98,255,0.15)"], ["Segunda sesión", "Londres", "0800-1700", "Europe/London", "rgba(156,39,176,0.15)"],
+    ["Tercera sesión", "Nueva York", "0800-1700", "America/New_York", "rgba(0,188,212,0.15)"]];
   function sessCalc(B, I, cx) {
     const out = [], n = B.length, tfMs = cx && cx.tf && U.TF_MS ? U.TF_MS[cx.tf] || 0 : 0;
     let dmin = Infinity; for (let i = 1; i < Math.min(n, 300); i++) { const d = B[i].timestamp - B[i - 1].timestamp; if (d > 0 && d < dmin) dmin = d; }
@@ -751,7 +752,7 @@
       if (g.i1 < from || g.i0 > to) return;
       const c = parseC(I["c" + g.k]), fill = col(c.c, c.op), line = col(c.c, Math.max(60, Math.min(100, c.op * 4))), txt = col(c.c, 100);
       const x0 = Math.round(X(g.i0) - half) + .5, x1 = Math.round(X(g.i1) + half) - .5, yt = Math.round(Y(g.hi)) + .5, yb = Math.round(Y(g.lo)) + .5;
-      ctx.fillStyle = fill; ctx.fillRect(x0, yt, x1 - x0, yb - yt); ctx.strokeStyle = line; ctx.setLineDash([]); ctx.strokeRect(x0, yt, x1 - x0, yb - yt);
+      ctx.fillStyle = fill; ctx.fillRect(x0, yt, x1 - x0, yb - yt); ctx.strokeStyle = line; ctx.setLineDash([]); if (I.border !== false) ctx.strokeRect(x0, yt, x1 - x0, yb - yt);
       const hl = (v, dash) => { const y = Math.round(Y(v)) + .5; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.setLineDash([]); };
       ctx.strokeStyle = line;
       if (I.oc) { hl(g.o, [4, 3]); hl(g.c, [4, 3]); }
@@ -763,7 +764,7 @@
     });
   }
   def("SESSIONS", { tfable: false, noScale: true, name: "Sesiones de trading", short: "Sesiones", cat: "Niveles", ov: true, prec: "price", desc: "Marca en el gráfico las sesiones de Tokio, Londres y Nueva York (horario y zona horaria a tu gusto), con su máximo y su mínimo.",
-    inputs: [In.b("names", "Mostrar los nombres de las sesiones", true), In.b("oc", "Dibujar las líneas de apertura y cierre de la sesión", false),
+    inputs: [In.b("names", "Mostrar los nombres de las sesiones", true), In.b("border", "Mostrar el borde de las cajas", true), In.b("oc", "Dibujar las líneas de apertura y cierre de la sesión", false),
       In.b("range", "Mostrar el rango en ticks de cada sesión", false), In.b("avg", "Mostrar el precio medio de cada sesión", false)]
       .concat(...SESS.map(([g, nm, t, tz, c], j) => [In.g(g), In.b("on" + (j + 1), "Mostrar la sesión", true), { id: "n" + (j + 1), l: "Nombre", t: "text", d: nm, sl: false },
         { id: "t" + (j + 1), l: "Horario", t: "sess", d: t, sl: false }, In.o("tz" + (j + 1), "Zona horaria", tz, TZS, { sl: false }), { id: "c" + (j + 1), l: "Color", t: "color", d: c, sl: false }])),
