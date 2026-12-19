@@ -712,6 +712,63 @@
     inputs: [In.g("Periodo"), In.o("per", "Periodo", "Session", [["1H", "1 hora"], ["4H", "4 horas"], ["Session", "1 día"], ["Week", "1 semana"], ["Month", "1 mes"]])].concat(VP_IN()), shapes: VP_SH,
     calc: (B, I) => vpCalc(B, I), paint: vpPaint });
 
+  /* ----- sesiones (19-dic-2026): como «Trading Sessions» de TradingView. Tres sesiones (Tokio, Londres y Nueva York) con su horario
+     y su zona horaria (con el cambio de hora de cada país), cada una en una caja del máximo al mínimo; solo en marcos de menos de un día ----- */
+  const TZS = [["UTC", "UTC"], ["Asia/Tokyo", "Tokio (Asia/Tokyo)"], ["Asia/Hong_Kong", "Hong Kong (Asia/Hong_Kong)"], ["Asia/Singapore", "Singapur (Asia/Singapore)"],
+    ["Australia/Sydney", "Sídney (Australia/Sydney)"], ["Europe/London", "Londres (Europe/London)"], ["Europe/Madrid", "Madrid (Europe/Madrid)"], ["Europe/Berlin", "Fráncfort (Europe/Berlin)"],
+    ["America/New_York", "Nueva York (America/New_York)"], ["America/Chicago", "Chicago (America/Chicago)"]];
+  /* diferencia con UTC en una zona horaria, en ms (una consulta por hora, guardada) */
+  const tzOff = (() => { const F = {}; let C = {}, nC = 0; return (tz, ts) => {
+    const h = Math.floor(ts / 36e5), k = tz + "|" + h; if (C[k] != null) return C[k]; if (++nC > 60000) { C = {}; nC = 0; }
+    if (!(tz in F)) { try { F[tz] = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { F[tz] = null; } }
+    let o = 0; const f = F[tz]; if (f) { const p = {}; f.formatToParts(h * 36e5).forEach(z => { p[z.type] = z.value; }); o = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute) - h * 36e5; }
+    return (C[k] = o); }; })();
+  const sessMin = s => { const m = /^(\d{2}):?(\d{2})-(\d{2}):?(\d{2})$/.exec(String(s || "")); return m ? [Math.min(1439, +m[1] * 60 + +m[2]), Math.min(1439, +m[3] * 60 + +m[4])] : null; };
+  const SESS = [["Primera sesión", "Tokio", "0900-1500", "Asia/Tokyo", "rgba(41,98,255,0.15)"], ["Segunda sesión", "Londres", "0830-1630", "Europe/London", "rgba(156,39,176,0.15)"],
+    ["Tercera sesión", "Nueva York", "0930-1600", "America/New_York", "rgba(0,188,212,0.15)"]];
+  function sessCalc(B, I, cx) {
+    const out = [], n = B.length, tfMs = cx && cx.tf && U.TF_MS ? U.TF_MS[cx.tf] || 0 : 0;
+    let dmin = Infinity; for (let i = 1; i < Math.min(n, 300); i++) { const d = B[i].timestamp - B[i - 1].timestamp; if (d > 0 && d < dmin) dmin = d; }
+    if (n < 2 || tfMs >= 864e5 || dmin >= 864e5) return { $ses: out }; // como en TradingView: solo intradía
+    SESS.forEach((d, j) => {
+      const k = j + 1; if (!I["on" + k]) return; const se = sessMin(I["t" + k]); if (!se) return; const [s, e] = se, tz = I["tz" + k] || "UTC", wrap = s > e;
+      let g = null;
+      for (let i = 0; i < n; i++) {
+        const b = B[i], lm = Math.floor((b.timestamp + tzOff(tz, b.timestamp)) / 6e4), m = ((lm % 1440) + 1440) % 1440;
+        const inS = s === e ? true : wrap ? (m >= s || m < e) : (m >= s && m < e);
+        if (!inS) { g = null; continue; }
+        const day = Math.floor(lm / 1440) - (wrap && m < e ? 1 : 0) - (s === e && m < s ? 1 : 0);
+        if (g && g.day === day) { g.i1 = i; g.hi = Math.max(g.hi, b.high); g.lo = Math.min(g.lo, b.low); g.c = b.close; g.sum += b.close; g.cnt++; }
+        else { g = { k, day, i0: i, i1: i, hi: b.high, lo: b.low, o: b.open, c: b.close, sum: b.close, cnt: 1 }; out.push(g); }
+      }
+    });
+    return { $ses: out, $tick: tickOf(B) };
+  }
+  function sessPaint(ctx, P) {
+    const { R, I, X, Y, from, to, bs, indicator } = P, L = R.$ses || [], half = Math.max(1, (bs.bar || 6) / 2), dg = indicator.precision != null ? indicator.precision : 2, tick = R.$tick || 0.01;
+    ctx.font = "500 11px Inter, system-ui, sans-serif"; ctx.lineWidth = 1;
+    L.forEach(g => {
+      if (g.i1 < from || g.i0 > to) return;
+      const c = parseC(I["c" + g.k]), fill = col(c.c, c.op), line = col(c.c, Math.max(60, Math.min(100, c.op * 4))), txt = col(c.c, 100);
+      const x0 = Math.round(X(g.i0) - half) + .5, x1 = Math.round(X(g.i1) + half) - .5, yt = Math.round(Y(g.hi)) + .5, yb = Math.round(Y(g.lo)) + .5;
+      ctx.fillStyle = fill; ctx.fillRect(x0, yt, x1 - x0, yb - yt); ctx.strokeStyle = line; ctx.setLineDash([]); ctx.strokeRect(x0, yt, x1 - x0, yb - yt);
+      const hl = (v, dash) => { const y = Math.round(Y(v)) + .5; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.setLineDash([]); };
+      ctx.strokeStyle = line;
+      if (I.oc) { hl(g.o, [4, 3]); hl(g.c, [4, 3]); }
+      const avg = g.sum / g.cnt; if (I.avg) hl(avg, [1, 2]);
+      ctx.fillStyle = txt; ctx.textAlign = "left";
+      if (I.names) { ctx.textBaseline = "bottom"; ctx.fillText(String(I["n" + g.k] || ""), x0 + 2, yt - 3); }
+      const below = []; if (I.range) below.push(Math.round((g.hi - g.lo) / tick).toLocaleString("es-ES") + " ticks"); if (I.avg) below.push("Media " + nfmt(avg, dg));
+      ctx.textBaseline = "top"; below.forEach((t, r) => ctx.fillText(t, x0 + 2, yb + 3 + r * 13));
+    });
+  }
+  def("SESSIONS", { tfable: false, noScale: true, name: "Sesiones de trading", short: "Sesiones", cat: "Niveles", ov: true, prec: "price", desc: "Marca en el gráfico las sesiones de Tokio, Londres y Nueva York (horario y zona horaria a tu gusto), con su máximo y su mínimo.",
+    inputs: [In.b("names", "Mostrar los nombres de las sesiones", true), In.b("oc", "Dibujar las líneas de apertura y cierre de la sesión", false),
+      In.b("range", "Mostrar el rango en ticks de cada sesión", false), In.b("avg", "Mostrar el precio medio de cada sesión", false)]
+      .concat(...SESS.map(([g, nm, t, tz, c], j) => [In.g(g), In.b("on" + (j + 1), "Mostrar la sesión", true), { id: "n" + (j + 1), l: "Nombre", t: "text", d: nm, sl: false },
+        { id: "t" + (j + 1), l: "Horario", t: "sess", d: t, sl: false }, In.o("tz" + (j + 1), "Zona horaria", tz, TZS, { sl: false }), { id: "c" + (j + 1), l: "Color", t: "color", d: c, sl: false }])),
+    calc: sessCalc, paint: sessPaint });
+
   /* TPO (perfil de mercado): cada periodo (30 min) es una letra en los niveles de precio que tocó */
   const TPO_L = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
   def("TPO", { tfable: false, noScale: true, name: "Perfil de mercado (TPO)", short: "TPO", cat: "Volumen", ov: true, prec: "price", desc: "Cuánto tiempo pasa el precio en cada nivel: una letra por cada periodo de 30 minutos, con POC, zona de valor y rango inicial.",
@@ -1178,6 +1235,11 @@
           if (q.t === "bool") h += ROW(CHK(`data-in="${q.id}"`, !!v, esc(q.l)), "");
           else if (q.t === "src") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, SRC.concat(srcOpts(X, x)), 170));
           else if (q.t === "sel") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, q.opts, 170));
+          else if (q.t === "text") h += ROW(esc(q.l), `<input type="text" class="tvd-num" style="width:170px" maxlength="40" data-in="${q.id}" value="${esc(v)}">`);
+          else if (q.t === "sess") { const [a0, b0] = String(v || "").replace(/:/g, "").split("-"), HH = []; for (let m = 0; m < 1440; m += 15) { const z = String(Math.floor(m / 60)).padStart(2, "0") + String(m % 60).padStart(2, "0"); HH.push([z, z.slice(0, 2) + ":" + z.slice(2)]); }
+            const opt = z => HH.some(o => o[0] === z) ? HH : HH.concat([[z, String(z).slice(0, 2) + ":" + String(z).slice(2)]]); /* cada 15 minutos, como TradingView */
+            h += ROW(esc(q.l), SEL(`data-ss="${q.id}" data-j="0" aria-label="${esc(q.l)}: inicio"`, a0, opt(a0), 84) + ` – ` + SEL(`data-ss="${q.id}" data-j="1" aria-label="${esc(q.l)}: fin"`, b0, opt(b0), 84)); }
+          else if (q.t === "color") h += ROW(esc(q.l), sw(`data-ic="${q.id}"`, parseC(v), q.l + ": color"));
           else if (q.t === "tf") h += ROW(esc(q.l), SEL(`data-in="${q.id}"`, v, [["", "Gráfico"]].concat((U.TFS || []).filter(t => !U.tfKind || U.tfKind(t[0]) === "time").map(t => [t[0], t[1]])), 170));
           else h += ROW(esc(q.l), `<input type="number" class="tvd-num" style="width:110px" data-in="${q.id}" value="${esc(v)}" step="${q.step || (q.t === "int" ? 1 : "any")}"${q.min != null ? ` min="${q.min}"` : ""}${q.max != null ? ` max="${q.max}"` : ""}>`);
         });
@@ -1254,6 +1316,7 @@
         if (b.dataset.pc) { const id = b.dataset.pc, j = +b.dataset.j, c = st.p[id].cs[j], pp = S.plots.find(z => z.id === id), w0 = pp && pp.wKey && !st.p[id].wu ? Math.max(1, +inputsOf(S, x)[pp.wKey] || 1) : st.p[id].w;
           colorPop(b, c, ch => { const P2 = grp("p"); P2[id] = P2[id] || {}; if (ch.c || ch.op != null) { const cs = (P2[id].cs || st.p[id].cs).slice(); cs[j] = Object.assign({}, cs[j] || c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); P2[id].cs = cs; } if (ch.w) P2[id].w = ch.w; set(); paint(); },
             `<div class="tvc-sub">Grosor</div><div class="tvc-ws">${[1, 2, 3, 4].map(w => `<button type="button" data-w="${w}" aria-pressed="${w0 === w}" aria-label="${w} px">${lnPrev(w, "solid")}</button>`).join("")}</div>`); return; }
+        if (b.dataset.ic) { const id = b.dataset.ic, c = parseC(inputsOf(S, x)[id]); colorPop(b, c, ch => { const n2 = Object.assign({}, c, ch.c ? { c: ch.c } : {}, ch.op != null ? { op: ch.op } : {}); x.i = x.i || {}; x.i[id] = col(n2.c, n2.op); set(); paint(); }); return; }
         if (b.hasAttribute("data-swap")) {
           const I0 = inputsOf(S, x), ni = {}; if (I0.start !== 0.02) ni.start = I0.start; if (I0.inc !== 0.02) ni.increment = I0.inc; if (I0.max !== 0.2) ni.maximum = I0.max;
           x.n = "PSAR"; x.i = ni; delete x.s; delete x.p; delete x.c; x.ov = true; set(); dialog(X, k, done); const t2 = DLG.querySelector('[data-tab="st"]'); if (t2) t2.click(); return;
@@ -1278,6 +1341,8 @@
         const t = e.target;
         if (t.dataset.in) { const q = S.inputs.find(z => z.id === t.dataset.in); x.i = x.i || {}; let v = q.t === "bool" ? t.checked : q.t === "int" ? Math.round(+t.value) : q.t === "float" ? +t.value : t.value;
           if ((q.t === "int" || q.t === "float") && !isFinite(v)) return; if (q.min != null && v < q.min) v = q.min; if (q.max != null && v > q.max) v = q.max; x.i[q.id] = v; set(); return; }
+        if (t.dataset.ss) { const id = t.dataset.ss, cur = String(inputsOf(S, x)[id] || "0000-0000").replace(/:/g, "").split("-"), v = String(t.value || "00:00").replace(":", "").slice(0, 4);
+          if (!/^\d{4}$/.test(v)) return; cur[+t.dataset.j] = v; x.i = x.i || {}; x.i[id] = (cur[0] || "0000") + "-" + (cur[1] || "0000"); set(); return; }
         if (t.dataset.pon) { const P2 = grp("p"); P2[t.dataset.pon] = Object.assign(P2[t.dataset.pon] || {}, { on: t.checked }); set(); return; }
         if (t.dataset.ppl) { const P2 = grp("p"); P2[t.dataset.ppl] = Object.assign(P2[t.dataset.ppl] || {}, { pl: t.checked }); set(); return; }
         if (t.dataset.pt) { const P2 = grp("p"); P2[t.dataset.pt] = Object.assign(P2[t.dataset.pt] || {}, { type: t.value }); set(); paint(); return; }
