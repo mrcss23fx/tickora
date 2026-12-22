@@ -131,6 +131,8 @@
       <div class="sv-acts"><a class="btn" href="#errores">Ver mis errores</a><button type="button" class="btn ghost" data-svsave>Guardar en mi diario</button></div>
       <p class="muted small" style="margin:0">Desde que empezaste: ${Mo.total >= 0 ? `${fmt(Mo.total)} menos en errores evitables que ${ref}` : `tus errores evitables te han costado ${fmt(-Mo.total)} más que ${ref}`}.</p></div>`;
   }
+  /* para el resumen de Disciplina: lo ahorrado desde que empezaste (null si aún no se sabe) */
+  window.tkSaveTotal = () => { if (evs === null) loadEvents(); const Mo = model(); return Mo.state === "ok" ? { v: Mo.total, txt: fmt(Math.abs(Mo.total)) } : null; };
   V.ahorro = {
     view: viewAhorro,
     bind() {
@@ -141,9 +143,7 @@
       };
     }
   };
-  let rq = 0; const rep = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { const h = location.hash; if (h.startsWith("#ahorro") || ((h === "#inicio" || h === "" || h === "#") && document.querySelector(".sv-strip,.f9") && !document.querySelector("input:focus,textarea:focus"))) { S.lastView = null; A.render(); } }); };
-  const fix = () => { if (location.hash.startsWith("#ahorro") && S.user && !document.querySelector(".sv")) { S.lastView = null; A.render(); } };
-  [0, 800, 2500, 5000].forEach(ms => setTimeout(fix, ms));
+  let rq = 0; const rep = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { const h = location.hash; if (window.tkOn("ahorro") || ((h === "#inicio" || h === "" || h === "#") && document.querySelector(".sv-strip,.f9") && !document.querySelector("input:focus,textarea:focus"))) { S.lastView = null; A.render(); } }); };
   /* la franja de Inicio: si Inicio se pintó antes de tener las operaciones, se vuelve a pintar una vez */
   let tries = 0; const tf = setInterval(() => { if (++tries > 20) return clearInterval(tf); if (!S.loaded || !(S.trades || []).length) return; const h = location.hash; if ((h === "#inicio" || h === "" || h === "#") && document.querySelector(".f9") && !document.querySelector(".sv-strip")) { if (evs === null) loadEvents(); else rep(); } clearInterval(tf); }, 700);
 })();

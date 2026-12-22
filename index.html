@@ -1150,7 +1150,7 @@ const ICON={
  backtest:'<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/>',
  historial:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v16M3 14h18"/>',
  ahorro:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2"/>',
- comofuncionas:'<circle cx="9" cy="8" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0"/><path d="M15.5 6.5h5M15.5 10.5h5M17 14.5h3.5"/>',
+ mente:'<circle cx="9" cy="8" r="3.2"/><path d="M3 19a6 6 0 0 1 12 0"/><path d="M15.5 6.5h5M15.5 10.5h5M17 14.5h3.5"/>',
  emociones:'<circle cx="12" cy="12" r="9"/><path d="M8 14.5a5 5 0 0 0 8 0"/><path d="M9 9.5h.01M15 9.5h.01" stroke-width="2.6"/>',
  diario:'<path d="M5 3h11l3 3v15H5z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
  noticias:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M7.5 14h2M11 14h2M14.5 14h2M7.5 17.5h2"/>',
@@ -1180,16 +1180,15 @@ const ico=(n,s=20,w=1.8,c="currentColor")=>`<svg width="${s}" height="${s}" view
 /* Navegación sencilla (30-nov-2026): 5 apartados que siguen el día del trader (Hoy, Gráfico, Diario, Progreso, Plan).
    La de antes sigue en «tk-nav» = "old" (se cambia desde el menú de todas las categorías). */
 const NAV_SIMPLE=(()=>{try{return JSON.parse(localStorage.getItem("tk-nav")||'"5"')!=="old"}catch(e){return true}})();document.documentElement.classList.toggle("nav5",NAV_SIMPLE);
-const NAV=NAV_SIMPLE?[["inicio","Hoy","inicio"],["analizar","Gráfico","analizar"],["calendario","Diario","diario"],["comofuncionas","Progreso","resultados"],["plan","Plan","plan"],["cuentas","Cuentas","cuentas"]]:[["inicio","Inicio"],["hoy","Hoy"],["analizar","Gráfico"],["diario","Diario"],["mas","Más"]];
+const NAV=NAV_SIMPLE?[["inicio","Hoy","inicio"],["analizar","Gráfico","analizar"],["calendario","Diario","diario"],["progreso","Progreso","resultados"],["plan","Plan","plan"],["cuentas","Cuentas","cuentas"]]:[["inicio","Inicio"],["hoy","Hoy"],["analizar","Gráfico"],["diario","Diario"],["mas","Más"]];
 const OSDEF=(/Mac|iPhone|iPad/.test(navigator.platform||navigator.userAgent)?"mac":"win");
 const APP_DEFS=[
  ["inicio","Inicio",[["inicio","Inicio"]]],
  ["hoy","Hoy",[["hoy","Mi día"],["noticias","Noticias"]]],
  ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"]]],
- ["backtest","Backtesting",[["backtest","Sesiones"],["btanalisis","Análisis"],["btops","Operaciones simuladas"],["btnotas","Cuaderno"]]],
- ["resultados","Psicología",[["ahorro","Lo que te ahorras"],["comofuncionas","Cómo funcionas tú"],["rendimiento","Rendimiento"],["progreso","Disciplina"],["emociones","Emociones"]]],
+ ["backtest","Backtesting",[["backtest","Sesiones"],["btops","Operaciones simuladas"],["btnotas","Cuaderno"]]],
+ ["resultados","Progreso",[["progreso","Disciplina"],["mente","Tu mente"],["rendimiento","Números"]]],
  ["diario","Diario",[["diario","Diario"]]],
- ["aprender","Aprender",[["aprender","Tus decisiones"],["errores","Tus errores"]]],
  ["cartera","Cuentas y dinero",[["cuentas","Cuentas"],["finanzas","Finanzas"]]],
  ["plan","Mi plan",[["plan","Reglas"],["estrategias","Estrategias"]]],
  ["asistente","Asistente",[["asistente","Asistente"]]],
@@ -1197,15 +1196,18 @@ const APP_DEFS=[
  ["ajustes","Ajustes",[["ajustes","Ajustes"]]]];
 const NAV_APPS=NAV_SIMPLE?[
  ["hoy","Hoy",[["inicio","Inicio"],["hoy","Mi día"],["noticias","Noticias"]]],
- ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"],["backtest","Backtesting"],["btanalisis","Análisis del backtesting"],["btnotas","Cuaderno de práctica"]]],
+ ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"],["backtest","Backtesting"],["btnotas","Cuaderno de práctica"]]],
  ["diario","Diario",[["calendario","Calendario"],["historial","Operaciones"],["diario","Notas"]]],
- ["resultados","Progreso",[["comofuncionas","Cómo funcionas tú"],["progreso","Disciplina"],["rendimiento","Rendimiento"],["emociones","Emociones"],["ahorro","Lo que te ahorras"],["aprender","Tus decisiones"],["errores","Tus errores"]]],
+ ["resultados","Progreso",[["progreso","Disciplina"],["mente","Tu mente"],["rendimiento","Números"]]],
  ["plan","Plan",[["plan","Reglas"],["estrategias","Estrategias"]]],
  ["cuentas","Cuentas",[["cuentas","Cuentas"],["finanzas","Finanzas"]]],
  ["asistente","Asistente",[["asistente","Asistente"]]],
  ["ajustes","Ajustes",[["ajustes","Ajustes"]]]]:APP_DEFS;
 /* páginas que existen pero no salen en el menú (se llega desde otras) */
-const NAV_HIDDEN=["informe","btcal","btops","grupo","conocete","comofuncionas","bienvenida"];
+const NAV_HIDDEN=["informe","btcal","btops","btanalisis","grupo","bienvenida"];
+/* 22-dic: Progreso pasó de 7 páginas a 3. Las direcciones antiguas siguen valiendo: abren la página nueva por su sección */
+const OLD_PAGES={aprender:["progreso","decisiones"],errores:["progreso","errores"],ahorro:["progreso","ahorro"],comofuncionas:["mente","como"],emociones:["mente","emociones"],conocete:["mente","situaciones"]};
+const SEC_PAGES=["progreso","mente","rendimiento"];
 const NAV_GROUPS=NAV_APPS.map(a=>[a[1],a[2]]);
 const appOf=v=>NAV_APPS.find(a=>a[2].some(x=>x[0]===v));
 const NAV_SIDE=NAV_GROUPS.flatMap(g=>g[1]).concat(NAV_HIDDEN.map(k=>[k,k]));
@@ -1865,44 +1867,40 @@ function curveSvg(c){
   const pts=c.map((v,i)=>X(i).toFixed(1)+","+Y(v).toFixed(1)).join(" ");
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="width:100%;height:130px;display:block" role="img" aria-label="Curva de resultados en R: ${fmtVt(c[c.length-1])}"><line x1="0" x2="${W}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--linea)" stroke-dasharray="4 4"/><polygon points="0,${Y(0)} ${pts} ${W},${Y(0)}" fill="var(--cobaltoA)"/><polyline points="${pts}" fill="none" stroke="var(--cobalto)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
 }
-function viewProgreso(){
-  const now=new Date(), y=now.getFullYear(), mo=now.getMonth();
-  const P=S.progP||"3M", nM=P==="6M"?6:P==="3M"?3:1, from=new Date(y,mo-nM+1,1);
-  const per=S.trades.filter(t=>t.status==="closed"&&t.r!=null&&new Date(t.open_time)>=from).sort((a,b)=>new Date(a.open_time)-new Date(b.open_time));
+/* ---------- el periodo de Progreso: uno solo para Disciplina, Tu mente y Números (22-dic) ---------- */
+const PERS=[["30","30 días"],["90","90 días"],["365","1 año"],["all","Todo"]];
+function progPer(){if(!S.progPer){const v=lsGet("tk-progper","90");S.progPer=PERS.some(p=>p[0]===v)?v:"90"}return S.progPer}
+function setProgPer(k){S.progPer=k;lsSet("tk-progper",k)}
+/* la práctica con datos pasados cuenta el día en que practicaste, no la fecha de las velas */
+const perT=t=>new Date(t.sim&&t.updated_at?t.updated_at:t.close_time||t.open_time||t.exit_time||t.entry_time).getTime();
+const inPer=t=>progPer()==="all"||perT(t)>=Date.now()-(+progPer())*864e5;
+const perTxt=()=>({"30":"los últimos 30 días","90":"los últimos 90 días","365":"el último año",all:"todo tu historial"})[progPer()];
+/* las piezas de Disciplina: la página las coloca en progreso.js */
+function disciplina(){
+  const per=S.trades.filter(t=>t.status==="closed"&&t.r!=null&&inPer(t)).sort((a,b)=>new Date(a.open_time)-new Date(b.open_time));
   const evs=per.map(t=>({t,ev:evaluate(t)})), good=evs.filter(x=>x.ev.good).length, bad=evs.length-good, badR=evs.filter(x=>!x.ev.good&&x.t.r<0).reduce((s,x)=>s+x.t.r,0);
-  const pc=evs.length?Math.round(good/evs.length*100):null, sc=scoreOf(per), info=dayInfo();
+  const pc=evs.length?Math.round(good/evs.length*100):null, sc=scoreOf(per), info=dayInfo(), perL=perTxt();
+  const D={};evs.forEach(x=>{const k=dayKey(x.t.open_time);D[k]=D[k]!==false&&x.ev.good});const days=Object.values(D);
   const fails={};evs.forEach(x=>x.ev.fail.forEach(f=>{fails[f.bad]=(fails[f.bad]||0)+1}));
   const FL=Object.entries(fails).sort((a,b)=>b[1]-a[1]), fmx=FL.length?FL[0][1]:1;
-  const ring=v=>{const a=Math.max(0,Math.min(100,v||0))/100,C=2*Math.PI*20;return `<svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="20" fill="none" stroke="var(--linea)" stroke-width="6"/><circle cx="27" cy="27" r="20" fill="none" stroke="var(--cobalto)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${(C*a).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 27 27)"/></svg>`};
   const bars=evs.slice(-40).map(x=>{const r=x.t.r||0,h=Math.max(3,Math.min(60,Math.abs(r)*26));return `<a href="#op/${encodeURIComponent(x.t.id)}" title="${esc(x.t.symbol)} ${fmtVt(r)} · ${x.ev.good?"buena":"evitable"}" style="display:block;position:relative;width:12px;height:128px;flex:none"><span style="position:absolute;left:0;${r>=0?`bottom:64px`:`top:64px`};width:12px;height:${h}px;border-radius:3px;${x.ev.good?"background:var(--cobalto)":"background:repeating-linear-gradient(135deg,var(--gris) 0 1.5px,transparent 1.5px 4px);border:1.5px solid var(--gris)"}"></span></a>`}).join("");
   const list=evs.slice().reverse().slice(0,10).map(({t,ev})=>`<a class="op" href="#op/${encodeURIComponent(t.id)}">${thumb(t,72,46)}<div style="min-width:0"><div class="opname" style="font-weight:600">${esc(t.symbol)} · ${t.side==="buy"?"Compra":"Venta"} <span class="mono small muted">${fechaCorta(t.open_time)}</span></div><div class="small" style="color:var(--tinta2)">${esc(ev.mejora?"A mejorar: "+ev.mejora.split(".")[0]:ev.checks.filter(c=>c.ok)[0]?ev.checks.filter(c=>c.ok)[0].good:"")}</div></div><div style="text-align:right"><div class="small" style="color:var(--cobalto);font-weight:700">${ev.title}</div></div></a>`).join("");
-  const perL=P==="1M"?"este mes":"los últimos "+nM+" meses";
-  return `<div class="stack">
-    <div class="ptop"><div class="stack" style="gap:4px"><h1>Disciplina</h1><div class="small muted">Cuánto cumples tu plan en ${perL}. Se juzga el proceso, no el resultado.</div></div><div class="pseg" role="group" aria-label="Periodo">${["1M","3M","6M"].map(k=>`<button type="button" data-per="${k}" aria-pressed="${P===k}">${k}</button>`).join("")}</div></div>
-    <div class="dsc-top">
-      <div class="card stack" style="gap:4px"><b style="font-size:15px">Nota de disciplina</b><div class="small muted">Stop, riesgo, horario, paciencia, objetivo y constancia</div>${radarHex(sc)}</div>
-      <div class="dsc-k">
-        <div class="pkc"><span>Dentro del plan</span><b>${pc==null?"—":pc+" %"}</b><span>${evs.length?good+" de "+evs.length+" operaciones":"sin operaciones en "+perL}</span><div class="k3v">${ring(pc)}</div></div>
-        <div class="pkc"><span>Racha de días en plan</span><b>${info.cur} día${info.cur===1?"":"s"}</b><span>tu mejor racha: ${info.best}</span></div>
-        <div class="pkc"><span>Operaciones evitables</span><b>${bad}</b><span>${bad?"te costaron "+num(Math.abs(badR),1)+" R":"ninguna, sigue así"}</span></div>
-      </div>
-    </div>
-    <div class="grid2 even">
-      <div class="card stack" style="gap:10px"><div class="between"><h2>Normas que más rompes</h2><span class="small muted">${perL}</span></div>
+  const recent=info.days.some(d=>new Date(d.k+"T12:00")>=Date.now()-70*864e5);
+  return {n:evs.length,good,bad,badR,pc,days:days.length,okDays:days.filter(Boolean).length,streak:info.cur,best:info.best,nFail:FL.reduce((s,x)=>s+x[1],0),
+    radar:`<div class="card stack" style="gap:4px"><b style="font-size:15px">Nota de disciplina</b><div class="small muted">Stop, riesgo, horario, paciencia, objetivo y constancia</div>${radarHex(sc)}</div>`,
+    rotas:`<div class="card stack" style="gap:10px"><div class="between"><h2>Normas que más rompes</h2><span class="small muted">${perL}</span></div>
         ${FL.length?FL.slice(0,6).map(([k,n])=>`<div class="dsc-f"><div class="between small"><span>${esc(k)}</span><b class="mono">${n} ${n===1?"vez":"veces"}</b></div><div class="dsc-b"><i style="width:${(n/fmx*100).toFixed(1)}%"></i></div></div>`).join(""):`<div class="small muted" style="padding:8px 0">No has roto ninguna norma en ${perL}.</div>`}
-        ${FL.length?`<div class="small" style="color:var(--tinta2);padding-top:6px;border-top:1px dashed var(--borde)">Trabaja solo la primera esta semana.</div>`:""}</div>
-      <div class="card stack" style="gap:12px"><div class="between"><h2>Días en plan</h2><span class="small muted">últimas 10 semanas</span></div>
+        ${FL.length?`<div class="small" style="color:var(--tinta2);padding-top:6px;border-top:1px dashed var(--borde)">Trabaja solo la primera esta semana.</div>`:""}</div>`,
+    dias:recent?`<div class="card stack" style="gap:12px"><div class="between"><h2>Días en plan</h2><span class="small muted">últimas 10 semanas</span></div>
         <div class="hleg"><span><i class="hg"></i>Todo dentro del plan</span><span><i class="hbad"></i>Alguna fuera del plan</span></div>
         ${heat7(info,10)}
-        <div class="small" style="color:var(--suave)">${info.days.length} días operados &nbsp;|&nbsp; Racha actual: ${info.cur} &nbsp;|&nbsp; Máx: ${info.best}</div></div>
-    </div>
-    <div class="card stack">
+        <div class="small" style="color:var(--suave)">${info.days.length} días operados &nbsp;|&nbsp; Racha actual: ${info.cur} &nbsp;|&nbsp; Máx: ${info.best}</div></div>`:"",
+    ops:`<div class="card stack">
       <div class="between"><h2>Tus operaciones: buenas y evitables</h2><span class="small muted">rellena = buena · rayada = evitable</span></div>
       ${evs.length?`<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;border-bottom:1px solid var(--linea);background:linear-gradient(var(--gris),var(--gris)) 0 64px/100% 1px no-repeat">${bars}</div>`:`<div class="muted small">Todavía no hay operaciones cerradas en ${perL}.</div>`}
       <div class="row" style="gap:24px"><div><div class="mono" style="font-weight:700;font-size:22px">${good}</div><div class="small muted">buenas, ganando o perdiendo</div></div><div><div class="mono" style="font-weight:700;font-size:22px">${bad}</div><div class="small muted">evitables</div></div></div>
-    </div>
-    <div class="card" style="padding:12px 16px"><div class="between"><h2>Repaso de tus operaciones</h2><a class="small" href="#historial">Ver todas</a></div>${list||`<div class="muted small" style="padding:10px 0">Aquí verás cada operación con lo que hiciste bien y lo que puedes mejorar.</div>`}</div>
-  </div>`;
+    </div>`,
+    repaso:`<div class="card" style="padding:12px 16px"><div class="between"><h2>Repaso de tus operaciones</h2><a class="small" href="#historial">Ver todas</a></div>${list||`<div class="muted small" style="padding:10px 0">Aquí verás cada operación con lo que hiciste bien y lo que puedes mejorar.</div>`}</div>`};
 }
 
 /* ---------- Analizar: gráfico de TradingView + planear la entrada ---------- */
@@ -2463,7 +2461,9 @@ function viewAuth(){
 }
 
 /* ---------- render y eventos ---------- */
-function route(){const h=location.hash.replace(/^#/,"");if(h.startsWith("op/"))return {view:"op",id:decodeURIComponent(h.slice(3))};const i=h.indexOf("/"),v=(i>=0?h.slice(0,i):h)||"inicio",id=i>=0?decodeURIComponent(h.slice(i+1)):undefined;return {view:NAV_SIDE.some(n=>n[0]===v)||v==="mas"||(v==="app"&&id)?v:"inicio",id}}
+function route(){const h=location.hash.replace(/^#/,"");if(h.startsWith("op/"))return {view:"op",id:decodeURIComponent(h.slice(3))};const i=h.indexOf("/"),v=(i>=0?h.slice(0,i):h)||"inicio",id=i>=0?decodeURIComponent(h.slice(i+1)):undefined;if(OLD_PAGES[v])return {view:OLD_PAGES[v][0],sec:OLD_PAGES[v][1]};if(SEC_PAGES.includes(v))return {view:v,sec:id};return {view:NAV_SIDE.some(n=>n[0]===v)||v==="mas"||(v==="app"&&id)?v:"inicio",id}}
+/* ¿está a la vista esta página? (vale con el nombre antiguo: tkOn("errores") es verdad en Disciplina) */
+window.tkRoute=route;window.tkOn=k=>route().view===(OLD_PAGES[k]?OLD_PAGES[k][0]:k);
 function render(){
   if(!SB_OK){$app.innerHTML=`<div class="auth"><div class="card authcard">Falta configurar la conexión (config.js).</div></div>`;return}
   if(!S.user){$app.innerHTML=viewAuth();bindAuth();return}
@@ -2476,11 +2476,11 @@ function render(){
   document.documentElement.classList.toggle("an-lock",r.view==="analizar");if(r.view!=="analizar"&&document.body.classList.contains("tk-fullchart")){document.body.classList.remove("tk-fullchart","tk-land");document.body.style.overflow=""}   // en el gráfico la página no se desplaza
   if(r.view!=="analizar"&&window.TkChart&&TkChart.current){TkChart.destroy();document.body.style.overflow=""}
   const XV=window.TK_VIEWS&&TK_VIEWS[r.view];
-  const NEWV=["app","analizador","backtest","historial","emociones","diario","noticias","asistente","inicio","btanalisis","btops","btcal","btnotas","rendimiento","calendario","informe","finanzas","aprender","errores","comofuncionas","bienvenida","ahorro"];
+  const NEWV=["app","analizador","backtest","historial","diario","noticias","asistente","inicio","btanalisis","btops","btcal","btnotas","rendimiento","progreso","mente","calendario","informe","finanzas","bienvenida"];
   if(NEWV.includes(r.view)&&!XV&&document.readyState==="complete"&&!S.loadWarn){S.loadWarn=setTimeout(()=>{S.lastView=null;render()},2500)}
-  const content=(window.tkCrumb&&!["analizar","inicio","app"].includes(r.view)?tkCrumb(r.view):"")+(XV?XV.view(r):NEWV.includes(r.view)?`<div class="stack" style="gap:12px;max-width:520px;padding:40px 0"><div class="muted">Cargando…</div>${document.readyState==="complete"?`<div class="small muted">Si tarda mucho, recarga la página sin caché: Ctrl + F5 (en Mac, ⌘ + Mayús + R).</div><button type="button" class="btn" onclick="location.replace(location.pathname+'?r='+Date.now()+location.hash)" style="height:40px;align-self:flex-start">Recargar ahora</button>`:""}</div>`:r.view==="mas"?viewMas():r.view==="op"?viewOp(r.id):r.view==="analizar"?viewAnalizar():r.view==="progreso"?viewProgreso():r.view==="plan"?viewPlan("plan"):r.view==="ajustes"?viewPlan("ajustes"):r.view==="cuentas"?viewCuentas():
+  const content=(window.tkCrumb&&!["analizar","inicio","app"].includes(r.view)?tkCrumb(r.view):"")+(XV?XV.view(r):NEWV.includes(r.view)?`<div class="stack" style="gap:12px;max-width:520px;padding:40px 0"><div class="muted">Cargando…</div>${document.readyState==="complete"?`<div class="small muted">Si tarda mucho, recarga la página sin caché: Ctrl + F5 (en Mac, ⌘ + Mayús + R).</div><button type="button" class="btn" onclick="location.replace(location.pathname+'?r='+Date.now()+location.hash)" style="height:40px;align-self:flex-start">Recargar ahora</button>`:""}</div>`:r.view==="mas"?viewMas():r.view==="op"?viewOp(r.id):r.view==="analizar"?viewAnalizar():r.view==="plan"?viewPlan("plan"):r.view==="ajustes"?viewPlan("ajustes"):r.view==="cuentas"?viewCuentas():
     r.view==="grupo"?viewSoon("Grupo","Los grupos nuevos, donde solo se comparte disciplina y nunca dinero, llegan en el último paso de esta versión. Mientras tanto, tus grupos siguen en la versión anterior."):
-    r.view==="aprender"?viewSoon("Aprender","Las lecciones llegarán cuando termines el bootcamp. Tus apuntes siguen en la versión anterior."):viewHoy());
+    viewHoy());
   $app.innerHTML=r.view==="inicio"||r.view==="app"?homeShell(content):r.view==="analizar"?shell("analizar",content):homeShell(content,r.view==="op"?"historial":r.view);
   {const savePref=async patch=>{S.user.user_metadata=Object.assign({},S.user.user_metadata||{},patch);ONER.k="";render();const {error}=await sb.auth.updateUser({data:patch});toast(error?"No se pudo guardar":"Guardado")};
    document.querySelectorAll("[data-unit]").forEach(b=>b.onclick=()=>{if(prefU().unit!==b.dataset.unit)savePref({unit:b.dataset.unit})});
@@ -2612,7 +2612,6 @@ function bindView(r){
     document.querySelectorAll("[data-mkt]").forEach(b=>b.onclick=()=>{a.sym=b.dataset.mkt;lsSet("tk-ansym",a.sym);a.entry="";a.stop="";a.tp="";S.lastView=null;render()});
     mountChart();paintAnalizar();bindLayout();if(window.tkSessionHooks)tkSessionHooks.bind();
   }
-  if(r.view==="progreso"){document.querySelectorAll("[data-per]").forEach(b=>b.onclick=()=>{S.progP=b.dataset.per;S.lastView=null;render()})}
   if(r.view==="hoy"){document.querySelectorAll(".heat").forEach(h=>h.scrollLeft=h.scrollWidth);document.querySelectorAll("[data-acctf]").forEach(b=>b.onclick=()=>{S.acctF=b.dataset.acctf;S.lastView=null;render()})}
   if(r.view==="op"){
     const t=S.trades.find(x=>x.id===r.id);if(!t)return;
@@ -2707,7 +2706,9 @@ function bindView(r){
 function confirmInline2(b,msg){if(b.dataset.armed==="1"){b.dataset.armed="";return true}b.dataset.armed="1";const old=b.textContent;b.textContent=msg;setTimeout(()=>{if(b.isConnected){b.dataset.armed="";b.textContent=old}},5000);return false}
 function confirmInline(id,msg){const b=document.getElementById(id);if(b.dataset.armed==="1"){b.dataset.armed="";return true}b.dataset.armed="1";const old=b.textContent;b.textContent=msg;setTimeout(()=>{if(b.isConnected){b.dataset.armed="";b.textContent=old}},5000);return false}
 
-window.addEventListener("hashchange",()=>{render();window.scrollTo(0,0)});
+window.addEventListener("hashchange",()=>{const r=route(),X=window.tkSec;
+  if(X&&r.sec&&S.lastView===r.view&&X.go(r.sec,true))return; // ya estás en la página: solo se mueve hasta la sección
+  render();window.scrollTo(0,0);if(X&&r.sec)X.go(r.sec)});
 setInterval(()=>{if(S.user&&S.loaded&&!document.activeElement.matches("input,textarea"))render()},60000);
 async function refreshBridges(){const {data}=await sb.from("bridge_keys").select("key_hash,created_at,last_seen,last_info").order("last_seen",{ascending:false,nullsFirst:false});if(data){S.bridges=data;applyAcct()}}
 setInterval(()=>{if(S.user&&S.loaded)refreshBridges()},300000);
@@ -2751,29 +2752,30 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
   let k=null,u="lotes";if(per==null){const C=posContract(sym);k=C.k;u=C.u||"lotes";if(C.step){step=C.step;min=C.min}per=fx(d*(contract||C.c),C.q,cur);src=contract?"manual":"est";if(per==null&&C.q!==cur)return{noFx:true,k,u,min,q:C.q}}
   if(per==null||!(per>0))return null;let l=Math.floor(risk/per/step+1e-9)*step;if(max)l=Math.min(l,max);l=+l.toFixed(2);
   return{lots:l,per,small:l<min,src,k,u,min}}
-window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={simAll,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
+window.viewPlan=viewPlan;window.TKAPP={simAll,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1184">
-<script src="extra.js?v=34"></script>
-<script src="extra2.js?v=91"></script>
+<link rel="stylesheet" href="extra2.css?v=1185">
+<script src="extra.js?v=35"></script>
+<script src="extra2.js?v=92"></script>
 <script src="extra3.js?v=10"></script>
-<script src="extra4.js?v=1"></script>
-<script src="extra5.js?v=2"></script>
+<script src="extra4.js?v=2"></script>
+<script src="extra5.js?v=3"></script>
 <script src="extra6.js?v=3"></script>
-<script src="extra7.js?v=3"></script>
+<script src="extra7.js?v=4"></script>
 <script src="extra8.js?v=5"></script>
-<script src="extra9.js?v=13"></script>
+<script src="extra9.js?v=14"></script>
 <script src="extra10.js?v=2"></script>
-<script src="extra11.js?v=1"></script>
+<script src="extra11.js?v=2"></script>
 <script src="extra12.js?v=4"></script>
-<script src="extra13.js?v=2"></script>
+<script src="extra13.js?v=3"></script>
 <script src="reglas.js?v=2"></script>
 <script src="retos.js?v=3"></script>
 <script src="fondo.js?v=7" defer></script>
-<script src="extra14.js?v=1"></script>
+<script src="extra14.js?v=2"></script>
 <script src="extra15.js?v=6"></script>
 <script src="analizador.js?v=1"></script>
+<script src="progreso.js?v=1"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
 (function(){const sig=d=>Array.from(d.querySelectorAll('script[src],link[rel=stylesheet]')).map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(x=>/\?v=/.test(x)).sort().join('|');const mine=sig(document);let shown=false,last=0;
 async function check(){if(shown||Date.now()-last<90000)return;last=Date.now();try{const t=await(await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();const s=sig(new DOMParser().parseFromString(t,'text/html'));if(s&&s!==mine){shown=true;const b=document.createElement('div');b.className='tk-upd';b.setAttribute('role','status');b.innerHTML='<span>Hay una versión nueva de Tickora.</span><button type="button">Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}catch(e){}}
