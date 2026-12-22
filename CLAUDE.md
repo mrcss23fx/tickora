@@ -45,6 +45,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Se abre si se cumple el plan y se aprieta donde se rompe. Nunca enseña dinero.
   - Para reutilizarlo: `tkTrazo.of(ops, { from, to, max, min })` y `tkTrazo.svg(D, lado, { upto, hi, day, ink, mark, w, fit, deco })`. Las decisiones están en `D.B.ev`.
 - `mejorar-motor.js` (solo cuentas, con `tests/mejorar.test.js`) y `mejorar.js`: «Mejorar», el entrenador (`#mejorar`, ejercicio en `#mejorar/entrenar`). Es el único sitio que dice en qué centrarse: no vuelvas a crear «focos» ni «retos» aparte. Guarda en `docs` (`mejorar/ahora`). Hechas las partes Mente y Riesgo.
+- `manual.js`: «Tu manual» (`#manual`, en Progreso). Ordena lo que ya comprobó Mejorar (`window.tkMejorarHist()`) y no guarda nada propio. Las reglas que no sirvieron se quedan. El amarillo (`.mn-mk`) solo marca reglas comprobadas. Tests: `tests/manual.test.js` y `pruebas/t-manual.js`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
   - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.

@@ -4286,11 +4286,18 @@ nav.tabs a[href="#cuentas"]{display:none}
 /* ===== «Tu trazo» (22-dic-2026) ===== */
 .tz{display:block;width:100%;height:auto;fill:none;overflow:visible}.tz.tlogo{width:28px;height:28px;flex:none}.tz path{stroke:var(--tinta);stroke-linejoin:round}.tz .tz-y{stroke:#fbe27a}
 :root[data-theme="dark"] .tz .tz-l{display:none}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tz .tz-l{display:none}}
-.hw .tz-hoy{flex-direction:row;align-items:center;gap:26px}.tz-hoy .tz-pic{flex:none;width:170px}.tz-hoy>div{display:flex;flex-direction:column;gap:8px;min-width:0;align-items:flex-start}.tz-hoy h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.015em}
+:is(.hw,.mn) .tz-hoy{flex-direction:row;align-items:center;gap:26px}.tz-hoy .tz-pic{flex:none;width:170px}.tz-hoy>div{display:flex;flex-direction:column;gap:8px;min-width:0;align-items:flex-start}.tz-hoy h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.015em}
 .tz-pic:focus-visible{outline:2px solid var(--hb-ink);outline-offset:4px;border-radius:12px}
 .tz-sec{background:var(--hb-t);border:1px solid var(--hb-line);border-radius:22px;padding:26px 28px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:40px;align-items:center}.tz-fig{display:flex;flex-direction:column;gap:14px;align-items:center;min-width:0}.tz-fig p{margin:0;min-height:20px;text-align:center}
 .tz-box{position:relative;width:100%;max-width:520px;box-sizing:border-box;padding:9%}.tz-box>span{position:absolute;transform:translate(-50%,-50%);font-size:12.5px;font-weight:600;color:var(--hb-ink2)}
 .tz-rng{display:flex;align-items:center;gap:14px;width:100%;max-width:440px}.tz-rng span{flex:none;min-width:88px;font-size:14px;font-weight:600}.tz-rng input{flex:1;min-width:0;height:44px;margin:0;accent-color:var(--cobalto)}
 .tz-key{display:flex;flex-direction:column;gap:16px;align-items:flex-start;min-width:0}.tz-f{margin:0;font-size:19px;line-height:1.4;font-weight:600;letter-spacing:-.01em}.tz-key dl{margin:0;width:100%}.tz-key dl>div{padding:13px 0;border-top:1px solid var(--hb-line)}.tz-key dt{font-weight:600;font-size:14.5px}.tz-key dd{margin:3px 0 0;font-size:13.5px;line-height:1.5;color:var(--hb-ink2)}
 @media (max-width:860px){.tz-sec{grid-template-columns:minmax(0,1fr);gap:22px;padding:18px 16px}}
-@media (max-width:560px){.hw .tz-hoy{gap:16px;align-items:flex-start}.tz-hoy .tz-pic{width:104px}.tz-box{padding:12%}}
+@media (max-width:560px){:is(.hw,.mn) .tz-hoy{gap:16px;align-items:flex-start}.tz-hoy .tz-pic{width:104px}.tz-box{padding:12%}}
+/* Tu manual (manual.js) */
+.mn{display:flex;flex-direction:column;gap:18px}.mn>.xhead{margin-bottom:0}.mn-ask{gap:18px;padding:26px 28px}.mn-sits{display:flex;flex-wrap:wrap;gap:8px}
+.mn-mk{background:#fbe27a;color:#141416;padding:.06em .28em;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.mn-now{margin:4px 0 14px;font-size:clamp(22px,2.6vw,32px);font-weight:650;letter-spacing:-.02em;line-height:1.4}.mj-p+.mn-now{margin-top:22px}
+.mn-s{gap:4px;padding:24px 28px}.mn-r{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);gap:18px 40px;align-items:center;padding:20px 0;border-top:1px solid var(--hb-line)}.mn-s>div+.mn-r{margin-top:14px}.mn-r:last-child{padding-bottom:4px}
+.mn-r h3{margin:8px 0;font-size:19px;font-weight:600;letter-spacing:-.015em;line-height:1.5;overflow-wrap:anywhere}.mn-no{color:var(--hb-ink2)}.mn-no s{text-decoration-thickness:1.5px}.mn-s summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600}
+@media (max-width:760px){.mn-r{grid-template-columns:minmax(0,1fr)}.mn-ask,.mn-s{padding:18px 16px}.mn-sits .mj-b{padding:9px 15px}}

@@ -160,14 +160,15 @@
     t(`${ok} de ${B.ev.length} decisiones`, 72, 1130, 74); t("según mi plan", 72, 1212, 74); t("Disciplina antes que dinero", 72, 1282, 36, "left", 500);
     return c;
   }
-  async function share(D) {
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
-    const bl = await new Promise((s, n) => card(D).toBlob(b => b ? s(b) : n(new Error("png")), "image/png")), f = new File([bl], "mi-trazo-tickora.png", { type: "image/png" });
+  /* en el móvil abre «compartir»; en el ordenador, la descarga. La usa también Tu manual */
+  async function send(canvas, name) {
+    const bl = await new Promise((s, n) => canvas.toBlob(b => b ? s(b) : n(new Error("png")), "image/png")), f = new File([bl], name, { type: "image/png" });
     if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
     const a = document.createElement("a"), u = URL.createObjectURL(bl); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); A.toast("Imagen guardada");
   }
+  async function share(D) { if (document.fonts && document.fonts.ready) await document.fonts.ready; await send(card(D), "mi-trazo-tickora.png"); }
 
-  G.tkTrazo = { of, svg, card, frase, MIN };
+  G.tkTrazo = { of, svg, card, send, frase, MIN };
 
   /* la página ya pintada se repinta una vez con el trazo */
   if (S.loaded && G.tkOn && (G.tkOn("inicio") || G.tkOn("progreso"))) { S.lastView = null; A.render(); }

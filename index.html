@@ -1136,6 +1136,7 @@ function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t
 const ICON={
  hoy:'<path d="M3 18h18M7 18V9M12 18V5M17 18v-6"/>',
  mejorar:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12h.01"/>',
+ manual:'<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/>',
  progreso:'<path d="M3 17l5-5 4 3 8-8M15 7h5v5"/>',
  grupo:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
  aprender:'<path d="M3 5h6a3 3 0 0 1 3 3v12a2 2 0 0 0-2-2H3zM21 5h-6a3 3 0 0 0-3 3v12a2 2 0 0 1 2-2h7z"/>',
@@ -1188,7 +1189,7 @@ const APP_DEFS=[
  ["hoy","Hoy",[["hoy","Mi día"],["noticias","Noticias"]]],
  ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"]]],
  ["backtest","Backtesting",[["backtest","Sesiones"],["btops","Operaciones simuladas"],["btnotas","Cuaderno"]]],
- ["resultados","Progreso",[["mejorar","Mejorar"],["progreso","Disciplina"],["mente","Tu mente"],["rendimiento","Números"]]],
+ ["resultados","Progreso",[["mejorar","Mejorar"],["manual","Tu manual"],["progreso","Disciplina"],["mente","Tu mente"],["rendimiento","Números"]]],
  ["diario","Diario",[["diario","Diario"]]],
  ["cartera","Cuentas y dinero",[["cuentas","Cuentas"],["finanzas","Finanzas"]]],
  ["plan","Mi plan",[["plan","Reglas"],["estrategias","Estrategias"]]],
@@ -1199,7 +1200,7 @@ const NAV_APPS=NAV_SIMPLE?[
  ["hoy","Hoy",[["inicio","Hoy"],["noticias","Noticias"]]],
  ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"],["backtest","Backtesting"],["btanalisis","Análisis del backtesting"],["btnotas","Cuaderno de práctica"]]],
  ["diario","Diario",[["calendario","Calendario"],["historial","Operaciones"],["diario","Notas"]]],
- ["resultados","Progreso",[["mejorar","Mejorar"],["progreso","Disciplina"],["mente","Tu mente"],["rendimiento","Números"]]],
+ ["resultados","Progreso",[["mejorar","Mejorar"],["manual","Tu manual"],["progreso","Disciplina"],["mente","Tu mente"],["rendimiento","Números"]]],
  ["plan","Plan",[["plan","Reglas"],["estrategias","Estrategias"]]],
  ["cuentas","Cuentas",[["cuentas","Cuentas"],["finanzas","Finanzas"]]],
  ["asistente","Asistente",[["asistente","Asistente"]]],
@@ -2479,7 +2480,7 @@ function render(){
   document.documentElement.classList.toggle("an-lock",r.view==="analizar");if(r.view!=="analizar"&&document.body.classList.contains("tk-fullchart")){document.body.classList.remove("tk-fullchart","tk-land");document.body.style.overflow=""}   // en el gráfico la página no se desplaza
   if(r.view!=="analizar"&&window.TkChart&&TkChart.current){TkChart.destroy();document.body.style.overflow=""}
   const XV=window.TK_VIEWS&&TK_VIEWS[r.view];
-  const NEWV=["app","analizador","backtest","historial","diario","noticias","asistente","inicio","btanalisis","btops","btcal","btnotas","rendimiento","mejorar","progreso","mente","calendario","informe","finanzas","bienvenida"];
+  const NEWV=["app","analizador","backtest","historial","diario","noticias","asistente","inicio","btanalisis","btops","btcal","btnotas","rendimiento","mejorar","manual","progreso","mente","calendario","informe","finanzas","bienvenida"];
   if(NEWV.includes(r.view)&&!XV&&document.readyState==="complete"&&!S.loadWarn){S.loadWarn=setTimeout(()=>{S.lastView=null;render()},2500)}
   const content=(window.tkCrumb&&!["analizar","inicio","app"].includes(r.view)?tkCrumb(r.view):"")+(XV?XV.view(r):NEWV.includes(r.view)?`<div class="stack" style="gap:12px;max-width:520px;padding:40px 0"><div class="muted">Cargando…</div>${document.readyState==="complete"?`<div class="small muted">Si tarda mucho, recarga la página sin caché: Ctrl + F5 (en Mac, ⌘ + Mayús + R).</div><button type="button" class="btn" onclick="location.replace(location.pathname+'?r='+Date.now()+location.hash)" style="height:40px;align-self:flex-start">Recargar ahora</button>`:""}</div>`:r.view==="mas"?viewMas():r.view==="op"?viewOp(r.id):r.view==="analizar"?viewAnalizar():r.view==="plan"?viewPlan("plan"):r.view==="ajustes"?viewPlan("ajustes"):r.view==="cuentas"?viewCuentas():
     r.view==="grupo"?viewSoon("Grupo","Los grupos nuevos, donde solo se comparte disciplina y nunca dinero, llegan en el último paso de esta versión. Mientras tanto, tus grupos siguen en la versión anterior."):
@@ -2760,7 +2761,7 @@ function tkMark(){return (window.tkTrazoLogo&&window.tkTrazoLogo())||`<svg class
 window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1188">
+<link rel="stylesheet" href="extra2.css?v=1189">
 <script src="extra.js?v=37"></script>
 <script src="extra2.js?v=94"></script>
 <script src="extra3.js?v=11"></script>
@@ -2780,9 +2781,10 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="extra14.js?v=3"></script>
 <script src="extra15.js?v=7"></script>
 <script src="analizador.js?v=1"></script>
-<script src="trazo.js?v=1"></script>
+<script src="trazo.js?v=2"></script>
 <script src="mejorar-motor.js?v=1"></script>
 <script src="mejorar.js?v=1"></script>
+<script src="manual.js?v=1"></script>
 <script src="progreso.js?v=4"></script>
 <script src="hoy.js?v=2"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */

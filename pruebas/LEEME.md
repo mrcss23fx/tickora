@@ -21,6 +21,7 @@
 - `t-mejorar.js`: «Mejorar» de principio a fin (propuesta, ejercicio, regla, aviso, Hoy, comprobación). En móvil, con `MOB=1`; con `SHOT=carpeta` guarda capturas.
 - `t-progreso.js`: las 3 páginas de Progreso (secciones, direcciones antiguas, un solo periodo y los extras de Backtesting). En móvil, con `MOB=1`.
 - `t-trazo.js`: «Tu trazo» en Hoy, en Disciplina, en la cabecera y la imagen para compartir. `THEME=light` para el modo claro y `SHOT=/carpeta` para capturas.
+- `t-manual.js`: «Tu manual» vacío, lleno, la respuesta de cada momento, la imagen y qué pasa si no carga.
 - `t-*.js`: cada una escribe OK o NO, y muchas acaban con «TODO BIEN» o «HAY FALLOS».
   - Algunas son de diagnóstico: solo escriben datos y «errores: []».
   - `t-seldel` da 2 avisos que ya estaban: tridente de Schiff y VWAP anclado.
