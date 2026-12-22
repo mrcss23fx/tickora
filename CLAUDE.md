@@ -29,7 +29,8 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - se juzga el proceso (en R), no el dinero;
   - rojo y verde solo en sitios concretos;
   - nada de naranja (salvo el semáforo y el impacto medio de las noticias);
-  - nada de emojis como iconos.
+  - nada de emojis como iconos;
+  - **lo nuevo lleva el mismo diseño que lo que ya hay**: mismos colores (blanco, negro y el morado `#c49dff`), letra, tarjetas (`.tr-ms`, `.tr-lvl`, `.hw-c`) y logo. Antes de publicar, compáralo en una captura con una página ya publicada y enséñaselo al dueño.
 - Sin IA de pago (LLM) hasta que haya presupuesto.
 
 ## Estructura
