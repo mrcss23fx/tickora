@@ -105,6 +105,42 @@ test("horario: solo si tienes horario, y cuenta lo de fuera", () => {
   assert.equal(by(T, "horario").n, 0); const f = by(T, "horario", { inHours }); assert.equal(f.n, 2); assert.equal(f.bad, 1); assert.equal(f.cost, -1);
 });
 
+/* ---------- Salida, Entrada y Análisis ---------- */
+const X5 = { sl: 1.09, open_price: 1.1, tp: 1.12 }; // stop a 100 puntos, objetivo a 2 R
+const barsAt = (t0, L) => L.map((p, i) => ({ timestamp: t0 + i * 3e5, open: p[0], high: p[1], low: p[2], close: p[3] }));
+const flat = (n, p) => Array.from({ length: n }, () => [p, p + .0002, p - .0002, p]);
+test("velas: qué habría pasado dejándola; si toca los dos en la misma vela cuenta el stop", () => {
+  const t = tr(1, "15:30", 30, .5, X5), t0 = Date.parse(t.open_time) - 40 * 3e5, B = tail => barsAt(t0, flat(50, 1.1).concat(tail));
+  assert.equal(M.barFacts(t, B([[1.1, 1.121, 1.1, 1.12]]), NOW).alt, 2); assert.equal(M.barFacts(t, B([[1.1, 1.1, 1.089, 1.09]]), NOW).alt, -1);
+  assert.equal(M.barFacts(t, B([[1.1, 1.121, 1.089, 1.1]]), NOW).alt, -1);
+  const n = M.barFacts(t, B([]), Date.parse(t.close_time) + 36e5); assert.equal(n.alt, null); assert.equal(n.open, true);
+});
+test("velas: perseguir el precio y contracorriente, en compras y ventas", () => {
+  const t = tr(1, "15:30", 30, .5, X5), t0 = Date.parse(t.open_time) - 40 * 3e5;
+  const up = flat(33, 1.075).concat(Array.from({ length: 7 }, (_, i) => { const p = 1.075 + (i + 1) * .0035; return [p - .0035, p + .0002, p - .0037, p]; }), flat(10, 1.1));
+  const f = M.barFacts(t, barsAt(t0, up), NOW); assert.ok(f.run >= 1.5, "run " + f.run); assert.ok(f.trend >= 2, "trend " + f.trend);
+  const v = M.barFacts(Object.assign({}, t, { side: "sell", sl: 1.11, tp: 1.08 }), barsAt(t0, up), NOW); assert.ok(v.run < .5); assert.ok(v.trend <= -2);
+  assert.equal(M.barFacts(t, barsAt(t0, flat(50, 1.2)), NOW).run, null); // precios que no cuadran con el bróker: no se usan
+});
+test("ganadoras cortas: solo es un fallo si dejarlas habría ido mejor", () => {
+  const T = Array.from({ length: 16 }, (_, i) => tr(1 + i, "15:30", 30, i < 8 ? .5 : 2, X5)), go = alt => M.analyze(T, opt({ facts: () => ({ alt }) }));
+  const a = go(2).by.cortas; assert.equal(a.n, 16); assert.equal(a.bad, 8); assert.equal(a.cost, -12); assert.equal(a.st, "fallo"); assert.equal(a.got, 4);
+  assert.equal(go(-1).by.cortas.st, "gratis"); assert.equal(M.analyze(T, opt()).by.cortas.st, "mirando");
+  const m = M.moments("cortas", T, opt()); assert.ok(m.some(x => x.stop && !x.fin) && m.some(x => !x.stop && x.fin === "tp"));
+});
+test("contracorriente: solo se propone si sale peor", () => {
+  const go = r => M.analyze(Array.from({ length: 16 }, (_, i) => tr(1 + i, "15:30", 30, r, X5)), opt({ facts: t => ({ trend: +t.id.slice(1) % 2 ? -3 : 1 }) })).by.contra;
+  assert.equal(go(-1).st, "fallo"); assert.equal(go(1).st, "gratis"); assert.equal(go(1).n, 16);
+});
+test("aguantar pérdidas cuenta solo lo que pasa de 1 R, y no repite lo del stop movido", () => {
+  const f = by([tr(1, "15:30", 9, -1, X5), tr(2, "15:30", 9, -2.5, X5), tr(3, "15:30", 9, -3, Object.assign({}, X5, { sl_moved: true }))], "aguantas"); assert.equal(f.n, 2); assert.equal(f.bad, 1); assert.equal(f.cost, -1.5);
+});
+test("sin estrategia: solo si tienes estrategias y las marcas", () => {
+  const T = Array.from({ length: 9 }, (_, i) => tr(1 + i, "15:30", 9, -1, { review: i < 5 ? { strat: "a" } : i < 8 ? { mot: ["Impulso"] } : null }));
+  assert.equal(by(T, "sinestr").n, 0); const f = by(T, "sinestr", { strats: 1 }); assert.equal(f.n, 8); assert.equal(f.bad, 3);
+});
+test("lo que marcas en el detective también cuenta", () => { const T = Array.from({ length: 10 }, (_, i) => tr(1 + i, "15:30", 9, -1, { review: i < 3 ? { err: { id: "noconf" } } : null })), f = by(T, "noconf"); assert.equal(f.bad, 3); assert.equal(f.st, "fallo"); });
+
 /* el aviso del guardián con la regla que entrenas */
 const g = (T, foco, now) => R.guardian({ plan: PLAN, now, trades: T, cfg: { foco } }).filter(a => a.rule === "foco");
 test("guardián: tras perder una, cuenta atrás con tu regla, y se acaba sola", () => {

@@ -27,7 +27,7 @@
       const past = g.filter(y => y !== x && y.ct != null && y.ct <= x.ot).sort((a, b) => a.ct - b.ct);
       x.i = i; x.prev = past[past.length - 1] || null; x.before = past.reduce((s, y) => s + y.r, 0);
     }));
-    return { L, days: [...D.values()], now, tz: o.tz, today: dayOf(now, o.tz), gap: +o.gap || GAP, tired: o.tired || [], inHours: o.inHours };
+    return { L, days: [...D.values()], now, tz: o.tz, today: dayOf(now, o.tz), gap: +o.gap || GAP, tired: o.tired || [], inHours: o.inHours, facts: o.facts || (() => null), strats: o.strats || 0 };
   }
   const ev = (at, bad, bads, x, more) => Object.assign({ at, bad, bads: bad ? bads : [], x: x || null }, more);
   const seenOf = (e, x) => { e.seen = x && x.seen ? x.seen : e.at; return e; };
@@ -75,6 +75,48 @@
     mueves: { a: "riesgo", need: 20, seg: true, ej: "alejar",
       events: P => P.L.filter(x => hasSl(x.t)).map(x => seenOf(ev(x.ot, !!x.t.sl_moved, [x], x, { wait: x.ct == null && !x.t.sl_moved }), x)) }
   };
+  /* ---------- Salida, Entrada y Análisis ----------
+     facts(t) = lo que dicen las velas (ver barFacts); null si aún no se han mirado.
+     alt: se compara con lo que habría pasado dejándola hasta el objetivo o el stop. gate: solo es un fallo si de verdad cuesta */
+  const rrOf = t => hasSl(t) && has(t.tp) && +t.tp !== 0 && has(t.open_price) && +t.sl !== +t.open_price ? Math.abs(t.tp - t.open_price) / Math.abs(t.sl - t.open_price) : null;
+  const closedL = P => P.L.filter(x => x.ct != null);
+  const out = (P, x, bad) => { const f = P.facts(x.t), alt = f && f.alt != null ? f.alt : null; return seenOf(ev(x.ct, bad, [x], x, { alt, cost: bad && alt != null ? x.r - alt : null }), x); };
+  const byFacts = (P, tag, isBad) => closedL(P).map(x => { const f = P.facts(x.t), said = ((x.t.review || {}).err || {}).id === tag; return said || (f && isBad(f) != null) ? seenOf(ev(x.ot, said || isBad(f), [x], x, { f, said }), x) : null; }).filter(Boolean);
+  Object.assign(F, {
+    cortas: { a: "salida", need: 10, pass: 8, ej: "decide", alt: true, gate: true, exit: true,
+      events: P => closedL(P).filter(x => x.r > .15 && rrOf(x.t) > .3).map(x => out(P, x, x.r < rrOf(x.t) * .8)) },
+    miedo: { a: "salida", need: 10, pass: 8, ej: "decide", alt: true, gate: true, exit: true,
+      events: P => closedL(P).filter(x => x.r < -.15 && rrOf(x.t) > .3).map(x => out(P, x, x.r > -.8)) },
+    aguantas: { a: "salida", need: 10, pass: 8, ej: "decide", exit: true,
+      events: P => closedL(P).filter(x => x.r < -.15 && hasSl(x.t) && !x.t.sl_moved).map(x => seenOf(ev(x.ct, x.r < -1.3, [x], x, { cost: x.r < -1.3 ? x.r + 1 : null }), x)) },
+    persigues: { a: "entrada", need: 20, pass: 17, ej: "decide", gate: true, velas: true, events: P => byFacts(P, "chase", f => f.run == null ? null : f.run >= 1.5) },
+    sinestr: { a: "entrada", need: 20, pass: 17, ej: "decide",
+      events: P => { const L = closedL(P).filter(x => { const v = x.t.review || {}; return v.strat || v.wtxt || v.err || (v.mot && v.mot.length); }); return !P.strats || L.filter(x => x.t.review.strat).length < 5 ? [] : L.map(x => seenOf(ev(x.ot, !x.t.review.strat || (x.t.review.err || {}).id === "notsetup", [x], x), x)); } },
+    contra: { a: "analisis", need: 20, pass: 17, ej: "decide", gate: true, velas: true, events: P => byFacts(P, "trend", f => f.trend == null ? null : f.trend <= -2) }
+  });
+  /* lo que la persona marca en el detective del error y Tickora no puede ver sola */
+  [["noconf", "entrada"], ["news", "entrada"], ["fakesig", "analisis"], ["htf", "analisis"]].forEach(([id, a]) => { F[id] = { a, need: 20, seg: true, ej: "decide", dicho: true, events: P => closedL(P).map(x => seenOf(ev(x.ot, ((x.t.review || {}).err || {}).id === id, [x], x), x)) }; });
+
+  /* velas de 5 minutos → { run, trend, alt }
+     run: cuántas veces tu stop había corrido ya el precio a tu favor en la media hora anterior
+     trend: lo mismo en las 3 horas anteriores (negativo: ibas en contra)
+     alt: R si la hubieras dejado hasta el objetivo o el stop · open: aún no ha llegado a ninguno y puede llegar */
+  const TF = 3e5;
+  function barFacts(t, bars, now) {
+    const at = Date.parse(t.open_time), ct = Date.parse(t.close_time), o = +t.open_price, d = hasSl(t) ? Math.abs(o - t.sl) : 0, s = t.side === "sell" ? -1 : 1, R = { run: null, trend: null, alt: null };
+    if (!d || !bars.length) return R; const c0 = Math.floor(at / TF) * TF, i = bars.findIndex(b => b.timestamp >= c0); if (i < 0 || bars[i].timestamp - c0 > 6 * TF) return R;
+    /* el precio público no es exactamente el del bróker: se lleva al precio de entrada */
+    const sh = o - Math.min(bars[i].high, Math.max(bars[i].low, o)); if (Math.abs(sh) > d * .5) return R; R.sh = sh;
+    const pre = n => bars.slice(Math.max(0, i - n), i);
+    if (i >= 6) { const p = pre(6), far = s > 0 ? Math.min(...p.map(b => b.low)) : Math.max(...p.map(b => b.high)); R.run = +((o - sh - far) * s / d).toFixed(2); }
+    if (i >= 30) R.trend = +((bars[i - 1].close - pre(36)[0].open) * s / d).toFixed(2);
+    const rr = rrOf(t); if (rr == null || !isFinite(ct)) return R;
+    const tp = t.tp - sh, sl = t.sl - sh; R.open = true;
+    for (const b of bars) { if (b.timestamp < Math.floor(ct / TF) * TF + TF) continue;
+      const hs = s > 0 ? b.low <= sl : b.high >= sl, ht = s > 0 ? b.high >= tp : b.low <= tp;
+      if (hs || ht) { R.alt = hs ? -1 : +rr.toFixed(2); R.open = false; break; } } // si toca los dos en la misma vela, se cuenta el stop
+    if (R.open && now - ct > 60 * 36e5) R.open = false; return R;
+  }
   const eventsOf = (k, P) => F[k].events(P).sort((a, b) => a.at - b.at);
 
   /* ---------- qué falla y cuánto cuesta ----------
@@ -84,9 +126,9 @@
     const inW = s => s >= from, rec = P.L.filter(x => inW(x.seen || x.ot)), all = rec.length < MIN_T, L = all ? P.L : rec;
     const total = L.reduce((s, x) => s + x.r, 0), list = Object.keys(F).map(k => {
       const E = eventsOf(k, P).filter(e => !e.wait && (all || inW(e.seen)) && e.seen >= ((o.since || {})[k] || 0));
-      const B = E.filter(e => e.bad), T = [...new Set(B.flatMap(e => e.bads))], cost = T.reduce((s, x) => s + (x.r || 0), 0);
-      const st = E.length < 5 ? "faltan" : B.length >= 3 && B.length / E.length >= .1 ? "fallo" : B.length ? "ojo" : "bien";
-      return { k, a: F[k].a, n: E.length, bad: B.length, cost, trades: T.map(x => x.t), rest: { n: L.length - T.length, r: total - cost }, st, events: E };
+      const B = E.filter(e => e.bad), T = [...new Set(B.flatMap(e => e.bads))], sum = T.reduce((s, x) => s + (x.r || 0), 0), own = B.filter(e => e.cost != null), cost = F[k].alt || k === "aguantas" ? own.reduce((s, e) => s + e.cost, 0) : sum;
+      const rep = B.length >= 3 && B.length / E.length >= .1, st = E.length < 5 ? "faltan" : rep && F[k].alt && own.length < 3 ? "mirando" : rep && F[k].gate && cost > -.5 ? "gratis" : rep ? "fallo" : B.length ? "ojo" : "bien";
+      return { k, a: F[k].a, n: E.length, bad: B.length, cost, trades: T.map(x => x.t), rest: { n: L.length - T.length, r: total - sum }, got: own.reduce((s, e) => s + e.x.r, 0), known: own.length, st, events: E };
     });
     /* primero lo que más R cuesta; a igual coste, lo que más se repite */
     const top = L.length < MIN_T ? [] : list.filter(f => f.st === "fallo").sort((a, b) => Math.max(0, -b.cost) - Math.max(0, -a.cost) || b.bad / b.n - a.bad / a.n);
@@ -101,7 +143,7 @@
     const ids = new Set();
     for (const e of E) {
       if (st !== "en") break;
-      dots.push(!e.bad); last = e; if (e.bad) { bad++; run = 0; e.bads.forEach(x => { if (!ids.has(x)) { ids.add(x); cost += x.r || 0; } }); } else run++;
+      dots.push(!e.bad); last = e; if (e.bad) { bad++; run = 0; if (f.alt || w.k === "aguantas") cost += e.cost || 0; else e.bads.forEach(x => { if (!ids.has(x)) { ids.add(x); cost += x.r || 0; } }); } else run++;
       if (f.seg) { if (run >= f.need) st = "ok"; else if (bad >= 3) st = "no"; }
       else if (bad > f.need - f.pass) st = "no"; else if (dots.length >= f.need) st = "ok";
     }
@@ -127,9 +169,13 @@
     o = Object.assign({}, o); const P = prep((trades || []).filter(t => t && t.status === "closed"), o), E = eventsOf(k, P), ok = x => !o.inPlan || o.inPlan(x.t);
     const B = E.filter(e => e.bad && e.x).map(e => Object.assign({ stop: true, x: e.x, e }, e.mins != null ? { mins: e.mins } : null));
     let R;
+    if (F[k].exit) { // cerrar o dejar: en unas el precio ya estaba en el objetivo o en el stop, en otras no
+      const C = closedL(P).filter(x => hasSl(x.t) && rrOf(x.t) > .3 && !x.t.sl_moved), end = C.filter(x => (x.r >= rrOf(x.t) * .95 || (x.r <= -.95 && x.r >= -1.3))).map(x => ({ x, fin: x.r > 0 ? "tp" : "sl" })), mid = C.filter(x => (x.r > .15 && x.r < rrOf(x.t) * .8) || (x.r < -.15 && x.r > -.8)).map(x => ({ x, fin: null }));
+      return k === "aguantas" ? mix(B.map(b => ({ stop: true, x: b.x, e: b.e, fin: "sl" })), mid.map(m => Object.assign(m, { stop: false })), 5) : mix(B.map(b => ({ stop: true, x: b.x, e: b.e, fin: null })), end.map(m => Object.assign(m, { stop: false })), 5);
+    }
     if (k === "prisa") R = E.filter(e => !e.bad && e.x && ok(e.x)).map(e => ({ stop: false, x: e.x, e, mins: e.mins }));
     else if (k === "cansado") R = P.L.filter(x => x.i === 0 && !P.tired.includes(x.day) && ok(x)).map(x => ({ stop: false, x }));
-    else if (k === "horario") R = E.filter(e => !e.bad && ok(e.x)).map(e => ({ stop: false, x: e.x }));
+    else if (F[k].velas || F[k].dicho || k === "horario" || k === "sinestr") R = E.filter(e => !e.bad && ok(e.x)).map(e => ({ stop: false, x: e.x }));
     else R = P.L.filter(x => (!x.plan.maxTrades || x.i < x.plan.maxTrades) && (!x.plan.dayLimitR || x.before > -x.plan.dayLimitR) && ok(x)).map(x => ({ stop: false, x }));
     return mix(B, R, 5);
   }
@@ -152,5 +198,5 @@
   /* lo que queda de la cuenta tras n pérdidas seguidas, en % */
   const afterLosses = (rp, n) => (Math.pow(1 - rp / 100, n) - 1) * 100;
 
-  G.TkMejorar = { F, MIN_T, GAP, analyze, check, moments, sizeCases, moveCases, afterLosses, lateHour, dayOf, hourOf };
+  G.TkMejorar = { F, MIN_T, GAP, analyze, check, barFacts, rrOf, moments, sizeCases, moveCases, afterLosses, lateHour, dayOf, hourOf };
 })(typeof globalThis !== "undefined" ? globalThis : this);

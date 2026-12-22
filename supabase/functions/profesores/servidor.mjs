@@ -9,7 +9,7 @@ const R = globalThis.TkRules, P = globalThis.TkProfes;
 
 export const LEGAL_VERSION = "2026-10-30"; // la misma que index.html (hay un test)
 export const DEFAULT_PLAN = { riskPct: 0.5, maxTrades: 3, dayLimitR: 2, start: "15:30", end: "17:30" };
-const COLS = "id,user_id,account,symbol,side,volume,open_time,close_time,open_price,sl,tp,sl_moved,r,status,risk_pct";
+const COLS = "id,user_id,account,symbol,side,volume,open_time,close_time,open_price,sl,tp,sl_moved,r,status,risk_pct,review";
 
 /* el plan que vale hoy, y el de cada cuenta (como effectivePlan y planWith de index.html) */
 export function effPlan(d, today) { d = d || {}; const p = Object.assign({}, DEFAULT_PLAN, d.current || {}); if (d.pending && d.pendingFrom && d.pendingFrom <= today) Object.assign(p, d.pending); return p; }
@@ -28,7 +28,7 @@ export function toCtx({ user, docs, trades, complete, consents, channel, now }) 
   const base = effPlan(D("v1", "plan"), R.parts(now, tz).day), accts = docs.filter(x => x.col === "acct").map(x => Object.assign({ id: x.id }, x.data)).sort((a, b) => (a.created || 0) - (b.created || 0)), plans = new Map();
   const planOf = t => { const k = String((t && t.account) || ""); if (!plans.has(k)) plans.set(k, planWith(base, k ? accts.find(a => String(a.number || "") === k) : null)); return plans.get(k); };
   const last = (consents || []).filter(c => c.kind === "health" && c.version === LEGAL_VERSION).pop();
-  return { user, trades, complete, now, tz, planOf, accts, channel, gap: +((G.cfg || {}).revengeMin) || R.DEF.revengeMin, tired: channel !== "whatsapp" && last && last.granted ? tiredOf(docs) : [], mejorar: D("mejorar", "ahora"), cfg: pr, log: D("profes", "log").sent || [] };
+  return { user, trades, complete, now, tz, planOf, accts, channel, gap: +((G.cfg || {}).revengeMin) || R.DEF.revengeMin, tired: channel !== "whatsapp" && last && last.granted ? tiredOf(docs) : [], mejorar: D("mejorar", "ahora"), strats: docs.filter(x => x.col === "strat").length, cfg: pr, log: D("profes", "log").sent || [] };
 }
 
 /* todas las filas, por páginas: la base de datos entrega como mucho unas 1.000 cada vez */
@@ -42,7 +42,7 @@ async function all(q) {
 }
 export async function load(sb, user, now, channel) {
   /* por WhatsApp ni siquiera se leen los datos de descanso y ánimo */
-  const cols = ["v1", "guardian", "acct", "mejorar", "profes"].concat(channel === "whatsapp" ? [] : ["mente"]);
+  const cols = ["v1", "guardian", "acct", "mejorar", "profes", "strat"].concat(channel === "whatsapp" ? [] : ["mente"]);
   const [d, t, c] = await Promise.all([
     all(() => sb.from("docs").select("col,id,data", { count: "exact" }).eq("user_id", user).in("col", cols).order("col").order("id")),
     all(() => sb.from("trades").select(COLS, { count: "exact" }).eq("user_id", user).order("open_time", { ascending: false }).order("id")),

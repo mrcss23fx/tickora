@@ -108,6 +108,7 @@
 
   /* huecos para «Mejorar»: tkMejorarHoy("antes" | "mientras" | "cierre") devuelve el HTML de una tarjeta o "".
      En «cierre», si devuelve algo, sustituye a «Lo que te enseña el día». tkMejorarBind(raíz) activa sus botones. */
+  const prof = () => { try { return window.tkProfesHoy && window.tkProfesHoy() || ""; } catch (e) { return ""; } }; // un profesor te ha escrito
   const mej = m => { try { return window.tkMejorarHoy && window.tkMejorarHoy(m) || ""; } catch (e) { return ""; } };
 
   /* ---------- antes de operar ---------- */
@@ -121,7 +122,7 @@
       ${step(1, a, "¿Cómo llegas hoy?", `<div class="hx hw-q"><div class="hx-q" id="hxq" aria-live="polite">${X2.heroQ(D)}</div></div>`)}
       ${step(2, b, "Lo que hay hoy", `<p class="hw-p">${nt}</p>${window.tkCoachLines ? window.tkCoachLines() : ""}${ayer ? `<p class="hw-m">Lo último que te dijiste al cerrar: «${esc(ayer)}»</p>` : ""}${P.nx.length ? noticias(P) : ""}<div class="hw-r">${b ? "" : '<button type="button" class="btn2" data-hyseen>Lo he visto</button>'}${link("#noticias", "Ver todas las noticias", " data-hynv")}</div>`)}
       ${step(3, c, "Tu regla y tu compromiso", `${R ? `<p class="hw-p"><b>Si</b> ${esc(R[0])}, <b>${esc(R[1])}</b>.</p>` : `<p class="hw-p">Aún no tienes una regla para los momentos difíciles. ${link("#plan", "Crear una en Plan")}</p>`}${recd(P, D)}${c ? `<p class="hw-m">Te comprometiste con tu plan a las ${hhmm(S.planOk.ts)}.</p>` : '<button type="button" class="btn hw-full" data-pcommit>Me comprometo hoy</button>'}`)}</div>
-      ${mej("antes")}
+      ${prof()}${mej("antes")}
       ${linea(D, P, todayKey())}
       <div class="hw-sr${sv ? " sv" : ""}">${stat("Semáforo", esc(P.lt), esc(P.why || "con lo que sé ahora"), P.lv)}${stat("Hoy puedes perder", P.margin > 0 ? fmtVabs(P.margin) : "0", "como máximo")}${sv}</div>
       ${normas(D, P, true)}`;
@@ -133,7 +134,7 @@
     const [t, x] = TXT.ahora({ pausa: P.pu ? hhmm(P.pu) : "", dr: P.dr, limN, lim: "−" + num(limN, 1).replace(",0", "") + " R", n: P.used, max: P.mx, dos: l2.length === 2 && l2.every(o => +o.r < 0), regla: reglaOf(P.M), noticia: nx ? { h: hm(nx.m), a: hm(nx.m - NEWS), b: hm(nx.m + NEWS), t: nx.e.title || "Noticia" } : null, mala: malaOf(L, D) });
     return `${P.ins}
       <section class="hw-c hw-now"><div><small>Ahora</small><h2>${esc(t)}</h2><p class="hw-p">${esc(x)}</p></div><div class="hw-r"><button type="button" class="btn" data-hypause>${I(P.pu ? '<path d="M7 5l8 5-8 5z"/>' : '<path d="M7 5v10M13 5v10"/>', 16, 2)} ${P.pu ? "Terminar pausa" : esc(window.tkPauseLabel ? window.tkPauseLabel() : "Pausa 10 min")}</button><button type="button" class="btn2" data-act="emo">Registrar emoción</button><a class="btn2" href="#analizar">Abrir el gráfico</a></div></section>
-      ${mej("mientras")}
+      ${prof()}${mej("mientras")}
       ${linea(D, P, todayKey())}${normas(D, P, true)}
       <div class="hw-3 w">${card("Operaciones de hoy", `<div>${P.ops}</div>`)}${card("Tu regla de hoy", P.reglaIn)}${card("Próximas noticias", P.nx.length ? noticias(P) : '<p class="hw-m">No quedan noticias importantes hoy.</p>', link("#noticias", "Ver todas", " data-hynv"))}</div>`;
   }

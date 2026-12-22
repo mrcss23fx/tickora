@@ -6,8 +6,8 @@
 
    ctx (lo prepara supabase/functions/profesores/servidor.mjs):
      user · trades (todas las de verdad, cerradas y abiertas) · complete (false si faltó alguna por cargar) · now · tz
-     planOf(t) · accts · tired (días que llegó mal) · gap (minutos de «prisa») · mejorar: { cur, done, hist }
-     channel: "tickora" | "whatsapp" · cfg: { on, from, to, aparte: { fallo: hasta } } · log: [{ key, k, kind, ts, answered, answer }] de lo ya enviado */
+     planOf(t) · accts · facts(t) (velas; si no se tienen, null) · strats (cuántas estrategias tiene) · tired (días que llegó mal) · gap (minutos de «prisa») · mejorar: { cur, done, hist }
+     channel: "tickora" | "whatsapp" · cfg: { on, from, to, aparte: { fallo: hasta }, pausa } · log: [{ key, k, kind, ts, answered, answer }] de lo ya enviado */
 (function (G) {
   "use strict";
   const M = G.TkMejorar, R = G.TkRules, Z = G.TkProfesVoz, DAY = 864e5, MIN = 6e4, MAX = 1024;
@@ -72,12 +72,62 @@
       hecho: (e, c) => `${c.d} alejaste el stop en ${sym(e.x.t)}, en la operación de las ${c.h(e.x.ot)}. ${ended(e.x)}`,
       q: () => "¿Qué buscabas al moverlo?",
       ans: [["Darle más aire", "Ese aire se decide antes de entrar, con un tamaño más pequeño."], ["No quería perder", "Gracias por decirlo tal cual."], ["Estaba mal puesto", "Puede ser. Entonces hay que trabajar dónde lo pones, antes de entrar."]],
-      si: "Si el precio se acerca a mi stop,", rules: [["no lo toco: ya decidí esa pérdida", "No tocarlo"], ["quito las manos del ratón hasta que cierre", "Soltar el ratón"], ["solo puedo moverlo a favor", "Solo a favor"]] }
+      si: "Si el precio se acerca a mi stop,", rules: [["no lo toco: ya decidí esa pérdida", "No tocarlo"], ["quito las manos del ratón hasta que cierre", "Soltar el ratón"], ["solo puedo moverlo a favor", "Solo a favor"]] },
+    cortas: { oc: "ganadoras", ok: "Ya dejas correr tus ganadoras",
+      hecho: (e, c) => `${c.d} cerraste ${sym(e.x.t)} a las ${c.h(e.x.ct)} con ${rr(e.x.r)}, y tu objetivo estaba en ${rr(M.rrOf(e.x.t))}.${e.alt == null ? "" : e.alt > 0 ? " Después el precio llegó hasta allí." : " Esta vez cerrar salió mejor, porque después fue a tu stop. Pero te hablo de la costumbre, no de un día."}`,
+      q: () => "¿Qué te hizo cerrarla?",
+      ans: [["Miedo a devolverlo", "Es de lo más normal. Pero ese miedo no mira el gráfico."], ["Vi que se giraba", "Puede ser. Por eso conviene mirar qué hizo el precio después todas las veces, no solo esta."], ["Ya me bastaba", "Te entiendo. El problema es que las que pierden no se conforman con la mitad."]],
+      si: "Si va ganando y quiero cerrarla,", rules: [["la dejo hasta mi objetivo o mi stop", "Dejarla llegar"], ["me alejo de la pantalla hasta que toque uno de los dos", "Alejarme"], ["cierro solo la mitad y dejo el resto", "Cerrar la mitad"]] },
+    miedo: { oc: "perdedoras", ok: "Ya dejas trabajar a tu stop",
+      hecho: (e, c) => `${c.d} cerraste ${sym(e.x.t)} a las ${c.h(e.x.ct)} perdiendo ${R.nf(-e.x.r, 1)} R, sin que el precio llegara a tu stop.${e.alt == null ? "" : e.alt > 0 ? " Después se dio la vuelta y llegó a tu objetivo." : " Esta vez acabó yendo al stop, así que te ahorraste un poco. Pero te hablo de la costumbre, no de un día."}`,
+      q: () => "¿Qué viste para salir antes?",
+      ans: [["Miedo a perder más", "El stop ya le ponía límite a esa pérdida. Para eso está."], ["La idea ya no valía", "Puede ser. Si viste algo concreto, escríbelo: así sabrás si es criterio o son nervios."], ["No lo sé", "Es normal no saberlo en ese momento."]],
+      si: "Si va en contra y quiero cerrarla,", rules: [["la dejo: mi stop decide", "Mi stop decide"], ["me levanto y vuelvo cuando toque el stop o el objetivo", "Levantarme"], ["escribo qué ha cambiado y, si no sé decirlo, no la toco", "Escribir qué cambió"]] },
+    aguantas: { oc: "perdedoras", ok: "Ya no pierdes más de lo previsto",
+      hecho: (e, c) => `${c.d}, en ${sym(e.x.t)}, habías aceptado perder 1 R y la cerraste a las ${c.h(e.x.ct)} perdiendo ${R.nf(-e.x.r, 1)} R.`,
+      q: () => "¿Qué esperabas?",
+      ans: [["Que volviera", "Gracias por decirlo tal cual. Así es como una pérdida normal se convierte en una grande."], ["No tenía el stop", "Entonces falta ponerlo en la orden desde el principio."], ["Fue un salto", "Puede pasar, y no siempre depende de ti. Si es así casi siempre, mira a qué horas operas."]],
+      si: "Si llega a mi stop,", rules: [["se acaba, sin esperar a que vuelva", "Se acaba ahí"], ["el stop está puesto en MetaTrader desde el principio", "Stop puesto siempre"], ["cierro y me levanto de la silla", "Cerrar y levantarme"]] },
+    persigues: { oc: "entradas", ok: "Ya no persigues el precio",
+      hecho: (e, c) => `${c.d} entraste en ${sym(e.x.t)} a las ${c.h(e.x.ot)}. ${e.f && e.f.run >= 1.5 ? `En la media hora de antes, el precio ya había corrido ${R.nf(e.f.run, 1)} veces la distancia a tu stop.` : "Tú marcaste que entraste tarde."} ${ended(e.x)}`,
+      q: () => "¿Qué te hizo entrar ahí?",
+      ans: [["Se me escapaba", "Gracias por decirlo tal cual. Esa sensación es justo la que hace entrar tarde."], ["La vi muy clara", "Cuando ya ha corrido se ve claro para todos. Por eso llega tarde."], ["No me di cuenta", "Entonces falta verlo a tiempo, y eso se arregla."]],
+      si: "Si el precio ya se ha ido,", rules: [["la dejo pasar", "Dejarla pasar"], ["espero a que vuelva a mi zona", "Esperar a mi zona"], ["apunto la idea y busco la siguiente", "Apuntar y seguir"]] },
+    sinestr: { oc: "entradas anotadas", ok: "Ya entras solo con tu estrategia",
+      hecho: (e, c) => `${c.d} entraste en ${sym(e.x.t)} a las ${c.h(e.x.ot)} y no la marcaste con ninguna de tus estrategias. ${ended(e.x)}`,
+      q: () => "¿Por qué entraste?",
+      ans: [["Vi una buena", "Puede ser. Si se repite y funciona, escríbela como estrategia y deja de ser una excepción."], ["Me aburría", "Es una de las razones más fáciles de arreglar, porque se ve venir."], ["Se me olvidó anotar", "Entonces márcala en tu diario y deja de contar como fallo."]],
+      si: "Si no cumple mi estrategia,", rules: [["no entro y lo apunto", "No entrar y apuntar"], ["digo en voz alta qué punto falta", "Decir qué falta"], ["cierro ese gráfico y miro otro", "Cambiar de gráfico"]] },
+    contra: { oc: "entradas", ok: "Ya no vas a contracorriente",
+      hecho: (e, c) => `${c.d} entraste en ${sym(e.x.t)} a las ${c.h(e.x.ot)}. ${e.f && e.f.trend <= -2 ? `En las 3 horas de antes, el precio había ido en contra ${R.nf(-e.f.trend, 1)} veces la distancia a tu stop.` : "Tú marcaste que ibas contra la tendencia."} ${ended(e.x)}`,
+      q: () => "¿Qué viste para ir en contra?",
+      ans: [["Que iba a girar", "Puede girar, claro. Lo caro es entrar antes de que gire."], ["No miré el grande", "Entonces falta un paso antes de entrar, y eso se arregla."], ["Es mi estrategia", "Puede ser. Entonces mira estos números: son los tuyos cuando vas en contra."]],
+      si: "Si voy contra el movimiento,", rules: [["espero a que gire de verdad", "Esperar al giro"], ["miro antes el gráfico de 1 hora", "Mirar 1 hora"], ["no entro, salvo que mi estrategia lo diga por escrito", "Solo si está escrito"]] },
+    noconf: { oc: "operaciones", ok: "Ya esperas la confirmación",
+      hecho: (e, c) => `${c.d} marcaste que entraste sin confirmación en ${sym(e.x.t)}, a las ${c.h(e.x.ot)}. ${ended(e.x)}`,
+      q: () => "¿Qué te hizo adelantarte?",
+      ans: [["Se me escapaba", "Gracias por decirlo tal cual. Casi siempre hay otra; el dinero perdido, en cambio, no vuelve solo."], ["La vi muy clara", "Si está tan clara, seguirá clara cuando confirme."], ["No me di cuenta", "Entonces falta verlo a tiempo, y eso se arregla."]],
+      si: "Si falta la confirmación,", rules: [["no entro, aunque la pierda", "No entrar"], ["espero a que cierre la vela", "Esperar la vela"], ["pongo una alerta y suelto el ratón", "Poner una alerta"]] },
+    news: { oc: "operaciones", ok: "Ya esperas después de las noticias",
+      hecho: (e, c) => `${c.d} marcaste que entraste justo después de una noticia en ${sym(e.x.t)}, a las ${c.h(e.x.ot)}. ${ended(e.x)}`,
+      q: () => "¿Sabías que salía?",
+      ans: [["Sí, y entré igual", "Gracias por decirlo tal cual. Entonces no falta información, falta una regla."], ["No lo sabía", "Eso se arregla antes de empezar: en Tickora tienes las noticias del día."], ["Buscaba el tirón", "El tirón existe, pero va en las dos direcciones y no avisa."]],
+      si: "Si acaba de salir una noticia fuerte,", rules: [["espero 15 minutos", "Esperar 15 minutos"], ["ese rato solo miro", "Solo mirar"], ["no opero hasta la siguiente hora", "Hasta la otra hora"]] },
+    fakesig: { oc: "operaciones", ok: "Ya distingues tus señales",
+      hecho: (e, c) => `${c.d} marcaste que la señal de ${sym(e.x.t)}, a las ${c.h(e.x.ot)}, no era buena. ${ended(e.x)}`,
+      q: () => "¿Qué viste en ese momento?",
+      ans: [["Lo que quería ver", "Darte cuenta de eso ya es la mitad del trabajo."], ["Casi se cumplía", "Ese «casi» es lo que hay que quitar: o están todos los puntos o no es tu señal."], ["No lo sé", "Es normal no saberlo en ese momento."]],
+      si: "Si creo ver mi señal,", rules: [["compruebo todos los puntos antes de entrar", "Comprobar todo"], ["si falta un punto, no es mi señal", "Si falta algo, no"], ["la comparo con un ejemplo bueno mío", "Comparar con una"]] },
+    htf: { oc: "operaciones", ok: "Ya miras el gráfico grande",
+      hecho: (e, c) => `${c.d} marcaste que entraste en ${sym(e.x.t)}, a las ${c.h(e.x.ot)}, sin mirar el gráfico grande. ${ended(e.x)}`,
+      q: () => "¿Qué pasó con el gráfico grande?",
+      ans: [["Se me olvidó", "Entonces falta un paso fijo antes de entrar."], ["Tenía prisa", "Mirarlo lleva diez segundos. Si no los hay, tampoco hay entrada."], ["No lo veo necesario", "Puede ser. Pero lo marcaste tú como fallo, así que algo te dice que sí."]],
+      si: "Antes de entrar,", rules: [["miro el gráfico de 1 hora", "Mirar 1 hora"], ["digo hacia dónde va el gráfico grande", "Decir hacia dónde va"], ["dibujo la zona en el gráfico grande", "Dibujar la zona"]] }
   };
   const ruleTxt = (k, txt) => `${T[k].si} ${oneLine(txt, 140)}.`;
 
   /* ---------- los datos, igual que en la página «Mejorar» ---------- */
-  const optOf = c => ({ now: c.now, tz: c.tz, gap: c.gap, tired: c.tired || [], planOf: c.planOf, inHours: t => { const p = c.planOf(t); return R.winsOf(p).length ? R.inPlanW(R.parts(Date.parse(t.open_time), c.tz).min, p) : null; } });
+  const optOf = c => ({ now: c.now, tz: c.tz, gap: c.gap, tired: c.tired || [], planOf: c.planOf, facts: c.facts, strats: c.strats, inHours: t => { const p = c.planOf(t); return R.winsOf(p).length ? R.inPlanW(R.parts(Date.parse(t.open_time), c.tz).min, p) : null; } });
   /* w.acct: "" son todas; si no, el id de la cuenta o «n:número». null: es de práctica o ya no existe */
   function scope(c, acct) {
     if (!acct) return c.trades; if (/^p:/.test(acct)) return null;
@@ -106,7 +156,9 @@
     dims.forEach(d => { const g = new Map(); E.forEach(e => { const v = d(e); if (v == null) return; const x = g.get(v) || { n: 0, b: 0 }; x.n++; if (e.bad) x.b++; g.set(v, x); });
       g.forEach((x, v) => { const on = E.length - x.n, ob = B.length - x.b; if (x.b < 3 || x.b / B.length < .5 || on < 5 || x.b / x.n < 1.5 * (ob / on)) return; const lift = x.b / x.n - ob / on; if (!best || lift > best.lift) best = { v, x, lift }; }); });
     if (best) out.push(`Una pista: ${best.x.b === B.length ? `las ${B.length}` : `${best.x.b} de las ${B.length}`} fueron ${best.v}.`);
-    const won = f.trades.filter(t => +t.r > 0).length, n = f.trades.length;
+    if (alt(k)) { const K = B.filter(e => e.alt != null), up = K.filter(e => e.alt > 0).length; if (K.length >= 3 && up) out.push(`He mirado qué hizo el precio después en ${K.length} de ellas: en ${up} llegó a tu objetivo.`); }
+    const won = M.F[k].exit ? null : f.trades.filter(t => +t.r > 0).length, n = f.trades.length;
+    if (won == null) return out;
     if (n >= 3 && won && won < n && f.cost < 0) out.push(`De esas ${n}, ${won === 1 ? "1 salió" : won + " salieron"} bien. Por eso engaña: a veces funciona, pero en total suman ${rr(f.cost)}.`);
     else if (n >= 3 && !won) out.push(`De esas ${n}, ninguna acabó en ganancia.`);
     return out;
@@ -114,8 +166,8 @@
 
   /* ---------- ¿se puede escribir ahora? Devuelve el motivo para callar, o null ---------- */
   function gate(c) {
-    const cfg = Object.assign({}, CFG, c.cfg), log = c.log || [];
-    if (!cfg.on) return "sin permiso";
+    const cfg = Object.assign({}, CFG, c.cfg), log = (c.log || []).filter(x => x.kind !== "hola" || c.channel === "whatsapp"); // en Tickora presentarse no gasta el mensaje del día
+    if (!cfg.on) return "sin permiso"; if (cfg.pausa > c.now) return "en pausa";
     if (c.complete === false) return "datos incompletos";
     if (!c.user || c.trades.some(t => t.user_id !== c.user)) return "operaciones de otra persona";
     if (c.trades.some(t => t.status !== "closed")) return "operación abierta";
@@ -127,10 +179,23 @@
     if (idle < 60 * MIN && plans.some(p => R.winsOf(p).length && R.inPlanW(P.min, p))) return "en su horario de operar";
     if (log.some(x => R.parts(x.ts, c.tz).day === P.day)) return "ya le ha escrito hoy";
     /* si no contesta, se escribe cada vez menos */
-    const S = log.slice().sort((x, y) => y.ts - x.ts); let u = 0; while (u < S.length && !S[u].answered) u++;
+    const S = log.filter(x => x.kind !== "hola").sort((x, y) => y.ts - x.ts); let u = 0; while (u < S.length && !S[u].answered) u++;
     const wait = [0, 0, 3, 7][Math.min(u, 3)];
     if (wait && S[0] && c.now - S[0].ts < wait * DAY) return "no ha contestado a los últimos";
     return null;
+  }
+
+  /* ---------- presentarse ----------
+     Cada profesor se presenta una sola vez. Al empezar, con hola(); si uno escribe sin haberse presentado, lo hace al principio de su mensaje */
+  const areaOf = l => l.a || (l.k && M.F[l.k] ? M.F[l.k].a : null);
+  const conoce = (a, c) => (c.log || []).some(l => areaOf(l) === a);
+  function hola(a, c) {
+    const h = Z.HOLA[a], L = look(c), wa = c.channel === "whatsapp", l = L.a.list.filter(f => f.a === a && T[f.k] && !(wa && T[f.k].salud)), f = l.filter(x => x.st === "fallo").sort((x, y) => x.cost - y.cost)[0], sabe = l.some(x => x.n >= 5 && !M.F[x.k].dicho);
+    const visto = c.complete === false || !L.a.ready ? `Todavía te estoy conociendo. Con ${L.a.min} operaciones cerradas podré decirte algo de verdad${c.complete === false ? "" : `, y llevas ${L.a.n}`}.`
+      : f ? `Ya he mirado tus operaciones y sé por dónde empezar: ${Z.F[f.k].cuenta(f.bad, f.n, c.gap)}. Lo iremos trabajando.`
+      : sabe ? `Ya he mirado ${L.a.n} operaciones tuyas y, en lo mío, no veo nada que se repita. Buena señal.` : "De lo mío todavía sé poco de ti. En cuanto tenga con qué, te lo digo.";
+    const text = [`Hola, soy ${Z.NOMBRE[a]}, ${h.de} en Tickora. ${h.hago}`, visto, Z.HOLA_FIN + (wa ? " Para que no te escriba más, basta con BAJA." : "")].join("\n\n");
+    return { key: "hola:" + a, k: null, kind: "hola", a, profe: PROFES[a], nombre: Z.NOMBRE[a], tono: "cercano", text, buttons: [], ts: c.now };
   }
 
   /* ---------- qué decir ---------- */
@@ -149,7 +214,10 @@
     const una = n >= 2 && bad === 1; // solo ha pasado esta vez desde que se habló: no toca ponerse serio
     return { una, nivel: mejor || una ? Math.min(1, H.length) : Math.min(3, H.length), veces: H.length, n, bad, mejor };
   }
-  const coste = f => f.cost < -.05 ? `Esas operaciones te han costado ${R.nf(-f.cost, 1)} R` + (f.rest.r > .05 && f.rest.n > 1 ? `, y el resto suma ${rr(f.rest.r)}.` : ".") : "Hasta ahora no te ha costado dinero, y eso es lo peligroso: así se queda la costumbre.";
+  const alt = k => M.F[k].alt; // salida: el coste es lo que dejaste de ganar, no lo que suman
+  const coste = f => alt(f.k) ? (f.known && f.cost < -.05 ? `He mirado con las velas ${f.known === f.bad ? "todas" : `${f.known} de esas`}: dejándolas hasta tu objetivo o tu stop, habrías sacado ${R.nf(-f.cost, 1)} R más.` : "")
+    : f.k === "aguantas" ? `Solo por lo que pasó de lo aceptado has perdido ${R.nf(-f.cost, 1)} R de más.`
+    : f.cost < -.05 ? `Esas operaciones te han costado ${R.nf(-f.cost, 1)} R` + (f.rest.r > .05 && f.rest.n > 1 ? `, y el resto suma ${rr(f.rest.r)}.` : ".") : "Hasta ahora no te ha costado dinero, y eso es lo peligroso: así se queda la costumbre.";
   /* el mensaje cuando algo se repite. Con cada nivel cambian el tono, lo que se cuenta y la pregunta */
   function charla(k, e, E, f, L, c, w) {
     const h = hcOf(e, c), v = trato(k, E, c), to = Z.tono(k), z = Z.F[k], t = T[k], N = v.nivel, suave = v.mejor || v.una; // si va a mejor no se le vuelve a sacar toda la cuenta
@@ -170,27 +238,27 @@
 
   function pick(c) {
     const L = look(c), w = L.w, ck = L.ck, wa = c.channel === "whatsapp", seen = new Set((c.log || []).map(x => x.key));
-    const no = why => ({ msg: null, why });
+    const no = why => ({ msg: null, why }), bd = (k, kind, key, lines, btns, more) => build(k, kind, key, [conoce(M.F[k].a, c) ? null : `Hola, soy ${Z.NOMBRE[M.F[k].a]}, ${Z.HOLA[M.F[k].a].de} en Tickora. Aún no habíamos hablado.`].concat(lines), btns, more);
     const off = x => ((c.cfg || {}).aparte || {})[x] > c.now, nx = L.a.top.find(f => !off(f.k) && !(wa && T[f.k] && T[f.k].salud)), k = w ? w.k : nx && nx.k; if (!k && !L.a.ready) return no("faltan datos");
     if (w && off(k)) return no("ha pedido dejarlo por ahora"); if (!k || !T[k]) return no("nada que se repita"); const t = T[k], to = Z.tono(k); if (wa && t.salud) return no("es de salud: solo dentro de Tickora");
     const give = m => seen.has(m.key) ? no("eso ya se lo ha dicho") : { msg: Object.assign(m, { ts: c.now }), why: null };
-    if (ck && ck.st === "ok") return give(build(k, "superada", `superada:${k}:${w.start}`, [`${Z.OK[to]} ${t.ok}.`, `Antes te pasaba ${w.base.bad} de ${w.base.n} veces. Desde que tienes tu regla, ${ck.bad} de ${ck.n}.`, `«${ruleTxt(k, w.rule.txt)}» Guárdala, porque a ti te funciona. Y el mérito es tuyo, no de la regla.`, "¿Lo damos por superado?"], ["Sí, superado", "Todavía no"], { facts: { bad: ck.bad, n: ck.n } }));
+    if (ck && ck.st === "ok") return give(bd(k, "superada", `superada:${k}:${w.start}`, [`${Z.OK[to]} ${t.ok}.`, `Antes te pasaba ${w.base.bad} de ${w.base.n} veces. Desde que tienes tu regla, ${ck.bad} de ${ck.n}.`, `«${ruleTxt(k, w.rule.txt)}» Guárdala, porque a ti te funciona. Y el mérito es tuyo, no de la regla.`, "¿Lo damos por superado?"], ["Sí, superado", "Todavía no"], { facts: { bad: ck.bad, n: ck.n } }));
     if (ck && ck.st === "no") {
       const o = left(k, c).slice(0, 3), late = k === "prisa" ? M.lateHour(ck.bads, ck.goods, c.tz) : null;
-      return give(build(k, "cambio", `cambio:${k}:${w.start}`, [Z.NO[to][Math.min(1, (w.tries || []).length)], `Con «${ruleTxt(k, w.rule.txt)}» te ha pasado ${ck.bad} de ${ck.n} veces. Antes, ${w.base.bad} de ${w.base.n}.`, late != null && { opt: 1, t: `Casi todas fueron a partir de las ${late}:00.` }, o.length ? "¿Cuál te ves cumpliendo un mal día?" : "Ya has probado todas las mías. Escribe la tuya en Tickora, en Mejorar: nadie te conoce mejor."], o.map(r => r[1]), { facts: { bad: ck.bad, n: ck.n } }));
+      return give(bd(k, "cambio", `cambio:${k}:${w.start}`, [Z.NO[to][Math.min(1, (w.tries || []).length)], `Con «${ruleTxt(k, w.rule.txt)}» te ha pasado ${ck.bad} de ${ck.n} veces. Antes, ${w.base.bad} de ${w.base.n}.`, late != null && { opt: 1, t: `Casi todas fueron a partir de las ${late}:00.` }, o.length ? "¿Cuál te ves cumpliendo un mal día?" : "Ya has probado todas las mías. Escribe la tuya en Tickora, en Mejorar: nadie te conoce mejor."], o.map(r => r[1]), { facts: { bad: ck.bad, n: ck.n } }));
     }
     if (ck) {
       const e = recentEv(ck.bads, c);
-      if (e) { const m = charla(k, e, L.a.by[k].events, L.a.by[k], L, c, w); m.lines.splice(-1, 0, `Desde que tienes tu regla la has cumplido ${ck.good} de ${ck.n} veces.`); return give(build(k, "tropiezo", `tropiezo:${k}:${tradeIds(e).join("+")}`, m.lines, m.btns, Object.assign(m.more, { facts: { bad: ck.bad, n: ck.n } }))); }
+      if (e) { const m = charla(k, e, L.a.by[k].events, L.a.by[k], L, c, w); m.lines.splice(-1, 0, `Desde que tienes tu regla la has cumplido ${ck.good} de ${ck.n} veces.`); return give(bd(k, "tropiezo", `tropiezo:${k}:${tradeIds(e).join("+")}`, m.lines, m.btns, Object.assign(m.more, { facts: { bad: ck.bad, n: ck.n } }))); }
       /* cuando lo hace bien: la primera vez y a mitad de camino, no cada día */
       const g = recentEv(ck.goods, c), done = ck.seg ? ck.run : ck.good, half = Math.ceil((ck.seg ? ck.need : ck.pass) / 2);
-      if (g && ((!ck.seg && ck.n === 1) || done === half) && ck.dots[ck.dots.length - 1]) return give(build(k, "bien", `bien:${k}:${w.start}:${done}`, [turno(Z.BIEN[to], c), `Tu regla era: «${ruleTxt(k, w.rule.txt)}»`, ck.n === 1 ? `${whenDay(g.at, c)} tocaba cumplirla por primera vez, y la cumpliste.` : ck.seg ? `Llevas ${ck.run} ${t.oc} seguidas haciéndolo bien. Con ${ck.need}, lo damos por superado.` : `La has cumplido ${ck.good} de ${ck.n} veces. Con ${ck.pass} de ${ck.need}, lo damos por superado.`], [], { facts: { bad: ck.bad, n: ck.n } }));
+      if (g && ((!ck.seg && ck.n === 1) || done === half) && ck.dots[ck.dots.length - 1]) return give(bd(k, "bien", `bien:${k}:${w.start}:${done}`, [turno(Z.BIEN[to], c), `Tu regla era: «${ruleTxt(k, w.rule.txt)}»`, ck.n === 1 ? `${whenDay(g.at, c)} tocaba cumplirla por primera vez, y la cumpliste.` : ck.seg ? `Llevas ${ck.run} ${t.oc} seguidas haciéndolo bien. Con ${ck.need}, lo damos por superado.` : `La has cumplido ${ck.good} de ${ck.n} veces. Con ${ck.pass} de ${ck.need}, lo damos por superado.`], [], { facts: { bad: ck.bad, n: ck.n } }));
       return no("nada nuevo");
     }
     const f = L.a.by[k]; if (!L.a.ready) return no("faltan datos"); if (f.st !== "fallo") return no("nada que se repita");
     const e = recentEv(f.events.filter(x => x.bad), c); if (!e) return no("nada nuevo");
     const m = charla(k, e, f.events, f, L, c, null);
-    return give(build(k, "fallo", `fallo:${k}:${tradeIds(e).join("+")}`, m.lines, m.btns, m.more));
+    return give(bd(k, "fallo", `fallo:${k}:${tradeIds(e).join("+")}`, m.lines, m.btns, m.more));
   }
   function decide(c) { const why = gate(c); return why ? { msg: null, why } : pick(c); }
   /* justo antes de enviar: se vuelve a calcular con los datos de ese momento. Si algo cambió, no sale */
@@ -204,6 +272,9 @@
     if (/^(baja|stop|parar|para|cancelar|unsubscribe|baja por favor|quiero la baja)$/.test(bare) || /\b(dar(me|nos)?|dame|quiero|causar) (de |la )?baja\b/.test(s) || /\bno me (escribas|escribais|escriban|mandes|mandeis|envies) mas\b|\bdeja(d)? de escribirme\b/.test(s)) return { t: "baja" };
     if (i >= 0) return { t: "boton", i };
     if (/\b(una|con|alguna) persona\b|\bhumano\b|\bhablar con (alguien|vosotros|el equipo)\b|^persona$|\bsoporte\b/.test(s)) return { t: "persona" };
+    if (/\b(como|que tal) (voy|lo llevo|lo estoy haciendo)\b|\bmi progreso\b/.test(s)) return { t: "pregunta", q: "voy" };
+    if (/\b(que|cual) (es )?(mi|tengo de) regla\b|^mi regla$/.test(s)) return { t: "pregunta", q: "regla" };
+    if (/\b(que|en que|donde) (mejoro|puedo mejorar|debo mejorar|tengo que mejorar|fallo|estoy fallando|hago mal)\b|\bpor donde empiezo\b|^ayudame$|\bcomo mejoro\b/.test(s)) return { t: "pregunta", q: "mejoro" };
     if (/\b(compro|vendo|compraria|venderias?|comprarias?|entro (ya|ahora|en|largo|corto)|me pongo (largo|corto)|que (compro|vendo|opero|par|accion)|senal(es)?|subira|bajara|va a (subir|bajar)|donde (pongo|entro)|objetivo de precio|recomiendas)\b/.test(s)) return { t: "consejo" };
     if (/\b(eres|sois|hablo con) (un |una )?(bot|robot|maquina|ia|persona real|real)\b/.test(s)) return { t: "bot" };
     const p = Z.PISTAS.find(([re, b]) => re.test(s) && (buttons || []).some(x => b.test(flat(x)))); if (p) return { t: "boton", i: buttons.findIndex(x => p[1].test(flat(x))) };
@@ -220,15 +291,54 @@
     otra: "Eso no lo sé contestar. Puedes tocar una de las respuestas, escribir PERSONA para hablar con el equipo o BAJA para que no te escriba más."
   };
 
+  /* en la app se contesta desde la propia app: aquí no hay equipo al otro lado ni palabras clave que aprender */
+  const FIJAS_APP = {
+    baja: "Hecho. No te escribiremos más. Si un día quieres que volvamos, se activa aquí mismo.",
+    persona: "Aquí dentro solo estamos nosotros, que somos un programa. Todavía no puedo pasarte con una persona, y prefiero decírtelo a hacerte esperar.",
+    bot: "Soy un programa de Tickora. Leo tus operaciones y te hablo de lo que se repite.",
+    otra: "Eso no te lo sé contestar todavía. Lo que sí puedo decirte es cómo vas, qué mejorar o cuál es tu regla."
+  };
+
+  /* ---------- lo que se le puede preguntar en cualquier momento ---------- */
+  const PREGUNTAS = ["¿Cómo voy?", "¿Qué mejoro?", "¿Cuál es mi regla?"];
+  const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+  function contesta(q, a, c) {
+    const L = look(c), w = L.w, ck = L.ck, wa = c.channel === "whatsapp", mia = w && M.F[w.k].a === a, otro = w && !mia ? `${Z.NOMBRE[M.F[w.k].a]} (${PROFES[M.F[w.k].a]})` : "";
+    const l = L.a.list.filter(f => f.a === a && T[f.k] && !(wa && T[f.k].salud)), cu = f => Z.F[f.k].cuenta(f.bad, f.n, w && w.k === f.k ? w.gap || c.gap : c.gap), tres = L.a.all ? "" : " de los últimos tres meses";
+    if (c.complete === false) return { text: "Ahora mismo no tengo todas tus operaciones cargadas, y prefiero no decirte un número a medias. Pregúntame dentro de un rato." };
+    if (q === "regla") {
+      if (mia && w.rule) return { text: `«${ruleTxt(w.k, w.rule.txt)}»\n\n${!ck.n ? "Todavía no te ha tocado cumplirla. En cuanto pase, empiezo a contar." : `La has cumplido ${ck.good} de ${ck.n} ${ck.n === 1 ? "vez" : "veces"}. ${ck.st !== "en" ? "Tengo algo que decirte sobre ella: te escribo pronto." : ck.seg ? `Llevas ${ck.run} seguidas; con ${ck.need} lo damos por superado.` : `Con ${ck.pass} de ${ck.need}, lo damos por superado.`}`}` };
+      if (w && w.rule) return { text: `Ahora trabajas una de ${otro}: «${ruleTxt(w.k, w.rule.txt)}» Una cosa cada vez, así que yo espero mi turno.` };
+      return { text: "Todavía no tienes ninguna regla puesta. Pregúntame qué mejorar y elegimos una." };
+    }
+    if (!L.a.ready) return { text: `Todavía es pronto. Llevas ${L.a.n} de las ${L.a.min} operaciones que necesito para decirte algo que valga la pena.` };
+    if (q === "voy") {
+      const S = l.filter(f => f.n >= 5 && !(M.F[f.k].dicho && !f.bad)), mal = S.filter(f => f.st === "fallo").sort((x, y) => x.cost - y.cost), bien = S.filter(f => f.st === "bien" || f.st === "ojo");
+      if (!S.length) return { text: "De lo mío todavía no tengo bastantes datos tuyos. No me lo voy a inventar." };
+      return { text: [mal.length ? `Esto es lo que se te repite, con tus operaciones${tres}:\n${mal.slice(0, 3).map(f => "· " + cap(cu(f)) + ".").join("\n")}` : `En lo mío vas bien: no veo nada que se te repita y te cueste${tres ? " en los últimos tres meses" : ""}.`,
+        bien.length && mal.length ? `Y lo que llevas bien:\n${bien.slice(0, 3).map(f => `· ${cap(BIENDE[f.k])}${f.bad ? ` (${f.n - f.bad} de ${f.n})` : ""}.`).join("\n")}` : "", mia && ck && ck.n ? `Con tu regla llevas ${ck.good} de ${ck.n}.` : ""].filter(Boolean).join("\n\n") };
+    }
+    if (mia && w.rule) return { text: `Seguimos con lo mismo hasta que salga solo: «${ruleTxt(w.k, w.rule.txt)}»\n\n${Z.F[w.k].corto} Cuando lo superes, vamos a por lo siguiente.` };
+    const off = x => ((c.cfg || {}).aparte || {})[x] > c.now, f = mia ? L.a.by[w.k] : l.filter(x => x.st === "fallo" && !off(x.k)).sort((x, y) => x.cost - y.cost)[0];
+    if (!f && l.some(x => x.st === "fallo")) return { text: "De lo que se te repite en lo mío, me pediste dejarlo por ahora, y lo respeto. Si quieres retomarlo ya, lo tienes en Mejorar." };
+    if (!f || !f.bad) return { text: "En lo mío, ahora mismo, nada: no veo ningún fallo que se te repita. No te voy a inventar uno." };
+    const base = `${cap(cu(f))}. ${coste(f)}\n\n${Z.F[f.k].por}`.replace(/ \n/g, "\n");
+    if (w && !mia) return { text: `${base}\n\nPero ahora estás con ${otro}, y es mejor una cosa cada vez. Cuando la superes, vamos con esta.` };
+    const o = left(f.k, c).slice(0, 3); return o.length ? { text: `${base}\n\n¿Le ponemos una regla? Elige la que cumplirías incluso un mal día.`, buttons: o.map(r => r[1]), k: f.k } : { text: `${base}\n\nYa has probado todas mis reglas para esto. Escribe la tuya en Tickora, en Mejorar.` };
+  }
+  const BIENDE = { prisa: "esperas después de perder", demas: "respetas tu máximo", limite: "paras en tu límite", cansado: "bajas el ritmo los días malos", horario: "operas en tu horario", pasas: "arriesgas lo tuyo", subes: "no subes el tamaño tras perder", sinstop: "entras con stop", mueves: "dejas el stop en su sitio", cortas: "dejas correr las ganadoras", miedo: "dejas trabajar a tu stop", aguantas: "cortas donde toca", persigues: "no persigues el precio", sinestr: "entras con tu estrategia", contra: "vas a favor del movimiento", noconf: "esperas la confirmación", news: "respetas las noticias", fakesig: "distingues tus señales", htf: "miras el gráfico grande" };
+
   /* Una respuesta. conv: { msg, step } (step: "porque" → "regla" → "otra" → "fin"). Devuelve lo que contesta, cómo queda la
      conversación y, si toca, la acción que tendrá que hacer quien lo llame (aquí no se guarda nada). */
   function reply(conv, txt, c) {
     const m = conv && conv.msg, step = (conv && conv.step) || (m && (m.nivel === 3 && FALTA(m) ? "freno" : 0)) || (m && { fallo: "porque", tropiezo: "porque", cambio: "otra", superada: "superada" }[m.kind]) || "fin", btns = (conv && conv.buttons) || (step === "fin" ? [] : (m && m.buttons) || []);
     const x = classify(txt, btns), out = (text, buttons, st, action, more) => Object.assign({ text, buttons: buttons || [], conv: { msg: m, step: st, buttons: buttons || [] }, action: action || null, t: x.t }, more);
-    if (x.t === "baja") return out(FIJAS.baja, [], "fin", { do: "baja" });
+    const app = c.channel === "whatsapp" ? {} : FIJAS_APP;
+    if (x.t === "baja") return out(app.baja || FIJAS.baja, [], "fin", { do: "baja" });
     if (x.t === "ayuda") return out(FIJAS.ayuda, [], "fin", { do: "silencio" }); // no se sigue hablando de trading
-    if (x.t === "persona") return out(FIJAS.persona, [], "fin", { do: "persona" });
-    if (x.t !== "boton") return out(FIJAS[x.t], btns, step);
+    if (x.t === "persona") return app.persona ? out(app.persona, btns, step) : out(FIJAS.persona, [], "fin", { do: "persona" });
+    if (x.t === "pregunta") { const r = contesta(x.q, m.a, c); return r.k ? Object.assign(out(r.text, r.buttons, "otra"), { conv: { msg: { k: r.k, a: m.a, kind: "pregunta", nivel: 0 }, step: "otra", buttons: r.buttons } }) : out(r.text, btns, step); }
+    if (x.t !== "boton") return out(app[x.t] || FIJAS[x.t], btns, step);
     const k = m.k, t = T[k], regla = r => out(`Trato hecho.\n\n${ruleTxt(k, r[0])}\n\n${M.F[k].seg ? `Cuando lleves ${M.F[k].need} ${t.oc} seguidas haciéndolo bien, te lo digo.` : `${Z.F[k].luego}, te digo con números si a ti te sirve.`}`, [], "fin", { do: "regla", k, txt: r[0], min: k === "prisa" ? r[2] || 10 : null });
     const aparte = () => out("Vale, lo respeto. No te hablaré de esto en un mes. Si quieres retomarlo antes, lo tienes en Mejorar.", [], "fin", { do: "aparte", k, until: c.now + 30 * DAY });
     if (step === "superada") return x.i === 0 ? out("Hecho. Disfrútalo. Yo sigo mirando y, si vuelve, te lo digo.", [], "fin", { do: "superada", k }) : out("Vale. Seguimos con tu regla.", [], "fin");
@@ -254,5 +364,5 @@
     const r = t.rules.find(z => z[1] === btns[x.i]); return r ? regla(r) : out(FIJAS.otra, btns, step);
   }
 
-  G.TkProfes = { T, CFG, PROFES, MAX, decide, still, reply, classify, look, clues, gate, trato, FIJAS };
+  G.TkProfes = { T, CFG, PROFES, MAX, decide, still, reply, classify, look, clues, gate, trato, hola, conoce, PREGUNTAS, FIJAS, FIJAS_APP };
 })(typeof globalThis !== "undefined" ? globalThis : this);

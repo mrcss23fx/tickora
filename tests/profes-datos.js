@@ -21,4 +21,14 @@ function trader(seed, end, days) {
   const docs = [{ col: "v1", id: "plan", data: { current: plan } }, ...accts.map(({ id, ...x }) => ({ col: "acct", id, data: x })), ...mente];
   return { user, trades: trades.reverse(), docs, consents: [{ kind: "health", version: "2026-10-30", granted: true, created_at: "2026-11-01" }] };
 }
-module.exports = { trader, rng, DAY, MIN };
+/* lo mismo, con lo que hace falta para Entrada, Salida y Análisis: salidas a medias, lo anotado en el diario y lo que dirían las velas */
+function conDiario(u, seed) {
+  const r = rng(seed + 9e5), p = k => r() < k, v = { corta: r(), miedo: r(), aguanta: r() * .7, tarde: r() * .6, contra: r() * .6, sin: r() * .6, marca: r() * .4 }, F = {}, E = ["chase", "trend", "notsetup", "noconf", "news", "fakesig", "htf"], fav = E[Math.floor(r() * E.length)];
+  const trades = u.trades.map(t => {
+    const x = Object.assign({}, t, { r: t.r > 0 ? (p(v.corta) ? .6 : 2) : p(v.miedo) ? -.4 : p(v.aguanta) ? -1.7 : -1 });
+    x.review = p(.3) ? null : Object.assign({ mot: ["Impulso"] }, p(v.sin) ? null : { strat: "e1" }, p(v.marca) ? { err: { id: p(.8) ? fav : E[Math.floor(r() * E.length)] } } : null);
+    if (p(.8)) F[t.id] = { run: p(v.tarde) ? 1.5 + r() * 2 : r(), trend: p(v.contra) ? -2 - r() * 3 : r() * 4 - 1, alt: p(.5) ? 2 : -1 }; return x;
+  });
+  return Object.assign({}, u, { trades, docs: u.docs.concat([{ col: "strat", id: "e1", data: { name: "La mía" } }]), facts: t => F[t.id] || null });
+}
+module.exports = { trader, conDiario, rng, DAY, MIN };

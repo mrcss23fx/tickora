@@ -40,7 +40,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Las piezas las calculan `hoyParts(D)` e `infParts(dia)` en `extra2.js` y los bloques `window.tkBloques` en `extra15.js`.
   - Huecos para «Mejorar»: `window.tkMejorarHoy("antes" | "mientras" | "cierre")` devuelve una tarjeta o `""`; `window.tkMejorarBind(raiz)` activa sus botones.
   - `#hoy` e `#informe` abren esta página; `#informe/AAAA-MM-DD` abre ese día. Los estilos llevan el prefijo `.hw-`.
-- `mejorar-motor.js` (solo cuentas, con `tests/mejorar.test.js`) y `mejorar.js`: «Mejorar», el entrenador (`#mejorar`, ejercicio en `#mejorar/entrenar`). Es el único sitio que dice en qué centrarse: no vuelvas a crear «focos» ni «retos» aparte. Guarda en `docs` (`mejorar/ahora`). Hechas las partes Mente y Riesgo.
+- `mejorar-motor.js` (solo cuentas, con `tests/mejorar.test.js`) y `mejorar.js`: «Mejorar», el entrenador (`#mejorar`, ejercicio en `#mejorar/entrenar`). Es el único sitio que dice en qué centrarse: no vuelvas a crear «focos» ni «retos» aparte. Guarda en `docs` (`mejorar/ahora`). Hechas las cinco partes. Lo de Salida, Entrada y Análisis se saca de las velas (`barFacts`, guardado en el navegador en `tk-mjv`), de la estrategia marcada y del detective; cortar ganadoras o ir a contracorriente solo es un fallo si de verdad cuesta. Usa las piezas de Disciplina (`.tr-ms`, `.tr-k`, `.tr-lv`, barras moradas): antes de publicar una página, compárala con una ya publicada, una al lado de la otra.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
   - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.
@@ -49,11 +49,12 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - `grafico4.js`: MT5.
   - `grafico5.js`: ajustes de dibujos y cursores.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
-- `profesores-motor.js`: el cerebro de los profesores (decide si hay algo que decir, qué y qué se contesta). Etapa 1: **no está cargado en la app, ni publicado, ni envía nada**.
-  - `profesores-voz.js`: cómo hablan. Vera (Mente) es cercana y Bruno (Riesgo) serio; el tono cambia según las veces que se ha hablado de lo mismo y baja si la persona mejora. Nunca insultan ni dicen ser personas. En el chat no va la etiqueta «Bot» (lo pidió el dueño): se avisa de que son un programa al activarlos, y lo dicen si se les pregunta.
-  - El chat dentro de Tickora, cuando se haga, con el mismo diseño que las páginas que ya hay.
+- `profesores.js`: «Tus profesores» (`#profesores`, `#profesores/mente`…), el chat dentro de la app. **En prueba**: solo existe para quien tiene `docs` › `profes` › `cfg.prueba`; para los demás no hay página ni menú, y no se cargan ni el cerebro ni la voz. Escriben con Tickora abierta (se mira cada 3 minutos); todavía no hay avisos al móvil ni WhatsApp. Las reglas que se eligen en el chat se guardan en «Mejorar» con `window.tkMejorarApi`. La versión de los dos archivos que carga es su constante `VER`: súbela al cambiarlos.
+- `profesores-motor.js`: el cerebro de los profesores (decide si hay algo que decir, qué y qué se contesta).
+  - La primera vez se presentan (`hola()`, y `Z.HOLA` en la voz), una sola vez cada uno. En cualquier momento se les puede preguntar «¿Cómo voy?», «¿Qué mejoro?» y «¿Cuál es mi regla?» (`contesta()`).
+  - `profesores-voz.js`: cómo hablan. Vera (Mente) es cercana y Bruno (Riesgo) serio; Leo es Entrada, Nora Salida y Hugo Análisis; el tono cambia según las veces que se ha hablado de lo mismo y baja si la persona mejora. Nunca insultan ni dicen ser personas. En el chat no va la etiqueta «Bot» (lo pidió el dueño): se avisa de que son un programa al activarlos, y lo dicen si se les pregunta.
   - Los números salen de `mejorar-motor.js`; las reglas son las de `mejorar.js` (un test avisa si se separan).
-  - `supabase/functions/profesores/servidor.mjs` prepara los datos de una persona en el servidor. En el servidor se pasa siempre `tz`: la hora de la persona.
+  - `supabase/functions/profesores/servidor.mjs` prepara los datos de una persona en el servidor (sin publicar; no tiene velas, así que allí no se habla de lo que sale de ellas). En el servidor se pasa siempre `tz`: la hora de la persona.
   - Descanso y ánimo nunca salen por WhatsApp. Sin permiso (`docs` › `profes` › `cfg.on`) no se escribe a nadie.
 - `mt5/`: programa puente `Tickora.mq5` (2.21) e instaladores.
 - `supabase/functions/velas/servidor.ts`: velas públicas (Dukascopy y Yahoo).
@@ -99,5 +100,5 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - El análisis del backtesting son los Números de la cuenta `p:bt`.
 
 ## Siguiente trabajo (al 22-dic-2026)
-Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Hoy», en `hoy.js`) hechas. «Mejorar» publicado con Mente y Riesgo; quedan Entrada, Salida y Análisis. Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
+Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Hoy», en `hoy.js`) hechas. «Mejorar» publicado con sus cinco partes. Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
 Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció «Hoy».

@@ -1,7 +1,7 @@
 // Tests del cerebro de los profesores. Se ejecutan con: node --test tests/*.test.js
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), { execFileSync } = require("node:child_process");
 require("../mejorar-motor.js"); require("../reglas.js"); require("../profesores-voz.js"); require("../profesores-motor.js");
-const { trader, DAY, MIN } = require("./profes-datos.js"), P = globalThis.TkProfes, M = globalThis.TkMejorar;
+const { trader, conDiario, DAY, MIN } = require("./profes-datos.js"), P = globalThis.TkProfes, M = globalThis.TkMejorar;
 const TZ = "Europe/Madrid", NOW = Date.parse("2026-12-17T17:30:00Z"), ON = { on: true }; // jueves, 18:30 en Madrid
 const PLAN = { riskPct: .5, maxTrades: 3, dayLimitR: 2, start: "15:30", end: "17:30" };
 let seq = 0;
@@ -105,6 +105,26 @@ test("nunca insulta, promete ni se hace pasar por persona", () => {
   assert.doesNotMatch(src, /idiota|tont[oa]|inútil|ridícul|vergüenza|fracas|ganarás|te harás|garantiz|rentable|soy una persona|años de experiencia|cuando yo operaba/i);
 });
 
+/* ---------- la primera vez se presentan ---------- */
+test("cada profesor se presenta una sola vez, con su nombre y con lo que ya ha visto", () => {
+  const c = ctx(prisa(), { channel: "tickora" }), H = Object.keys(P.PROFES).map(a => P.hola(a, c)); assert.equal(new Set(H.map(h => h.text)).size, 5);
+  const v = H.find(h => h.a === "mente"); assert.match(v.text, /^Hola, soy Vera, tu profesora de Mente en Tickora\./); assert.match(v.text, /de las 16 veces que has perdido, en 8 volviste a entrar/); assert.match(v.text, /escríbeme\.$/);
+  const uno = P.decide(c).msg; assert.match(uno.text, /^Hola, soy Vera/); // si escribe sin haberse presentado, empieza por ahí
+  const log = [{ key: v.key, a: "mente", kind: "hola", ts: NOW }]; assert.doesNotMatch(P.decide(Object.assign({}, c, { log })).msg.text, /soy Vera/);
+  assert.equal(P.decide(ctx(prisa(), { log })).why, "ya le ha escrito hoy"); // por WhatsApp presentarse sí cuenta como el mensaje del día
+  assert.match(P.hola("mente", ctx(prisa())).text, /BAJA\.$/); assert.match(P.hola("mente", ctx(prisa().slice(0, 6))).text, /Todavía te estoy conociendo\. Con \d+ .* llevas 6\./); assert.doesNotMatch(P.hola("mente", ctx([], { complete: false })).text, /llevas/);
+  assert.match(P.hola("riesgo", ctx(prisa().map(t => Object.assign({}, t, { risk_pct: .5 })))).text, /Bruno, tu profesor de Riesgo/);
+});
+test("se le puede preguntar cuando quieras: cómo voy, qué mejoro y cuál es mi regla", () => {
+  const c = ctx(prisa(), { channel: "tickora" }), conv = { msg: P.hola("mente", c) }, ask = (t, o, a) => P.reply(a ? { msg: P.hola(a, c) } : conv, t, Object.assign({}, c, o));
+  P.PREGUNTAS.forEach(q => assert.equal(P.classify(q, []).t, "pregunta")); assert.match(ask("¿Cómo voy?").text, /en 8 volviste a entrar/); assert.match(ask("¿Cuál es mi regla?").text, /ninguna regla/);
+  const m = ask("oye, ¿en qué fallo?"); assert.equal(m.buttons.length, 3); assert.equal(P.reply(m.conv, m.buttons[1], c).action.k, "prisa");
+  assert.match(ask("mi regla", { mejorar: W({ start: NOW }) }).text, /me levanto 10 minutos/); assert.match(ask("¿Qué mejoro?", { mejorar: W({ start: NOW }) }).text, /Seguimos con lo mismo/);
+  assert.match(ask("¿Cuál es mi regla?", { mejorar: W({ start: NOW }) }, "riesgo").text, /una de Vera \(Mente\)/); assert.match(ask("¿Cómo voy?", { complete: false }).text, /prefiero no decirte un número a medias/);
+  assert.match(ask("¿Cómo voy?", { trades: prisa().slice(0, 6) }).text, /Todavía es pronto/); assert.match(ask("quiero hablar con una persona").text, /somos un programa/); assert.equal(ask("quiero hablar con una persona").action, null); assert.match(ask("¿Compro oro?").text, /Ahí no entro/);
+  const d = P.decide(c).msg; assert.deepEqual(P.reply({ msg: d }, "¿Cómo voy?", c).buttons, d.buttons); // y se puede seguir con lo que había preguntado
+});
+
 /* ---------- mucha gente inventada ---------- */
 const bad = s => /undefined|NaN|null|\[object|Infinity|−0 R|\+0 R|  /.test(s);
 test("400 historiales: mensajes correctos, que caben en WhatsApp y con los números de «Mejorar»", async () => {
@@ -118,6 +138,21 @@ test("400 historiales: mensajes correctos, que caben en WhatsApp y con los núme
     check(msg.text, msg.buttons); walk({ msg }, 0);
   }
   assert.ok(n >= 60 && ks.size >= 4 && lv.size === 4, `${n} mensajes de ${[...ks]}`);
+});
+test("Entrada, Salida y Análisis: 260 historiales con diario y velas, todo lo que pueden decir está bien escrito", async () => {
+  const S = await import("../supabase/functions/profesores/servidor.mjs"), ks = {}, malo = t => bad(t) || /\.\.|\n\n\n|: \.|^\s|\s$/.test(t);
+  const ver = (t, B) => { assert.ok(t.length <= 1024 && !malo(t), t); assert.ok(B.length <= 3 && B.every(b => b.length <= 20) && new Set(B).size === B.length, B.join()); };
+  for (let s = 1; s <= 260; s++) {
+    const u = conDiario(trader(s, NOW - 40 * MIN, 60), s), c = S.toCtx(Object.assign({ complete: true, channel: "tickora", now: NOW }, u)); c.cfg = ON; c.facts = u.facts; const { top, by } = P.look(c).a;
+    Object.keys(P.PROFES).forEach(a => { const h = P.hola(a, c); ver(h.text, []); P.PREGUNTAS.forEach(q => { const r = P.reply({ msg: h }, q, c); assert.equal(r.t, "pregunta"); ver(r.text, r.buttons); if (r.buttons[0]) assert.equal(P.reply(r.conv, r.buttons[0], c).action.do, "regla"); }); });
+    /* se obliga a hablar de cada fallo, no solo del primero, en todos los niveles */
+    for (const f of top) if ((ks[f.k] = (ks[f.k] || 0) + 1) <= 12) for (let N = 0; N < 4; N++) {
+      const cfg = { on: true, aparte: Object.fromEntries(top.filter(x => x !== f).map(x => [x.k, NOW + DAY])) }, log = Array.from({ length: N }, (_, i) => ({ key: "v" + i, k: f.k, kind: "fallo", ts: NOW - (i + 1) * 8 * DAY, answered: true })), d = Object.assign({}, c, { cfg, log }), { msg } = P.decide(d); if (!msg) break;
+      assert.equal(msg.k, f.k); ver(msg.text, msg.buttons); assert.deepEqual([msg.facts.bad, msg.facts.n], [by[f.k].bad, by[f.k].n]);
+      const walk = (conv, n) => (conv.buttons || msg.buttons).forEach(b => { const a = P.reply(conv, b, d); ver(a.text, a.buttons); assert.equal(a.t, "boton"); if (n < 4) walk(a.conv, n + 1); }); walk({ msg }, 0);
+    }
+  }
+  assert.deepEqual(Object.keys(M.F).filter(k => M.F[k].a !== "mente" && M.F[k].a !== "riesgo" && !(ks[k] > 2)), []);
 });
 test("60 días seguidos, mirando cada 15 minutos: como mucho uno al día y nunca dos iguales", async () => {
   const S = await import("../supabase/functions/profesores/servidor.mjs"); let tot = 0;

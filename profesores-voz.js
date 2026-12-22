@@ -11,8 +11,18 @@
   "use strict";
   /* nombres para que cada profesor sea reconocible. En el chat no se pone «Bot» (lo pidió el dueño): se dice al activarlos y si alguien lo pregunta */
   const NOMBRE = { mente: "Vera", riesgo: "Bruno", entrada: "Leo", salida: "Nora", analisis: "Hugo" };
-  const SERIO = new Set(["pasas", "subes", "sinstop", "mueves", "limite"]);
+  const SERIO = new Set(["pasas", "subes", "sinstop", "mueves", "limite", "aguantas"]);
   const tono = k => SERIO.has(k) ? "serio" : "cercano";
+
+  /* la primera vez se presentan. de: su tema · hago: en qué ayudan · corto: si escribe otro profesor cuando ya se conoce a uno */
+  const HOLA = {
+    mente: { de: "tu profesora de Mente", hago: "Voy a estar contigo en lo que pasa por dentro cuando operas: las prisas, los días malos, saber parar a tiempo." },
+    riesgo: { de: "tu profesor de Riesgo", hago: "Voy a cuidar contigo lo que te mantiene en el juego: el tamaño, el stop y no arriesgar más de lo tuyo. Soy directo, pero siempre a tu favor." },
+    entrada: { de: "tu profesor de Entrada", hago: "Te voy a ayudar a entrar cuando toca: ni antes de tiempo, ni persiguiendo el precio, ni fuera de tu estrategia." },
+    salida: { de: "tu profesora de Salida", hago: "Te voy a ayudar con lo más difícil de operar: cuándo dejar correr una buena y cuándo cortar una mala." },
+    analisis: { de: "tu profesor de Análisis", hago: "Te voy a ayudar a leer el gráfico antes de entrar: hacia dónde va, qué señales son tuyas y cuáles no." }
+  };
+  const HOLA_FIN = "Te escribiré cuando vea algo que te pueda servir. Y si me necesitas antes, escríbeme.";
 
   /* cómo empieza. Hay varias para no empezar siempre igual */
   const ABRE = {
@@ -43,7 +53,17 @@
     pasas: { por: "El tamaño es lo único que controlas del todo antes de entrar. Si cambia cada vez, una sola pérdida puede borrar varias buenas.", corto: "Da igual lo buena que parezca: el riesgo es el mismo.", cuenta: (b, n) => `de tus ${n} operaciones, en ${b} arriesgaste más de lo tuyo` },
     subes: { luego: "Cuando operes 10 veces más después de perder", por: "Subir justo después de perder es pedirle a la siguiente que arregle la anterior. Si también falla, el golpe es mucho más grande que el primero.", corto: "La siguiente operación no tiene que pagar la anterior.", cuenta: (b, n) => `de las ${n} veces que operaste después de perder, en ${b} subiste el tamaño` },
     sinstop: { por: "Sin stop no hay plan de salida, solo esperanza. Puede salir bien muchas veces, hasta el día que no.", corto: "Sin stop no se entra. Punto.", cuenta: (b, n) => `de tus ${n} operaciones, ${b} iban sin stop` },
-    mueves: { por: "Cuando pusiste ese stop estabas pensando. Cuando lo alejaste, ya estabas dentro y mirando la pérdida.", corto: "El stop se decide antes de entrar, no cuando duele.", cuenta: (b, n) => `de tus ${n} operaciones con stop, en ${b} lo alejaste` }
+    mueves: { por: "Cuando pusiste ese stop estabas pensando. Cuando lo alejaste, ya estabas dentro y mirando la pérdida.", corto: "El stop se decide antes de entrar, no cuando duele.", cuenta: (b, n) => `de tus ${n} operaciones con stop, en ${b} lo alejaste` },
+    cortas: { luego: "Cuando ganes 10 veces más", por: "Cuando una va ganando, lo que pesa es el miedo a devolverlo. Pero si las buenas se quedan a medias y las malas llegan enteras, puedes acertar mucho y aun así perder.", corto: "El objetivo lo puso tu plan. El miedo no cambia el plan.", cuenta: (b, n) => `de tus ${n} ganadoras, ${b} las cerraste antes de tu objetivo` },
+    miedo: { luego: "Cuando pierdas 10 veces más", por: "Tu stop ya dice dónde te equivocas. Si te vas antes, sales por cómo te sientes y no por lo que hace el precio.", corto: "Si el stop está bien puesto, deja que haga su trabajo.", cuenta: (b, n) => `de tus ${n} perdedoras, ${b} las cerraste antes de que llegaran al stop` },
+    aguantas: { luego: "Cuando pierdas 10 veces más", por: "Aguantar es cambiar una pérdida que habías aceptado por otra que no has decidido. A veces vuelve, y por eso cuesta tanto dejar de hacerlo.", corto: "Tu pérdida máxima se decide antes de entrar. Después solo se cumple.", cuenta: (b, n) => `de tus ${n} perdedoras, en ${b} perdiste bastante más de lo que habías aceptado` },
+    persigues: { luego: "Cuando hagas 20 entradas más", por: "Un precio que ya ha corrido parece más seguro, y es al revés: tu stop queda lejos o mal puesto, y muchos ya están saliendo.", corto: "Si el tren ya ha salido, se espera al siguiente.", cuenta: (b, n) => `de tus ${n} entradas, en ${b} el precio ya se había ido` },
+    sinestr: { luego: "Cuando hagas 20 entradas más", por: "Cada entrada que no es de las tuyas ensucia lo demás: pierdes dinero y encima no sabes si tu estrategia funciona.", corto: "Si no es de las tuyas, no es tuya. Se deja pasar.", cuenta: (b, n) => `de tus ${n} entradas anotadas, ${b} no eran de tu estrategia` },
+    contra: { luego: "Cuando hagas 20 entradas más", por: "Ir contra el movimiento puede ser una estrategia. Lo malo es hacerlo porque parece que ya ha subido o bajado demasiado.", corto: "Que haya corrido mucho no significa que vaya a girar.", cuenta: (b, n) => `de tus ${n} entradas, ${b} iban en contra del movimiento` },
+    noconf: { por: "Entrar antes de la confirmación es adivinar. A veces se acierta, y eso anima a repetirlo.", corto: "Perderte una no cuesta nada. Entrar mal, sí.", cuenta: (b, n) => `de tus ${n} operaciones, en ${b} marcaste que entraste sin confirmación` },
+    news: { por: "Justo después de una noticia el precio salta sin rumbo claro, y los stops se ejecutan peor de lo que esperas.", corto: "Los primeros minutos tras una noticia se miran, no se operan.", cuenta: (b, n) => `de tus ${n} operaciones, en ${b} marcaste que entraste tras una noticia` },
+    fakesig: { por: "Con ganas de operar, el ojo encuentra señales en todas partes. Por eso hace falta una lista de condiciones que no dependa de las ganas.", corto: "Una señal a la que le falta algo no es tu señal.", cuenta: (b, n) => `de tus ${n} operaciones, en ${b} marcaste que la señal no era buena` },
+    htf: { por: "Lo que en 5 minutos parece una subida puede ser solo un rebote dentro de una caída más grande.", corto: "Primero el gráfico grande. Después, el tuyo.", cuenta: (b, n) => `de tus ${n} operaciones, en ${b} marcaste que no miraste el gráfico grande` }
   };
 
   const BIEN = { cercano: ["Esto también hay que decirlo cuando sale bien.", "Hoy vengo con una buena."], serio: ["Bien hecho. Así se trabaja.", "Hoy no tengo nada que corregirte, y me gusta decirlo."] };
@@ -54,7 +74,7 @@
   const FRENO = { con: ["¿Qué te frena para cumplir tu regla?", ["Quiero otra regla", "Se me olvida", "No lo veo tan grave"]], sin: ["¿Cómo quieres que lo hagamos?", ["Dame una regla", "No lo veo tan grave", "Dejarlo por ahora"]] };
 
   /* respuestas escritas con sus palabras: si se entienden, valen como el botón */
-  const PISTAS = [[/recuper|revancha|venganza|dinero de vuelta|rabia|enfad|cabre/, /^queria recuperar|^no queria perder/], [/\bclar(a|o|isim[ao])\b|\bbuena\b|oportunidad|se\w* (?:muy )?bien\b|parecia/, /clara|buena/], [/aburr|sin nada que hacer/, /aburria/], [/racha|iba ganando/, /racha/], [/olvid|no me acorde/, /olvid/], [/no me di cuenta|despist|sin querer/, /di cuenta/], [/\ba ojo\b|no lo calcul/, /a ojo/], [/mas aire|margen/, /aire/], [/mal puesto/, /mal puesto/], [/\bno (lo )?se\b|ni idea/, /^no lo se$|no sabia donde/], [/no (es|lo veo) (tan )?(grave|para tanto)|exager/, /tan grave/], [/otra regla|cambiar (la|de) regla/, /otra/], [/^(si|vale|ok|okey|venga|dale|de acuerdo|claro|probemos|la pruebo|hecho)\b/, /^la pruebo$|^si superado$|^dame una regla$/], [/^(no|prefiero|mejor) (otra|esa no)|^no$|^otra$/, /^prefiero otra$|^todavia no$/]];
+  const PISTAS = [[/miedo|nervios|asust|agobi/, /^miedo a/], [/girar|gir(o|aba|aria)\b/, /gira/], [/volver|volviera|se recuperara/, /volviera/], [/escapa|perdermela|me la perdia|fomo/, /escapaba/], [/prisa/, /prisa/], [/recuper|revancha|venganza|dinero de vuelta|rabia|enfad|cabre/, /^queria recuperar|^no queria perder/], [/\bclar(a|o|isim[ao])\b|\bbuena\b|oportunidad|se\w* (?:muy )?bien\b|parecia/, /clara|buena/], [/aburr|sin nada que hacer/, /aburria/], [/racha|iba ganando/, /racha/], [/olvid|no me acorde/, /olvid/], [/no me di cuenta|despist|sin querer/, /di cuenta/], [/\ba ojo\b|no lo calcul/, /a ojo/], [/mas aire|margen/, /aire/], [/mal puesto/, /mal puesto/], [/\bno (lo )?se\b|ni idea/, /^no lo se$|no sabia donde/], [/no (es|lo veo) (tan )?(grave|para tanto)|exager/, /tan grave/], [/otra regla|cambiar (la|de) regla/, /otra/], [/^(si|vale|ok|okey|venga|dale|de acuerdo|claro|probemos|la pruebo|hecho)\b/, /^la pruebo$|^si superado$|^dame una regla$/], [/^(no|prefiero|mejor) (otra|esa no)|^no$|^otra$/, /^prefiero otra$|^todavia no$/]];
 
-  G.TkProfesVoz = { NOMBRE, tono, ABRE, MEJOR, F, BIEN, OK, NO, VERDAD, FRENO, PISTAS };
+  G.TkProfesVoz = { NOMBRE, HOLA, HOLA_FIN, tono, ABRE, MEJOR, F, BIEN, OK, NO, VERDAD, FRENO, PISTAS };
 })(typeof globalThis !== "undefined" ? globalThis : this);
