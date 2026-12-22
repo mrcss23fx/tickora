@@ -40,7 +40,7 @@
       ${card(sv && sv.v < 0 ? "Te han costado de más" : "Te has ahorrado", sv ? sv.txt : "—", sv ? "desde que empezaste" : old ? "solo con tus semanas reales" : "aún te estoy conociendo")}</div>`;
     const old1 = !D.n && S.trades.filter(t => t.status === "closed").length;
     return {
-      resumen: (old1 ? none(old1) : "") + kpis + X2.training(),
+      resumen: (old1 ? none(old1) : "") + kpis + (window.tkMejorarCard ? window.tkMejorarCard() : "") + X2.training(),
       normas: head("Normas", `Qué cumples y qué se te escapa en ${perTxt()}`) + `<div class="pr-2">${D.radar}${D.rotas}</div><div class="${D.dias ? "pr-2" : ""}">${D.dias}${D.ops}</div><details class="card pr-more"><summary>Repaso de tus últimas operaciones</summary>${D.repaso}</details>`,
       decisiones: part("aprender", "Tus decisiones"),
       errores: part("errores", "Tus errores"),

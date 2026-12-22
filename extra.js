@@ -1282,7 +1282,7 @@
     const fo = window.tkFocoOf && window.tkFocoOf(dayKey(mon));
     return `Esta semana llevas <b>${W.length}</b> ${W.length === 1 ? "operación" : "operaciones"}: ${fmtV(st.tot, st.mt)}, y <b>${pc} %</b> dentro de tu plan${pg != null ? ` (la semana pasada, ${pg} %)` : ""}.` +
       (ev.length ? ` Has tenido ${ev.length} ${ev.length === 1 ? "operación evitable" : "operaciones evitables"}${evR ? `, que te ${ev.length === 1 ? "costó" : "costaron"} ${num(evR, 1)} R` : ""}.` : " Ninguna fuera del plan: así se hace.") +
-      (fo ? ` Tu foco es «${esc(fo.label)}».` : "") + ` El detalle, en <a href="#ahorro">Lo que te ahorras</a>.`;
+      (fo ? ` Ahora trabajas esto: «${esc(fo.label)}» (en <a href="#mejorar">Mejorar</a>).` : "") + ` El detalle, en <a href="#ahorro">Lo que te ahorras</a>.`;
   }
   function riskAns(C) {
     const p = S.plan || {}, W = C.filter(t => t.risk_pct != null);

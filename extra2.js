@@ -1437,30 +1437,28 @@
   const LVL = [[0, 1], [3, 2], [8, 3], [16, 4], [30, 5]];
   function training() {
     const C = closed(S.trades).slice().sort((a, b) => new Date(a.open_time) - new Date(b.open_time)), p = S.plan || {}, mx = p.maxTrades || 3;
-    if (!C.length) return `<div class="tr-empty"><span class="tr-k">Tu entrenamiento</span><p>Cuando cierres tus primeras operaciones, aquí tendrás tu misión de la semana y el nivel de cada norma.</p></div>`;
+    if (!C.length) return `<div class="tr-empty"><span class="tr-k">Tu entrenamiento</span><p>Cuando cierres tus primeras operaciones, aquí tendrás la norma que más rompes y el nivel de cada una.</p></div>`;
     const keysOf = t => new Set(evaluate(t).fail.map(f => NK(f.fix)).filter(Boolean));
     const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
     const cnt = {}; C.filter(t => { const d = new Date(dateOf(t)); return d < mon && d >= mon - 30 * 864e5; }).forEach(t => keysOf(t).forEach(k => cnt[k] = (cnt[k] || 0) + 1));
     let top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
     if (!top) { const c2 = {}; C.filter(t => new Date(dateOf(t)) >= Date.now() - 30 * 864e5).forEach(t => keysOf(t).forEach(k => c2[k] = (c2[k] || 0) + 1)); top = Object.entries(c2).sort((a, b) => b[1] - a[1])[0]; }
-    const FM = { stop: "stop", stopmov: "stop", riesgo: "risk", horario: "hora", maxops: "max", limite: "lim" }, fo = window.tkFocoOf && window.tkFocoOf(dayKey(mon)), fk = fo && FM[fo.k];
-    if (fk) top = [fk, cnt[fk] || 0, true];
     const tk = todayKey();
-    // misión
+    // la norma que más se rompe (en qué centrarte lo dice solo «Mejorar»)
     let mis;
-    if (!top) mis = `<div class="tr-ms free"><span class="tr-k">Tu misión de esta semana</span><h2>Mantener todo como está.</h2><p class="tr-sub">No has roto ninguna norma en los últimos 30 días. Esta semana no hay nada que arreglar: solo repetir.</p></div>`;
+    if (!top) mis = `<div class="tr-ms free"><span class="tr-k">Tus normas</span><h2>Mantener todo como está.</h2><p class="tr-sub">No has roto ninguna norma en los últimos 30 días. Esta semana no hay nada que arreglar: solo repetir.</p></div>`;
     else {
       const k = top[0], days = [];
       for (let i = 0; i < 5; i++) { const d = new Date(mon); d.setDate(d.getDate() + i); const dk = dayKey(d), T = C.filter(t => dayKey(dateOf(t)) === dk), br = T.some(t => keysOf(t).has(k));
         days.push(`<div class="${dk > tk ? "fu" : br ? "no" : T.length ? "ok" : dk === tk ? "" : "nt"}${dk === tk ? " td" : ""}"><b>${dk > tk ? "" : br ? ico("x", 15, 2.6) : T.length ? ico("check", 16, 2.6) : dk === tk ? "Hoy" : "—"}</b>${d.toLocaleDateString("es-ES", { weekday: "short" }).replace(".", "")}</div>`); }
       const okN = days.filter(x => x.startsWith('<div class="ok')).length;
-      mis = `<div class="tr-ms"><span class="tr-k hl">Tu misión de esta semana</span><h2>${MISS[k].replace("{mx}", mx)}</h2><p class="tr-sub">${top[2] ? `La elegiste como foco de esta semana${top[1] ? ` · la rompiste ${top[1]} ${top[1] === 1 ? "vez" : "veces"} en los 30 días anteriores` : ""}.` : `La has roto ${top[1]} ${top[1] === 1 ? "vez" : "veces"} en los últimos 30 días. Es la que más te cuesta.`}</p>
+      mis = `<div class="tr-ms"><span class="tr-k hl">La norma que más rompes</span><h2>${MISS[k].replace("{mx}", mx)}</h2><p class="tr-sub">La has roto ${top[1]} ${top[1] === 1 ? "vez" : "veces"} en los últimos 30 días. Es la que más te cuesta.</p>
         <div class="tr-wk">${days.join("")}</div><div class="tr-wl">${okN ? `${okN} ${okN === 1 ? "día cumplida" : "días cumplida"} esta semana` : "Cada día que operes y la cumplas, se marca aquí."}<span>· sin operar no cuenta ni suma</span></div>
         <div class="tr-tip"><b>Truco para hoy:</b> ${TIPS[k]}</div></div>`;
     }
     // niveles
     const rows = Object.keys(NLAB).map(k => { let s = 0; for (let i = C.length - 1; i >= 0; i--) { if (keysOf(C[i]).has(k)) break; s++; } const ever = C.some(t => keysOf(t).has(k)); const lv = LVL.filter(x => s >= x[0]).pop()[1], nx = LVL.find(x => x[1] === lv + 1); return { k, s, lv, nx, ever }; }).sort((a, b) => b.lv - a.lv || b.s - a.s);
-    const lvH = rows.map(r => `<div class="tr-l${top && r.k === top[0] ? " mis" : ""}"><b>${NLAB[r.k]}</b><span class="tr-lv">Nivel ${r.lv}${r.lv === 5 ? " · maestro" : top && r.k === top[0] ? " · en misión" : ""}</span>
+    const lvH = rows.map(r => `<div class="tr-l${top && r.k === top[0] ? " mis" : ""}"><b>${NLAB[r.k]}</b><span class="tr-lv">Nivel ${r.lv}${r.lv === 5 ? " · maestro" : top && r.k === top[0] ? " · la que más rompes" : ""}</span>
       <div class="tr-steps">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= r.lv ? "f" : ""}"></i>`).join("")}</div>
       <small>${!r.ever ? `Nunca la has roto · ${r.s} ${r.s === 1 ? "operación" : "operaciones"}` : r.lv === 5 ? `${r.s} operaciones seguidas sin fallar` : `${r.s} seguidas · ${r.nx[0] - r.s} más para el nivel ${r.nx[1]}`}</small></div>`).join("");
     return `<div class="tr-g">${mis}<div class="tr-lvl"><span class="tr-k">Tus niveles</span>${lvH}<p class="tr-how">Cada norma sube de nivel con operaciones seguidas sin romperla: 3, 8, 16 y 30. Si la rompes, vuelve al nivel 1.</p></div></div>`;

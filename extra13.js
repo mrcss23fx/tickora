@@ -109,7 +109,7 @@
     const title = !W.L.length ? `Esta semana aún no has operado.` : W.saved > 0.5 ? `${w === Mo.tw ? "Esta semana" : "Esa semana"} no perdiste <em>${fmt(W.saved)}</em> que antes sí perdías.` : `${w === Mo.tw ? "Esta semana" : "Esa semana"} tus errores evitables te costaron <em class="sv-neg">${fmt(W.cost)}</em>.`;
     const sub = !W.L.length ? `Operar menos cuando no toca también es ahorrar. ${ref[0].toUpperCase() + ref.slice(1)}, tus errores evitables te costaban ${fmt(Mo.bWeek)} por semana.`
       : W.saved > 0.5 ? `Tus errores evitables te costaron ${fmt(W.cost)}. ${ref[0].toUpperCase() + ref.slice(1)} te costaban ${fmt(Mo.bWeek)} por semana. No depende del mercado: depende de ti.`
-      : `${ref[0].toUpperCase() + ref.slice(1)} te costaban ${fmt(Mo.bWeek)} por semana. No pasa nada: mira abajo qué norma se te escapó y céntrate en esa.`;
+      : `${ref[0].toUpperCase() + ref.slice(1)} te costaban ${fmt(Mo.bWeek)} por semana. No pasa nada: abajo tienes qué pasó.`;
     const why = W.saved > 0.5 ? `<div class="sv-k">De dónde sale</div>
       ${W.E.length && W.lv > 0.5 ? `<div class="sv-row"><span class="sv-ic">${ic("lock")}</span><span><b>Tu candado actuó ${W.E.length === 1 ? "1 vez" : W.E.length + " veces"}</b><small>${esc((x => x.charAt(0).toUpperCase() + x.slice(1))(W.reasons.join(" · ")))}</small></span><span class="sv-m t">≈ ${fmt(W.lv)}</span></div>` : ""}
       ${W.worked.length && W.pv > 0.5 ? `<div class="sv-row"><span class="sv-ic v">${ic("pause")}</span><span><b>Paraste ${W.H.length === 1 ? "1 vez" : W.H.length + " veces"}</b><small>${W.worked.length} de ${W.H.length} veces, tu siguiente operación fue dentro del plan (o no volviste a operar)</small></span><span class="sv-m v">≈ ${fmt(W.pv)}</span></div>` : ""}
@@ -127,7 +127,6 @@
         <div class="card sv-c"><div class="sv-k">Partidas ganadas</div><div class="sv-stat">${W.won} de ${W.days}</div><div class="sv-meter"><i style="width:${W.days ? Math.round(W.won / W.days * 100) : 0}%" class="v"></i></div><small class="muted">Días de la semana sin ninguna operación fuera del plan</small></div>
         <div class="card sv-c"><div class="sv-k">Errores evitables</div><div class="sv-stat">${W.evN}</div><div class="sv-meter"><i style="width:${Math.min(100, W.evN / Math.max(1, Mo.bEvN, W.evN) * 100)}%" class="r"></i></div><small class="muted">${Mo.pre ? "Antes de Tickora" : "Al empezar"}: ${num(Mo.bEvN, 1).replace(/,0$/, "")} por semana</small></div>
       </div>
-      ${window.tkFocoBlock ? window.tkFocoBlock() : ""}
       <div class="sv-acts"><a class="btn" href="#errores">Ver mis errores</a><button type="button" class="btn ghost" data-svsave>Guardar en mi diario</button></div>
       <p class="muted small" style="margin:0">Desde que empezaste: ${Mo.total >= 0 ? `${fmt(Mo.total)} menos en errores evitables que ${ref}` : `tus errores evitables te han costado ${fmt(-Mo.total)} más que ${ref}`}.</p></div>`;
   }
