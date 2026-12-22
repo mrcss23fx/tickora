@@ -8,13 +8,12 @@
   const A = window.TKAPP, V = window.TK_VIEWS, X2 = window.TK_X2;
   if (!A || !V || !X2 || !V.inicio) return;
   const { S, sb, esc, toast, lsGet, lsSet, NAV_APPS, tradeStats, fmtV, ico } = A;
-  const HAPPS = (A.NAV_SIMPLE ? [] : ["hoy"]).concat(["analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"]);
+  const HAPPS = ["hoy", "analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"];
   const EXTRA = { semana: "Tu semana", noticia: "Próxima noticia fuerte", nota: "Tu nota", atajos: "Atajos" };
   const SIZES = [["s", "1×1"], ["w", "Ancho"], ["t", "Alto"], ["l", "Grande"]];
   const appName = k => (NAV_APPS.find(a => a[0] === k) || [k, EXTRA[k] || k])[1];
   // por defecto, el mismo reparto que la portada de cuadros (sin tocar, se deja su rejilla propia)
-  /* 22-dic: en la página «Hoy» los cuadros van al final («Tus bloques»): de entrada, los 4 apartados; el resto, en «Añadir bloque» */
-  const DEF = () => A.NAV_SIMPLE ? ({ order: ["analizar", "diario", "resultados", "nota"], size: { analizar: "t", diario: "t", resultados: "t", nota: "t" }, hidden: ["plan", "calendario", "cartera", "backtest", "asistente"], note: "", custom: false }) : ({ order: ["resultados", "hoy", "calendario", "plan", "analizar", "diario", "cartera", "backtest", "asistente"], size: { resultados: "l", hoy: "t", calendario: "t", plan: "l", analizar: "t", diario: "t", cartera: "t" }, hidden: [], note: "", custom: false });
+  const DEF = () => ({ order: ["resultados", "hoy", "calendario", "plan", "analizar", "diario", "cartera", "backtest", "asistente"], size: { resultados: "l", hoy: "t", calendario: "t", plan: "l", analizar: "t", diario: "t", cartera: "t" }, hidden: [], note: "", custom: false });
   const PRESETS = {
     "Completo": Object.assign(DEF(), { custom: true }),
     "Solo lo de hoy": { order: ["hoy", "plan", "noticia", "analizar", "semana"], size: { hoy: "w", analizar: "w" }, hidden: HAPPS.filter(k => !["hoy", "plan", "analizar"].includes(k)), note: "", custom: true },
@@ -27,8 +26,7 @@
   let P = lsGet("tk-hlay", null) || { cur: DEF(), tpls: {}, active: "" };
   let loaded = false, saveT = 0;
   const clean = L => { L = Object.assign(DEF(), L || {}); const all = HAPPS.concat(Object.keys(EXTRA)); L.order = (L.order || []).filter((k, i, a) => all.includes(k) && a.indexOf(k) === i); HAPPS.forEach(k => { if (!L.order.includes(k) && !L.hidden.includes(k)) L.order.push(k); }); L.hidden = (L.hidden || []).filter(k => all.includes(k) && !L.order.includes(k)); return L; };
-  const fresh = () => { P.cur = clean(A.NAV_SIMPLE && !(P.cur && P.cur.custom) ? DEF() : P.cur); };
-  fresh();
+  P.cur = clean(P.cur);
   const copy = o => JSON.parse(JSON.stringify(o));
   function save() {
     // lo que cambias se guarda en el diseño que estás usando (o en tu portada de cuadros si no hay ninguno)
@@ -39,7 +37,7 @@
   function load() {
     if (loaded || !S.user || !sb) return; loaded = true;
     sb.from("docs").select("data").eq("col", "prefs").eq("id", "inicio").maybeSingle().then(({ data }) => {
-      if (data && data.data && data.data.cur) { P = data.data; fresh(); P.tpls = P.tpls || {}; lsSet("tk-hlay", P); if (isGrid()) apply(); }
+      if (data && data.data && data.data.cur) { P = data.data; P.cur = clean(P.cur); P.tpls = P.tpls || {}; lsSet("tk-hlay", P); if (isGrid()) apply(); }
     }, () => {});
   }
   const isGrid = () => !!document.querySelector(".hb-full .hb-grid");
@@ -65,7 +63,7 @@
   function apply() {
     const g = document.querySelector(".hb-full .hb-grid"); if (!g) return;
     const L = P.cur, byK = {};
-    if (!L.custom && !editing && !A.NAV_SIMPLE) { g.classList.remove("hz-on", "hz-edit"); paintBar(); return; } // sin tocar: la portada de siempre
+    if (!L.custom && !editing) { g.classList.remove("hz-on", "hz-edit"); paintBar(); return; } // sin tocar: la portada de siempre
     g.classList.remove("g9");
     g.querySelectorAll(":scope > .hb-t[data-hc]").forEach(t => { byK[t.dataset.hc] = t; });
     g.querySelectorAll(":scope > .hz-new").forEach(t => { byK[t.dataset.hc] = t; });
@@ -86,7 +84,7 @@
     let b = row.querySelector(".hz-bar"); if (!b) { b = document.createElement("div"); b.className = "hz-bar"; const sw = row.querySelector(".hx-sw"); row.insertBefore(b, sw || null); }
     b.innerHTML = editing
       ? `<button type="button" class="hz-b" data-hz="add">${I(IC.plus, 15)}Añadir bloque</button><button type="button" class="hz-b" data-hz="tpl">${I(IC.tpl, 15)}Diseños</button><button type="button" class="hz-b" data-hz="reset">Restablecer</button><button type="button" class="hz-b hz-pri" data-hz="done">Listo</button>`
-      : `<button type="button" class="hz-b" data-hz="edit">${I(IC.edit, 15)}${P.active ? "Editar «" + esc(P.active) + "»" : A.NAV_SIMPLE ? "Editar bloques" : "Editar inicio"}</button>`;
+      : `<button type="button" class="hz-b" data-hz="edit">${I(IC.edit, 15)}${P.active ? "Editar «" + esc(P.active) + "»" : "Editar inicio"}</button>`;
     if (!b.__b) { b.__b = 1; b.addEventListener("click", e => { const t = e.target.closest("[data-hz]"); if (!t) return; e.stopPropagation(); act(t.dataset.hz, t); }); }
   }
   function paintEdit(g) {
@@ -168,7 +166,7 @@
   const goGrid = () => { lsSet("tk-home3", "grid"); lsSet("tk-home", "grid"); if (A.NAV_SIMPLE) lsSet("tk-home5", "grid"); };
   function useDesign(n) {
     if (n) { if (!P.tpls[n]) return; P.active = n; P.cur = clean(copy(P.tpls[n])); }
-    else { P.active = ""; P.cur = clean(P.base && (P.base.custom || !A.NAV_SIMPLE) ? copy(P.base) : DEF()); }
+    else { P.active = ""; P.cur = clean(P.base ? copy(P.base) : DEF()); }
     lsSet("tk-hlay", P); save(); goGrid(); editing = false; rer();
   }
   async function newDesign() {
@@ -187,7 +185,7 @@
     const pl = document.createElement("button"); pl.type = "button"; pl.className = "hz-plus"; pl.title = "Crear un diseño nuevo de Inicio"; pl.setAttribute("aria-label", "Crear un diseño nuevo de Inicio"); pl.innerHTML = I(IC.plus, 15); sw.appendChild(pl);
     if (!sw.__hz) { sw.__hz = 1; sw.addEventListener("click", e => {
       const d = e.target.closest("[data-hzd]"), p = e.target.closest(".hz-plus"), g = e.target.closest('[data-home="grid"],[data-home3="grid"]');
-      if (d) { e.stopPropagation(); useDesign(d.dataset.hzd); } else if (p) { e.stopPropagation(); newDesign(); } else if (g && P.active) { P.active = ""; P.cur = clean(P.base && (P.base.custom || !A.NAV_SIMPLE) ? copy(P.base) : DEF()); lsSet("tk-hlay", P); }
+      if (d) { e.stopPropagation(); useDesign(d.dataset.hzd); } else if (p) { e.stopPropagation(); newDesign(); } else if (g && P.active) { P.active = ""; P.cur = clean(P.base ? copy(P.base) : DEF()); lsSet("tk-hlay", P); }
     }, true); }
   }
 
@@ -204,7 +202,5 @@
     b.onclick = () => { goGrid(); editing = true; S.lastView = null; A.render(); };
     sw.parentNode.insertBefore(b, sw);
   }
-  /* la página «Hoy» (hoy.js) pinta los mismos cuadros al final */
-  window.tkBloques = { load, bind() { apply(); paintSw(); }, editing: () => editing, many: () => Object.keys(P.tpls || {}).length > 0 };
   if (S.loaded && (location.hash === "#inicio" || !location.hash)) { S.lastView = null; A.render(); }
 })();

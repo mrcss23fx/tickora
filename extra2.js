@@ -61,7 +61,7 @@
     return { today, st, p, C90, s90, good, nextHigh: ev && ev.find(e => e.impact === "High"), todayEv, sess, pages, phase, a, b, now, wi: W ? W.i : 0, wn: W ? W.n : 1 };
   }
   /* portada: 8 aplicaciones en cuadros vivos; al entrar en una ves sus categorías */
-  const HAPPS = A.NAV_SIMPLE ? ["analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"] : ["hoy", "analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"];
+  const HAPPS = ["hoy", "analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"];
   const appDef = k => NAV_APPS.find(a => a[0] === k) || (A.APP_DEFS || []).find(a => a[0] === k); // con la navegación sencilla, los cuadros de Inicio usan las definiciones de siempre
   const APPDESC = {
     hoy: "Tu sesión de hoy: lo que llevas, tus límites, tu horario y las noticias.",
@@ -1083,7 +1083,7 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
   }
   function bindHomeSw() { $$("[data-home]").forEach(b => b.onclick = () => { lsSet("tk-home", b.dataset.home); re(); }); }
-  /* los cuadros de cada apartado: la portada de cuadros y «Tus bloques» de la página «Hoy» */
+  /* los cuadros de cada apartado: la portada de cuadros */
   const homeGrid = D => `<div class="hb-grid${HAPPS.filter(k => appDef(k)).length === 9 ? " g9" : ""}${S.hcSel ? " has" : ""}">${HAPPS.filter(k => appDef(k)).map(k => { const on = S.hcSel === k; return `<div class="hb-t t-${k} ${S.hbAnim ? "noanim" : ""}${on ? " sel" : ""}" role="button" tabindex="0" data-hc="${k}" data-href="${appHref(k)}" aria-expanded="${on}" aria-label="${esc(appDef(k)[1])}: ${esc(APPDESC[k])}">${on ? calmOpen(k, D) : appTile(k, D)}</div>`; }).join("")}</div>`;
   V.inicio = {
     view() {
@@ -1169,7 +1169,7 @@
   window.tkCrumb = function (view) {
     const app = appOf(view === "op" ? "historial" : view), many = app && app[2].length > 1;
     const back = view === "informe" ? ["#calendario", "Calendario"] : !app ? ["#inicio", "Inicio"] : view === "op" ? ["#historial", "Operaciones"] : ["#inicio", "Inicio"];
-    return `<div class="pgbar">${view === "inicio" ? "" : `<a class="hb-back" href="${back[0]}">${I('<path d="M12 5l-5 5 5 5"/>', 16, 2.2)} ${esc(A.NAV_SIMPLE && back[1] === "Inicio" ? "Hoy" : back[1])}</a>`}
+    return `<div class="pgbar"><a class="hb-back" href="${back[0]}">${I('<path d="M12 5l-5 5 5 5"/>', 16, 2.2)} ${esc(back[1])}</a>
       ${many && view !== "op" ? `<nav class="pgtabs${app[2].length < 4 ? " few" : ""}" aria-label="${esc(app[1])}">${app[2].map(([k, l]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ""}>${ico(k, 16)}<span>${esc(l)}</span></a>`).join("")}</nav>` : `<span class="pgtabs-sp"></span>`}
       <div class="xpop pgadd"><button type="button" class="hbtb" data-plus aria-haspopup="true" aria-expanded="false" title="Crear" aria-label="Crear">${I(IC.plus, 18, 2.2)}</button><div class="xpopm right" id="plusM" hidden>${actions().slice(0, 5).map((a, i) => `<button type="button" class="xpopb" data-pa="${i}">${esc(a[0])}</button>`).join("")}</div></div></div>`;
   };
