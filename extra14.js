@@ -200,7 +200,7 @@
 
   /* bloque para «Lo que te ahorras»: el revisor semanal */
   window.tkFocoBlock = () => {
-    if (S.foco === null) { loadFoco().then(() => { if (/^#ahorro/.test(location.hash)) { S.lastView = null; A.render(); } }); return ""; }
+    if (S.foco === null) { loadFoco().then(() => { if (window.tkOn("ahorro")) { S.lastView = null; A.render(); } }); return ""; }
     const now = new Date(), mon = monday(now), wd = (now.getDay() + 6) % 7, late = wd >= 4; // desde el viernes se propone la siguiente
     const base = late ? mon : monday(addDays(mon, -7)), target = late ? addDays(mon, 7) : mon, P = proposal(base), have = window.tkFocoOf(target), cur = window.tkFocoOf(mon);
     const opts = Object.keys(LBL).map(k => `<option value="${k}" ${(have ? have.k : P.k) === k ? "selected" : ""}>${LBL[k]}</option>`).join("");

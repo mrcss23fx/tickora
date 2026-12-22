@@ -89,7 +89,9 @@
   V.conocete = {
     view() {
       if (!healthOk()) return `<div class="cn"><div class="xhead"><div><h1>Conócete</h1><div class="small muted">Antes de empezar</div></div></div><div class="dj-c" style="max-width:640px"><p class="ap-sm" style="margin:0">Para conocerte, Tickora tiene que guardar cómo reaccionas y cómo te sientes al operar. Es información personal: necesita tu permiso y solo la ves tú.</p><a class="x-ch pri" href="#ajustes" style="margin-top:14px;display:inline-flex">Activar en Ajustes</a></div></div>`;
-      if (!S.menteLoaded) { loadMente().then(() => { if (location.hash === "#conocete") { S.lastView = null; re(); } }); return `<div class="dj-c" aria-busy="true">Cargando…</div>`; }
+      if (!S.menteLoaded) { loadMente().then(() => { if (S.menteLoaded && window.tkOn("conocete")) { S.lastView = null; re(); } }); return `<div class="dj-c" aria-busy="true">Cargando…</div>`; }
+      /* con la ficha hecha, las preguntas esperan plegadas hasta que quieras volver a responder */
+      if (S.menteP && S.menteP.v === 2 && !S.cono && location.hash !== "#conocete") return `<div class="cn"><div class="xhead"><div><h1>¿Qué harías tú?</h1><div class="small muted">Seis situaciones reales y cuatro preguntas</div></div></div><div class="dj-c cn-done"><p class="ap-sm">Ya respondiste, y tu ficha está arriba. Si has cambiado, vuelve a responder: son 2 minutos.</p><a class="x-ch" href="#conocete">Volver a responder</a></div></div>`;
       const c = st(), sc = STEPS.at(c.i).startsWith("s");
       return `<div class="cn"><div class="xhead"><div><h1>${sc ? "¿Qué harías <em>tú</em>?" : "Crea tu <em>ficha de trader</em>"}</h1><div class="small muted">${sc ? "Nadie se conoce del todo preguntándose qué le saca del plan. Por eso te pongo en situaciones reales y miro qué eliges" : "Unas preguntas directas. Tu ficha se va rellenando con cada respuesta"} · 2 minutos</div></div></div>
         <div class="cn-g"><div class="dj-c cn-main">${stepView(c)}</div><aside class="cn-side">${ficha(c)}</aside></div></div>`;
@@ -114,15 +116,16 @@
           const P = Object.assign({}, S.menteP || {}, { v: 2, trig: c.trig.slice(), calm: c.calm.slice(), tone: c.tone || "cercano", exp: c.exp, goal: c.goal, why: (c.why || "").trim(), scen: Object.assign({}, c.ans), scores: scores(c), ts: Date.now() });
           const { error } = await sb.from("docs").upsert({ user_id: S.user.id, col: "mente", id: "perfil", data: P, updated_at: new Date().toISOString() });
           if (error) { toast("No se pudo guardar"); b.disabled = false; return; }
-          S.menteP = P; S.cono = null; toast("Tu ficha está guardada"); location.hash = "#comofuncionas";
+          S.menteP = P; S.cono = null; S.lastView = null; toast("Tu ficha está guardada"); if (location.hash === "#comofuncionas") re(); else location.hash = "#comofuncionas";
         }
       });
     }
   };
+  /* «Cambiar mi ficha» y «Volver a responder»: abre las preguntas aunque ya estés en Tu mente */
+  document.addEventListener("click", e => { if (e.target.closest && e.target.closest('a[href="#conocete"]') && S.menteLoaded) { st(); S.lastView = null; if (location.hash === "#conocete") { re(); if (window.tkSec) window.tkSec.go("situaciones", true); } } });
   /* «Ahora no» en la portada: no volver a pedirlo hasta mañana */
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-cono-skip]"); if (!b) return; lsSet("tk-conoskip", todayKey()); if (window.__tkHero) window.__tkHero(); else { S.lastView = null; re(); } });
   window.tkConoPending = () => healthOk() && S.menteLoaded && !(S.menteP && S.menteP.v === 2) && lsGet("tk-conoskip", "") !== todayKey();
   /* la portada se pinta antes de que llegue tu perfil: cuando llega, se repinta la pregunta */
   let tries = 0; const iv = setInterval(() => { if (++tries > 40) return clearInterval(iv); const q = document.getElementById("hxq"); if (q && window.__tkHero && !S.hqStep && window.tkConoPending() && !q.querySelector('[href="#conocete"]')) { window.__tkHero(); clearInterval(iv); } }, 500);
-  if (A.S && A.S.loaded && location.hash === "#conocete") { S.lastView = null; A.render(); }
-})();
+  })();

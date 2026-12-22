@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const A = window.TKAPP;
-  const { S, sb, esc, SVG, fmtR, fmtV, fmtVt, fmtMoney, mOf, sumM, oneR, dispCur, moneyOn, prefU, CURS, fmtVabs, fmtLim, fmtMs, num, dayKey, todayKey, evaluate, tradeStats, toast, render, spark, lsGet, lsSet, acctName, selAcct, FEELS, greet, money, inSession, MESES_L, NAV_APPS, appOf, ico, isDark } = A;
+  const { S, sb, esc, SVG, fmtR, fmtV, fmtVt, fmtMoney, mOf, sumM, oneR, dispCur, moneyOn, prefU, CURS, fmtVabs, fmtLim, fmtMs, num, dayKey, todayKey, evaluate, tradeStats, toast, render, spark, lsGet, lsSet, acctName, selAcct, FEELS, greet, money, inSession, MESES_L, NAV_APPS, appOf, ico, isDark, isPrac, progPer, inPer, perTxt } = A;
   const V = window.TK_VIEWS;
   if (!((window.TKAPP && TKAPP.APP_DEFS) || NAV_APPS || []).some(a => a[0] === "calendario")) {
     let tried = false; try { tried = sessionStorage.getItem("tk-fresh") === "1"; sessionStorage.setItem("tk-fresh", "1"); } catch (e) {}
@@ -77,11 +77,11 @@
   };
   const CATDESC = {
     hoy: "Lo que llevas hoy, tus límites y tu horario", noticias: "Noticias que mueven el mercado esta semana", plan: "Tus normas, tus límites y tu horario",
-    analizar: "Gráfico en directo", backtest: "Crea y continúa tus sesiones", btanalisis: "Tus estadísticas de práctica", btops: "Todo lo que has operado practicando", btnotas: "Tus notas de cada sesión",
-    comofuncionas: "Tu mejor y tu peor versión, y lo que las separa", rendimiento: "Todos tus números, en dinero y en R", progreso: "Cuánto cumples tu plan y qué normas rompes", emociones: "Qué emociones te ayudan y cuáles te cuestan", historial: "Todas tus operaciones en una tabla", calendario: "Tu resultado de cada día; toca uno para ver su informe",
+    analizar: "Gráfico en directo", backtest: "Crea y continúa tus sesiones", btops: "Todo lo que has operado practicando", btnotas: "Tus notas de cada sesión",
+    progreso: "Cuánto cumples tu plan, tus errores y lo que te ahorras", mente: "Cómo funcionas tú, tus emociones y qué harías tú", rendimiento: "Todos tus números, en dinero y en R", historial: "Todas tus operaciones en una tabla", calendario: "Tu resultado de cada día; toca uno para ver su informe",
     diario: "Tus páginas", cuentas: "De verdad y de práctica, en un solo sitio", finanzas: "Lo que pagas y cobras", asistente: "Pregunta por tus números"
   };
-  const MAINV = { calendario: "calendario", hoy: "hoy", diario: A.NAV_SIMPLE ? "calendario" : "diario", resultados: "ahorro", plan: "plan" };
+  const MAINV = { calendario: "calendario", hoy: "hoy", diario: A.NAV_SIMPLE ? "calendario" : "diario", resultados: "progreso", plan: "plan" };
   const appHref = k => "#" + (MAINV[k] || appDef(k)[2][0][0]);
   const rbtn = (href, label) => `<a class="hb-go" href="${href}" aria-label="Entrar en ${esc(label)}" title="Entrar en ${esc(label)}" data-stop>${I(ARW, 16, 2)}</a>`;
   const tFoot = (name, sub, href) => `<div class="hb-tf"><span><b>${esc(name)}</b><small>${sub}</small></span>${rbtn(href, name)}</div>`;
@@ -134,13 +134,12 @@
       grupo: ["Pronto", "llega en el último paso", null],
       analizar: [esc((S.an && S.an.sym) || "EURUSD"), "se abre en " + (TFL[lsGet("tk-tf", "5m")] || ""), null],
       backtest: [String(D.sess.length), D.sess.length === 1 ? "sesión" : "sesiones", null],
-      btanalisis: [BT() ? BT().hms(D.sess.reduce((a, x) => a + (x.secs || 0), 0)) : "—", "de estudio", null],
       btops: [String(sim.length), sst.n ? fmtV(sst.tot, sst.mt) + " simulado" : "simuladas", null],
       btcal: [sst.n ? fmtV(sst.tot, sst.mt) : "—", "resultado simulado", null],
       btnotas: [String((S.pages || []).filter(x => !x.isTpl && (x.bt || x.tpl === "bt")).length), "notas", null],
       rendimiento: [D.s90.n ? fmtV(D.s90.tot, D.s90.mt) : "—", "en 90 días", D.s90.win != null ? D.s90.win / 100 : null],
       progreso: [D.C90.length ? Math.round(D.good / D.C90.length * 100) + " %" : "—", "dentro del plan", D.C90.length ? D.good / D.C90.length : null],
-      emociones: [healthOk() ? (topF ? esc(topF[0]) : "—") : "Desactivado", healthOk() ? "la más frecuente" : "actívalo en Ajustes", null],
+      mente: [healthOk() ? (topF ? esc(topF[0]) : "—") : "Desactivado", healthOk() ? "la más frecuente" : "actívalo en Ajustes", null],
       historial: [String(S.allTrades.length), "operaciones", null],
       calendario: [w.n ? fmtV(w.tot, w.mt) : "—", "últimos 7 días", null],
       informe: [D.st.n ? fmtV(D.st.tot, D.st.mt) : "—", "hoy", null],
@@ -148,9 +147,7 @@
       cuentas: [String((S.accts || []).filter(a => a.status !== "archivada").length), "cuentas activas", null],
       finanzas: [inSession(D.p) ? "Bloqueado" : "Disponible", inSession(D.p) ? "hasta las " + hmM(D.b) : "cobros y gastos", null],
       asistente: ["R", "responde con tus datos", null],
-      noticias: [D.nextHigh ? hhmm(D.nextHigh.ts) : "—", D.nextHigh ? "próxima fuerte · " + esc(D.nextHigh.country) : "sin noticias fuertes", null],
-      aprender: window.tkApTile ? window.tkApTile("aprender") : ["—", "tus decisiones", null],
-      errores: window.tkApTile ? window.tkApTile("errores") : ["—", "tus errores", null]
+      noticias: [D.nextHigh ? hhmm(D.nextHigh.ts) : "—", D.nextHigh ? "próxima fuerte · " + esc(D.nextHigh.country) : "sin noticias fuertes", null]
     };
     return M[k] || ["", "", null];
   }
@@ -382,7 +379,7 @@
         <div class="pz-si"><small>Tu regla de hoy</small><p><b>Si</b> ${esc(a.sit)} <b>→</b> ${esc(a.then)}</p>${added ? `<span class="pz-ok">${ico("check", 14, 2.6)} Está en tu cuadro de Mi plan</span>` : `<button type="button" class="btn2" data-go="si-add">Llevarla a Mi plan hoy</button>`}</div>
         <div class="pz-data"><small>Lo que dicen tus datos</small><p>${esc(mPattern())}</p></div>
         <div class="pz-links"><button type="button" class="pz-l" data-go="hoy">Cambiar mis respuestas de hoy</button><a class="pz-l" href="#conocete" data-close>Ver o cambiar mi ficha de trader</a><a class="pz-l" href="#comofuncionas" data-close>Cómo funcionas tú</a></div>`,
-        f: `<span class="pz-more">Ver más:</span><a class="pz-l" href="#rendimiento" data-close>Rendimiento</a><a class="pz-l" href="#progreso" data-close>Disciplina</a><a class="pz-l" href="#emociones" data-close>Emociones</a>` };
+        f: `<span class="pz-more">Ver más:</span><a class="pz-l" href="#rendimiento" data-close>Números</a><a class="pz-l" href="#progreso" data-close>Disciplina</a><a class="pz-l" href="#mente" data-close>Tu mente</a>` };
     }
     function paint() {
       const x = body();
@@ -458,10 +455,11 @@
     const { data, error } = await sb.from("docs").select("id,data").eq("col", "plandia").eq("id", "d" + day);
     if (!error && data && data[0]) { S.planOk = { day, ts: data[0].data.ts }; if (document.getElementById("hday") && window.__tkDay) window.__tkDay(); const t = document.querySelector('.hb-t[data-hc="plan"]:not(.sel)'); if (t) { t.innerHTML = appTile("plan", hData()); bindWidgets(t); } }
   }
-  async function loadMente() {
-    if (S.menteLoaded || S.menteLoading || !healthOk()) return; S.menteLoading = true;
+  /* si ya se está cargando, devuelve esa misma carga: así quien la espera no repinta antes de tiempo */
+  function loadMente() { if (S.menteLoaded || !healthOk()) return Promise.resolve(); return S.menteLoading || (S.menteLoading = loadMente1()); }
+  async function loadMente1() {
     try { const { data, error } = await sb.from("docs").select("id,data").eq("col", "mente"); if (!error) { S.mente = {}; (data || []).forEach(d => { if (d.id === "perfil") S.menteP = d.data; else S.mente[String(d.id).slice(1)] = d.data; }); S.menteLoaded = true; } }
-    finally { S.menteLoading = false; }
+    finally { S.menteLoading = null; }
     const t = document.querySelector('.hb-t[data-hc="resultados"]:not(.sel)');
     if (t) { t.innerHTML = appTile("resultados", hData()); bindWidgets(t); }
     if (document.getElementById("hxq") && window.__tkHero && !S.hqStep) window.__tkHero();
@@ -531,7 +529,7 @@
   function navDrawer(o) {
     o = o || {};
     const old = document.querySelector(".xdrawer.navd"); if (old) { if (!o.hover) old.remove(); return; }
-    const cur = (location.hash || "#inicio").slice(1).split("/")[0] || "inicio", curApp = appOf(cur);
+    const cur = window.tkRoute().view, curApp = appOf(cur);
     const box = document.createElement("div"); box.className = "xdrawer navd nv2"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Todas las categorías");
     let D = null, X = null; try { D = hData(); X = dayX(D); } catch (e) { }
     const GRP = A.NAV_SIMPLE ? [["Operar", "#86a9ff", ["hoy", "analizar", "plan"]], ["Revisar", "#c49dff", ["diario", "resultados"]], ["Tú", "#5fd4c0", ["cuentas", "asistente", "ajustes"]]] : [["Operar", "#86a9ff", ["hoy", "analizar", "backtest", "plan"]], ["Revisar", "#c49dff", ["resultados", "calendario", "diario"]], ["Tú", "#5fd4c0", ["cartera", "asistente", "ajustes"]]];
@@ -558,7 +556,7 @@
       } catch (e) { }
       return "";
     };
-    const SUBD = { ahorro: "Tu parte de la semana", comofuncionas: "Tus dos versiones y tu mapa de trader", aprender: "Cómo hiciste cada operación", errores: "Lo que se repite y lo que ya superaste", estrategias: "Tus formas de operar y sus resultados", hoy: "Tu sesión de hoy", noticias: "Calendario económico", backtest: "Tus sesiones de práctica", btanalisis: "Los números de tu práctica", btops: "Todas tus operaciones simuladas", btnotas: "Notas de cada sesión", rendimiento: "Tus números en dinero y en R", progreso: "Tu nota, racha y normas", emociones: "Cómo te afecta cada emoción", cuentas: "Fondeo, propias y demo", finanzas: "Cobros y gastos", historial: "Todas tus operaciones", calendario: "Tu mes día a día" };
+    const SUBD = { progreso: "Normas, decisiones, errores y ahorro", mente: "Cómo funcionas, emociones y qué harías tú", estrategias: "Tus formas de operar y sus resultados", hoy: "Tu sesión de hoy", noticias: "Calendario económico", backtest: "Tus sesiones de práctica", btops: "Todas tus operaciones simuladas", btnotas: "Notas de cada sesión", rendimiento: "Tus números en dinero y en R", cuentas: "Fondeo, propias y demo", finanzas: "Cobros y gastos", historial: "Todas tus operaciones", calendario: "Tu mes día a día" };
     const CHV = '<svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 5l5 5-5 5"/></svg>';
     const item = (k, col) => { const a = NAV_APPS.find(x => x[0] === k); if (!a) return ""; const [, l, items] = a, on = curApp && curApp[0] === k, multi = items.length > 1;
       const inner = `<span class="nv-ic">${ico(k, 17)}</span><span class="nv-n">${esc(l)}</span><span class="nv-mv">${mv(k)}</span>`;
@@ -1132,6 +1130,8 @@
     q = norm(q).trim(); if (!q) return [];
     const out = [];
     NAV_APPS.forEach(([ak, al, items]) => items.forEach(([k, l]) => { if (norm(al + " " + l).includes(q)) out.push({ t: l, s: al, go: () => location.hash = "#" + k, i: k }); }));
+    // las secciones de Progreso también se encuentran por su nombre
+    (window.TK_SECS ? TK_SECS() : []).forEach(([h, l, pg]) => { if (norm(l + " " + pg).includes(q)) out.push({ t: l, s: "Progreso › " + pg, go: () => location.hash = h, i: h.slice(1).split("/")[0] }); });
     actions().forEach(([t, s, fn]) => { if (norm(t).includes(q)) out.push({ t, s, go: fn, i: "mas" }); });
     (S.pages || []).forEach(p => { if (norm((p.title || "") + " " + DI().txt(p.html)).includes(q)) out.push({ t: p.title || "Sin título", s: p.isTpl ? "Plantilla" : "Página del diario", go: () => location.hash = "#diario/" + encodeURIComponent(p.id), i: "diario" }); });
     (S.bts || []).forEach(x => { if (norm(x.name + " " + (x.syms || []).join(" ")).includes(q)) out.push({ t: x.name, s: "Sesión de backtesting", go: () => location.hash = "#backtest", i: "backtest" }); });
@@ -1168,7 +1168,7 @@
     const app = appOf(view === "op" ? "historial" : view), many = app && app[2].length > 1;
     const back = view === "informe" ? ["#calendario", "Calendario"] : !app ? ["#inicio", "Inicio"] : view === "op" ? ["#historial", "Operaciones"] : ["#inicio", "Inicio"];
     return `<div class="pgbar"><a class="hb-back" href="${back[0]}">${I('<path d="M12 5l-5 5 5 5"/>', 16, 2.2)} ${esc(back[1])}</a>
-      ${many && view !== "op" ? `<nav class="pgtabs" aria-label="${esc(app[1])}">${app[2].map(([k, l]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ""}>${ico(k, 16)}<span>${esc(l)}</span></a>`).join("")}</nav>` : `<span class="pgtabs-sp"></span>`}
+      ${many && view !== "op" ? `<nav class="pgtabs${app[2].length < 4 ? " few" : ""}" aria-label="${esc(app[1])}">${app[2].map(([k, l]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ""}>${ico(k, 16)}<span>${esc(l)}</span></a>`).join("")}</nav>` : `<span class="pgtabs-sp"></span>`}
       <div class="xpop pgadd"><button type="button" class="hbtb" data-plus aria-haspopup="true" aria-expanded="false" title="Crear" aria-label="Crear">${I(IC.plus, 18, 2.2)}</button><div class="xpopm right" id="plusM" hidden>${actions().slice(0, 5).map((a, i) => `<button type="button" class="xpopb" data-pa="${i}">${esc(a[0])}</button>`).join("")}</div></div></div>`;
   };
   window.tkShellBind = function (r) {
@@ -1306,8 +1306,6 @@
     const w = Math.min(1, st.win / 60), pf = st.pf === Infinity ? 1 : Math.max(0, Math.min(1, (st.pf - .5) / 1.5)), rr = st.avgW != null && st.avgL ? Math.min(1, Math.abs(st.avgW / st.avgL) / 2) : (st.avgW != null ? 1 : 0), dd = 1 - Math.min(1, Math.abs(st.dd) / 10);
     return Math.round(100 * (.2 * w + .25 * pf + .15 * rr + .25 * plan + .15 * dd));
   }
-  const PERS = [["30", "30 días"], ["90", "90 días"], ["365", "1 año"], ["all", "Todo"]];
-  const perFilter = (L, per, key) => per === "all" ? L : L.filter(t => new Date(t[key || "open_time"]) >= Date.now() - (+per) * 864e5);
 
   // ---------- Backtesting · Sesiones: tu laboratorio ----------
   const LABN = 50;
@@ -1329,7 +1327,7 @@
       ${R5 ? B.retoPanel(x, R5) : labRace(x, st)}
       <div class="lb-s"><div class="lb-b"><i style="width:${(smp * 100).toFixed(1)}%"></i></div><small><span>${st.n} de ${LABN} operaciones</span><span>${st.n >= LABN ? "muestra completa" : st.n >= 20 ? "faltan " + (LABN - st.n) + " para fiarte" : "pocas para decidir"}</span></small></div>
       <div class="lb-n"><div><b>${st.n ? fmtMs(st.tot, st.mt) : "—"}</b><small>resultado</small></div><div><b>${st.win == null ? "—" : num(st.win, 0) + " %"}</b><small>acierto</small></div><div><b>${st.exp == null ? "—" : (st.exp >= 0 ? "+" : "−") + num(Math.abs(st.exp), 2) + " R"}</b><small>por operación</small></div></div>
-      <div class="lb-a">${R5 && (x.ch.st === "fail" || x.ch.st === "done") ? `<button type="button" class="x-ch pri" data-rtagain="${esc(x.id)}">Intentarlo de nuevo</button>` : `<button type="button" class="x-ch pri" data-bsgo="${esc(x.id)}">${x.lastTs || (R5 && Object.keys(x.ch.days || {}).length) ? "Continuar" : "Empezar"}</button>`}${(x.syms || []).length > 1 ? `<select class="xsel" data-bssym="${esc(x.id)}" aria-label="Mercado">${x.syms.map(s => `<option>${esc(s)}</option>`).join("")}</select>` : ""}<a class="x-ch" href="#btanalisis">Ver análisis</a></div></article>`;
+      <div class="lb-a">${R5 && (x.ch.st === "fail" || x.ch.st === "done") ? `<button type="button" class="x-ch pri" data-rtagain="${esc(x.id)}">Intentarlo de nuevo</button>` : `<button type="button" class="x-ch pri" data-bsgo="${esc(x.id)}">${x.lastTs || (R5 && Object.keys(x.ch.days || {}).length) ? "Continuar" : "Empezar"}</button>`}${(x.syms || []).length > 1 ? `<select class="xsel" data-bssym="${esc(x.id)}" aria-label="Mercado">${x.syms.map(s => `<option>${esc(s)}</option>`).join("")}</select>` : ""}<a class="x-ch" href="#btanalisis" data-btan="${esc(x.id)}">Ver análisis</a></div></article>`;
   }
   function labHero(L) {
     const B = BT(), now = L.filter(x => { const to = new Date(x.to + "T23:59").getTime(); return !x.lastTs || x.lastTs < to - 864e5; }).sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0))[0] || L[0];
@@ -1422,11 +1420,11 @@
   if (EMO0) V.emociones = {
     view(r) {
       let h = EMO0.view(r); if (!healthOk()) return h;
-      h = h.replace("<h1>Emociones</h1>", "<h1>La volatilidad <em>de tu mente</em></h1>").replace(/Qué emociones te ayudan y cuáles te cuestan · /, "Cada emoción es un tipo de mercado. En unos operas bien; en otros, mejor no entrar · ");
-      const per = S.emoPer || "all", from = per === "all" ? null : Date.now() - (+per) * 864e5, L = S.trades.filter(t => !from || new Date(t.open_time) >= from);
+      h = h.replace(/Qué emociones te ayudan y cuáles te cuestan · /, "Cada emoción es un tipo de mercado. En unos operas bien; en otros, mejor no entrar · ");
+      const L = S.trades.filter(inPer);
       const a = h.indexOf('<div class="xkgrid x3">'); if (a < 0) return h;
       const b = h.indexOf('<div class="card', a);
-      return h.slice(0, a) + vmWeek() + `<div class="vm-sec"><span class="vm-k">Cómo operas en cada estado</span><small>${per === "all" ? "todo el tiempo" : "últimos " + per + " días"}</small></div>` + vmStates(L) + `<div class="tn-sep"><span>Todo el detalle</span></div>` + h.slice(b);
+      return h.slice(0, a) + vmWeek() + `<div class="vm-sec"><span class="vm-k">Cómo operas en cada estado</span><small>${perTxt()}</small></div>` + vmStates(L) + `` + h.slice(b);
     },
     bind(r) { if (EMO0.bind) EMO0.bind(r); }
   };
@@ -1465,16 +1463,6 @@
       <small>${!r.ever ? `Nunca la has roto · ${r.s} ${r.s === 1 ? "operación" : "operaciones"}` : r.lv === 5 ? `${r.s} operaciones seguidas sin fallar` : `${r.s} seguidas · ${r.nx[0] - r.s} más para el nivel ${r.nx[1]}`}</small></div>`).join("");
     return `<div class="tr-g">${mis}<div class="tr-lvl"><span class="tr-k">Tus niveles</span>${lvH}<p class="tr-how">Cada norma sube de nivel con operaciones seguidas sin romperla: 3, 8, 16 y 30. Si la rompes, vuelve al nivel 1.</p></div></div>`;
   }
-  V.progreso = {
-    view() {
-      let h = ""; try { h = window.viewProgreso ? viewProgreso() : ""; } catch (e) { }
-      h = h.replace("<h1>Disciplina</h1>", "<h1>Tu entrenamiento <em>de disciplina</em></h1>").replace(/Cuánto cumples tu plan en ([^.<]*)\. Se juzga el proceso, no el resultado\./, "Una norma cada semana. Las demás suben de nivel solas cuando las cumples.");
-      const i = h.indexOf('<div class="dsc-top">');
-      return i < 0 ? training() + h : h.slice(0, i) + training() + `<div class="tn-sep"><span>Todo el detalle</span></div>` + h.slice(i);
-    },
-    bind() { }
-  };
-
   // ---------- Mi plan: las reglas de tu partida ----------
   V.plan = {
     view() {
@@ -1656,24 +1644,22 @@
     const c5 = `<div class="tn tn-dd"><span class="tn-k">Lo peor que has pasado</span><p class="tn-h">${dd >= 0 ? "No has tenido ninguna caída en este periodo. Cada operación te ha dejado más arriba." : `Una caída de <b>${fmtMs(st.dd, st.mdd)}</b>. ${rec ? `Tardaste <b>${days} ${days === 1 ? "día" : "días"}</b> en recuperarla.` : `Aún no la has recuperado del todo.`}`}</p>${dd < 0 ? `<small>Del ${fmtD(dOf(ddS).toISOString())} al ${fmtD(dOf(ddE).toISOString())}${rec ? "" : " · sigue abierta"}</small>` : ""}</div>`;
     return `<div class="tn-grid">${c1}${c2}${c3}${c4}${c5}</div>`;
   }
-  V.rendimiento = {
-    view() {
-      const per = S.rendPer || "90", L = perFilter(S.trades, per), C = closed(L).sort((a, b) => new Date(a.open_time) - new Date(b.open_time)), st = tradeStats(L);
+  /* las piezas de Números, con las operaciones T (las de la cuenta elegida, o solo las de una sesión); las coloca progreso.js */
+  function numeros(T) {
+      const per = progPer(), L = T.filter(inPer), prac = isPrac(S.acctSel), C = closed(L).sort((a, b) => new Date(a.open_time) - new Date(b.open_time)), st = tradeStats(L);
       const best = C.length ? C.reduce((a, b) => b.r > a.r ? b : a) : null, worst = C.length ? C.reduce((a, b) => b.r < a.r ? b : a) : null;
       const rr = st.avgW != null && st.avgL ? Math.abs(st.avgW / st.avgL) : null, wins = C.filter(t => t.r > 0).length, losses = C.filter(t => t.r < 0).length;
       let cum = 0, peak = 0; const curve = [0], ddc = [0]; C.forEach(t => { cum += t.r; peak = Math.max(peak, cum); curve.push(cum); ddc.push(cum - peak); });
       const f0 = C.length ? fmtD(C[0].open_time) : "", f1 = C.length ? fmtD(C[C.length - 1].open_time) : "";
-      const byMonth = []; for (let i = 11; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const l = closed(S.trades).filter(t => { const x = new Date(t.open_time); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth(); }); byMonth.push({ l: d.toLocaleDateString("es-ES", { month: "short" }).replace(".", ""), v: l.reduce((a, t) => a + t.r, 0), n: l.length }); }
+      const byMonth = []; for (let i = 11; i >= 0; i--) { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i); const l = closed(T).filter(t => { const x = new Date(t.open_time); return x.getFullYear() === d.getFullYear() && x.getMonth() === d.getMonth(); }); byMonth.push({ l: d.toLocaleDateString("es-ES", { month: "short" }).replace(".", ""), v: l.reduce((a, t) => a + t.r, 0), n: l.length }); }
       const byDow = DOW.map((l, i) => { const x = C.filter(t => (new Date(t.open_time).getDay() + 6) % 7 === i); return { l, v: x.reduce((a, t) => a + t.r, 0), n: x.length }; });
       const hrs = {}; C.forEach(t => { const h = new Date(t.open_time).getHours(); (hrs[h] = hrs[h] || []).push(t); });
       const byHr = Object.keys(hrs).map(Number).sort((a, b) => a - b).map(h => ({ l: h + "h", v: hrs[h].reduce((a, t) => a + t.r, 0), n: hrs[h].length }));
       const bySym = {}; C.forEach(t => (bySym[t.symbol] = bySym[t.symbol] || []).push(t));
-      const accts = (S.accts || []).filter(a => a.number).map(a => { const T = closed(perFilter(S.allTrades.filter(t => String(t.account || "") === String(a.number)), per)); return { a, st: tradeStats(T) }; }).filter(x => x.st.n);
-      return `<div class="stack" style="gap:18px">
-        <div class="xhead"><div><h1>Tus números, <em>contados</em></h1><div class="small muted">${st.n} operaciones cerradas${selAcct() ? " de " + esc(acctName(selAcct().a)) : ""} · ${moneyOn() ? "en " + dispCur() + " y en R" : "todo en R"}</div></div>
-          <div class="pseg" role="group" aria-label="Periodo">${PERS.map(([k, l]) => `<button type="button" data-rper="${k}" aria-pressed="${per === k}">${l}</button>`).join("")}</div></div>
-        ${told(C, st, per)}
-        <div class="tn-sep"><span>Todos los números</span></div>
+      const accts = prac ? [] : (S.accts || []).filter(a => a.number).map(a => { const T = closed(S.allTrades.filter(t => String(t.account || "") === String(a.number)).filter(inPer)); return { a, st: tradeStats(T) }; }).filter(x => x.st.n);
+      return {
+        n: st.n, sub: `${st.n} ${st.n === 1 ? "operación cerrada" : "operaciones cerradas"}${selAcct() ? " de " + esc(acctName(selAcct().a)) : ""} · ${moneyOn() ? "en " + dispCur() + " y en R" : "todo en R"}`,
+        resumen: `${told(C, st, per)}
         <div class="xkgrid">
           ${kpi("Resultado neto", st.n ? fmtV(st.tot, st.mt) : "—", st.n + " operaciones", spark(curve, 96, 40), "Suma de todas las operaciones cerradas del periodo")}
           ${kpi("Factor de beneficio", fpf(st.pf), "lo ganado ÷ lo perdido", ring(st.pf == null ? 0 : Math.min(100, (st.pf === Infinity ? 3 : st.pf) / 3 * 100)), "Por encima de 1 ganas más de lo que pierdes")}
@@ -1683,25 +1669,23 @@
           ${kpi("Esperanza", st.exp != null ? fmtV(st.exp, st.mexp) : "—", "por operación", "", "Lo que ganas o pierdes de media por operación")}
           ${kpi("Peor caída", st.n ? fmtV(st.dd, st.mdd) : "—", "desde el máximo", "", "Lo máximo que has bajado desde tu mejor momento en el periodo")}
           ${kpi("Ganadoras frente a perdedoras", st.win == null ? "—" : num(st.win, 0) + " %", "", C.length ? meter(wins, losses, wins + " ganadoras", losses + " perdedoras") : "", "Porcentaje de operaciones ganadoras")}
-        </div>
-        <div class="xg3">
+        </div>`,
+        curva: `<div class="${prac ? "xg2" : "xg3"}">
           <div class="card stack" style="gap:10px"><h2 class="h2b">Curva de resultado</h2>${lineChart(curve, { from: f0, to: f1, label: "Resultado acumulado en R", emptyText: "Aún no hay datos. Conecta MT5 o añade operaciones." })}</div>
           <div class="card stack" style="gap:10px"><h2 class="h2b">Caída desde el máximo</h2>${lineChart(ddc, { from: f0, to: f1, dd: true, label: "Caída desde el máximo en R", emptyText: "Aún no hay datos." })}<div class="small muted">Peor caída: <b class="mono">${fmtV(st.dd, st.mdd)}</b></div></div>
-          <div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Crecimiento de las cuentas</h2><a class="btn2" href="#cuentas" style="height:32px">${I(IC.plus, 14, 2)} Añadir cuenta</a></div>
-            ${accts.length ? `<div class="stack" style="gap:10px">${accts.map(x => `<a class="racc" href="#cuentas"><div class="between"><b>${esc(acctName(x.a))}</b><span class="mono">${fmtV(x.st.tot, x.st.mt)}</span></div>${spark(x.st.curve, 260, 34)}<span class="small muted">${x.st.n} op. · ${num(x.st.win, 0)} % acierto</span></a>`).join("")}</div>` : `<div class="xchart-empty">${(S.accts || []).length ? "Tus cuentas aún no tienen operaciones en este periodo." : "Aún no hay cuentas. Añade una para ver cómo crece cada una."}</div>`}</div>
-        </div>
-        <div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Resultado por mes</h2><span class="small muted">últimos 12 meses</span></div>${barsV(byMonth, { label: "Resultado por mes" })}</div>
-        <div class="xg2">
+          ${prac ? "" : `<div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Crecimiento de las cuentas</h2><a class="btn2" href="#cuentas" style="height:32px">${I(IC.plus, 14, 2)} Añadir cuenta</a></div>
+            ${accts.length ? `<div class="stack" style="gap:10px">${accts.map(x => `<a class="racc" href="#cuentas"><div class="between"><b>${esc(acctName(x.a))}</b><span class="mono">${fmtV(x.st.tot, x.st.mt)}</span></div>${spark(x.st.curve, 260, 34)}<span class="small muted">${x.st.n} op. · ${num(x.st.win, 0)} % acierto</span></a>`).join("")}</div>` : `<div class="xchart-empty">${(S.accts || []).length ? "Tus cuentas aún no tienen operaciones en este periodo." : "Aún no hay cuentas. Añade una para ver cómo crece cada una."}</div>`}</div>`}
+        </div>`,
+        mes: `<div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Resultado por mes</h2><span class="small muted">últimos 12 meses</span></div>${barsV(byMonth, { label: "Resultado por mes" })}</div>`,
+        dia: `<div class="xg2">
           <div class="card stack" style="gap:10px"><h2 class="h2b">Resultado por día de la semana</h2>${barsV(byDow, { label: "Resultado por día" })}</div>
           <div class="card stack" style="gap:10px"><h2 class="h2b">Resultado por hora de entrada</h2>${barsV(byHr, { label: "Resultado por hora" })}</div>
-        </div>
-        <div class="card stack" style="gap:10px"><h2 class="h2b">Resultado por mercado</h2>
+        </div>`,
+        mercado: `<div class="card stack" style="gap:10px"><h2 class="h2b">Resultado por mercado</h2>
           <div class="xtablewrap"><table class="xtable"><thead><tr><th>Mercado</th><th>Operaciones</th><th>Acierto</th><th>Factor de beneficio</th><th>Esperanza</th><th>Resultado</th></tr></thead><tbody>
-          ${Object.entries(bySym).map(([k, l]) => [k, tradeStats(l)]).sort((a, b) => b[1].tot - a[1].tot).map(([k, s]) => `<tr><td><b>${esc(k)}</b></td><td class="mono">${s.n}</td><td class="mono">${num(s.win, 0)} %</td><td class="mono">${fpf(s.pf)}</td><td class="mono">${fmtV(s.exp, s.mexp)}</td><td class="mono"><b>${fmtV(s.tot, s.mt)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="muted" style="padding:16px">Sin operaciones en este periodo.</td></tr>`}</tbody></table></div></div>
-      </div>`;
-    },
-    bind() { $$("[data-rper]").forEach(b => b.onclick = () => { S.rendPer = b.dataset.rper; re(); }); }
-  };
+          ${Object.entries(bySym).map(([k, l]) => [k, tradeStats(l)]).sort((a, b) => b[1].tot - a[1].tot).map(([k, s]) => `<tr><td><b>${esc(k)}</b></td><td class="mono">${s.n}</td><td class="mono">${num(s.win, 0)} %</td><td class="mono">${fpf(s.pf)}</td><td class="mono">${fmtV(s.exp, s.mexp)}</td><td class="mono"><b>${fmtV(s.tot, s.mt)}</b></td></tr>`).join("") || `<tr><td colspan="6" class="muted" style="padding:16px">Sin operaciones en este periodo.</td></tr>`}</tbody></table></div></div>`
+      };
+  }
 
   /* ======================= CALENDARIO: el de la cuenta elegida arriba (de verdad o de práctica); al tocar un día se abre su informe =======================
      14-dic: antes tenía su propio interruptor «Real | Práctica» y una copia para la práctica (btcal). Ahora la práctica es una cuenta más. */
@@ -1870,41 +1854,24 @@
   const simAll = () => (S.btTrades || []).filter(t => t.r != null).map(t => Object.assign({}, t, { r: +t.r, status: "closed", open_time: t.exit_time || t.entry_time }));
   const sessName = id => { if (!id) return "Sin sesión"; const x = (S.bts || []).find(y => y.id === id); return x ? x.name : "Sesión borrada"; };
   const needBt = view => { if (!S.btLoaded && BT()) { BT().loadSessions().then(() => { if (location.hash.startsWith("#" + view)) re(); }); return true; } return false; };
-  const sessSel = (cur, id) => `<select class="xsel" id="${id}" aria-label="Sesión"><option value="">Todas las sesiones</option><option value="__none" ${cur === "__none" ? "selected" : ""}>Práctica sin sesión</option>${(S.bts || []).map(x => `<option value="${esc(x.id)}" ${cur === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`;
-  const bySess = (L, f) => !f ? L : f === "__none" ? L.filter(t => !t.session_id) : L.filter(t => t.session_id === f);
   const loading = () => `<div class="stack" style="gap:14px"><div class="xkgrid">${[0, 1, 2, 3].map(() => `<div class="xk bsskel"><i style="width:50%"></i><i style="width:30%;height:22px"></i></div>`).join("")}</div><div class="card bsskel" style="height:220px"></div></div>`;
-  V.btanalisis = {
-    view() {
-      if (needBt("btanalisis")) return `<div class="stack" style="gap:18px"><div class="xhead"><div><h1>Análisis</h1></div></div>${loading()}</div>`;
-      const f = S.btaF || "", L = bySess(simAll(), f).sort((a, b) => new Date(a.open_time) - new Date(b.open_time)), st = tradeStats(L), sess = f && f !== "__none" ? (S.bts || []).filter(x => x.id === f) : (S.bts || []);
-      const secs = sess.reduce((a, x) => a + (x.secs || 0), 0), bars = sess.reduce((a, x) => a + (x.bars || 0), 0), study = {}; sess.forEach(x => Object.entries(x.study || {}).forEach(([d, s]) => study[d] = (study[d] || 0) + s));
-      const last14 = []; for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = dayKey(d); last14.push({ l: d.toLocaleDateString("es-ES", { day: "numeric" }), v: Math.round((study[k] || 0) / 60) }); }
-      let cum = 0, peak = 0; const curve = [0], ddc = [0]; L.forEach(t => { cum += t.r; peak = Math.max(peak, cum); curve.push(cum); ddc.push(cum - peak); });
-      const rr = st.avgW != null && st.avgL ? Math.abs(st.avgW / st.avgL) : null;
-      const perS = (S.bts || []).map(x => { const s = tradeStats(simAll().filter(t => t.session_id === x.id)); return { l: x.name.length > 14 ? x.name.slice(0, 13) + "…" : x.name, v: s.tot, n: s.n }; }).filter(x => x.n);
-      return `<div class="stack" style="gap:18px">
-        <div class="xhead"><div><h1>Análisis</h1><div class="small muted">Tus estadísticas de práctica: operaciones simuladas, tiempo de estudio y velas repasadas</div></div>${sessSel(f, "btaF")}</div>
-        <div class="xkgrid">
-          ${kpi("Resultado neto", st.n ? fmtV(st.tot, st.mt) : "—", st.n + " operaciones simuladas", spark(curve, 96, 40))}
-          ${kpi("Factor de beneficio", fpf(st.pf), "lo ganado ÷ lo perdido", ring(st.pf == null ? 0 : Math.min(100, (st.pf === Infinity ? 3 : st.pf) / 3 * 100)))}
-          ${kpi("Ganancia media frente a pérdida", rr != null ? num(rr, 2) : "—", st.avgW != null ? fmtV(st.avgW, st.mW) + " / " + (st.avgL != null ? fmtV(st.avgL, st.mL) : "—") : "", rr != null ? meter(st.avgW, Math.abs(st.avgL || 0), "ganancia", "pérdida") : "")}
-          ${kpi("Tiempo invertido", BT().hms(secs), "practicando en sesiones", "")}
-          ${kpi("Velas repasadas", bars.toLocaleString("es-ES"), "avanzando en backtesting", "")}
-          ${kpi("Operaciones", st.n, "simuladas", "")}
-          ${kpi("Acierto", st.win == null ? "—" : num(st.win, 0) + " %", st.n ? L.filter(t => t.r > 0).length + " de " + st.n : "", ring(st.win))}
-          ${kpi("Caída máxima", st.n ? fmtV(st.dd, st.mdd) : "—", "desde el máximo", "")}
-        </div>
-        <div class="xg2">
-          <div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Tiempo de estudio</h2><span class="small muted">minutos · últimos 14 días</span></div>${barsV(last14, { fmt: v => v + " min", label: "Minutos de estudio por día", emptyText: "Todavía no hay tiempo de estudio. Empieza una sesión y avanza velas." })}</div>
-          <div class="card stack" style="gap:10px"><h2 class="h2b">Curva de resultado</h2>${lineChart(curve, { label: "Resultado acumulado simulado", emptyText: "Aún no hay operaciones cerradas en backtesting." })}</div>
-        </div>
-        <div class="xg2">
-          <div class="card stack" style="gap:10px"><h2 class="h2b">Caída</h2>${lineChart(ddc, { dd: true, label: "Caída desde el máximo", emptyText: "Aún no hay operaciones cerradas." })}</div>
-          <div class="card stack" style="gap:10px"><h2 class="h2b">Resultado por sesión</h2>${barsV(perS, { label: "Resultado por sesión", emptyText: "Aún no hay operaciones en sesiones." })}</div>
-        </div></div>`;
-    },
-    bind() { const s = $("#btaF"); if (s) s.onchange = () => { S.btaF = s.value; re(); }; }
-  };
+  /* el tiempo de estudio de Números, solo con la cuenta Backtesting: f = sesión elegida ("" son todas) */
+  function estudio(f) {
+    const sess = f ? (S.bts || []).filter(x => x.id === f) : (S.bts || []).filter(x => x.mode !== "fondeo"), all = progPer() === "all", from = all ? "" : dayKey(new Date(Date.now() - (+progPer()) * 864e5));
+    const bars = sess.reduce((a, x) => a + (x.bars || 0), 0), study = {}; sess.forEach(x => Object.entries(x.study || {}).forEach(([d, s]) => study[d] = (study[d] || 0) + s));
+    const secs = all ? sess.reduce((a, x) => a + (x.secs || 0), 0) : Object.entries(study).reduce((a, [d, s]) => a + (d >= from ? s : 0), 0);
+    const last14 = []; for (let i = 13; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); last14.push({ l: d.toLocaleDateString("es-ES", { day: "numeric" }), v: Math.round((study[dayKey(d)] || 0) / 60) }); }
+    const perS = sess.map(x => { const s = tradeStats(S.trades.filter(t => t.session_id === x.id && inPer(t))); return { l: x.name.length > 14 ? x.name.slice(0, 13) + "…" : x.name, v: s.tot, n: s.n }; }).filter(x => x.n);
+    return {
+      estudio: `<div class="xkgrid x2">${kpi("Tiempo de estudio", BT().hms(secs), "practicando en sesiones", "")}${kpi("Velas repasadas", bars.toLocaleString("es-ES"), "en total, desde que empezaste", "")}</div>
+        <div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Tiempo de estudio</h2><span class="small muted">minutos · últimos 14 días</span></div>${barsV(last14, { fmt: v => v + " min", label: "Minutos de estudio por día", emptyText: "Todavía no hay tiempo de estudio. Empieza una sesión y avanza velas." })}</div>`,
+      sesiones: `<div class="card stack" style="gap:10px">${barsV(perS, { label: "Resultado por sesión", emptyText: "Aún no hay operaciones en sesiones en este periodo." })}</div>`
+    };
+  }
+  /* 22-dic: el análisis del backtesting son los Números de la cuenta «Backtesting» */
+  let btGo = null; // la sesión del botón «Ver análisis» que se ha tocado
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-btan]"), x = b && (S.bts || []).find(y => y.id === b.dataset.btan); if (x) btGo = x.mode === "fondeo" ? { k: "p:" + x.id, f: "" } : { k: "p:bt", f: x.id }; }, true);
+  V.btanalisis = { view() { setTimeout(() => { const g = btGo || (isPrac(S.acctSel) ? null : { k: "p:bt", f: "" }); btGo = null; if (g) { S.btaF = g.f; window.tkUseAcct(g.k); } location.replace("#rendimiento"); }, 0); return `<div class="muted">Abriendo tus números de práctica…</div>`; }, bind() {} };
   /* 14-dic: las operaciones de práctica están en Diario › Operaciones con la cuenta «Backtesting» (o la que elijas arriba) */
   V.btops = { view() { setTimeout(() => { window.tkUseAcct("p:bt"); location.replace("#historial"); }, 0); return `<div class="muted">Abriendo tus operaciones…</div>`; }, bind() {} };
   V.btcal = { view() { setTimeout(() => { window.tkUseAcct("p:bt"); location.replace("#calendario"); }, 0); return `<div class="muted">Abriendo el calendario…</div>`; }, bind() {} };
@@ -2000,7 +1967,7 @@
       ${inS ? `<i class="sb-k" style="left:${fill}%"></i>` : ""}</div>${ticks}</div>`;
   }
   window.tkBar = tkBar;
-  window.TK_X2 = { hData, dayX, mkOf, glyph, EMOL, MK, NK, NLAB, dateOf, re, gRefresh, healthOk, loadMente, PTRIG, PCALM, PTONE, mDone, mScore, heroQ, bindHero, bindDay, psyPanel, loadPlanOk, loadAll, loadMini, bindWidgets, homeSw, homeCar, bindCar };
+  window.TK_X2 = { training, numeros, estudio, hData, dayX, mkOf, glyph, EMOL, MK, NK, NLAB, dateOf, re, gRefresh, healthOk, loadMente, PTRIG, PCALM, PTONE, mDone, mScore, heroQ, bindHero, bindDay, psyPanel, loadPlanOk, loadAll, loadMini, bindWidgets, homeSw, homeCar, bindCar };
 })();
 
 /* si la página ya se pintó antes de cargar estos archivos, la repinto */

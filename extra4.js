@@ -4,7 +4,7 @@
   "use strict";
   const A = window.TKAPP, X = window.TK_X, X2 = window.TK_X2, X3 = window.TK_X3, V = window.TK_VIEWS;
   if (!A || !X || !X2 || !X3 || !V) return;
-  const { S, esc, fmtV, dayKey, todayKey, evaluate, toast } = A;
+  const { S, esc, fmtV, dayKey, todayKey, evaluate, toast, inPer, perT, perTxt, progPer } = A;
   const { $$, closed } = X;
   const { re, dateOf, EMOL, healthOk } = X2;
   const DAY = 864e5;
@@ -70,7 +70,7 @@
   }
   function errorsOf(t) { const s = new Set(t.status === "closed" ? autoErr(t) : []); const e = (t.review || {}).err; if (e && ERRK[e.id]) s.add(e.id); return [...s]; }
   const allClosed = () => closed(S.trades || []);
-  function occ(since) { const L = []; allClosed().forEach(t => { const ts = tsOf(t); if (since && ts < since) return; errorsOf(t).forEach(id => L.push({ id, t, ts })); }); return L; }
+  function occ(since) { const L = []; allClosed().forEach(t => { const ts = perT(t); if (since && ts < since) return; errorsOf(t).forEach(id => L.push({ id, t, ts })); }); return L; }
   const inPlan = (txt) => X3.recList().some(x => x.t.trim() === txt.trim());
   async function addRule(id) {
     const e = ERRK[id]; if (!e) return; if (inPlan(e.rule)) { toast("Esa regla ya está en tu plan"); return; }
@@ -132,7 +132,6 @@
   document.addEventListener("click", ev => { const b = ev.target.closest && ev.target.closest("[data-dt]"); if (!b) return; ev.preventDefault(); window.tkDetective(b.dataset.dt); });
 
   /* ---------------- vista · Tus decisiones ---------------- */
-  const PER = [[30, "Este mes"], [90, "3 meses"], [0, "Todo"]];
   const trLink = t => `<a class="ap-tr" href="#op/${encodeURIComponent(t.id)}">${esc(t.symbol || "")} · ${wday(t)}</a>`;
   function quad(k, L) {
     const T = TYPES[k], last = L.slice().sort((a, b) => tsOf(b) - tsOf(a));
@@ -146,17 +145,15 @@
       ${todo ? `<button type="button" class="ap-go" data-dt="${esc(todo.id)}">Buscar el fallo →</button>` : ""}</div>`;
   }
   function decisiones() {
-    const per = S.apPer == null ? 30 : S.apPer, since = per ? Date.now() - per * DAY : 0;
-    const C = allClosed().filter(t => tsOf(t) >= since), G = { ok: [], bp: [], su: [], er: [] };
+    const C = allClosed().filter(inPer), G = { ok: [], bp: [], su: [], er: [] };
     C.forEach(t => G[typeOf(t)].push(t));
     const n = C.length, good = G.ok.length + G.bp.length;
     const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
-    const W = Array.from({ length: 6 }, (_, i) => { const a = mon.getTime() - (5 - i) * 7 * DAY, b = a + 7 * DAY, o = { ok: 0, bp: 0, su: 0, er: 0, n: 0 }; allClosed().forEach(t => { const s = tsOf(t); if (s >= a && s < b) { o[typeOf(t)]++; o.n++; } }); return o; });
+    const W = Array.from({ length: 6 }, (_, i) => { const a = mon.getTime() - (5 - i) * 7 * DAY, b = a + 7 * DAY, o = { ok: 0, bp: 0, su: 0, er: 0, n: 0 }; allClosed().forEach(t => { const s = perT(t); if (s >= a && s < b) { o[typeOf(t)]++; o.n++; } }); return o; });
     const wmax = Math.max(1, ...W.map(w => w.n)), tw = W[5], pw = W[4];
     const wtxt = !tw.n ? "Esta semana aún no has operado." : !(tw.su + tw.er) ? "Esta semana, ni un error ni una suerte. <b>Así se avanza.</b>" : pw.n && (tw.ok + tw.bp) / tw.n > (pw.ok + pw.bp) / pw.n ? `Esta semana haces bien más operaciones que la anterior: <b>${Math.round((tw.ok + tw.bp) / tw.n * 100)} %</b>.` : `Esta semana, ${tw.su + tw.er} de ${tw.n} fuera del plan. Mira qué se repite en <a href="#errores">Tus errores</a>.`;
     const head = !n ? "Cuando cierres operaciones, aquí verás cuántas hiciste bien, no solo cuántas ganaste." : `${good} de ${n} las hiciste bien.${G.su.length ? ` <span class="c-su">${G.su.length} ${G.su.length === 1 ? "ganancia fue" : "ganancias fueron"} suerte</span>: no las cuentes como aciertos.` : G.er.length ? ` ${G.er.length} ${G.er.length === 1 ? "fue un error" : "fueron errores"}: ahí está lo que más puedes aprender.` : " Sigue así."}`;
     return `<div class="stack ap" style="gap:18px"><div class="xhead"><div><h1>Tus operaciones, <em>por cómo las hiciste</em></h1><div class="small muted">No importa solo si ganaste. Importa si lo hiciste bien${n ? ` · ${n} ${n === 1 ? "operación" : "operaciones"}` : ""}</div></div></div>
-      <div class="dj-tabs" role="group" aria-label="Periodo">${PER.map(([d, l]) => `<button type="button" data-apper="${d}" aria-selected="${per === d}">${l}</button>`).join("")}</div>
       <div class="ap-g"><div class="ap-mx"><span></span><span class="ap-ax">Ganaste</span><span class="ap-ax">Perdiste</span><span class="ap-ax v">Seguiste el plan</span>${quad("ok", G.ok)}${quad("bp", G.bp)}<span class="ap-ax v">Te saltaste el plan</span>${quad("su", G.su)}${quad("er", G.er)}</div>
       <aside class="ap-side"><div class="dj-c"><span class="dj-k">Lo que dicen tus números</span><p class="ap-big">${head}</p>
         ${n ? `<div class="ap-bar" role="img" aria-label="${TK.map(k => TYPES[k].l + " " + G[k].length).join(", ")}">${TK.map(k => G[k].length ? `<i class="t-${k}" style="flex:${G[k].length}"></i>` : "").join("")}</div><div class="ap-lg">${TK.map(k => `<span class="t-${k}">${TYPES[k].l} ${G[k].length}</span>`).join("")}</div>` : ""}</div>
@@ -166,15 +163,15 @@
 
   /* ---------------- vista · Tus errores ---------------- */
   function errStats() {
-    const now = Date.now(), O = occ(0), M = {};
-    O.forEach(o => { const m = M[o.id] || (M[o.id] = { id: o.id, n30: 0, tot: 0, last: 0, first: Infinity, w: Array(8).fill(0), r14: 0, p14: 0, why: {} }); m.tot++; m.last = Math.max(m.last, o.ts); m.first = Math.min(m.first, o.ts); const age = (now - o.ts) / DAY; if (age <= 30) m.n30++; if (age <= 14) m.r14++; else if (age <= 28) m.p14++; const wi = 7 - Math.floor(age / 7); if (wi >= 0 && wi < 8) m.w[wi]++; const e = (o.t.review || {}).err; if (e && e.id === o.id && e.why) m.why[e.why] = (m.why[e.why] || 0) + 1; });
+    const now = Date.now(), O = occ(0), M = {}, days = progPer() === "all" ? Infinity : +progPer();
+    O.forEach(o => { const m = M[o.id] || (M[o.id] = { id: o.id, np: 0, tot: 0, last: 0, first: Infinity, w: Array(8).fill(0), r14: 0, p14: 0, why: {} }); m.tot++; m.last = Math.max(m.last, o.ts); m.first = Math.min(m.first, o.ts); const age = (now - o.ts) / DAY; if (age <= days) m.np++; if (age <= 14) m.r14++; else if (age <= 28) m.p14++; const wi = 7 - Math.floor(age / 7); if (wi >= 0 && wi < 8) m.w[wi]++; const e = (o.t.review || {}).err; if (e && e.id === o.id && e.why) m.why[e.why] = (m.why[e.why] || 0) + 1; });
     return M;
   }
   function errores() {
-    const now = Date.now(), M = errStats(), list = Object.values(M).filter(m => m.n30 > 0).sort((a, b) => b.n30 - a.n30 || b.last - a.last), top = list[0];
+    const now = Date.now(), M = errStats(), list = Object.values(M).filter(m => m.np > 0).sort((a, b) => b.np - a.np || b.last - a.last), top = list[0];
     const sup = Object.values(M).filter(m => m.tot >= 2 && now - m.last >= 21 * DAY).sort((a, b) => a.last - b.last);
-    const occ30 = occ(now - 30 * DAY), hard = occ30.filter(o => ["gest", "cab"].includes(ERRK[o.id].a)).length;
-    const pend = allClosed().filter(t => tsOf(t) >= now - 30 * DAY && ["er", "su"].includes(typeOf(t)) && !(t.review || {}).err).sort((a, b) => tsOf(b) - tsOf(a));
+    const occP = occ(0).filter(o => inPer(o.t)), hard = occP.filter(o => ["gest", "cab"].includes(ERRK[o.id].a)).length;
+    const pend = allClosed().filter(t => inPer(t) && ["er", "su"].includes(typeOf(t)) && !(t.review || {}).err).sort((a, b) => perT(b) - perT(a));
     const status = m => now - m.last >= 21 * DAY ? ["dn", "Superado"] : now - m.first <= 14 * DAY ? ["nw", "Nuevo"] : m.r14 > m.p14 ? ["up", "Va a más"] : m.r14 < m.p14 ? ["dn", "Va a menos"] : ["st", "Estable"];
     const ago = ts => { const d = Math.floor((now - ts) / DAY); return d < 1 ? "hoy" : d === 1 ? "ayer" : d < 7 ? new Date(ts).toLocaleDateString("es-ES", { weekday: "long" }) : "hace " + d + " días"; };
     let hero;
@@ -183,29 +180,27 @@
       const mon = new Date(); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
       const days = Array.from({ length: 5 }, (_, i) => { const d = new Date(mon.getTime() + i * DAY), k = dayKey(d), T = allClosed().filter(t => dayKey(dateOf(t)) === k); return k > todayKey() ? "fu" : !T.length ? "rest" : T.some(t => errorsOf(t).includes(top.id)) ? "bad" : "on"; });
       const ok = days.filter(d => d === "on").length, tr = days.filter(d => d === "on" || d === "bad").length;
-      hero = `<div class="er-hero"><div><span class="dj-k">Tu error número 1 este mes</span><h2>${esc(e.name)}</h2><p>${top.n30} ${top.n30 === 1 ? "vez" : "veces"} en 30 días.${wy ? ` ${wy[1] === top.n30 ? "Todas" : wy[1] + " de ellas"} dijiste «${esc(WHYK[wy[0]][1].toLowerCase())}».` : ""} ${esc(e.les)}</p></div>
+      hero = `<div class="er-hero"><div><span class="dj-k">Tu error número 1</span><h2>${esc(e.name)}</h2><p>${top.np} ${top.np === 1 ? "vez" : "veces"} en ${perTxt()}.${wy ? ` ${wy[1] === top.np ? "Todas" : wy[1] + " de ellas"} dijiste «${esc(WHYK[wy[0]][1].toLowerCase())}».` : ""} ${esc(e.les)}</p></div>
         <div class="er-goal"><span class="dj-k">Reto de esta semana</span><p>Ni una vez «${esc(e.name.toLowerCase())}». Tickora lo comprueba con tus operaciones.</p><div class="er-days">${days.map((d, i) => `<i class="${d}" title="${"LMXJV"[i]}"></i>`).join("")}</div><small>${tr ? `${ok} de ${tr} ${tr === 1 ? "día" : "días"} cumplidos` : "Aún no has operado esta semana"}</small></div></div>`;
-    } else hero = `<div class="er-hero empty"><div><span class="dj-k">Tu catálogo está vacío</span><h2>${allClosed().length ? "Ningún error en 30 días" : "Aún no hay errores"}</h2><p>Los errores llegan aquí de dos formas: Tickora detecta solo los que rompen tus reglas (stop, riesgo, horario, máximo, límite) y tú añades los demás con el <b>detective del error</b> después de cada operación fuera del plan.</p></div></div>`;
+    } else hero = `<div class="er-hero empty"><div><span class="dj-k">Tu catálogo está vacío</span><h2>${allClosed().length ? "Ningún error en " + perTxt() : "Aún no hay errores"}</h2><p>Los errores llegan aquí de dos formas: Tickora detecta solo los que rompen tus reglas (stop, riesgo, horario, máximo, límite) y tú añades los demás con el <b>detective del error</b> después de cada operación fuera del plan.</p></div></div>`;
     const rows = list.map(m => { const e = ERRK[m.id], [sc, sl] = status(m), mx = Math.max(1, ...m.w), open = S.erOpen === m.id;
-      return `<div class="er-row${open ? " open" : ""}"><button type="button" class="er-rb" data-eropen="${m.id}" aria-expanded="${open}"><span class="er-n mono">${m.n30}</span><span class="er-t"><b>${esc(e.name)}</b><small>${AREA[e.a][1]}${Object.keys(m.why).length ? " · " + esc(WHYK[Object.entries(m.why).sort((a, b) => b[1] - a[1])[0][0]][1].toLowerCase()) : ""}</small></span><span class="er-sp" aria-hidden="true">${m.w.map((v, i) => `<i class="${i === 7 ? "l" : ""}" style="height:${v ? Math.max(12, Math.round(v / mx * 100)) : 4}%"></i>`).join("")}</span><span class="er-st ${sc}">${sl}</span><span class="er-ev"><b>${m.n30} ${m.n30 === 1 ? "evitable" : "evitables"}</b>última: ${ago(m.last)}</span></button>
+      return `<div class="er-row${open ? " open" : ""}"><button type="button" class="er-rb" data-eropen="${m.id}" aria-expanded="${open}"><span class="er-n mono">${m.np}</span><span class="er-t"><b>${esc(e.name)}</b><small>${AREA[e.a][1]}${Object.keys(m.why).length ? " · " + esc(WHYK[Object.entries(m.why).sort((a, b) => b[1] - a[1])[0][0]][1].toLowerCase()) : ""}</small></span><span class="er-sp" aria-hidden="true">${m.w.map((v, i) => `<i class="${i === 7 ? "l" : ""}" style="height:${v ? Math.max(12, Math.round(v / mx * 100)) : 4}%"></i>`).join("")}</span><span class="er-st ${sc}">${sl}</span><span class="er-ev"><b>${m.np} ${m.np === 1 ? "evitable" : "evitables"}</b>última: ${ago(m.last)}</span></button>
         ${open ? `<div class="er-more"><p><b>Por qué importa:</b> ${esc(e.les)}</p><div class="dt-rule"><div>Regla: <b>${esc(e.rule)}</b></div><button type="button" class="x-ch pri" data-errule="${m.id}" ${inPlan(e.rule) ? "disabled" : ""}>${inPlan(e.rule) ? "Ya está en tu plan" : "Añadir a mi plan"}</button></div></div>` : ""}</div>`; }).join("");
     return `<div class="stack ap er" style="gap:18px"><div class="xhead"><div><h1>Tu catálogo <em>de errores</em></h1><div class="small muted">Cada fallo que encuentras se guarda aquí. Verlos repetidos es el primer paso para dejar de cometerlos</div></div></div>
       <div class="ap-g"><div class="er-main">${hero}${rows ? `<div class="er-list">${rows}</div>` : ""}</div>
       <aside class="ap-side">
         ${pend.length ? `<div class="dj-c"><span class="dj-k">Pendientes de revisar</span><p class="ap-sm">Operaciones fuera del plan en las que aún no has buscado el fallo.</p><div class="er-pend">${pend.slice(0, 5).map(t => `<button type="button" data-dt="${esc(t.id)}"><span class="ap-dot t-${typeOf(t)}"></span><span>${esc(t.symbol || "")} · ${wday(t)} ${hhmm(t)}</span><b>Buscar →</b></button>`).join("")}</div></div>` : ""}
         <div class="dj-c"><span class="dj-k">Errores superados</span>${sup.length ? sup.map(m => `<div class="er-sup">${svg('<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 22l5-3 5 3-1.5-8"/>', 28)}<div><b>${esc(ERRK[m.id].name)}</b><small>${Math.floor((now - m.last) / DAY)} días sin cometerlo</small></div></div>`).join("") : `<p class="ap-sm">Cuando pases 3 semanas sin repetir un error, aparecerá aquí como superado.</p>`}</div>
-        ${occ30.length ? `<div class="dj-c"><span class="dj-k">Lo que esto te dice</span><p class="ap-big">${hard / occ30.length >= .5 ? `${Math.round(hard / occ30.length * 10)} de cada 10 errores son <span class="c-hi">de gestión o de cabeza</span>.` : `${Math.round((occ30.length - hard) / occ30.length * 10)} de cada 10 errores son <span class="c-hi">de análisis o de entrada</span>.`}</p><p class="ap-sm">${hard / occ30.length >= .5 ? "No necesitas aprender más estrategia: necesitas respetar la que ya tienes." : "Repasa tu estrategia: define mejor cuándo es tu señal y cuándo no."}</p></div>` : ""}
+        ${occP.length ? `<div class="dj-c"><span class="dj-k">Lo que esto te dice</span><p class="ap-big">${hard / occP.length >= .5 ? `${Math.round(hard / occP.length * 10)} de cada 10 errores son <span class="c-hi">de gestión o de cabeza</span>.` : `${Math.round((occP.length - hard) / occP.length * 10)} de cada 10 errores son <span class="c-hi">de análisis o de entrada</span>.`}</p><p class="ap-sm">${hard / occP.length >= .5 ? "No necesitas aprender más estrategia: necesitas respetar la que ya tienes." : "Repasa tu estrategia: define mejor cuándo es tu señal y cuándo no."}</p></div>` : ""}
       </aside></div></div>`;
   }
   const bindAp = () => {
-    $$("[data-apper]").forEach(b => b.onclick = () => { S.apPer = +b.dataset.apper; re(); });
     $$("[data-eropen]").forEach(b => b.onclick = () => { S.erOpen = S.erOpen === b.dataset.eropen ? null : b.dataset.eropen; re(); });
     $$("[data-errule]").forEach(b => b.onclick = async () => { await addRule(b.dataset.errule); re(); });
   };
-  const ensure = () => { if (!S.d3Loaded) X3.loadAllD().then(() => { if (/^#(aprender|errores)/.test(location.hash)) re(); }); };
+  const ensure = () => { if (!S.d3Loaded) X3.loadAllD().then(() => { if (window.tkOn("errores")) re(); }); };
   V.aprender = { view() { ensure(); return decisiones(); }, bind: bindAp };
   V.errores = { view() { ensure(); return errores(); }, bind: bindAp };
-  window.tkApTile = k => { const C = allClosed().filter(t => tsOf(t) >= Date.now() - 30 * DAY); if (k === "aprender") { const g = C.filter(t => evaluate(t).good).length; return [C.length ? g + "/" + C.length : "—", "bien hechas este mes", null]; } const o = occ(Date.now() - 30 * DAY); return [String(o.length), o.length === 1 ? "error este mes" : "errores este mes", null]; };
 
   /* ---------------- Tu libro ---------------- */
   const MESL = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];

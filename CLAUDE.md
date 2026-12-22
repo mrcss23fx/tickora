@@ -34,6 +34,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 
 ## Estructura
 - `index.html`: núcleo, estado `S`, vistas `V.*`, cuentas, menús (`NAV`, `NAV_APPS`), `window.TKAPP` (lo que usan los demás archivos).
+- `progreso.js`: las 3 páginas de Progreso (Disciplina, Tu mente, Números). Solo coloca las secciones; cada una la calcula su archivo de siempre (`disciplina()` en `index.html`, `numeros()` y `estudio()` en `extra2.js`, `tkInforme` en `extra11.js`, y las vistas de `extra.js`, `extra4`, `extra5`, `extra7` y `extra13`).
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
   - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.
@@ -79,6 +80,12 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - `pruebas/harness.js` simula Supabase y las velas.
 - Ejecuta las de lo que toques y, además, `t-cuentas`, `t-cuentas2`, `t-touch`, `t-land`, `t-btbar` y `t-btview`.
 
-## Siguiente trabajo (al 16-dic-2026)
-Simplificar Tickora, parte 2: Progreso pasa de 7 páginas a 3 (Números, Disciplina, Tu mente). El plan completo está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
-Antes de empezar, pregunta al dueño qué le pareció la parte 1 (Cuentas y Diario).
+### Progreso (desde el 22-dic-2026)
+- Tres páginas con secciones: `#progreso/errores`, `#mente/emociones`, `#rendimiento/curva`… Las direcciones antiguas (`#errores`, `#ahorro`, `#emociones`…) están en `OLD_PAGES` y abren su sección.
+- Para saber si una página o sección está a la vista usa `tkOn("errores")`, nunca `location.hash`.
+- Un solo periodo para las tres: `progPer()`, `inPer(t)`, `perTxt()`. La práctica cuenta el día en que se practicó, no la fecha de las velas.
+- El análisis del backtesting son los Números de la cuenta `p:bt`.
+
+## Siguiente trabajo (al 22-dic-2026)
+Partes 1 (Cuentas y Diario) y 2 (Progreso) hechas. Sigue la parte 3, «Hoy»: juntar Inicio y Mi día. El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
+Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció Progreso.

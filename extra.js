@@ -284,7 +284,7 @@
         const { id, ...data } = x; b.disabled = true;
         const { error } = await sb.from("docs").upsert({ user_id: S.user.id, col: "emo", id, data, updated_at: new Date().toISOString() });
         if (error) { b.disabled = false; toast("No se pudo guardar"); return; }
-        (S.emoLog = S.emoLog || []).push(x); close(); toast("Emoción registrada"); if (location.hash.startsWith("#emociones")) { S.lastView = null; render(); }
+        (S.emoLog = S.emoLog || []).push(x); close(); toast("Emoción registrada"); if (window.tkOn("emociones")) { S.lastView = null; render(); }
       }
     });
     document.addEventListener("keydown", ek); paint(); document.body.appendChild(box);
@@ -294,20 +294,19 @@
   V.emociones = {
     view() {
       if (!healthOk()) return `<div class="stack" style="gap:18px"><div class="xhead"><div><h1>Emociones</h1><div class="small muted">Qué emociones te ayudan y cuáles te cuestan</div></div></div>
-        <div class="card stack" style="gap:10px;max-width:640px"><b>Necesitamos tu permiso para guardar cómo te sientes</b><span class="small muted">Las emociones son datos sensibles. Solo se guardan si lo activas, solo los ves tú y puedes retirarlo cuando quieras.</span><a class="btn" href="#plan" style="align-self:flex-start;height:40px">Activar en Ajustes → Permisos</a></div></div>`;
-      if (!S.emoLoaded) loadEmo().then(() => { if (location.hash.startsWith("#emociones")) { S.lastView = null; render(); } });
-      const per = S.emoPer || "all", from = per === "all" ? null : Date.now() - (+per) * 864e5;
-      const L = S.trades.filter(t => !from || new Date(t.open_time) >= from), E = emoStats(L), C = closed(L);
+        <div class="card stack" style="gap:10px;max-width:640px"><b>Necesitamos tu permiso para guardar cómo te sientes</b><span class="small muted">Las emociones son datos sensibles. Solo se guardan si lo activas, solo los ves tú y puedes retirarlo cuando quieras.</span><a class="btn" href="#ajustes" style="align-self:flex-start;height:40px">Activar en Ajustes → Permisos</a></div></div>`;
+      if (!S.emoLoaded) loadEmo().then(() => { if (S.emoLoaded && window.tkOn("emociones")) { S.lastView = null; render(); } });
+      const { inPer, progPer } = window.TKAPP, from = progPer() === "all" ? null : Date.now() - (+progPer()) * 864e5;
+      const L = S.trades.filter(inPer), E = emoStats(L), C = closed(L);
       const ok = E.filter(e => e.n >= 2), best = ok.slice().sort((a, b) => b.avg - a.avg)[0], worst = ok.slice().sort((a, b) => a.sum - b.sum)[0], freq = E.slice().sort((a, b) => b.n - a.n)[0];
-      const tagged = C.filter(t => (t.review || {}).feel).length, untag = S.trades.filter(t => t.status === "closed" && !(t.review || {}).feel).sort((a, b) => new Date(b.open_time) - new Date(a.open_time)).slice(0, 5);
+      const tagged = C.filter(t => (t.review || {}).feel).length, untag = S.trades.filter(t => t.status === "closed" && !(t.review || {}).feel).sort((a, b) => new Date(b.open_time) - new Date(a.open_time)).slice(0, 3);
       const insight = worst && worst.avg < 0 ? `Cuando operas <b>${esc(worst.f.toLowerCase())}</b>, cumples el plan el ${num(worst.gp, 0)} % de las veces y pierdes ${fmtV(worst.avg)} de media. La próxima vez que lo notes, para cinco minutos antes de entrar.` : best ? `Tu mejor estado es <b>${esc(best.f.toLowerCase())}</b>: ${fmtV(best.avg)} de media y ${num(best.gp, 0)} % dentro del plan. Fíjate en qué haces esos días.` : "";
       const so = S.emoSort || "n", sorter = { n: (a, b) => b.n - a.n, best: (a, b) => b.avg - a.avg, worst: (a, b) => a.avg - b.avg, int: (a, b) => (b.ai || 0) - (a.ai || 0) }[so];
       const log = (S.emoLog || []).filter(x => !from || x.ts >= from).sort((a, b) => b.ts - a.ts);
       const logCount = {}; log.forEach(x => logCount[x.feel] = (logCount[x.feel] || 0) + 1);
       return `<div class="stack" style="gap:18px">
         <div class="xhead"><div><h1>Emociones</h1><div class="small muted">Qué emociones te ayudan y cuáles te cuestan · ${tagged} de ${C.length} operaciones anotadas</div></div>
-          <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="eNew" style="height:38px">${I('<circle cx="10" cy="10" r="7.5"/><path d="M7 12a4 4 0 006 0M7.5 8h.01M12.5 8h.01"/>', 16)} Registrar emoción</button>
-          <select class="xsel" id="ePer" aria-label="Periodo">${[["30", "Últimos 30 días"], ["90", "Últimos 90 días"], ["all", "Todo el tiempo"]].map(([k, l]) => `<option value="${k}" ${per === k ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="btn" id="eNew" style="height:38px">${I('<circle cx="10" cy="10" r="7.5"/><path d="M7 12a4 4 0 006 0M7.5 8h.01M12.5 8h.01"/>', 16)} Registrar emoción</button></div></div>
         <div class="xkgrid x3">${statCard("La emoción más rentable", best ? esc(best.f) : "—", best ? fmtV(best.avg) + " por operación · " + best.n + " op." : "Necesita 2 operaciones o más")}
           ${statCard("La emoción que más te cuesta", worst && worst.sum < 0 ? esc(worst.f) : "—", worst && worst.sum < 0 ? fmtV(worst.sum, worst.msum) + " en total · " + worst.n + " op." : "Nada en negativo")}
           ${statCard("La más frecuente", freq ? esc(freq.f) : "—", freq ? freq.n + " de " + tagged + " operaciones anotadas" : "")}</div>
@@ -326,7 +325,6 @@
     bind() {
       if (!healthOk()) return;
       const re = () => { S.lastView = null; render(); };
-      $("#ePer").onchange = e => { S.emoPer = e.target.value; re(); };
       $("#eSort").onchange = e => { S.emoSort = e.target.value; re(); };
       $("#eNew").onclick = () => emoModal();
       $$("[data-edel]").forEach(b => b.onclick = async () => { if (!(await tkConfirm("¿Borrar este registro?", { ok: "Borrar", danger: true }))) return; const { error } = await sb.from("docs").delete().eq("col", "emo").eq("id", b.dataset.edel); if (error) { toast("No se pudo borrar"); return; } S.emoLog = S.emoLog.filter(x => x.id !== b.dataset.edel); re(); });
@@ -363,11 +361,11 @@
     mente: { when: "Antes de operar, si no te sientes al cien por cien", time: "3 min", why: "Te ayuda a ver si hoy estás para operar o es mejor solo mirar. Muchas pérdidas empiezan antes de abrir la primera operación.", guide: [["Antes de abrir", "Marca las casillas que sean verdad. Si dejas dos sin marcar, plantéate operar menos."], ["Cómo me siento", "Pon un número del 1 al 5 y una frase de lo que te preocupa."]] },
     sesion: { when: "Al terminar tu sesión", time: "5 min", why: "Cierra el día en frío: lo que hiciste bien, lo que mejorarías y cómo te sentiste. Es la forma más rápida de no repetir errores.", guide: [["Resumen", "Copia de Mi día cuántas operaciones hiciste, el resultado y cuántas fueron dentro del plan."], ["Lo que hice bien", "Hasta tres cosas, aunque hayas perdido dinero."], ["Una cosa a mejorar", "Solo una. Si pones muchas, no mejorarás ninguna."], ["Emoción dominante", "La que más pesó hoy: calma, prisa, miedo, ganas de recuperar…"]] },
     trade: { when: "Después de una operación que quieras entender bien", time: "10 min", why: "Desmonta una operación de principio a fin: por qué entraste, cómo la gestionaste y qué te enseña. Ideal para tus mejores y tus peores operaciones.", guide: [["Datos", "Mercado, dirección, entrada, stop, objetivo y resultado."], ["Por qué entré", "Qué viste en el gráfico. Si fue por emoción, dilo."], ["Captura", "Pega la imagen del gráfico con Ctrl+V (⌘+V en Mac)."], ["Gestión", "Qué hiciste mientras estaba abierta: moviste el stop, cerraste antes…"], ["¿Cumplí el plan?", "Sí o no, y qué norma rompiste si fue que no."]] },
-    semana: { when: "El fin de semana", time: "10 min", why: "Ves la semana entera de un vistazo y eliges un solo objetivo de proceso para la siguiente. Complementa al repaso automático de la pestaña Semana.", guide: [["La semana en números", "Copia los datos de Rendimiento: resultado, operaciones, acierto y días en plan."], ["Mejor y peor día", "Qué los hizo distintos."], ["El patrón que se repite", "Lo que te pasó más de una vez, bueno o malo."], ["Un objetivo de proceso", "Algo que dependa de ti, no del dinero. Ejemplo: «no paso de 3 operaciones»."]] },
+    semana: { when: "El fin de semana", time: "10 min", why: "Ves la semana entera de un vistazo y eliges un solo objetivo de proceso para la siguiente. Complementa al repaso automático de la pestaña Semana.", guide: [["La semana en números", "Copia los datos de Progreso › Números: resultado, operaciones, acierto y días en plan."], ["Mejor y peor día", "Qué los hizo distintos."], ["El patrón que se repite", "Lo que te pasó más de una vez, bueno o malo."], ["Un objetivo de proceso", "Algo que dependa de ti, no del dinero. Ejemplo: «no paso de 3 operaciones»."]] },
     plan: { when: "Una vez, y cuando cambies tu forma de operar", time: "20 min", why: "Tu manual personal: qué mercados, en qué horario, con qué estrategias y qué haces en cada situación. Si dudas en mitad de la sesión, lo relees.", guide: [["Mercados", "Los que operas y conoces bien. Cuantos menos, mejor."], ["Horario", "Ya viene de Mi plan."], ["Setups", "Tus estrategias. También puedes crearlas en Mi plan › Estrategias."], ["Gestión del riesgo", "Riesgo por operación, máximo y límite del día."], ["Reglas si → entonces", "Qué haces cuando pasa algo concreto."]] },
     perdida: { when: "Justo después de una pérdida que te escueza", time: "3 min", why: "Un freno para no entrar por venganza. Te obliga a parar, respirar y mirar si la pérdida fue buena antes de volver a operar.", guide: [["Para", "Hazlo de verdad y marca cada casilla."], ["¿Fue una pérdida buena?", "Si cumpliste tu plan, sí. Escríbelo para que tu cabeza lo crea."], ["Antes de la siguiente", "Escribe qué tiene que pasar para volver a entrar."]] },
     reto: { when: "Al empezar un reto de fondeo", time: "10 min", why: "Pasa las reglas de la empresa a tu riesgo: cuánto puedes perder hoy, cuánto te falta y a qué ritmo ir sin prisas.", guide: [["El reto", "Copia las reglas de la empresa."], ["En R, con mi riesgo", "Tickora ya pone tu riesgo; calcula cuántas R son el objetivo y los límites."], ["Mi ritmo", "Cuántos días quieres tardar y cuánto necesitas al día."]] },
-    bt: { when: "Al empezar y al terminar una sesión de práctica", time: "10 min", why: "Convierte tu backtesting en un experimento: una pregunta, unas condiciones fijas y una conclusión honesta.", guide: [["Hipótesis", "La pregunta que quieres responder. Ejemplo: «¿funciona mi ruptura a las 15:30?»."], ["Condiciones", "Mercado, marco, fechas y reglas de entrada y salida. No las cambies a mitad."], ["Resultados", "Copia los datos de Backtesting › Análisis."], ["Conclusión", "¿Funciona, no funciona o necesitas más operaciones?"]] }
+    bt: { when: "Al empezar y al terminar una sesión de práctica", time: "10 min", why: "Convierte tu backtesting en un experimento: una pregunta, unas condiciones fijas y una conclusión honesta.", guide: [["Hipótesis", "La pregunta que quieres responder. Ejemplo: «¿funciona mi ruptura a las 15:30?»."], ["Condiciones", "Mercado, marco, fechas y reglas de entrada y salida. No las cambies a mitad."], ["Resultados", "Copia los datos de Progreso › Números, con la cuenta Backtesting."], ["Conclusión", "¿Funciona, no funciona o necesitas más operaciones?"]] }
   };
   const meta = id => TPLM[id] || {};
   const MCOL = { plan: "#86a9ff", rev: "#c49dff", mente: "#5fd4c0", anal: "#f0a6ca", reto: "#e6d38a", libre: "#d6d6dc" };
@@ -572,7 +570,7 @@
     bt: () => [
       { t: "Hipótesis", h: "La pregunta que quieres responder.", f: [{ id: "q", type: "area", ph: "Ej.: ¿funciona mi ruptura con retroceso en NAS100 a las 15:30?" }] },
       { t: "Condiciones", h: "No las cambies a mitad de la prueba.", f: [{ id: "mk", type: "text", l: "Mercado y marco", ph: "Ej.: NAS100 · 5 minutos" }, { id: "per", type: "text", l: "Periodo", ph: "Ej.: enero a junio de 2025" }, { id: "in", type: "area", l: "Reglas de entrada", ph: "Ej.: ruptura clara + retroceso + vela de confirmación" }, { id: "out", type: "area", l: "Reglas de salida", ph: "Ej.: stop bajo la vela, objetivo 2 R" }] },
-      { t: "Resultados", h: "Cópialos de Backtesting › Análisis.", f: [{ id: "res", type: "text", ph: "Ej.: 50 operaciones · 54 % acierto · +18 R · peor racha −5 R" }] },
+      { t: "Resultados", h: "Cópialos de Progreso › Números, con la cuenta Backtesting.", f: [{ id: "res", type: "text", ph: "Ej.: 50 operaciones · 54 % acierto · +18 R · peor racha −5 R" }] },
       { t: "Conclusión", h: "Honesta, aunque no te guste.", f: [{ id: "con", type: "choice", o: ["Funciona", "No funciona", "Necesito más operaciones"] }, { id: "ctx", type: "area", ph: "Ej.: funciona, pero solo en la primera hora" }] }]
   };
   const useForm = p => !!(p && p.form && FORMS[p.tpl] && p.mode !== "doc" && !p.isTpl);

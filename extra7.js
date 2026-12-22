@@ -77,7 +77,7 @@
     return `<div class="cf-vs"><div class="cf-side best"><span class="cf-k">Tu mejor versión</span><h2>El ${who} que cumple</h2><div class="cf-big">${d10(pB)} de 10<small>operaciones dentro del plan</small></div>${rws(1)}</div>
       <div class="cf-mid" aria-hidden="true"><i></i><span>Lo que os separa</span><i></i></div>
       <div class="cf-side worst"><span class="cf-k">Tu peor versión</span><h2>El ${who} que se lía</h2><div class="cf-big">${d10(pW)} de 10<small>operaciones dentro del plan</small></div>${rws(2)}</div></div>
-      ${T.length ? `<div class="cf-three"><h3>Las ${T.length === 1 ? "cosa" : T.length === 2 ? "dos cosas" : "tres cosas"} que te convierten en tu mejor versión</h3><div class="cf-tg">${T.map((t, i) => `<div><b>${i + 1} · ${t[0]}</b><p>${t[1]}</p></div>`).join("")}</div></div>` : ""}`;
+      ${T.length ? `<div class="cf-three"><h3>${T.length === 1 ? "Lo" : T.length === 2 ? "Las dos cosas" : "Las tres cosas"} que te ${T.length === 1 ? "convierte" : "convierten"} en tu mejor versión</h3><div class="cf-tg">${T.map((t, i) => `<div><b>${i + 1} · ${t[0]}</b><p>${t[1]}</p></div>`).join("")}</div></div>` : ""}`;
   }
   function three(f) {
     const x = d10(f.worst.p), y = d10(f.best.p);
@@ -158,12 +158,12 @@
   }
   let loading = false;
   function ensure() {
-    if (loading) return; const need = [];
+    if (loading) return; const need = [], left = () => (healthOk() && !S.menteLoaded) + (X3 && !S.d3Loaded) + !S.helps, n0 = left();
     if (healthOk() && !S.menteLoaded) need.push(loadMente());
     if (X3 && !S.d3Loaded) need.push(X3.loadAllD());
     if (!S.helps && window.tkHelpsLoad) need.push(window.tkHelpsLoad());
     if (!need.length) return; loading = true;
-    Promise.all(need.map(p => Promise.resolve(p).catch(() => 0))).then(() => { loading = false; if (location.hash.startsWith("#comofuncionas")) { S.lastView = null; re(); } });
+    Promise.all(need.map(p => Promise.resolve(p).catch(() => 0))).then(() => { loading = false; if (left() < n0 && window.tkOn("comofuncionas")) { S.lastView = null; re(); } });
   }
   V.comofuncionas = {
     view() {
@@ -182,7 +182,4 @@
       const rs = document.querySelector("[data-cfreset]"); if (rs) rs.onclick = async () => { if (!(await tkConfirm("¿Borrar lo que Tickora ha deducido de ti (confirmaciones y lo que quitaste)? Tu ficha del Conócete se queda.", { ok: "Borrar", danger: true }))) return; const p = P(); delete p.hide; delete p.ok; save(p); };
     }
   };
-  /* si la página se abrió directamente aquí y se pintó antes de que existiera esta vista, se vuelve a pintar */
-  const fix = () => { if (location.hash.startsWith("#comofuncionas") && S.user && !document.querySelector(".cf")) { S.lastView = null; A.render(); } };
-  [0, 800, 2500, 5000].forEach(ms => setTimeout(fix, ms)); window.addEventListener("load", () => setTimeout(fix, 300));
 })();

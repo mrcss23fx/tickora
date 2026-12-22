@@ -42,7 +42,7 @@
     const mon = (S.trades || []).filter(t => t.status === "closed" && dayKey(t.open_time).slice(0, 7) === todayKey().slice(0, 7)), mr = mon.reduce((s, t) => s + (+t.r || 0), 0);
     const T = [["Gráfico", qq && qq.last ? A.num(qq.last, qq.last > 100 ? 2 : 5) : sym, qq && qq.last ? sym : "Tu mercado", "#analizar", "Abrir el gráfico"],
       ["Backtesting", sess ? esc(sess.sym || sess.symbol || "Sesión") : "Practica", sess ? esc(sess.name || "") : "sin arriesgar dinero", "#backtest", sess ? "Continuar sesión" : "Nueva sesión"],
-      ["Psicología", nC >= 20 ? "Tus dos versiones" : `${nC}`, nC >= 20 ? "listas" : "de 20 operaciones", "#comofuncionas", "Cómo funcionas tú"],
+      ["Tu mente", nC >= 20 ? "Tus dos versiones" : `${nC}`, nC >= 20 ? "listas" : "de 20 operaciones", "#comofuncionas", "Cómo funcionas tú"],
       ["Diario", String(pages), pages === 1 ? "página" : "páginas", "#diario", "Escribir hoy"],
       ["Calendario", mon.length ? fmtV(mr) : "—", mon.length ? A.MESES_L ? A.MESES_L[new Date().getMonth()] : "este mes" : "sin días operados", "#calendario", "Ver el mes"]];
     return `<section aria-label="Tus apartados"><h2 class="f9-lbl">Tus apartados</h2><div class="f9-tiles">${T.map(([n, v, s, h, a]) => `<a class="f9-tile" href="${h}"><span class="f9-n">${n}</span><span class="f9-v">${v}<small>${s}</small></span><span class="f9-a">${a} →</span></a>`).join("")}</div></section>`;
