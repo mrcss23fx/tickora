@@ -1919,9 +1919,11 @@
     function crossBar() {
       if (!lastCross) return null;
       if (lastCross.kLineData) return lastCross.kLineData;
-      if (lastCross.x == null) return null;
+      return lastCross.x == null ? null : barAtPx(lastCross.x, lastCross.y, lastCross.paneId);
+    }
+    function barAtPx(x, y, paneId) { // la vela que hay en ese punto del gráfico
       try {
-        let r = ch.convertFromPixel([{ x: lastCross.x, y: lastCross.y }], { paneId: lastCross.paneId || "candle_pane" }); r = Array.isArray(r) ? r[0] : r;
+        let r = ch.convertFromPixel([{ x, y }], { paneId: paneId || "candle_pane" }); r = Array.isArray(r) ? r[0] : r;
         const list = ch.getDataList(); if (!r || !list.length) return null;
         if (r.dataIndex != null) return list[Math.max(0, Math.min(list.length - 1, r.dataIndex))] || null;
         if (r.timestamp != null) { let best = null; for (const b of list) { if (b.timestamp <= r.timestamp) best = b; else break; } return best; }
@@ -3430,6 +3432,18 @@
     });
     /* con el dedo, la flechita de cada grupo (14 px en una esquina) casi no se acierta: tocar el grupo abre su lista,
        como en TradingView en el móvil (con el ratón sigue igual: clic elige, la flechita abre la lista) */
+    const pickBar = kb => { if (R.cut) { cutAt(kb.timestamp); return; } if (R.picking) { const list = ch.getDataList(); const i = list.findIndex(b => b.timestamp === kb.timestamp); if (i > 0) begin(list.slice(), i); } };
+    /* con el dedo, la librería se queda el toque y el navegador no manda «click» sobre las velas: para elegir la vela del
+       backtesting se mira el propio toque (corto, con un dedo y casi sin moverse; si no, es para desplazar el gráfico) */
+    { let tc = null;
+      el.addEventListener("touchstart", e => { const p = e.touches[0]; tc = e.touches.length === 1 && R.on && (R.cut || R.picking) && e.target.closest(".gx-chart") && !e.target.closest("button,input,select,label") ? { x: p.clientX, y: p.clientY, t: Date.now() } : null; }, { capture: true, passive: true });
+      el.addEventListener("touchend", e => {
+        const s = tc, p = e.changedTouches[0]; tc = null;
+        if (!s || !p || !POP.hidden || !MOD.hidden || Math.hypot(p.clientX - s.x, p.clientY - s.y) > 12 || Date.now() - s.t > 700) return;
+        const b = box.getBoundingClientRect(), kb = barAtPx(p.clientX - b.left, p.clientY - b.top); if (!kb) return;
+        if (e.cancelable) e.preventDefault(); // que no llegue además un «click» y elija dos veces
+        pickBar(kb);
+      }, { capture: true, passive: false }); }
     let lastPT = "mouse"; el.addEventListener("pointerdown", e => { lastPT = e.pointerType || "mouse"; }, true);
     el.addEventListener("click", e => {
       if (!e.target.isConnected) return; // el menú se volvió a pintar con este clic
@@ -3440,8 +3454,7 @@
       const t = e.target.closest("button,input,select,label");
       if (!t) {
         const kb = (R.on && (R.cut || R.picking) && e.target.closest(".gx-chart")) ? crossBar() : null;
-        if (kb && R.cut) { cutAt(kb.timestamp); return; }
-        if (kb && R.picking) { const list = ch.getDataList(); const i = list.findIndex(b => b.timestamp === kb.timestamp); if (i > 0) begin(list.slice(), i); }
+        if (kb) pickBar(kb);
         return;
       }
       if (t.closest(".gx-dlg") || t.closest(".gx-pop")) { if (t.dataset.sym) { closeModal(); opts.onSymbol ? opts.onSymbol(t.dataset.sym) : inst.setSymbol(t.dataset.sym); } else if (t.hasAttribute("data-close")) closeModal(); return; }

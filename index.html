@@ -231,7 +231,7 @@ h3{font-family:var(--head);letter-spacing:-.015em}
 .bsghost{color:#eef2ff!important;border-color:rgba(255,255,255,.3)!important;background:transparent!important}
 .bsart{width:100%;height:auto}
 @media (max-width:760px){.bshero{grid-template-columns:1fr;padding:22px}.bsart{max-width:220px;justify-self:center}}
-.bscard .anums{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bscard .anums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .xdrawer{position:fixed;inset:0;z-index:300;background:rgba(5,8,18,0);transition:background .2s}
 .xdrawer.in{background:rgba(5,8,18,.55)}
 .xdrawer-p{position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);background:var(--card);border-left:1px solid var(--borde);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1);box-shadow:-30px 0 60px -20px rgba(0,0,0,.5)}
@@ -430,11 +430,11 @@ button.acsel{font:inherit;text-align:left;width:100%}
 @media (max-width:420px){.agrid{grid-template-columns:1fr}}
 .aic{width:42px;height:42px;border-radius:12px;background:var(--cobaltoC);color:var(--cobalto2);display:flex;align-items:center;justify-content:center;flex:none}
 :root:not([data-theme="dark"]) .aic{color:var(--cobalto)}
-.anums{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px;border-radius:12px;background:var(--sub)}
+.anums{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 14px;padding:12px;border-radius:12px;background:var(--sub)}
 .anums span{display:block;font-size:11.5px;color:var(--suave)}
 .anums b{font-family:var(--head);font-size:16px;font-weight:700;display:flex;align-items:center;gap:4px;white-space:nowrap}
 .anums small{font-family:var(--sans);font-size:11px;font-weight:400;color:var(--suave)}
-@media (max-width:420px){.anums{grid-template-columns:1fr 1fr}}
+@media (max-width:420px){.anums{display:grid;grid-template-columns:1fr 1fr}}
 .pbar{display:flex;flex-direction:column;gap:6px;font-size:13.5px}
 .pbar b{font-weight:700}
 .pbt{height:8px;border-radius:999px;background:var(--linea);overflow:hidden}
@@ -1008,7 +1008,7 @@ body.bt-mode .live-only{display:none!important}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="grafico.js?v=84"></script>
+<script src="grafico.js?v=85"></script>
 <script src="grafico2.js?v=27"></script>
 <script src="grafico3.js?v=22"></script>
 <script src="grafico4.js?v=3"></script>
@@ -1253,16 +1253,30 @@ function evaluate(t){
 }
 
 /* ---------- datos ---------- */
+/* todas las filas de una consulta: Supabase entrega como mucho unas 1.000 por petición, así que se piden por páginas.
+   build() devuelve la consulta ya ordenada (con un orden único, para que ninguna fila se repita ni se pierda) y con count:"exact" en su select.
+   Si una página falla devuelve lo que haya llegado y el error, para que quien la usa pueda avisar */
+async function fetchAll(build){
+  const N=1000,out=[];let total=null;
+  for(;;){
+    const {data,error,count}=await build().range(out.length,out.length+N-1);
+    if(error)return {data:out.length?out:null,error};
+    out.push(...(data||[]));if(count!=null)total=count;
+    if(!data||!data.length||(total!=null?out.length>=total:data.length<N))return {data:out,error:null};
+  }
+}
+const simAll=()=>fetchAll(()=>sb.from("sim_trades").select("id,session_id,symbol,tf,side,entry_time,entry,stop,tp,exit_time,exit,r,created_at,x",{count:"exact"}).order("created_at",{ascending:false}).order("id"));
 async function loadAll(){
   const uid=S.user.id;
   const [plan,cons,trades,keys,accts]=await Promise.all([
     sb.from("docs").select("data").eq("col","v1").eq("id","plan").maybeSingle(),
     sb.from("consents").select("kind,version,granted,created_at"),
-    sb.from("trades").select("*").order("open_time",{ascending:false}).limit(500),
+    fetchAll(()=>sb.from("trades").select("*",{count:"exact"}).order("open_time",{ascending:false}).order("id")),
     sb.from("bridge_keys").select("key_hash,created_at,last_seen,last_info").order("last_seen",{ascending:false,nullsFirst:false}),
     sb.from("docs").select("id,data,updated_at").eq("col","acct")
   ]);
   if(trades.error&&/relation|does not exist|schema cache/i.test(trades.error.message)){S.dbMissing=true}
+  else if(trades.error&&trades.data)toast("No se han podido cargar todas tus operaciones: faltan las más antiguas. Recarga la página.");
   S.planDoc=plan.data?plan.data.data:null;S.basePlan=effectivePlan();S.plan=S.basePlan;
   S.consents={};(cons.data||[]).forEach(c=>{if(c.version===LEGAL_VERSION)S.consents[c.kind]=c.granted});
   S.allTrades=trades.data||[];S.bridges=keys.data||[];S.accts=(accts&&accts.data||[]).map(d=>Object.assign({id:d.id},d.data)).sort((a,b)=>(a.created||0)-(b.created||0));try{S.acctSel=localStorage.getItem("tk-acct")||""}catch(e){S.acctSel=""}
@@ -1540,7 +1554,7 @@ function pracList(){
 const pracSub=a=>a.prac==="live"?"En directo, con precios de ahora":a.prac==="bt"?(a.sessions?a.sessions+" sesi"+(a.sessions===1?"ón":"ones")+" con datos pasados":"Con datos pasados"):(a.when==="live"?"En directo":"Con datos pasados")+(a.status==="perdida"?" · suspendido":a.status==="superada"?" · superado":"");
 async function loadPrac(withTrades){
   const q=[sb.from("docs").select("id,data").eq("col","bts"),sb.from("docs").select("data").eq("col","paper").eq("id","acct").maybeSingle()];
-  if(withTrades)q.push(sb.from("sim_trades").select("id,session_id,symbol,tf,side,entry_time,entry,stop,tp,exit_time,exit,r,created_at,x").order("created_at",{ascending:false}).limit(3000));
+  if(withTrades)q.push(simAll());
   try{const [a,b,c]=await Promise.all(q);if(a&&!a.error)S.bts=(a.data||[]).map(d=>Object.assign({id:d.id},d.data));if(b&&!b.error&&b.data)S.paperDoc=b.data.data||null;if(c&&!c.error){S.btTrades=c.data||[];S.btLoaded=true}}catch(e){}
 }
 async function saveTradeReview(t){
@@ -2363,7 +2377,7 @@ function viewPlan(mode){
           <li><b>Escribe el código</b> que sale en el gráfico:
             <form class="row" id="pairForm" style="gap:8px;margin-top:8px" onsubmit="return false"><input class="input mono" id="pairCode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123 456" style="max-width:160px;font-size:20px;letter-spacing:.12em;text-align:center"><button type="submit" class="btn">Vincular</button></form></li>
         </ol>
-        <div class="small muted">El programa solo lee tus operaciones y hace la foto del gráfico. No abre ni cierra nada. Puedes vincular varias cuentas: repite el paso 3 en cada MetaTrader.</div>
+        <div class="small muted">El programa lee tus operaciones y hace la foto del gráfico. Solo abre, cambia o cierra operaciones cuando tú lo ordenas desde el gráfico de Tickora, y solo las cierra por su cuenta si activas el candado. Puedes vincular varias cuentas: repite el paso 3 en cada MetaTrader.</div>
         <details><summary class="small muted" style="cursor:pointer">Opciones avanzadas</summary><div class="stack" style="gap:8px;margin-top:10px"><div class="small muted">Si prefieres pegar una clave en el programa en vez de usar el código:</div><button type="button" class="btn2" id="newKey" style="align-self:flex-start">Crear una clave</button><a class="small" href="mt5/Tickora.mq5" download>Descargar el programa (.mq5) para instalarlo a mano</a></div></details>
       </div>
     </div>
@@ -2669,8 +2683,10 @@ function bindView(r){
     $i("logoutBtn").onclick=()=>sb.auth.signOut();
     $i("exportBtn").onclick=async()=>{
       // RGPD: todo lo tuyo, de todas las tablas (cada usuario solo puede leer lo suyo)
-      const T=["trades","docs","sim_trades","agent_events","alerts","alert_events","consents","bridge_lockev"],extra={};
-      for(const t of T){try{const {data}=await sb.from(t).select("*").limit(20000);if(data)extra[t]=data}catch(e){}}
+      const T={trades:["id"],docs:["col","id"],sim_trades:["id"],agent_events:["id"],alerts:["id"],alert_events:["id"],consents:["kind","version"],bridge_lockev:["id"]},extra={},eb=$i("exportBtn");
+      eb.disabled=true;let bad=false;
+      for(const t in T){try{const {data,error}=await fetchAll(()=>T[t].reduce((q,c)=>q.order(c),sb.from(t).select("*",{count:"exact"})));if(error)bad=true;else extra[t]=data}catch(e){bad=true}}
+      eb.disabled=false;if(bad){toast("No se han podido descargar todos tus datos. Prueba otra vez.");return}
       const blob=new Blob([JSON.stringify({exportado:new Date().toISOString(),plan:S.planDoc,permisos:S.consents,tablas:extra},null,2)],{type:"application/json"});
       const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="mis-datos-tickora.json";document.body.appendChild(a);a.click();a.remove();
     };
@@ -2735,11 +2751,11 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
   let k=null,u="lotes";if(per==null){const C=posContract(sym);k=C.k;u=C.u||"lotes";if(C.step){step=C.step;min=C.min}per=fx(d*(contract||C.c),C.q,cur);src=contract?"manual":"est";if(per==null&&C.q!==cur)return{noFx:true,k,u,min,q:C.q}}
   if(per==null||!(per>0))return null;let l=Math.floor(risk/per/step+1e-9)*step;if(max)l=Math.min(l,max);l=+l.toFixed(2);
   return{lots:l,per,small:l<min,src,k,u,min}}
-window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
+window.viewPlan=viewPlan;window.viewProgreso=viewProgreso;window.TKAPP={simAll,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
 <link rel="stylesheet" href="extra2.css?v=1184">
-<script src="extra.js?v=33"></script>
+<script src="extra.js?v=34"></script>
 <script src="extra2.js?v=91"></script>
 <script src="extra3.js?v=10"></script>
 <script src="extra4.js?v=1"></script>
