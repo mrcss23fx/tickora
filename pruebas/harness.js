@@ -90,7 +90,7 @@ function fontCss() {
 }
 
 async function open({ mobile = false, hash = "#analizar", root = "http://localhost:8123/", ls = {}, w, h, init } = {}) {
-  const browser = await chromium.launch({ executablePath: "/usr/bin/google-chrome", args: ["--no-sandbox"] });
+  const browser = await chromium.launch({ executablePath: fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined, args: ["--no-sandbox"] });
   const ctx = await browser.newContext(mobile
     ? { viewport: { width: w || 390, height: h || 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "es-ES", timezoneId: "Europe/Madrid" }
     : { viewport: { width: w || 1440, height: h || 900 }, deviceScaleFactor: 1, locale: "es-ES", timezoneId: "Europe/Madrid" });
@@ -142,6 +142,7 @@ async function open({ mobile = false, hash = "#analizar", root = "http://localho
   const errors = [];
   page.on("pageerror", e => errors.push(String(e && e.message || e)));
   page.on("console", m => { if (m.type() === "error") errors.push("console: " + m.text()); });
+  if (!mobile) await page.mouse.move(700, 300); // en la esquina (0, 0) el ratón toca el borde izquierdo del gráfico y abre el menú encima
   await page.goto(root + hash, { waitUntil: "domcontentloaded" });
   return { browser, ctx, page, errors };
 }
