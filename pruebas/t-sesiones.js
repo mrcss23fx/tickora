@@ -28,6 +28,14 @@ const MOB = !!process.env.MOB;
     return S.calc(B, I, {}).$ses.map(g => new Date(B[g.i0].timestamp).toISOString().slice(11, 16) + "-" + new Date(B[g.i1].timestamp).toISOString().slice(11, 16)); });
   chk(wrap.join(",") === "00:00-02:55,22:00-02:55,22:00-23:55", "una sesión que pasa de medianoche es una sola caja: " + wrap.join(", "));
   const bd = await page.evaluate(() => TkInd.inputsOf(TkInd.SPECS.SESSIONS, null).border); chk(bd === true, "el borde sale de serie y se puede quitar");
+  const lk = await page.evaluate(() => { const S = TkInd.SPECS.SESSIONS, I = TkInd.inputsOf(S, null), q = S.inputs.find(z => z.id === "look"); return I.look + "|" + q.opts.map(o => o[0]).join(","); });
+  chk(lk === "box|box,lines", "dibujo de serie en caja y con la opción de solo líneas de máximo y mínimo: " + lk);
+  /* con «lines» no se rellena nada: se pinta en un lienzo aparte y se miran los píxeles de dentro de la caja */
+  const px = await page.evaluate(() => { const S = TkInd.SPECS.SESSIONS, B = [], t0 = Date.UTC(2026, 0, 5); for (let i = 0; i < 288; i++) B.push({ timestamp: t0 + i * 3e5, open: 1, high: 1.01, low: .99, close: 1 });
+    const out = {}; ["box", "lines"].forEach(look => { const I = Object.assign(TkInd.inputsOf(S, null), { look, names: false }), R = S.calc(B, I, {}), cv = document.createElement("canvas"); cv.width = 600; cv.height = 200; const ctx = cv.getContext("2d");
+      S.paint(ctx, { R, I, st: {}, X: i => i * 2, Y: v => 100 - (v - 1) * 5000, from: 0, to: 287, bs: { bar: 1 }, indicator: { precision: 5 } });
+      const d = ctx.getImageData(0, 0, 600, 200).data, a = (x, y) => d[(y * 600 + x) * 4 + 3]; out[look] = { inside: a(150, 100), top: a(150, 50), bottom: a(150, 150) }; }); return out; });
+  chk(px.box.inside > 0 && px.lines.inside === 0 && px.lines.top > 0 && px.lines.bottom > 0, "con «Líneas de máximo y mínimo» solo salen las dos líneas: " + JSON.stringify(px));
   const box = await page.evaluate(() => { const r = document.querySelector(".gx-chart").getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; });
   await page.screenshot({ path: "/tmp/ses-chart" + (MOB ? "-m" : "") + ".png", clip: box });
   /* ventana de ajustes: nombre, horario y color */
