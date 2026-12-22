@@ -89,11 +89,11 @@ function fontCss() {
 @font-face{font-family:"Instrument Serif";font-style:italic;font-weight:400;src:url(${u("@fontsource/instrument-serif", "instrument-serif-latin-400-italic.woff2")}) format("woff2")}`;
 }
 
-async function open({ mobile = false, hash = "#analizar", root = "http://localhost:8123/", ls = {}, w, h, init } = {}) {
+async function open({ mobile = false, hash = "#analizar", root = "http://localhost:8123/", ls = {}, w, h, init, tz = "Europe/Madrid" } = {}) {
   const browser = await chromium.launch({ executablePath: fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined, args: ["--no-sandbox"] });
   const ctx = await browser.newContext(mobile
-    ? { viewport: { width: w || 390, height: h || 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "es-ES", timezoneId: "Europe/Madrid" }
-    : { viewport: { width: w || 1440, height: h || 900 }, deviceScaleFactor: 1, locale: "es-ES", timezoneId: "Europe/Madrid" });
+    ? { viewport: { width: w || 390, height: h || 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "es-ES", timezoneId: tz }
+    : { viewport: { width: w || 1440, height: h || 900 }, deviceScaleFactor: 1, locale: "es-ES", timezoneId: tz });
   await ctx.addInitScript(([s, extra]) => {
     try { localStorage.setItem("sb-xsvezicjksfrklwjskfv-auth-token", JSON.stringify(s)); Object.entries(extra || {}).forEach(([k, v]) => localStorage.setItem(k, typeof v === "string" ? v : JSON.stringify(v))); } catch (e) { /* nada */ }
   }, [SESSION, ls]);

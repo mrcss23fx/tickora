@@ -19,6 +19,7 @@
 - `t-dedo.js`: backtesting en el móvil con toques de verdad. Para probar algo del dedo sobre las velas usa `page.touchscreen.tap`, no `page.mouse`.
 - `t-carga.js`: más de 1.000 operaciones (carga y descarga completas) y el saldo dentro de su tarjeta.
 - `t-mejorar.js`: «Mejorar» de principio a fin (propuesta, ejercicio, regla, aviso, Hoy, comprobación). En móvil, con `MOB=1`; con `SHOT=carpeta` guarda capturas.
+- `t-profes.js`: 120 historiales inventados; los profesores (servidor) y «Mejorar» (app) deben dar los mismos números. Otra zona horaria, con `HORA=America/Bogota`.
 - `t-progreso.js`: las 3 páginas de Progreso (secciones, direcciones antiguas, un solo periodo y los extras de Backtesting). En móvil, con `MOB=1`.
 - `t-*.js`: cada una escribe OK o NO, y muchas acaban con «TODO BIEN» o «HAY FALLOS».
   - Algunas son de diagnóstico: solo escriben datos y «errores: []».

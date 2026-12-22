@@ -6,7 +6,11 @@
 (function (G) {
   "use strict";
   const MIN_T = 15, GAP = 10, DAY = 864e5;
-  const dayOf = ts => { const d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  /* en el navegador, la hora del aparato; en el servidor (los profesores), la de la persona: o.tz, p. ej. «Europe/Madrid» */
+  const FMT = {}, inTz = (ts, tz) => { const f = FMT[tz] || (FMT[tz] = new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })), p = {}; f.formatToParts(new Date(ts)).forEach(x => { p[x.type] = x.value; }); return p; };
+  const dayOf = (ts, tz) => { if (tz) { const p = inTz(ts, tz); return p.year + "-" + p.month + "-" + p.day; } const d = new Date(ts); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  const hourOf = (ts, tz) => tz ? +inTz(ts, tz).hour : new Date(ts).getHours();
+  const noon = (day, tz) => { if (!tz) return new Date(day + "T12:00:00").getTime(); const u = Date.parse(day + "T12:00:00Z"), p = inTz(u, tz); return u - (Date.parse(p.year + "-" + p.month + "-" + p.day + "T" + p.hour + ":00:00Z") - u); };
   const has = v => v != null && v !== "" && isFinite(+v);
   const hasSl = t => has(t.sl) && +t.sl !== 0;
 
@@ -16,14 +20,14 @@
     const L = (trades || []).filter(t => t && t.open_time && isFinite(Date.parse(t.open_time)) && (t.status !== "closed" || has(t.r))).map(t => {
       const ot = Date.parse(t.open_time), ct = t.status === "closed" && t.close_time ? Date.parse(t.close_time) : null;
       /* en la práctica con datos pasados cuenta el día en que practicaste, no la fecha de las velas */
-      return { t, ot, ct, r: t.status === "closed" ? +t.r : null, day: dayOf(ot), seen: t.sim && t.updated_at ? Date.parse(t.updated_at) : 0, plan: (o.planOf && o.planOf(t)) || {} };
+      return { t, ot, ct, r: t.status === "closed" ? +t.r : null, day: dayOf(ot, o.tz), seen: t.sim && t.updated_at ? Date.parse(t.updated_at) : 0, plan: (o.planOf && o.planOf(t)) || {} };
     }).sort((a, b) => a.ot - b.ot);
     L.forEach(x => { const k = (x.t.account || "") + "|" + (x.t.session_id || "") + "|" + x.day; if (!D.has(k)) D.set(k, []); D.get(k).push(x); });
     D.forEach(g => g.forEach((x, i) => {
       const past = g.filter(y => y !== x && y.ct != null && y.ct <= x.ot).sort((a, b) => a.ct - b.ct);
       x.i = i; x.prev = past[past.length - 1] || null; x.before = past.reduce((s, y) => s + y.r, 0);
     }));
-    return { L, days: [...D.values()], now, today: dayOf(now), gap: +o.gap || GAP, tired: o.tired || [], inHours: o.inHours };
+    return { L, days: [...D.values()], now, tz: o.tz, today: dayOf(now, o.tz), gap: +o.gap || GAP, tired: o.tired || [], inHours: o.inHours };
   }
   const ev = (at, bad, bads, x, more) => Object.assign({ at, bad, bads: bad ? bads : [], x: x || null }, more);
   const seenOf = (e, x) => { e.seen = x && x.seen ? x.seen : e.at; return e; };
@@ -53,7 +57,7 @@
     cansado: { a: "mente", need: 5, pass: 4, ej: "decide",
       events: P => P.tired.map(k => {
         const g = P.L.filter(x => x.day === k && !x.t.sim), ex = g.filter((x, i) => i > 0 || (has(x.t.risk_pct) && +x.plan.riskPct > 0 && +x.t.risk_pct > x.plan.riskPct * .6));
-        const at = g.length ? g[0].ot : new Date(k + "T12:00:00").getTime();
+        const at = g.length ? g[0].ot : noon(k, P.tz);
         return ev(at, !!ex.length, ex, g[0], { seen: at, n: g.length, wait: !ex.length && k === P.today });
       }) },
     /* o.inHours(operación): dentro o fuera de tu horario; null si no tienes horario */
@@ -104,8 +108,8 @@
     return { st, seg: !!f.seg, n: dots.length, bad, good: dots.length - bad, run, need: f.need, pass: f.pass || f.need, dots, last, cost, bads: E.slice(0, dots.length).filter(e => e.bad), goods: E.slice(0, dots.length).filter(e => !e.bad) };
   }
   /* ¿los fallos se juntan al final del día? Devuelve la hora a partir de la cual pasan casi todos, o null */
-  function lateHour(bads, goods) {
-    if (bads.length < 3) return null; const h = e => new Date(e.at).getHours();
+  function lateHour(bads, goods, tz) {
+    if (bads.length < 3) return null; const h = e => hourOf(e.at, tz);
     for (const H of [...new Set(bads.map(h))].sort((a, b) => b - a)) {
       const b = bads.filter(e => h(e) >= H).length / bads.length, g = goods.length ? goods.filter(e => h(e) >= H).length / goods.length : 1;
       if (b >= .75) return g <= .5 ? H : null;
@@ -148,5 +152,5 @@
   /* lo que queda de la cuenta tras n pérdidas seguidas, en % */
   const afterLosses = (rp, n) => (Math.pow(1 - rp / 100, n) - 1) * 100;
 
-  G.TkMejorar = { F, MIN_T, GAP, analyze, check, moments, sizeCases, moveCases, afterLosses, lateHour, dayOf };
+  G.TkMejorar = { F, MIN_T, GAP, analyze, check, moments, sizeCases, moveCases, afterLosses, lateHour, dayOf, hourOf };
 })(typeof globalThis !== "undefined" ? globalThis : this);

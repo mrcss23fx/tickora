@@ -1,0 +1,138 @@
+// Tests del cerebro de los profesores. Se ejecutan con: node --test tests/*.test.js
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), { execFileSync } = require("node:child_process");
+require("../mejorar-motor.js"); require("../reglas.js"); require("../profesores-motor.js");
+const { trader, DAY, MIN } = require("./profes-datos.js"), P = globalThis.TkProfes, M = globalThis.TkMejorar;
+const TZ = "Europe/Madrid", NOW = Date.parse("2026-12-17T17:30:00Z"), ON = { on: true }; // jueves, 18:30 en Madrid
+const PLAN = { riskPct: .5, maxTrades: 3, dayLimitR: 2, start: "15:30", end: "17:30" };
+let seq = 0;
+/* d: día de diciembre · hora de Madrid */
+const tr = (d, hhmm, mins, r, o) => { const a = Date.parse(`2026-12-${String(d).padStart(2, "0")}T${hhmm}:00+01:00`); return Object.assign({ id: "t" + (++seq), user_id: "u", account: "1", symbol: "MNQ", side: "buy", volume: .5, sl: 1.09, open_price: 1.1, sl_moved: false, risk_pct: .5, status: "closed", r, open_time: new Date(a).toISOString(), close_time: new Date(a + mins * MIN).toISOString() }, o); };
+const ctx = (trades, o) => Object.assign({ user: "u", trades, complete: true, now: NOW, tz: TZ, planOf: () => PLAN, accts: [], tired: [], gap: 10, mejorar: {}, channel: "whatsapp", cfg: ON, log: [] }, o);
+/* 8 días: pierde y vuelve a entrar a los 4 minutos; más tarde, una buena. El último día es hoy */
+const prisa = (last = 17) => { const T = []; for (let d = last - 7; d <= last; d++) T.push(tr(d, "15:30", 10, -1), tr(d, "15:44", 5, -1), tr(d, "16:30", 5, 1.5)); return T; };
+const W = o => ({ cur: Object.assign({ k: "prisa", acct: "", gap: 10, base: { n: 14, bad: 9 }, rule: { txt: "me levanto 10 minutos", min: 10 }, start: Date.parse("2026-12-01T00:00:00Z") }, o) });
+
+test("cuenta lo de hoy con sus horas y los mismos números que «Mejorar»", () => {
+  const T = prisa(), { msg } = P.decide(ctx(T)), f = M.analyze(T, { now: NOW, tz: TZ, planOf: () => PLAN }).by.prisa;
+  assert.equal(msg.k, "prisa"); assert.equal(msg.profe, "Mente"); assert.equal(f.bad, 8); assert.equal(f.n, 16);
+  assert.match(msg.text, /^Hoy, 15:40: cierras MNQ en −1 R\. 15:44: estás dentro otra vez\. Acabó en −1 R\./);
+  assert.match(msg.text, /ha pasado en 8 de 16 veces que perdiste\. Esas 8 operaciones suman −8 R; las otras 16, \+4 R\./);
+  assert.match(msg.text, /¿Qué pensabas a las 15:44\?$/);
+});
+test("se calla cuando debe, y dice por qué", () => {
+  const T = prisa(), why = o => P.decide(ctx(T, o)).why, at = s => Date.parse(`2026-12-17T${s}:00+01:00`);
+  assert.equal(why({ cfg: {} }), "sin permiso"); assert.equal(why({ complete: false }), "datos incompletos");
+  assert.equal(why({ trades: T.concat(tr(17, "18:00", 5, null, { status: "open", close_time: null })) }), "operación abierta");
+  assert.equal(why({ trades: T.concat(tr(17, "18:00", 5, 1, { user_id: "otra" })) }), "operaciones de otra persona"); assert.equal(why({ user: null }), "operaciones de otra persona");
+  assert.equal(why({ now: at("22:00") }), "fuera de sus horas"); assert.equal(why({ now: at("16:40") }), "acaba de operar"); assert.equal(why({ now: at("17:00") }), "en su horario de operar");
+  assert.equal(why({ log: [{ key: "x", ts: at("10:00"), answered: true }] }), "ya le ha escrito hoy");
+  assert.equal(why({ trades: T.slice(0, 9) }), "faltan datos"); assert.equal(why({ now: NOW + 3 * DAY }), "nada nuevo");
+  assert.equal(why({}), null);
+});
+test("nunca repite lo mismo y, si no contestan, escribe menos", () => {
+  const T = prisa(), m = P.decide(ctx(T)).msg, d = (n, a) => ({ key: "k" + n, ts: NOW - n * DAY, answered: a });
+  assert.equal(P.decide(ctx(T, { log: [{ key: m.key, ts: NOW - 2 * DAY, answered: true }] })).why, "eso ya se lo ha dicho");
+  assert.equal(P.decide(ctx(T, { log: [d(1), d(2)] })).why, "no ha contestado a los últimos"); assert.ok(P.decide(ctx(T, { log: [d(1, true), d(2)] })).msg);
+  assert.equal(P.decide(ctx(T, { log: [d(6), d(7), d(8)] })).why, "no ha contestado a los últimos"); assert.ok(P.decide(ctx(T, { log: [d(7), d(8), d(9)] })).msg);
+});
+test("si la persona corrige o borra la operación antes del envío, no sale", () => {
+  const T = prisa(), c = ctx(T), m = P.decide(c).msg; assert.equal(P.still(m, c), true);
+  assert.equal(P.still(m, ctx(T.slice(0, -2))), false); assert.equal(P.still(m, ctx(T.map((t, i) => i === 3 ? Object.assign({}, t, { r: -2 }) : t))), false);
+  assert.equal(P.still(m, ctx(T, { cfg: { on: false } })), false);
+});
+test("lo de descanso y ánimo no sale por WhatsApp", () => {
+  const T = [], tired = []; for (let d = 8; d <= 17; d++) { T.push(tr(d, "15:40", 5, -1), tr(d, "16:20", 5, 1.2)); tired.push("2026-12-" + String(d).padStart(2, "0")); }
+  const a = P.decide(ctx(T, { tired, channel: "tickora" })); assert.equal(a.msg.k, "cansado"); assert.notEqual((P.decide(ctx(T, { tired })).msg || {}).k, "cansado");
+  assert.equal(P.decide(ctx(T, { tired, mejorar: W({ k: "cansado", rule: null, start: null }) })).msg, null);
+});
+test("con una regla en marcha: tropiezo, cambio de regla, superada y bien", () => {
+  const good = n => Array.from({ length: n }, (_, i) => [tr(17 - n + 1 + i, "15:30", 10, -1), tr(17 - n + 1 + i, "16:30", 5, 1)]).flat(), slip = [...good(5).slice(0, 8), tr(17, "15:30", 10, -1), tr(17, "15:44", 5, 1)];
+  const say = T => P.decide(ctx(T, { mejorar: W() })).msg;
+  assert.equal(say(slip).kind, "tropiezo"); assert.match(say(slip).text, /la has cumplido 4 de 5/);
+  const no = say(prisa()); assert.equal(no.kind, "cambio"); assert.match(no.text, /te ha pasado 3 de 5 veces\. Antes, 9 de 14/); assert.ok(!no.buttons.includes("Levantarme 10 min"));
+  const ok = say(good(10)); assert.equal(ok.kind, "superada"); assert.match(ok.text, /0 de 10 veces\. Antes, 9 de 14/);
+  assert.equal(say(good(1)).kind, "bien"); assert.equal(say(good(2)), undefined || null); assert.equal(say(good(4)).kind, "bien");
+});
+test("si trabajas una cosa en práctica, no se inventa números de tus cuentas para esa regla", () => { const m = P.decide(ctx(prisa(), { mejorar: W({ acct: "p:live" }) })).msg; assert.equal(m.kind, "fallo"); });
+
+/* ---------- la conversación ---------- */
+const talk = (c, ...ts) => { let conv = { msg: P.decide(c).msg }, a; for (const t of ts) { a = P.reply(conv, t, c); conv = a.conv; } return a; };
+test("contestar, elegir otra regla y dejarla puesta", () => {
+  const c = ctx(prisa()), a = talk(c, "Quería recuperarla"); assert.deepEqual(a.buttons, ["La pruebo", "Prefiero otra"]); assert.equal(a.answer, "Quería recuperarla"); assert.match(a.text, /Si pierdo una, me levanto 10 minutos\./);
+  assert.deepEqual(talk(c, "1", "la pruebo").action, { do: "regla", k: "prisa", txt: "me levanto 10 minutos", min: 10 });
+  const o = talk(c, "No lo sé", "Prefiero otra"); assert.equal(o.buttons.length, 3); assert.deepEqual(talk(c, "No lo sé", "Prefiero otra", "Parar media hora").action, { do: "regla", k: "prisa", txt: "dejo de mirar el gráfico media hora", min: 30 });
+  assert.equal(talk(c, "No lo sé", "La pruebo", "gracias").t, "otra");
+});
+test("no vuelve a ofrecer una regla que ya probó, y se acuerda de lo que contestó", () => {
+  const c = ctx(prisa(), { mejorar: { hist: [{ k: "prisa", txt: "me levanto 10 minutos" }] }, log: [1, 2].map(i => ({ key: "a" + i, k: "prisa", ts: NOW - i * 5 * DAY, answered: true, answer: "Quería recuperarla" })) });
+  const a = talk(c, "quería recuperarla"); assert.match(a.text, /3\.ª vez/); assert.doesNotMatch(a.text, /me levanto/);
+});
+test("baja, persona, consejo y ayuda se entienden en cualquier momento", () => {
+  const is = (t, L) => L.forEach(s => assert.equal(P.classify(s, ["La pruebo"]).t, t, s));
+  is("baja", ["BAJA", "Baja.", "stop", "darme de baja", "quiero darme de baja ya", "No me escribas más"]);
+  is("persona", ["Prefiero hablar con una persona", "PERSONA", "quiero hablar con alguien"]);
+  is("consejo", ["¿Compro ya el Nasdaq?", "¿qué compro hoy?", "dame señales", "¿va a subir el oro?", "¿entro ahora?"]);
+  is("ayuda", ["me quiero morir", "no quiero vivir", "he pensado en suicidarme", "quiero hacerme daño", "quiero acabar con todo y darme de baja"]);
+  is("bot", ["¿Eres un bot?"]); is("otra", ["el euro va a la baja hoy", "gracias", "", "👍", "x".repeat(5000)]);
+  const c = ctx(prisa()); assert.deepEqual(talk(c, "baja").action, { do: "baja" }); assert.deepEqual(talk(c, "me quiero morir").action, { do: "silencio" }); assert.match(talk(c, "me quiero morir").text, /024/);
+  assert.deepEqual(talk(c, "¿compro?").buttons, P.decide(c).msg.buttons); // y se puede seguir contestando
+});
+
+/* ---------- mucha gente inventada ---------- */
+const bad = s => /undefined|NaN|null|\[object|Infinity|−0 R|\+0 R|  /.test(s);
+test("400 historiales: mensajes correctos, que caben en WhatsApp y con los números de «Mejorar»", async () => {
+  const S = await import("../supabase/functions/profesores/servidor.mjs"); let n = 0; const ks = new Set();
+  for (let s = 1; s <= 400; s++) {
+    const u = trader(s, NOW - 40 * MIN, 60), ch = s % 2 ? "whatsapp" : "tickora", c = S.toCtx(Object.assign({ complete: true, channel: ch, now: NOW }, u)); c.cfg = ON; const { msg, why } = P.decide(c); assert.ok(msg || why, "sin motivo"); if (!msg) continue;
+    n++; ks.add(msg.k); const f = P.look(c).a.by[msg.k]; assert.ok(msg.text.includes(`${f.bad} de ${f.n} `), msg.text); assert.equal(P.look(c).a.top.find(x => ch === "tickora" || x.k !== "cansado").k, msg.k);
+    if (ch === "whatsapp") assert.ok(!P.T[msg.k].salud); msg.trades.forEach(id => assert.ok(u.trades.some(t => t.id === id)));
+    const walk = (conv, d) => (conv.buttons || msg.buttons).forEach(b => { const a = P.reply(conv, b, c); check(a.text, a.buttons); assert.equal(a.t, "boton"); if (d < 4) walk(a.conv, d + 1); });
+    const check = (t, B) => { assert.ok(t.length <= 1024 && !bad(t), t); assert.ok(B.length <= 3 && B.every(b => b.length <= 20) && new Set(B).size === B.length, B.join()); };
+    check(msg.text, msg.buttons); walk({ msg }, 0);
+  }
+  assert.ok(n >= 60 && ks.size >= 4, `${n} mensajes de ${[...ks]}`);
+});
+test("60 días seguidos, mirando cada 15 minutos: como mucho uno al día y nunca dos iguales", async () => {
+  const S = await import("../supabase/functions/profesores/servidor.mjs"); let tot = 0;
+  for (const s of [3, 8, 21]) {
+    const u = trader(s, NOW, 90), log = [];
+    for (let now = NOW - 20 * DAY; now <= NOW; now += 15 * MIN) {
+      const T = u.trades.filter(t => Date.parse(t.open_time) <= now).map(t => Date.parse(t.close_time) <= now ? t : Object.assign({}, t, { status: "open", r: null, close_time: null }));
+      const c = S.toCtx(Object.assign({}, u, { trades: T, complete: true, channel: "whatsapp", now })); c.cfg = ON; c.log = log; const { msg } = P.decide(c); if (!msg) continue;
+      assert.ok(!T.some(t => t.status === "open")); log.push({ key: msg.key, k: msg.k, ts: now, answered: true, answer: msg.buttons[0] });
+    }
+    tot += log.length; assert.equal(new Set(log.map(l => l.key)).size, log.length); assert.equal(new Set(log.map(l => M.dayOf(l.ts, TZ))).size, log.length);
+    log.forEach(l => { const h = M.hourOf(l.ts, TZ); assert.ok(h >= 9 && h < 21); });
+  }
+  assert.ok(tot >= 3, "mensajes: " + tot);
+});
+
+/* ---------- el servidor ---------- */
+test("da igual la hora del servidor: manda la de la persona, también al cambiar la hora", () => {
+  const run = tz => execFileSync(process.execPath, ["-e", `require("./mejorar-motor.js");require("./reglas.js");require("./profesores-motor.js");const {trader}=require("./tests/profes-datos.js");(async()=>{const S=await import("./supabase/functions/profesores/servidor.mjs");const o=[];for(const now of [${NOW},Date.parse("2026-10-26T18:30:00Z")])for(let s=1;s<=60;s++){const c=S.toCtx(Object.assign({complete:true,channel:"tickora",now},trader(s,now-24e5,60)));c.cfg={on:true};const d=TkProfes.decide(c);o.push(d.why||d.msg.text)}console.log(JSON.stringify(o))})()`], { cwd: path.join(__dirname, ".."), env: Object.assign({}, process.env, { TZ: tz }) }).toString();
+  const a = run("UTC"); assert.equal(a, run("Asia/Tokyo")); assert.equal(a, run("Europe/Madrid")); assert.ok(/Hoy/.test(a));
+});
+/* una base de datos de mentira que entrega 1.000 filas como mucho */
+function fake(tables, fail) {
+  const asked = []; return { asked, from: name => { const F = []; const q = { select: () => q, order: () => q, eq: (k, v) => (F.push(r => r[k] === v), asked.push([name, k, v]), q), in: (k, v) => (F.push(r => v.includes(r[k])), asked.push([name, k, v]), q),
+    range: async (a, b) => { if (fail && name === "trades" && a >= fail) return { data: null, error: { message: "corte" } }; const L = tables[name].filter(r => F.every(f => f(r))); return { data: L.slice(a, Math.min(b + 1, a + 1000)), error: null, count: L.length }; }, then: (y, n) => q.range(0, 999).then(y, n) }; return q; } };
+}
+test("el servidor lee todas las operaciones, solo las suyas, y calla si se corta", async () => {
+  const S = await import("../supabase/functions/profesores/servidor.mjs"), a = trader(5, NOW - 40 * MIN, 900), b = trader(6, NOW, 300), own = (u, L) => L.map(x => Object.assign({ user_id: u.user }, x));
+  const db = { trades: [...a.trades, ...b.trades], docs: [...own(a, a.docs), ...own(b, b.docs)], consents: [...own(a, a.consents)] }, sb = fake(db); assert.ok(a.trades.length > 1000);
+  const c = await S.load(sb, a.user, NOW, "whatsapp"); assert.equal(c.trades.length, a.trades.length); assert.equal(c.complete, true); assert.ok(c.trades.every(t => t.user_id === a.user)); assert.equal(c.tired.length, 0);
+  assert.ok(!sb.asked.some(x => Array.isArray(x[2]) && x[2].includes("mente"))); assert.ok(["trades", "docs", "consents"].every(n => sb.asked.some(x => x[0] === n && x[1] === "user_id" && x[2] === a.user)));
+  assert.ok((await S.load(sb, a.user, NOW, "tickora")).tired.length > 0);
+  assert.equal((await S.mirar(sb, a.user, NOW, "whatsapp")).why, "sin permiso"); // nadie lo ha activado
+  db.docs.push({ user_id: a.user, col: "profes", id: "cfg", data: { on: true } }); assert.equal((await S.mirar(fake(db, 1000), a.user, NOW, "whatsapp")).why, "datos incompletos");
+});
+test("sin permiso de salud no se miran los días malos", async () => { const S = await import("../supabase/functions/profesores/servidor.mjs"), u = trader(5, NOW, 60); assert.equal(S.toCtx(Object.assign({}, u, { consents: [], channel: "tickora", now: NOW })).tired.length, 0); });
+
+/* ---------- que no se separe de la app ---------- */
+test("las reglas y las frases son las mismas que en «Mejorar»", () => {
+  const src = fs.readFileSync(path.join(__dirname, "../mejorar.js"), "utf8"), i = src.indexOf("const T = {"), j = src.indexOf("\n  };", i), T = Function("pl", "return " + src.slice(i + 10, j) + "\n}")((n, a, b) => `${n} ${n === 1 ? a : b}`);
+  assert.deepEqual(Object.keys(P.T).sort(), Object.keys(T).sort());
+  for (const k in T) { assert.equal(P.T[k].si, T[k].si); assert.equal(P.T[k].oc, T[k].oc); assert.equal(P.T[k].ok, T[k].ok); assert.deepEqual(P.T[k].rules.map(r => [r[0], r[2]]), T[k].rules.map(r => [r[0], r[1]])); P.T[k].rules.forEach(r => assert.ok(r[1].length <= 20, r[1])); P.T[k].ans.forEach(a => assert.ok(a[0].length <= 20, a[0])); }
+  const S = fs.readFileSync(path.join(__dirname, "../supabase/functions/profesores/servidor.mjs"), "utf8"), idx = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  assert.equal(S.match(/LEGAL_VERSION = "([^"]+)"/)[1], idx.match(/LEGAL_VERSION="([^"]+)"/)[1]);
+});

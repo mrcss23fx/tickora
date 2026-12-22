@@ -49,6 +49,10 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - `grafico4.js`: MT5.
   - `grafico5.js`: ajustes de dibujos y cursores.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
+- `profesores-motor.js`: el cerebro de los profesores (decide si hay algo que decir, qué y qué se contesta). Etapa 1: **no está cargado en la app, ni publicado, ni envía nada**.
+  - Los números salen de `mejorar-motor.js`; las reglas son las de `mejorar.js` (un test avisa si se separan).
+  - `supabase/functions/profesores/servidor.mjs` prepara los datos de una persona en el servidor. En el servidor se pasa siempre `tz`: la hora de la persona.
+  - Descanso y ánimo nunca salen por WhatsApp. Sin permiso (`docs` › `profes` › `cfg.on`) no se escribe a nadie.
 - `mt5/`: programa puente `Tickora.mq5` (2.21) e instaladores.
 - `supabase/functions/velas/servidor.ts`: velas públicas (Dukascopy y Yahoo).
 - `tests/`: tests de Node (GitHub Actions «Tests»).
