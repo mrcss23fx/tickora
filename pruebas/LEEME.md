@@ -19,6 +19,7 @@
 - `t-dedo.js`: backtesting en el móvil con toques de verdad. Para probar algo del dedo sobre las velas usa `page.touchscreen.tap`, no `page.mouse`.
 - `t-carga.js`: más de 1.000 operaciones (carga y descarga completas) y el saldo dentro de su tarjeta.
 - `t-progreso.js`: las 3 páginas de Progreso (secciones, direcciones antiguas, un solo periodo y los extras de Backtesting). En móvil, con `MOB=1`.
+- `t-trazo.js`: «Tu trazo» en Hoy, en Disciplina, en la cabecera y la imagen para compartir. `THEME=light` para el modo claro y `SHOT=/carpeta` para capturas.
 - `t-*.js`: cada una escribe OK o NO, y muchas acaban con «TODO BIEN» o «HAY FALLOS».
   - Algunas son de diagnóstico: solo escriben datos y «errores: []».
   - `t-seldel` da 2 avisos que ya estaban: tridente de Schiff y VWAP anclado.

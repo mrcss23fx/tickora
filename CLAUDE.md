@@ -40,6 +40,10 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Las piezas las calculan `hoyParts(D)` e `infParts(dia)` en `extra2.js` y los bloques `window.tkBloques` en `extra15.js`.
   - Huecos para «Mejorar»: `window.tkMejorarHoy("antes" | "mientras" | "cierre")` devuelve una tarjeta o `""`; `window.tkMejorarBind(raiz)` activa sus botones.
   - `#hoy` e `#informe` abren esta página; `#informe/AAAA-MM-DD` abre ese día. Los estilos llevan el prefijo `.hw-`.
+- `trazo.js`: «Tu trazo», el dibujo de las decisiones de cada persona (`#progreso/trazo`, tarjeta en «Hoy», símbolo de la cabecera e imagen para compartir).
+  - Con los mismos datos sale siempre el mismo dibujo; una sola decisión distinta lo cambia (`tests/trazo.test.js`).
+  - Se abre si se cumple el plan y se aprieta donde se rompe. Nunca enseña dinero.
+  - Para reutilizarlo: `tkTrazo.of(ops, { from, to, max, min })` y `tkTrazo.svg(D, lado, { upto, hi, day, ink, mark, w, fit, deco })`. Las decisiones están en `D.B.ev`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
   - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.

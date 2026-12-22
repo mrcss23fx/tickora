@@ -24,7 +24,7 @@
     rendimiento: { t: "Números", sub: () => "Tus resultados, en R y en dinero.", secs: secsNum }
   };
   const NAMES = {
-    progreso: [["resumen", "Resumen"], ["normas", "Normas"], ["decisiones", "Tus decisiones"], ["errores", "Tus errores"], ["ahorro", "Lo que te ahorras"]],
+    progreso: [["resumen", "Resumen"], ["normas", "Normas"], ["decisiones", "Tus decisiones"], ["errores", "Tus errores"], ["trazo", "Tu trazo"], ["ahorro", "Lo que te ahorras"]],
     mente: [["como", "Cómo funcionas tú"], ["emociones", "Emociones"], ["situaciones", "¿Qué harías tú?"]],
     rendimiento: [["resumen", "Resumen"], ["estudio", "Estudio"], ["curva", "Curva y caída"], ["sesion", "Por sesión"], ["mes", "Por mes"], ["dia", "Por día y hora"], ["mercado", "Por mercado"], ["fiable", "¿Te puedes fiar?"], ["operaciones", "Operaciones"]]
   };
@@ -44,6 +44,7 @@
       normas: head("Normas", `Qué cumples y qué se te escapa en ${perTxt()}`) + `<div class="pr-2">${D.radar}${D.rotas}</div><div class="${D.dias ? "pr-2" : ""}">${D.dias}${D.ops}</div><details class="card pr-more"><summary>Repaso de tus últimas operaciones</summary>${D.repaso}</details>`,
       decisiones: part("aprender", "Tus decisiones"),
       errores: part("errores", "Tus errores"),
+      trazo: window.tkTrazoSec ? window.tkTrazoSec() : "",
       ahorro: old ? head("Lo que te ahorras") + `<div class="card small muted">Esto compara tus semanas reales. Con datos pasados no se puede calcular: elige arriba una cuenta de verdad o la práctica en directo.</div>` : part("ahorro", "Lo que te ahorras")
     };
   }
@@ -90,6 +91,7 @@
     const ss = document.getElementById("prSes"); if (ss) ss.onchange = () => { S.btaF = ss.value; ss.blur(); re(); };
     const used = k === "progreso" ? ["aprender", "ahorro"] : k === "mente" ? ["comofuncionas", "emociones", "conocete"] : []; // «errores» comparte los botones de «aprender»
     used.forEach(p => { if (PART[p].bind) PART[p].bind(); });
+    if (k === "progreso" && window.tkTrazoBind) window.tkTrazoBind();
     if (k === "rendimiento" && window.tkInformeBind) window.tkInformeBind();
     const top = document.querySelector(".hbtop"); document.documentElement.style.setProperty("--pr-top", (top ? top.offsetHeight : 0) + "px");
     if (first) { first = false; const r = window.tkRoute(); if (r.sec) go(r.sec); }

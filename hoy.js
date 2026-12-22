@@ -124,7 +124,8 @@
       ${mej("antes")}
       ${linea(D, P, todayKey())}
       <div class="hw-sr${sv ? " sv" : ""}">${stat("Semáforo", esc(P.lt), esc(P.why || "con lo que sé ahora"), P.lv)}${stat("Hoy puedes perder", P.margin > 0 ? fmtVabs(P.margin) : "0", "como máximo")}${sv}</div>
-      ${normas(D, P, true)}`;
+      ${normas(D, P, true)}
+      ${window.tkTrazoHoy ? window.tkTrazoHoy() : ""}`;
   }
 
   /* ---------- mientras operas ---------- */
