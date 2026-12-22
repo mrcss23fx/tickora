@@ -35,11 +35,11 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 ## Estructura
 - `index.html`: núcleo, estado `S`, vistas `V.*`, cuentas, menús (`NAV`, `NAV_APPS`), `window.TKAPP` (lo que usan los demás archivos).
 - `progreso.js`: las 3 páginas de Progreso (Disciplina, Tu mente, Números). Solo coloca las secciones; cada una la calcula su archivo de siempre (`disciplina()` en `index.html`, `numeros()` y `estudio()` en `extra2.js`, `tkInforme` en `extra11.js`, y las vistas de `extra.js`, `extra4`, `extra5`, `extra7` y `extra13`).
-- `hoy.js`: la página «Hoy» (`#inicio`) con sus tres momentos (antes, mientras, al cerrar) y «Tus bloques».
+- `hoy.js`: la página «Mi día» (`#hoy`) con sus tres momentos (antes, mientras, al cerrar). Inicio (`#inicio`) es aparte y conserva sus diseños de siempre (`extra9.js`, `extra2.js` y `extra15.js`): el dueño pidió recuperarlos, no los juntes otra vez.
   - Los textos de consejo están juntos arriba, en `window.tkHoyTxt`: cada uno dice qué pasó, por qué importa y qué hacer la próxima vez. Nada de frases vacías.
-  - Las piezas las calculan `hoyParts(D)` e `infParts(dia)` en `extra2.js` y los bloques `window.tkBloques` en `extra15.js`.
+  - Las piezas las calculan `hoyParts(D)` e `infParts(dia)` en `extra2.js`.
   - Huecos para «Mejorar»: `window.tkMejorarHoy("antes" | "mientras" | "cierre")` devuelve una tarjeta o `""`; `window.tkMejorarBind(raiz)` activa sus botones.
-  - `#hoy` e `#informe` abren esta página; `#informe/AAAA-MM-DD` abre ese día. Los estilos llevan el prefijo `.hw-`.
+  - `#informe` abre esta página por «Al cerrar»; `#informe/AAAA-MM-DD` abre ese día. Los estilos llevan el prefijo `.hw-`.
 - `mejorar-motor.js` (solo cuentas, con `tests/mejorar.test.js`) y `mejorar.js`: «Mejorar», el entrenador (`#mejorar`, ejercicio en `#mejorar/entrenar`). Es el único sitio que dice en qué centrarse: no vuelvas a crear «focos» ni «retos» aparte. Guarda en `docs` (`mejorar/ahora`). Hechas las cinco partes. Lo de Salida, Entrada y Análisis se saca de las velas (`barFacts`, guardado en el navegador en `tk-mjv`), de la estrategia marcada y del detective; cortar ganadoras o ir a contracorriente solo es un fallo si de verdad cuesta. Usa las piezas de Disciplina (`.tr-ms`, `.tr-k`, `.tr-lv`, barras moradas): antes de publicar una página, compárala con una ya publicada, una al lado de la otra.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
@@ -50,9 +50,11 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - `grafico5.js`: ajustes de dibujos y cursores.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
 - `profesores.js`: «Tus profesores» (`#profesores`, `#profesores/mente`…), el chat dentro de la app. **En prueba**: solo existe para quien tiene `docs` › `profes` › `cfg.prueba`; para los demás no hay página ni menú, y no se cargan ni el cerebro ni la voz. Escriben con Tickora abierta (se mira cada 3 minutos); todavía no hay avisos al móvil ni WhatsApp. Las reglas que se eligen en el chat se guardan en «Mejorar» con `window.tkMejorarApi`. La versión de los dos archivos que carga es su constante `VER`: súbela al cambiarlos.
+  - Un mensaje se guarda entero y se pinta en globos, uno por párrafo (`partes()`); los nuevos salen de uno en uno. Las caras son dibujos propios (`CARA`), no fotos ni emojis.
+  - **Sin publicar hasta que el dueño lo diga** (22-dic-2026): vive en la rama `claude/project-thread-7n8z10`.
 - `profesores-motor.js`: el cerebro de los profesores (decide si hay algo que decir, qué y qué se contesta).
-  - La primera vez se presentan (`hola()`, y `Z.HOLA` en la voz), una sola vez cada uno. En cualquier momento se les puede preguntar «¿Cómo voy?», «¿Qué mejoro?» y «¿Cuál es mi regla?» (`contesta()`).
-  - `profesores-voz.js`: cómo hablan. Vera (Mente) es cercana y Bruno (Riesgo) serio; Leo es Entrada, Nora Salida y Hugo Análisis; el tono cambia según las veces que se ha hablado de lo mismo y baja si la persona mejora. Nunca insultan ni dicen ser personas. En el chat no va la etiqueta «Bot» (lo pidió el dueño): se avisa de que son un programa al activarlos, y lo dicen si se les pregunta.
+  - La primera vez se presentan (`hola()`, y `Z.HOLA` en la voz), una sola vez cada uno: al activarlos, solo el de lo que más cuesta; los demás, al abrir su chat o al escribir por primera vez. En cualquier momento se les puede preguntar «¿Cómo voy?», «¿Qué mejoro?» y «¿Cuál es mi regla?» (`contesta()`), y muchas más cosas con sus palabras (`IDEAS`, `SOBRE`, `Z.PALABRAS`, `Z.TEMAS`): sin IA, si no hay datos se dice y si no es lo suyo manda a otro profesor. Lo que se añada, con su frase en `tests/profesores.test.js`.
+  - `profesores-voz.js`: cómo hablan. cada uno con su carácter en `VOZ` (Vera, Mente, cercana; Bruno, Riesgo, serio; Leo, Entrada; Nora, Salida; Hugo, Análisis); el tono cambia según las veces que se ha hablado de lo mismo y baja si la persona mejora. Nunca insultan ni dicen ser personas. En el chat no va la etiqueta «Bot» (lo pidió el dueño): se avisa de que son un programa al activarlos, y lo dicen si se les pregunta.
   - Los números salen de `mejorar-motor.js`; las reglas son las de `mejorar.js` (un test avisa si se separan).
   - `supabase/functions/profesores/servidor.mjs` prepara los datos de una persona en el servidor (sin publicar; no tiene velas, así que allí no se habla de lo que sale de ellas). En el servidor se pasa siempre `tz`: la hora de la persona.
   - Descanso y ánimo nunca salen por WhatsApp. Sin permiso (`docs` › `profes` › `cfg.on`) no se escribe a nadie.
@@ -100,5 +102,5 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - El análisis del backtesting son los Números de la cuenta `p:bt`.
 
 ## Siguiente trabajo (al 22-dic-2026)
-Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Hoy», en `hoy.js`) hechas. «Mejorar» publicado con sus cinco partes. Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
-Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció «Hoy».
+Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Mi día» con el Informe diario dentro, en `hoy.js`) hechas. «Mejorar» publicado con sus cinco partes. Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
+Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció «Mi día».

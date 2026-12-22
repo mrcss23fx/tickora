@@ -1197,7 +1197,7 @@ const APP_DEFS=[
  ["calendario","Calendario",[["historial","Historial"],["calendario","Calendario"]]],
  ["ajustes","Ajustes",[["ajustes","Ajustes"]]]];
 const NAV_APPS=NAV_SIMPLE?[
- ["hoy","Hoy",[["inicio","Hoy"],["noticias","Noticias"]]],
+ ["hoy","Hoy",[["inicio","Inicio"],["hoy","Mi día"],["noticias","Noticias"]]],
  ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"],["backtest","Backtesting"],["btanalisis","Análisis del backtesting"],["btnotas","Cuaderno de práctica"]]],
  ["diario","Diario",[["calendario","Calendario"],["historial","Operaciones"],["diario","Notas"]]],
  ["resultados","Progreso",[["mejorar","Mejorar"],["progreso","Disciplina"],["mente","Tu mente"],["rendimiento","Números"]]],
@@ -1209,8 +1209,8 @@ const NAV_APPS=NAV_SIMPLE?[
 const NAV_HIDDEN=["profesores","informe","btcal","btops","btanalisis","grupo","bienvenida"];
 /* 22-dic: Progreso pasó de 7 páginas a 3. Las direcciones antiguas siguen valiendo: abren la página nueva por su sección */
 const OLD_PAGES={aprender:["progreso","decisiones"],errores:["progreso","errores"],ahorro:["progreso","ahorro"],comofuncionas:["mente","como"],emociones:["mente","emociones"],conocete:["mente","situaciones"]};
-/* 22-dic: Inicio, Mi día y el Informe diario son la página «Hoy» (hoy.js). Con la navegación de antes siguen por separado */
-if(NAV_SIMPLE)Object.assign(OLD_PAGES,{hoy:["inicio"],informe:["inicio","cerrar"]});
+/* 22-dic: Mi día (hoy.js) tiene dentro el Informe diario, en «Al cerrar». Con la navegación de antes siguen por separado */
+if(NAV_SIMPLE)Object.assign(OLD_PAGES,{informe:["hoy","cerrar"]});
 const SEC_PAGES=["mejorar","profesores","progreso","mente","rendimiento"];
 const NAV_GROUPS=NAV_APPS.map(a=>[a[1],a[2]]);
 const appOf=v=>NAV_APPS.find(a=>a[2].some(x=>x[0]===v));
@@ -2759,9 +2759,9 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
 window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1189">
+<link rel="stylesheet" href="extra2.css?v=1190">
 <script src="extra.js?v=37"></script>
-<script src="extra2.js?v=94"></script>
+<script src="extra2.js?v=95"></script>
 <script src="extra3.js?v=11"></script>
 <script src="extra4.js?v=3"></script>
 <script src="extra5.js?v=3"></script>
@@ -2772,18 +2772,18 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="extra10.js?v=2"></script>
 <script src="extra11.js?v=3"></script>
 <script src="extra12.js?v=4"></script>
-<script src="extra13.js?v=5"></script>
+<script src="extra13.js?v=6"></script>
 <script src="reglas.js?v=3"></script>
 <script src="retos.js?v=3"></script>
 <script src="fondo.js?v=7" defer></script>
 <script src="extra14.js?v=3"></script>
-<script src="extra15.js?v=7"></script>
+<script src="extra15.js?v=8"></script>
 <script src="analizador.js?v=1"></script>
 <script src="mejorar-motor.js?v=3"></script>
 <script src="mejorar.js?v=3"></script>
 <script src="profesores.js?v=1"></script>
 <script src="progreso.js?v=3"></script>
-<script src="hoy.js?v=2"></script>
+<script src="hoy.js?v=3"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
 (function(){const sig=d=>Array.from(d.querySelectorAll('script[src],link[rel=stylesheet]')).map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(x=>/\?v=/.test(x)).sort().join('|');const mine=sig(document);let shown=false,last=0;
 async function check(){if(shown||Date.now()-last<90000)return;last=Date.now();try{const t=await(await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();const s=sig(new DOMParser().parseFromString(t,'text/html'));if(s&&s!==mine){shown=true;const b=document.createElement('div');b.className='tk-upd';b.setAttribute('role','status');b.innerHTML='<span>Hay una versión nueva de Tickora.</span><button type="button">Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}catch(e){}}

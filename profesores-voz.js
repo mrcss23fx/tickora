@@ -2,8 +2,8 @@
    Cómo hablan: cada uno con su carácter, y un tono que cambia según el tema y según las veces que ya se ha hablado de lo mismo.
    Solo frases; las cuentas y las decisiones están en profesores-motor.js. Deja todo en globalThis.TkProfesVoz.
 
-   Carácter   cercano: Mente. Pregunta, escucha y explica. · serio: Riesgo, y siempre que se siga operando tras el límite del día.
-   Nivel      0: primera vez, lo cuenta y explica por qué pasa · 1: lo recuerda y lo compara · 2: habla en serio, corto y claro
+   Carácter   cada profesor tiene el suyo, en VOZ. · firme: siempre que se siga operando tras el límite del día.
+   Nivel      0: primera vez, lo cuenta y pregunta; por qué pasa, al contestar · 1: lo recuerda y lo compara · 2: habla en serio, corto y claro
               3: deja de repetirse y propone cambiar la manera de trabajarlo (y se puede decir que no)
    Límites    nunca insulta, ni ridiculiza, ni mete miedo, ni promete dinero. Se critica lo que se hizo, no a la persona.
               Son programas: no dicen que sean personas ni se inventan años de experiencia. */
@@ -24,23 +24,44 @@
   };
   const HOLA_FIN = "Te escribiré cuando vea algo que te pueda servir. Y si me necesitas antes, escríbeme.";
 
-  /* cómo empieza. Hay varias para no empezar siempre igual */
-  const ABRE = {
-    cercano: [
-      ["Oye, ¿tienes un minuto? Quiero comentarte una cosa.", "He estado mirando tus operaciones y hay algo que me ha llamado la atención.", "Quiero enseñarte algo que quizá no has visto."],
-      ["Vuelvo con algo que ya hablamos, porque creo que merece otra vuelta.", "¿Te acuerdas de lo que hablamos? Ha vuelto a pasar."],
-      ["Hoy te voy a hablar más en serio, porque te lo debo.", "Voy a hablarte sin rodeos: esto ya no es un despiste."],
-      ["No te voy a repetir lo mismo otra vez. Si ya lo hemos hablado varias veces y sigue pasando, hay que cambiar la manera de trabajarlo."]
-    ],
-    serio: [
-      ["Quiero hablar contigo de una operación. Es de las que importan.", "Para un momento, que esto no lo quiero dejar pasar."],
-      ["Otra vez el mismo tema, y no lo voy a dejar pasar.", "Esto ya lo hemos hablado, así que voy más al grano."],
-      ["Te lo digo claro, porque me importa que mejores: esto se tiene que acabar.", "Hoy no hay rodeos. Ya son varias veces y sigue igual."],
-      ["No te voy a dar otra charla. Ya sabes lo que pienso, y repetirlo no lo está arreglando."]
-    ]
+  /* la voz de cada uno. Todos tienen la misma información; cambia cómo la dicen:
+       mente (Vera): cálida, pregunta y escucha · riesgo (Bruno): pocas palabras, directo · entrada (Leo): enérgico, habla de esperar el momento
+       salida (Nora): tranquila y precisa · analisis (Hugo): curioso, le gusta enseñar lo que ha visto
+       firme: Mente y Salida cuando el tema es de riesgo (seguir tras el límite, aguantar pérdidas) */
+  const AREA = { limite: "firme", aguantas: "firme", prisa: "mente", demas: "mente", cansado: "mente", horario: "mente", pasas: "riesgo", subes: "riesgo", sinstop: "riesgo", mueves: "riesgo", cortas: "salida", miedo: "salida", persigues: "entrada", sinestr: "entrada", noconf: "entrada", news: "entrada", contra: "analisis", fakesig: "analisis", htf: "analisis" };
+  const VOZ = {
+    mente: {
+      abre: [["Oye, ¿tienes un minuto? Quiero comentarte una cosa.", "He estado mirando tus operaciones y hay algo que me ha llamado la atención.", "Quiero enseñarte algo que quizá no has visto."], ["Vuelvo con algo que ya hablamos, porque creo que merece otra vuelta.", "¿Te acuerdas de lo que hablamos? Ha vuelto a pasar."], ["Hoy te voy a hablar más en serio, porque te lo debo.", "Voy a hablarte sin rodeos: esto ya no es un despiste."], ["No te voy a repetir lo mismo otra vez. Si sigue pasando, hay que cambiar la manera de trabajarlo."]],
+      mejor: "Ha vuelto a pasar, pero no vengo a reñirte: vas a mejor.", gracias: "Gracias por decírmelo tal cual. No es fácil.", verdad: "Cuéntame la verdad, sin adornos: ¿qué pasó esta vez?",
+      bien: ["Esto también hay que decirlo cuando sale bien.", "Hoy vengo con una buena."], ok: "Quería ser quien te lo dijera: lo has conseguido.", no: ["Vamos a cambiar algo. Y no eres tú: es la regla.", "Otra regla que no encaja contigo. Vale, ya sabemos algo más de ti."],
+      saludo: "Aquí estoy. ¿Qué tal llegas hoy?", propone: "Te propongo una cosa. ¿Te animas a probarla?" },
+    riesgo: {
+      abre: [["Una cosa, y es de las que importan.", "Para un momento. Esto no lo quiero dejar pasar."], ["Otra vez el mismo tema.", "Esto ya lo hemos hablado. Voy al grano."], ["Te lo digo claro, porque me importa que mejores: esto se tiene que acabar.", "Hoy no hay rodeos. Ya son varias veces y sigue igual."], ["No te voy a dar otra charla. Ya sabes lo que pienso, y repetirlo no lo está arreglando."]],
+      mejor: "Has fallado, pero te reconozco una cosa: vas a mejor.", gracias: "Bien. Así, sin excusas, se puede trabajar.", verdad: "Dime la verdad: ¿qué pasó esta vez?",
+      bien: ["Bien hecho. Así se trabaja.", "Hoy no tengo nada que corregirte, y me gusta decirlo."], ok: "Me puse serio con esto y has respondido. Está hecho.", no: ["Esta regla no te está frenando. La cambiamos.", "Dos reglas y sigue pasando. Buscamos una más fácil de cumplir."],
+      saludo: "Dime.", propone: "Ponle una regla. Esta:" },
+    entrada: {
+      abre: [["¡Ey! Quiero que miremos una entrada juntos.", "He repasado tus entradas y hay una que quiero comentar contigo."], ["Volvemos al tema de las entradas, que ha salido otra.", "Otra de las que hablamos. Vamos a verla."], ["Hoy me pongo serio, que ya son varias iguales.", "Esto se está haciendo costumbre, y las costumbres cuestan."], ["Ya te lo he contado de varias maneras y no está funcionando. Vamos a probar otra cosa."]],
+      mejor: "Se te ha colado una, pero vas a mejor, y se nota.", gracias: "Eso es, dicho sin adornos. Con eso ya se puede trabajar.", verdad: "Venga, sin adornos: ¿qué pasó esta vez?",
+      bien: ["¡Bien! Esa paciencia es la que buscamos.", "Hoy te toca una buena."], ok: "¡Lo tienes! Esto ya te sale solo.", no: ["Esta regla no nos vale. Cambiamos de jugada.", "Otra que no encaja. No pasa nada, nos queda alguna."],
+      saludo: "¡Hola! Dime, ¿qué miramos?", propone: "¿Probamos esto en las próximas?" },
+    salida: {
+      abre: [["Con calma: quiero repasar contigo cómo cerraste una.", "Me he fijado en una de tus salidas."], ["Ha vuelto a pasar con una salida. Lo vemos despacio.", "Retomo algo que dejamos a medias, porque se ha repetido."], ["Hoy voy a ser muy clara, porque los números ya lo son.", "Esto ya no es una salida suelta. Es tu forma de salir, y se puede cambiar."], ["Ya lo hemos mirado varias veces y sigue igual. Dejemos de explicarlo y cambiemos el método."]],
+      mejor: "Una a medias, sí. Pero el conjunto va a mejor.", gracias: "Eso ayuda mucho. Ahora sabemos dónde mirar.", verdad: "Sin prisa y sin adornos: ¿qué pasó esta vez?",
+      bien: ["Una salida como estaba escrita. Así.", "Hoy traigo algo bueno, y con números."], ok: "Los números lo dicen: lo has conseguido.", no: ["La regla no está sirviendo. La cambiamos sin drama.", "Tampoco era esta. Vamos a afinar un poco más."],
+      saludo: "Hola. Cuéntame.", propone: "Prueba esto en las próximas y lo medimos." },
+    analisis: {
+      abre: [["He encontrado algo curioso en tus gráficos.", "Mira esto, que es interesante."], ["¿Recuerdas lo que vimos? He encontrado otra igual.", "Otra que se parece mucho a la que comentamos."], ["Ya tengo suficientes ejemplos para decírtelo en serio.", "Cuando algo sale tantas veces, deja de ser casualidad."], ["Te lo he enseñado varias veces y sigue pasando. Igual es que hay que mirarlo de otra manera."]],
+      mejor: "Ha salido otra, pero cada vez hay menos. Vas a mejor.", gracias: "Buen dato, y bien visto. Eso explica mucho.", verdad: "Me interesa saberlo de verdad: ¿qué pasó esta vez?",
+      bien: ["Bien leído. Da gusto verlo.", "Hoy te enseño una bien hecha, que también se aprende."], ok: "He mirado y remirado, y ya no sale. Lo has conseguido.", no: ["La regla no cuadra con lo que haces. Cambiamos.", "Tampoco esta. Ya vamos descartando, que es otra forma de avanzar."],
+      saludo: "Hola. ¿Qué quieres que miremos?", propone: "Un experimento para las próximas. ¿Te apetece?" },
+    firme: {
+      abre: [["Quiero hablar contigo de una operación. Es de las que importan.", "Para un momento, que esto no lo quiero dejar pasar."], ["Otra vez el mismo tema, y no lo voy a dejar pasar.", "Esto ya lo hemos hablado, así que voy más al grano."], ["Te lo digo claro, porque me importa que mejores: esto se tiene que acabar.", "Hoy no hay rodeos. Ya son varias veces y sigue igual."], ["No te voy a dar otra charla. Repetirlo no lo está arreglando."]],
+      mejor: "Esta vez has fallado, pero te reconozco una cosa: vas a mejor.", gracias: "Gracias por decirlo tal cual.", verdad: "Dime la verdad: ¿qué pasó esta vez?",
+      bien: ["Bien hecho. Así se trabaja.", "Hoy no tengo nada que corregirte, y me gusta decirlo."], ok: "Me puse seria con esto y has respondido. Está hecho.", no: ["Esta regla no te está frenando, así que la cambiamos.", "Dos reglas y sigue pasando. Vamos a buscar una más fácil de cumplir."],
+      saludo: "Aquí estoy.", propone: "Vamos a ponerle una regla. ¿La pruebas?" }
   };
-  /* cuando va a mejor, el tono baja aunque haya vuelto a pasar */
-  const MEJOR = { cercano: "Ha vuelto a pasar, pero no vengo a reñirte: vas a mejor.", serio: "Esta vez has fallado, pero te reconozco una cosa: vas a mejor." };
+  const voz = k => VOZ[AREA[k]] || VOZ.mente;
 
   /* por fallo. por: por qué pasa y por qué importa (nivel 0) · corto: la idea en una frase (nivel 2) · cuenta(b, n, gap)
      luego: cuándo se mira si la regla funciona (las mismas veces que en mejorar-motor.js) */
@@ -66,15 +87,31 @@
     htf: { por: "Lo que en 5 minutos parece una subida puede ser solo un rebote dentro de una caída más grande.", corto: "Primero el gráfico grande. Después, el tuyo.", cuenta: (b, n) => `de tus ${n} operaciones, en ${b} marcaste que no miraste el gráfico grande` }
   };
 
-  const BIEN = { cercano: ["Esto también hay que decirlo cuando sale bien.", "Hoy vengo con una buena."], serio: ["Bien hecho. Así se trabaja.", "Hoy no tengo nada que corregirte, y me gusta decirlo."] };
-  const OK = { cercano: "Quería ser quien te lo dijera: lo has conseguido.", serio: "Me puse serio con esto y has respondido. Está hecho." };
-  const NO = { cercano: ["Vamos a cambiar algo. Y no eres tú: es la regla.", "Otra regla que no encaja contigo. Vale, ya sabemos algo más de ti."], serio: ["Esta regla no te está frenando, así que la cambiamos.", "Dos reglas y sigue pasando. Vamos a buscar una más fácil de cumplir."] };
   /* la pregunta de los niveles 2 y 3 */
-  const VERDAD = { cercano: "Cuéntame la verdad, sin adornos: ¿qué pasó esta vez?", serio: "Dime la verdad: ¿qué pasó esta vez?" };
   const FRENO = { con: ["¿Qué te frena para cumplir tu regla?", ["Quiero otra regla", "Se me olvida", "No lo veo tan grave"]], sin: ["¿Cómo quieres que lo hagamos?", ["Dame una regla", "No lo veo tan grave", "Dejarlo por ahora"]] };
 
   /* respuestas escritas con sus palabras: si se entienden, valen como el botón */
   const PISTAS = [[/miedo|nervios|asust|agobi/, /^miedo a/], [/girar|gir(o|aba|aria)\b/, /gira/], [/volver|volviera|se recuperara/, /volviera/], [/escapa|perdermela|me la perdia|fomo/, /escapaba/], [/prisa/, /prisa/], [/recuper|revancha|venganza|dinero de vuelta|rabia|enfad|cabre/, /^queria recuperar|^no queria perder/], [/\bclar(a|o|isim[ao])\b|\bbuena\b|oportunidad|se\w* (?:muy )?bien\b|parecia/, /clara|buena/], [/aburr|sin nada que hacer/, /aburria/], [/racha|iba ganando/, /racha/], [/olvid|no me acorde/, /olvid/], [/no me di cuenta|despist|sin querer/, /di cuenta/], [/\ba ojo\b|no lo calcul/, /a ojo/], [/mas aire|margen/, /aire/], [/mal puesto/, /mal puesto/], [/\bno (lo )?se\b|ni idea/, /^no lo se$|no sabia donde/], [/no (es|lo veo) (tan )?(grave|para tanto)|exager/, /tan grave/], [/otra regla|cambiar (la|de) regla/, /otra/], [/^(si|vale|ok|okey|venga|dale|de acuerdo|claro|probemos|la pruebo|hecho)\b/, /^la pruebo$|^si superado$|^dame una regla$/], [/^(no|prefiero|mejor) (otra|esa no)|^no$|^otra$/, /^prefiero otra$|^todavia no$/]];
 
-  G.TkProfesVoz = { NOMBRE, HOLA, HOLA_FIN, tono, ABRE, MEJOR, F, BIEN, OK, NO, VERDAD, FRENO, PISTAS };
+  /* palabras que se pueden preguntar. Explicaciones cortas, sin decir qué hacer con el dinero */
+  const PALABRAS = [
+    [/^(una |la |1 )?r$|\berre\b/, "1 R es lo que decides arriesgar en una operación. Si arriesgas 50 y ganas 100, has ganado 2 R. Sirve para comparar tus operaciones sin mirar el dinero."],
+    [/drawdown|caida (de|maxima)|retroceso de la cuenta/, "Es cuánto baja tu cuenta desde su punto más alto hasta el más bajo. Dice lo duro que ha sido el camino, no solo cómo acabó."],
+    [/stop( loss)?$/, "El stop es el precio donde aceptas que te has equivocado y la operación se cierra sola. Se decide antes de entrar."],
+    [/take profit|objetivo$|^tp$/, "El objetivo es el precio donde la operación se cierra con ganancia. Ponerlo antes evita decidirlo con los nervios."],
+    [/break ?even|punto de entrada/, "Es mover el stop al precio de entrada para no perder si se da la vuelta. A cambio, a veces te saca antes de que la operación funcione."],
+    [/spread/, "Es la diferencia entre el precio de compra y el de venta. Se paga en cada operación, y se nota más cuanto más cerca pones el stop."],
+    [/apalanca/, "Es mover más dinero del que tienes puesto. Agranda lo que ganas y lo que pierdes, y por eso manda el tamaño, no el apalancamiento."],
+    [/fomo/, "Es el miedo a quedarse fuera. Se nota porque entras por lo que ya se ha movido el precio, no porque se cumpla tu estrategia."],
+    [/sobreoper|overtrad/, "Es hacer más operaciones de las que pide tu plan. Suele venir del aburrimiento o de querer recuperar."],
+    [/deslizamiento|slippage/, "Es cuando la orden se ejecuta a un precio peor del que pediste. Pasa sobre todo con noticias o cuando el mercado va muy rápido."],
+    [/confirmacion/, "Es la señal que tu estrategia pide antes de entrar, por ejemplo que la vela cierre. Esperarla evita adivinar."],
+    [/tendencia/, "Es la dirección que lleva el precio en general. Se ve mejor en el gráfico grande que en el de 5 minutos."],
+    [/expectativa|esperanza matematica/, "Es lo que ganas o pierdes de media por operación. Con pocas operaciones cambia mucho, así que no te fíes de ella al principio."],
+    [/ratio|riesgo beneficio/, "Es cuánto puedes ganar por cada parte que arriesgas. Con 2 a 1, si aciertas la mitad de las veces, ya sales ganando."]
+  ];
+  /* de qué profesor es cada tema */
+  const TEMAS = [["riesgo", /\b(lotes?|lotaje|tamano|riesgo|arriesg\w+|stop|apalanca\w*)\b/], ["salida", /\b(salir|salidas?|cerrar(la|las)?|cierro|objetivos?|ganadoras|aguantar?|take profit)\b/], ["entrada", /\b(entrar|entradas?|confirmacion|estrategias?|persig\w+)\b/], ["analisis", /\b(analisis|analizar|tendencia|graficos?|senal|soportes?|resistencias?|zonas?)\b/], ["mente", /\b(paciencia|disciplina|nervios|emocion\w*|cabeza|psicologia|cansad\w+|parar|horario|ansiedad)\b/]];
+
+  G.TkProfesVoz = { NOMBRE, HOLA, HOLA_FIN, tono, VOZ, voz, F, FRENO, PISTAS, PALABRAS, TEMAS };
 })(typeof globalThis !== "undefined" ? globalThis : this);

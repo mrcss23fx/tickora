@@ -189,12 +189,12 @@
      Cada profesor se presenta una sola vez. Al empezar, con hola(); si uno escribe sin haberse presentado, lo hace al principio de su mensaje */
   const areaOf = l => l.a || (l.k && M.F[l.k] ? M.F[l.k].a : null);
   const conoce = (a, c) => (c.log || []).some(l => areaOf(l) === a);
-  function hola(a, c) {
+  function hola(a, c, primero) {
     const h = Z.HOLA[a], L = look(c), wa = c.channel === "whatsapp", l = L.a.list.filter(f => f.a === a && T[f.k] && !(wa && T[f.k].salud)), f = l.filter(x => x.st === "fallo").sort((x, y) => x.cost - y.cost)[0], sabe = l.some(x => x.n >= 5 && !M.F[x.k].dicho);
     const visto = c.complete === false || !L.a.ready ? `Todavía te estoy conociendo. Con ${L.a.min} operaciones cerradas podré decirte algo de verdad${c.complete === false ? "" : `, y llevas ${L.a.n}`}.`
       : f ? `Ya he mirado tus operaciones y sé por dónde empezar: ${Z.F[f.k].cuenta(f.bad, f.n, c.gap)}. Lo iremos trabajando.`
       : sabe ? `Ya he mirado ${L.a.n} operaciones tuyas y, en lo mío, no veo nada que se repita. Buena señal.` : "De lo mío todavía sé poco de ti. En cuanto tenga con qué, te lo digo.";
-    const text = [`Hola, soy ${Z.NOMBRE[a]}, ${h.de} en Tickora. ${h.hago}`, visto, Z.HOLA_FIN + (wa ? " Para que no te escriba más, basta con BAJA." : "")].join("\n\n");
+    const text = [`Hola, soy ${Z.NOMBRE[a]}, ${h.de} en Tickora. ${h.hago}`, visto, (primero ? "Somos cinco, cada uno con su tema. Los demás se presentarán cuando les toque.\n\n" : "") + Z.HOLA_FIN + (wa ? " Para que no te escriba más, basta con BAJA." : "")].join("\n\n");
     return { key: "hola:" + a, k: null, kind: "hola", a, profe: PROFES[a], nombre: Z.NOMBRE[a], tono: "cercano", text, buttons: [], ts: c.now };
   }
 
@@ -220,13 +220,13 @@
     : f.cost < -.05 ? `Esas operaciones te han costado ${R.nf(-f.cost, 1)} R` + (f.rest.r > .05 && f.rest.n > 1 ? `, y el resto suma ${rr(f.rest.r)}.` : ".") : "Hasta ahora no te ha costado dinero, y eso es lo peligroso: así se queda la costumbre.";
   /* el mensaje cuando algo se repite. Con cada nivel cambian el tono, lo que se cuenta y la pregunta */
   function charla(k, e, E, f, L, c, w) {
-    const h = hcOf(e, c), v = trato(k, E, c), to = Z.tono(k), z = Z.F[k], t = T[k], N = v.nivel, suave = v.mejor || v.una; // si va a mejor no se le vuelve a sacar toda la cuenta
+    const h = hcOf(e, c), v = trato(k, E, c), z = Z.F[k], t = T[k], N = v.nivel, suave = v.mejor || v.una; // si va a mejor no se le vuelve a sacar toda la cuenta
     const txt = ["Mira: ", "Y no es solo esta vez: ", ""][N] + (L.a.all ? "" : N === 2 ? "En estos tres meses, " : "en estos tres meses, ") + z.cuenta(f.bad, f.n, w ? w.gap || c.gap : c.gap) + "."; const cuenta = txt.charAt(0).toUpperCase() + txt.slice(1), regla = w && `Habíamos quedado en esto: «${ruleTxt(k, w.rule.txt)}»`;
     const desde = v.mejor ? `Desde que lo hablamos, lo has hecho bien ${v.n - v.bad} de ${v.n} veces.` : v.veces && v.bad > 1 ? `Desde la última vez que hablamos de esto ha pasado ${v.bad} veces, contando esta.` : v.una ? "Desde que lo hablamos es la primera vez que pasa, y eso también cuenta." : "";
-    const ab = v.mejor ? Z.MEJOR[to] : turno(Z.ABRE[to][N], c), o = left(k, c), fr = Z.FRENO[w ? "con" : "sin"];
-    const lines = N === 0 ? [ab, t.hecho(e, h), { opt: 1, t: z.por }, regla || cuenta, t.q(e, h)]
+    const ab = v.mejor ? Z.voz(k).mejor : turno(Z.voz(k).abre[N], c), o = left(k, c), fr = Z.FRENO[w ? "con" : "sin"];
+    const lines = N === 0 ? [ab, t.hecho(e, h), regla || cuenta, t.q(e, h)]
       : N === 1 ? [ab, t.hecho(e, h), desde, regla, w || suave ? null : `${cuenta} ${coste(f)}`, t.q(e, h)]
-      : N === 2 ? [ab, t.hecho(e, h), `${z.corto} ${cuenta} ${coste(f)}`, regla, Z.VERDAD[to]]
+      : N === 2 ? [ab, t.hecho(e, h), `${z.corto} ${cuenta} ${coste(f)}`, regla, Z.voz(k).verdad]
       : [ab, t.hecho(e, h), desde, regla, fr[0]];
     return { lines, btns: N === 3 ? (w && !o.length ? fr[1].slice(1) : fr[1]) : t.ans.map(x => x[0]), more: { nivel: N, suave, veces: v.veces, trades: tradeIds(e), facts: { bad: f.bad, n: f.n, cost: f.cost, ops: f.trades.length, restN: f.rest.n, restR: f.rest.r } } };
   }
@@ -240,19 +240,19 @@
     const L = look(c), w = L.w, ck = L.ck, wa = c.channel === "whatsapp", seen = new Set((c.log || []).map(x => x.key));
     const no = why => ({ msg: null, why }), bd = (k, kind, key, lines, btns, more) => build(k, kind, key, [conoce(M.F[k].a, c) ? null : `Hola, soy ${Z.NOMBRE[M.F[k].a]}, ${Z.HOLA[M.F[k].a].de} en Tickora. Aún no habíamos hablado.`].concat(lines), btns, more);
     const off = x => ((c.cfg || {}).aparte || {})[x] > c.now, nx = L.a.top.find(f => !off(f.k) && !(wa && T[f.k] && T[f.k].salud)), k = w ? w.k : nx && nx.k; if (!k && !L.a.ready) return no("faltan datos");
-    if (w && off(k)) return no("ha pedido dejarlo por ahora"); if (!k || !T[k]) return no("nada que se repita"); const t = T[k], to = Z.tono(k); if (wa && t.salud) return no("es de salud: solo dentro de Tickora");
+    if (w && off(k)) return no("ha pedido dejarlo por ahora"); if (!k || !T[k]) return no("nada que se repita"); const t = T[k]; if (wa && t.salud) return no("es de salud: solo dentro de Tickora");
     const give = m => seen.has(m.key) ? no("eso ya se lo ha dicho") : { msg: Object.assign(m, { ts: c.now }), why: null };
-    if (ck && ck.st === "ok") return give(bd(k, "superada", `superada:${k}:${w.start}`, [`${Z.OK[to]} ${t.ok}.`, `Antes te pasaba ${w.base.bad} de ${w.base.n} veces. Desde que tienes tu regla, ${ck.bad} de ${ck.n}.`, `«${ruleTxt(k, w.rule.txt)}» Guárdala, porque a ti te funciona. Y el mérito es tuyo, no de la regla.`, "¿Lo damos por superado?"], ["Sí, superado", "Todavía no"], { facts: { bad: ck.bad, n: ck.n } }));
+    if (ck && ck.st === "ok") return give(bd(k, "superada", `superada:${k}:${w.start}`, [`${Z.voz(k).ok} ${t.ok}.`, `Antes te pasaba ${w.base.bad} de ${w.base.n} veces. Desde que tienes tu regla, ${ck.bad} de ${ck.n}.`, `«${ruleTxt(k, w.rule.txt)}» Guárdala, porque a ti te funciona. Y el mérito es tuyo, no de la regla.`, "¿Lo damos por superado?"], ["Sí, superado", "Todavía no"], { facts: { bad: ck.bad, n: ck.n } }));
     if (ck && ck.st === "no") {
       const o = left(k, c).slice(0, 3), late = k === "prisa" ? M.lateHour(ck.bads, ck.goods, c.tz) : null;
-      return give(bd(k, "cambio", `cambio:${k}:${w.start}`, [Z.NO[to][Math.min(1, (w.tries || []).length)], `Con «${ruleTxt(k, w.rule.txt)}» te ha pasado ${ck.bad} de ${ck.n} veces. Antes, ${w.base.bad} de ${w.base.n}.`, late != null && { opt: 1, t: `Casi todas fueron a partir de las ${late}:00.` }, o.length ? "¿Cuál te ves cumpliendo un mal día?" : "Ya has probado todas las mías. Escribe la tuya en Tickora, en Mejorar: nadie te conoce mejor."], o.map(r => r[1]), { facts: { bad: ck.bad, n: ck.n } }));
+      return give(bd(k, "cambio", `cambio:${k}:${w.start}`, [Z.voz(k).no[Math.min(1, (w.tries || []).length)], `Con «${ruleTxt(k, w.rule.txt)}» te ha pasado ${ck.bad} de ${ck.n} veces. Antes, ${w.base.bad} de ${w.base.n}.`, late != null && { opt: 1, t: `Casi todas fueron a partir de las ${late}:00.` }, o.length ? "¿Cuál te ves cumpliendo un mal día?" : "Ya has probado todas las mías. Escribe la tuya en Tickora, en Mejorar: nadie te conoce mejor."], o.map(r => r[1]), { facts: { bad: ck.bad, n: ck.n } }));
     }
     if (ck) {
       const e = recentEv(ck.bads, c);
       if (e) { const m = charla(k, e, L.a.by[k].events, L.a.by[k], L, c, w); m.lines.splice(-1, 0, `Desde que tienes tu regla la has cumplido ${ck.good} de ${ck.n} veces.`); return give(bd(k, "tropiezo", `tropiezo:${k}:${tradeIds(e).join("+")}`, m.lines, m.btns, Object.assign(m.more, { facts: { bad: ck.bad, n: ck.n } }))); }
       /* cuando lo hace bien: la primera vez y a mitad de camino, no cada día */
       const g = recentEv(ck.goods, c), done = ck.seg ? ck.run : ck.good, half = Math.ceil((ck.seg ? ck.need : ck.pass) / 2);
-      if (g && ((!ck.seg && ck.n === 1) || done === half) && ck.dots[ck.dots.length - 1]) return give(bd(k, "bien", `bien:${k}:${w.start}:${done}`, [turno(Z.BIEN[to], c), `Tu regla era: «${ruleTxt(k, w.rule.txt)}»`, ck.n === 1 ? `${whenDay(g.at, c)} tocaba cumplirla por primera vez, y la cumpliste.` : ck.seg ? `Llevas ${ck.run} ${t.oc} seguidas haciéndolo bien. Con ${ck.need}, lo damos por superado.` : `La has cumplido ${ck.good} de ${ck.n} veces. Con ${ck.pass} de ${ck.need}, lo damos por superado.`], [], { facts: { bad: ck.bad, n: ck.n } }));
+      if (g && ((!ck.seg && ck.n === 1) || done === half) && ck.dots[ck.dots.length - 1]) return give(bd(k, "bien", `bien:${k}:${w.start}:${done}`, [turno(Z.voz(k).bien, c), `Tu regla era: «${ruleTxt(k, w.rule.txt)}»`, ck.n === 1 ? `${whenDay(g.at, c)} tocaba cumplirla por primera vez, y la cumpliste.` : ck.seg ? `Llevas ${ck.run} ${t.oc} seguidas haciéndolo bien. Con ${ck.need}, lo damos por superado.` : `La has cumplido ${ck.good} de ${ck.n} veces. Con ${ck.pass} de ${ck.need}, lo damos por superado.`], [], { facts: { bad: ck.bad, n: ck.n } }));
       return no("nada nuevo");
     }
     const f = L.a.by[k]; if (!L.a.ready) return no("faltan datos"); if (f.st !== "fallo") return no("nada que se repita");
@@ -278,7 +278,8 @@
     if (/\b(compro|vendo|compraria|venderias?|comprarias?|entro (ya|ahora|en|largo|corto)|me pongo (largo|corto)|que (compro|vendo|opero|par|accion)|senal(es)?|subira|bajara|va a (subir|bajar)|donde (pongo|entro)|objetivo de precio|recomiendas)\b/.test(s)) return { t: "consejo" };
     if (/\b(eres|sois|hablo con) (un |una )?(bot|robot|maquina|ia|persona real|real)\b/.test(s)) return { t: "bot" };
     const p = Z.PISTAS.find(([re, b]) => re.test(s) && (buttons || []).some(x => b.test(flat(x)))); if (p) return { t: "boton", i: buttons.findIndex(x => p[1].test(flat(x))) };
-    if (/^(muchas )?gracias\b|^(ok|vale|perfecto|genial|hola|buenas)\b/.test(s)) return { t: "saludo" };
+    const id = idea(s); if (id) return { t: "idea", id };
+    if (/^(muchas )?gracias\b|^(ok|vale|perfecto|genial|hola|buen[oa]s|hey|ey|(ja|je)+)\b/.test(s)) return { t: "saludo" };
     return { t: "otra" };
   }
   const FIJAS = {
@@ -296,7 +297,7 @@
     baja: "Hecho. No te escribiremos más. Si un día quieres que volvamos, se activa aquí mismo.",
     persona: "Aquí dentro solo estamos nosotros, que somos un programa. Todavía no puedo pasarte con una persona, y prefiero decírtelo a hacerte esperar.",
     bot: "Soy un programa de Tickora. Leo tus operaciones y te hablo de lo que se repite.",
-    otra: "Eso no te lo sé contestar todavía. Lo que sí puedo decirte es cómo vas, qué mejorar o cuál es tu regla."
+    otra: "Ahí no llego: solo sé de tus operaciones. Prueba con cómo vas, qué mejorar, cómo fue tu semana o a qué hora te va mejor."
   };
 
   /* ---------- lo que se le puede preguntar en cualquier momento ---------- */
@@ -326,17 +327,95 @@
     if (w && !mia) return { text: `${base}\n\nPero ahora estás con ${otro}, y es mejor una cosa cada vez. Cuando la superes, vamos con esta.` };
     const o = left(f.k, c).slice(0, 3); return o.length ? { text: `${base}\n\n¿Le ponemos una regla? Elige la que cumplirías incluso un mal día.`, buttons: o.map(r => r[1]), k: f.k } : { text: `${base}\n\nYa has probado todas mis reglas para esto. Escribe la tuya en Tickora, en Mejorar.` };
   }
+  /* ---------- lo que entiende escrito de cualquier manera ----------
+     idea(texto) → qué quiere, o null. charlar() contesta con sus datos; si no hay bastantes, lo dice. Nada de consejos de compra o venta */
+  const IDEAS = [
+    ["quien", /\b(quien eres|quienes sois|como te llamas|que haces|que sabes( hacer)?|que puedo preguntar(te)?|para que sirves|en que me ayudas|que me puedes decir)\b/],
+    ["luego", /\b(ahora no( puedo)?|luego|mas tarde|en otro momento|estoy (ocupad|trabajand|operand)\w*)\b/],
+    ["pesado", /\b(pesad[oa]|no me ayudas|no sirves|no me entiendes|no me sirve|siempre (dices )?lo mismo|que rollo)\b/],
+    ["otraregla", /\b(cambi\w+|quitar|otra) (de |la |mi )*regla\b/],
+    ["nopuedo", /\b(no (puedo|consigo|logro|se) (cumplir\w*|evitar\w*|parar|dejar\w*|controlar\w*|esperar)|siempre (me pasa|caigo|fallo)|otra vez igual|me cuesta (mucho )?(parar|cumplir\w*|esperar))\b/],
+    ["mal", /\b(he perdido (mucho|todo|bastante)|he quemado|quemado la cuenta|estoy (fatal|mal|triste|hundid\w|harto|harta|enfadad\w|frustrad\w|agobiad\w|desanimad\w|nervios\w|cansad\w)|lo dejo todo|no valgo|soy un desastre|que desastre|que rabia|me siento (fatal|mal))\b/],
+    ["contento", /\b(he ganado|estoy (content\w|feliz|motivad\w)|dia redondo|lo he (hecho bien|conseguido|cumplido)|he cumplido)\b/],
+    ["mejorop", /\b(mejor|peor) (operacion|trade|entrada)\b/],
+    ["cuantas", /\bcuant[ao]s (operaciones|trades|entradas)( llevo| he hecho| tengo)?( en total)?$/],
+    ["consejo", /\b(dame (un )?consejos?|que (hago|tengo que hacer|debo hacer|deberia hacer|me aconsejas)|quiero (mejorar|ser rentable|ganar)|como (puedo )?(gano|ganar|ser rentable|mejorar))\b/],
+    ["bien", /\b(voy|lo hago|lo estoy haciendo) (bien|mal)\b/],
+    ["periodo", /\bcuant\w+\b.*\b(hoy|ayer|semana|mes)\b|\b(hoy|ayer|semana|mes)\b.*\?|^(que tal |como )?(fue |ha ido |va |me ha ido )?(hoy|ayer|(mi|la|esta) semana|(mi|el|este) mes)$|\b(como|que tal) (fue|ha ido|me fue|me ha ido|va|estuvo)\b|\bresumen\b/],
+    ["cuando", /\b(a )?que (hora|horas|dia|dias)\b|\b(mejor|peor) (hora|dia|momento)\b|\bcuando (opero|me va|rindo|fallo)\b/],
+    ["mercado", /\b(que|cual|en que) (es mi )?(mejor |peor )?(mercado|par|activo|simbolo|indice)s?\b/],
+    ["plan", /\b(cual es |recuerdame |dime )?(mi|el) (plan|horario|maximo|limite|riesgo)\b/],
+    ["cuales", /\b(cuales|ensename\w*|que operaciones|ver(las)?|ejemplos?|cuando fue)\b/],
+    ["coste", /\b(cuanto (me )?(cuesta|ha costado|he perdido|pierdo)|me cuesta (esto|dinero))\b/],
+    ["porque", /^(y )?(por que|porque)\b|\bpor que (me )?(dices|importa|pasa|es malo)\b|\bexplica\w*\b|\bcuentame mas\b|\bno (lo |te )?entiendo\b|\bmas (claro|sencillo|facil|despacio)\b/],
+    ["risa", /^(ja|je|ji){2,}j?$|^(lol|xd+)$/]
+  ];
+  const palabra = s => { const q = s.match(/(?:que (?:es|son|significa)|definicion de) (?:el |la |los |las |un |una )?(.+?)\??$/); if (!q) return null; const p = Z.PALABRAS.find(p => p[0].test(q[1].trim())); return p ? p[1] : null; };
+  const idea = q => { const s = q.replace(/\?/g, "").trim() + (/\?/.test(q) ? "?" : ""), b = s.replace("?", ""); if (palabra(s)) return "palabra"; const i = IDEAS.find(i => i[1].test(s) || i[1].test(b)); if (i) return i[0]; if (/\b(rapido|prisa|tarde|impuls\w+|seguidas)\b/.test(s)) return "tema"; return /\?/.test(s) || /^(ayuda|como|quiero|necesito)/.test(s) || s.split(" ").length <= 4 ? (Z.TEMAS.some(t => t[1].test(s)) ? "tema" : null) : null; };
+  /* palabras → de qué fallos se habla */
+  const SOBRE = [[/\bstop\b/, ["sinstop", "mueves"]], [/\b(lot\w+|tamano|riesgo|arriesg\w+)\b/, ["pasas", "subes"]], [/\b(objetivos?|ganadoras|take profit)\b/, ["cortas"]], [/\b(aguant\w+|perdedoras)\b/, ["aguantas", "miedo"]], [/\b(cerrar(la|las)?|cierro|salir|salidas?)\b/, ["cortas", "miedo", "aguantas"]], [/\bconfirmacion\b/, ["noconf"]], [/\bestrategias?\b/, ["sinestr"]], [/\b(persig\w+|tarde)\b/, ["persigues"]], [/\bgrafico (grande|de 1 hora)\b/, ["htf"]], [/\b(tendencia|contracorriente)\b/, ["contra", "htf"]], [/\bsenal\b/, ["fakesig"]], [/\b(prisa|paciencia|rapido|impuls\w+|esperar)\b/, ["prisa"]], [/\b(parar|maximo|seguidas)\b/, ["demas", "limite"]], [/\bhorario\b/, ["horario"]], [/\bcansad\w+\b/, ["cansado"]]];
+  function sobre(K, a, c) {
+    const L = look(c), f = K.map(k => L.a.by[k]).filter(f => f && !(c.channel === "whatsapp" && T[f.k].salud)).sort((x, y) => (y.st === "fallo") - (x.st === "fallo") || y.bad - x.bad)[0]; if (!f || !L.a.ready || f.n < 5) return { text: `${Z.F[K[0]].corto}\n\nDe ti todavía no tengo bastantes datos sobre esto. Cuando los tenga, te lo digo con números.` };
+    if (!f.bad) return { text: `En eso vas bien: ${BIENDE[f.k]} siempre, ${f.n} de ${f.n}.\n\n${Z.F[f.k].corto}` };
+    const w = L.w, o = left(f.k, c).slice(0, 3), t = `${cap(Z.F[f.k].cuenta(f.bad, f.n, c.gap))}. ${f.st === "fallo" ? coste(f) : ""}`.trim() + `\n\n${Z.F[f.k].por}`;
+    return f.st !== "fallo" ? { text: `${t}\n\n${f.st === "gratis" ? "Pero a ti no te sale peor, así que no lo trato como un fallo." : f.st === "mirando" ? "Me falta ver las velas de más operaciones para decirte si te cuesta." : "De momento pasa poco. Lo tengo vigilado."}` } : w && w.k !== f.k ? { text: `${t}\n\nPero ahora estás con otra cosa, y es mejor una cada vez.` } : o.length ? { text: `${t}\n\n${w && w.rule ? "¿Quieres cambiar de regla?" : "¿Le ponemos una regla?"} Elige la que cumplirías incluso un mal día.`, buttons: o.map(r => r[1]), k: f.k } : { text: t };
+  }
+  const GRUPO = { cuando: c => t => { const h = M.hourOf(Date.parse(t.open_time), c.tz); return `entre las ${String(h).padStart(2, "0")}:00 y las ${String((h + 1) % 24).padStart(2, "0")}:00`; }, dia: c => t => "los " + DIAS[R.parts(Date.parse(t.open_time), c.tz).wd].replace(/([oa])$/, "$1s"), mercado: () => t => "en " + sym(t) };
+  function charlar(id, s, m, c) {
+    const a = m.a || M.F[m.k].a, yo = Z.NOMBRE[a], wa = c.channel === "whatsapp";
+    if (id === "palabra") return { text: palabra(s) };
+    if (id === "quien") return { text: `Soy ${yo}, un programa de Tickora, y me ocupo de ${PROFES[a]}.\n\nPuedes preguntarme cómo voy, qué mejorar o cuál es mi regla. También cómo fue tu semana, a qué hora te va mejor, en qué mercado, o qué significa una palabra.`.replace("cómo voy", "cómo vas").replace("mi regla", "tu regla") };
+    if (id === "risa") return { text: "Me alegra que te lo tomes con humor. Sigo aquí para lo que quieras mirar." };
+    if (id === "luego") return { text: "Sin prisa. Lo dejo aquí y me contestas cuando puedas." };
+    if (id === "pesado") return { text: `Tienes razón en decírmelo. Solo sé hablar de lo que veo en tus operaciones, y a veces me quedo corto.\n\n${wa ? "Si no te sirve, escribe BAJA y no insisto." : "Si algo no te sirve, dímelo así, y si prefieres que no te escriba, está en Ajustes."}`.replace("me quedo corto", yo === "Vera" || yo === "Nora" ? "me quedo corta" : "me quedo corto") };
+    if (id === "consejo") return contesta("mejoro", a, c);
+    if (id === "bien") return contesta("voy", a, c);
+    if (id === "tema") { const K = (SOBRE.find(x => x[0].test(s)) || [0, []])[1], ka = K.length && M.F[K[0]].a; if (ka === a) return sobre(K, a, c); if (ka) return { text: `De eso sabe más ${Z.NOMBRE[ka]}, que lleva ${PROFES[ka]}. Pregúntaselo en su chat.`, ir: ka };
+      const L = Z.TEMAS.filter(t => t[1].test(s)).map(t => t[0]); if (L.includes(a)) return contesta("mejoro", a, c); return { text: `De eso sabe más ${Z.NOMBRE[L[0]]}, que lleva ${PROFES[L[0]]}. Pregúntaselo en su chat.`, ir: L[0] }; }
+    if (c.complete === false) return { text: "Ahora mismo no tengo todas tus operaciones cargadas, y prefiero no decirte un número a medias. Pregúntame dentro de un rato." };
+    const L = look(c), w = L.w, C = c.trades.filter(t => t.status === "closed" && t.r != null), hoy = R.parts(c.now, c.tz).day, dk = t => R.parts(Date.parse(t.open_time), c.tz).day;
+    const planBien = T => { const by = new Map(), k = t => (t.account || "") + "|" + dk(t); C.forEach(t => { if (!by.has(k(t))) by.set(k(t), []); by.get(k(t)).push(t); }); return T.filter(t => R.checkTrade(t, c.planOf(t), by.get(k(t)), c.tz).good).length; };
+    if (id === "mal") return { text: `Lo siento. Un día así pesa, y no hay que arreglarlo ahora.\n\nCierra el gráfico un rato. Lo que ha pasado no se recupera hoy, y con esa sensación es cuando más caro sale intentarlo.\n\nCuando estés mejor, lo miramos juntos. Y si lo que pesa va más allá del trading, háblalo con alguien de confianza.` };
+    if (id === "contento") { const T = C.filter(t => dk(t) === hoy), g = planBien(T); return { text: T.length ? `Me alegro. Y lo que más me gusta mirar no es cuánto: ${g === T.length ? `hoy ${T.length === 1 ? "tu operación cumplía" : `tus ${T.length} operaciones cumplían`} tu plan. Eso es lo que se puede repetir.` : g ? `hoy ${g} de tus ${T.length} operaciones cumplían tu plan. Esas son las que se pueden repetir.` : "hoy ninguna cumplía tu plan. Disfrútalo, pero no te fíes de ese camino."}` : "Me alegro mucho. Quédate con qué hiciste para llegar ahí, que eso es lo que se repite." }; }
+    if (id === "cuantas") return { text: C.length ? `Llevas ${pl(C.length, "operación cerrada", "operaciones cerradas")} en Tickora. En los últimos 30 días, ${C.filter(t => c.now - Date.parse(t.open_time) < 30 * DAY).length}.` : "Todavía no tienes ninguna operación cerrada en Tickora." };
+    if (id === "mejorop") { const T = C.filter(t => c.now - Date.parse(t.open_time) < 90 * DAY).sort((x, y) => /peor/.test(s) ? x.r - y.r : y.r - x.r), t = T[0]; if (!t) return { text: "No tienes operaciones cerradas en los últimos tres meses." }; return { text: `En los últimos tres meses, ${sym(t)}, con ${rr(+t.r)}. ${planBien([t]) ? "Cumplía tu plan." : "Y no cumplía tu plan."}\n\n${/peor/.test(s) ? "Ábrela sin buscar culpables: ¿qué verías si fuera de otra persona?" : "Lo que vale de ella no es el resultado, es lo que hiciste antes de entrar."}`, ops: [t.id] }; }
+    if (id === "otraregla") { if (!w || !w.rule) return contesta("mejoro", a, c); if (M.F[w.k].a !== a) return contesta("regla", a, c); const o = left(w.k, c).slice(0, 3); return o.length ? { text: "Vale. ¿Con cuál te ves de verdad?", buttons: o.map(r => r[1]), k: w.k } : { text: "Las mías ya las has probado. Escribe la tuya en Mejorar." }; }
+    if (id === "nopuedo") { const k = w && w.rule && M.F[w.k].a === a ? w.k : null, o = k ? left(k, c).slice(0, 3) : []; return o.length ? { text: "Entonces no es falta de ganas: esa regla te pide demasiado en el peor momento.\n\nElige otra más fácil. Mejor una pequeña que cumplas siempre.", buttons: o.map(r => r[1]), k } : k ? { text: "Entonces hace falta una regla más fácil, y las mías ya las has probado. Escribe la tuya en Mejorar, lo más pequeña posible." } : contesta("mejoro", a, c); }
+    if (id === "plan") { const p = c.planOf({ account: null }); return { text: `Esto es lo que decidiste con calma:\n· Riesgo por operación: ${pc(p.riskPct)}.${p.maxTrades ? `\n· Máximo al día: ${pl(+p.maxTrades, "operación", "operaciones")}.` : ""}${p.dayLimitR ? `\n· Parar al perder ${R.nf(p.dayLimitR, 1)} R en el día.` : ""}${R.winsOf(p).length ? `\n· Horario: ${R.winsLbl(p)}.` : ""}\n\nSi alguna de tus cuentas tiene normas propias, allí mandan esas. Se cambia en Plan.` }; }
+    if (id === "periodo") {
+      const q = /ayer/.test(s) ? ["Ayer", t => dk(t) === R.parts(c.now - DAY, c.tz).day] : /mes/.test(s) ? ["En los últimos 30 días", t => c.now - Date.parse(t.open_time) < 30 * DAY] : /semana|resumen/.test(s) ? ["En los últimos 7 días", t => c.now - Date.parse(t.open_time) < 7 * DAY] : ["Hoy", t => dk(t) === hoy], T = C.filter(q[1]);
+      if (!T.length) return { text: `${q[0]} no tienes operaciones cerradas. No operar también es una decisión.` };
+      const g = planBien(T), ids = new Set(T.map(t => t.id)), mal = L.a.list.filter(f => f.a === a && !(wa && T[f.k].salud)).map(f => ({ f, E: f.events.filter(e => (e.x && ids.has(e.x.t.id)) || (e.bads || []).some(b => ids.has(b.t.id))) })).map(o => ({ k: o.f.k, n: o.E.length, b: o.E.filter(e => e.bad).length })).filter(o => o.b && o.n > 1).sort((x, y) => y.b - x.b)[0];
+      return { text: `${q[0]} has cerrado ${pl(T.length, "operación", "operaciones")}, y ${T.length === 1 ? "acabó en" : "suman"} ${rr(T.reduce((n, t) => n + +t.r, 0))}.\n\n${T.length === 1 ? (g ? "Cumplía tu plan, y eso pesa más que el resultado." : "No cumplía tu plan, y eso pesa más que el resultado.") : `${g} de ${T.length} cumplían tu plan. Ese número pesa más que el otro.`}${mal ? `\n\nEn lo mío: ${Z.F[mal.k].cuenta(mal.b, mal.n, c.gap)}.` : ""}` };
+    }
+    if (id === "cuando" || id === "mercado") {
+      const g = new Map(), key = GRUPO[id === "mercado" ? "mercado" : /\bdias?\b/.test(s) ? "dia" : "cuando"](c), V = C.filter(t => c.now - Date.parse(t.open_time) < 90 * DAY); V.forEach(t => { const k = key(t), x = g.get(k) || { k, n: 0, r: 0 }; x.n++; x.r += +t.r; g.set(k, x); });
+      const G5 = [...g.values()].filter(x => x.n >= 5).sort((x, y) => y.r / y.n - x.r / x.n); if (G5.length < 2) return { text: "Para compararlo necesito al menos 5 operaciones en dos sitios distintos, y todavía no las tengo. No me lo voy a inventar." };
+      const A = G5[0], B = G5[G5.length - 1], d = x => `${x.k}: ${x.n} operaciones, ${rr(x.r)} en total`; return { text: `En los últimos tres meses, donde mejor te ha ido es ${d(A)}.\n\nDonde peor, ${d(B)}.\n\nEs lo que ya ha pasado, no una promesa. Sirve para decidir dónde poner más cuidado, no para operar más.` };
+    }
+    /* de lo que se está hablando; si no, lo primero de lo suyo */
+    const k = m.k || (L.a.list.filter(f => f.a === a && f.st === "fallo" && !(wa && T[f.k].salud)).sort((x, y) => x.cost - y.cost)[0] || {}).k, f = k && L.a.by[k]; if (!f || !f.bad) return { text: "En lo mío no tengo nada malo que enseñarte. Y no me lo voy a inventar." };
+    if (id === "coste") return { text: `${cap(Z.F[k].cuenta(f.bad, f.n, w && w.k === k ? w.gap || c.gap : c.gap))}.\n\n${coste(f) || "Todavía no he podido mirar las velas de bastantes para decirte cuánto."}` };
+    if (id === "porque") return { text: `${Z.F[k].por}\n\n${Z.F[k].corto}` };
+    const U = f.trades.slice().sort((x, y) => Date.parse(y.open_time) - Date.parse(x.open_time)).slice(0, 3); return { text: `${U.length === 1 ? "Es esta" : "Estas son las últimas"}. Míralas con calma, como si fueran de otra persona.`.replace("Míralas", U.length === 1 ? "Mírala" : "Míralas").replace("fueran", U.length === 1 ? "fuera" : "fueran"), ops: U.map(t => t.id) };
+  }
+  /* preguntas a mano de cada uno: las tres de siempre y una de lo suyo */
+  const preguntas = a => PREGUNTAS.concat([{ mente: "¿Cómo fue mi semana?", riesgo: "¿Cuál es mi plan?", entrada: "¿Qué mercado me va mejor?", salida: "¿Cuánto me cuesta?", analisis: "¿A qué hora me va mejor?" }[a]]);
   const BIENDE = { prisa: "esperas después de perder", demas: "respetas tu máximo", limite: "paras en tu límite", cansado: "bajas el ritmo los días malos", horario: "operas en tu horario", pasas: "arriesgas lo tuyo", subes: "no subes el tamaño tras perder", sinstop: "entras con stop", mueves: "dejas el stop en su sitio", cortas: "dejas correr las ganadoras", miedo: "dejas trabajar a tu stop", aguantas: "cortas donde toca", persigues: "no persigues el precio", sinestr: "entras con tu estrategia", contra: "vas a favor del movimiento", noconf: "esperas la confirmación", news: "respetas las noticias", fakesig: "distingues tus señales", htf: "miras el gráfico grande" };
 
   /* Una respuesta. conv: { msg, step } (step: "porque" → "regla" → "otra" → "fin"). Devuelve lo que contesta, cómo queda la
      conversación y, si toca, la acción que tendrá que hacer quien lo llame (aquí no se guarda nada). */
   function reply(conv, txt, c) {
     const m = conv && conv.msg, step = (conv && conv.step) || (m && (m.nivel === 3 && FALTA(m) ? "freno" : 0)) || (m && { fallo: "porque", tropiezo: "porque", cambio: "otra", superada: "superada" }[m.kind]) || "fin", btns = (conv && conv.buttons) || (step === "fin" ? [] : (m && m.buttons) || []);
-    const x = classify(txt, btns), out = (text, buttons, st, action, more) => Object.assign({ text, buttons: buttons || [], conv: { msg: m, step: st, buttons: buttons || [] }, action: action || null, t: x.t }, more);
+    let x = classify(txt, btns); const out = (text, buttons, st, action, more) => Object.assign({ text, buttons: buttons || [], conv: { msg: m, step: st, buttons: buttons || [] }, action: action || null, t: x.t }, more);
     const app = c.channel === "whatsapp" ? {} : FIJAS_APP;
     if (x.t === "baja") return out(app.baja || FIJAS.baja, [], "fin", { do: "baja" });
     if (x.t === "ayuda") return out(FIJAS.ayuda, [], "fin", { do: "silencio" }); // no se sigue hablando de trading
     if (x.t === "persona") return app.persona ? out(app.persona, btns, step) : out(FIJAS.persona, [], "fin", { do: "persona" });
+    /* si le han preguntado qué pasó y lo cuenta con sus palabras, vale: no hace falta que encaje con un botón */
+    if (step === "porque" && (x.t === "otra" || (x.t === "idea" && !/^(quien|luego|cuales|porque|palabra)/.test(x.id))) && flat(txt).split(" ").length >= 3 && !/\?/.test(txt)) x = { t: "boton", i: 0, libre: true };
+    if (x.t === "idea") { const r = charlar(x.id, flat(txt), m, c); return r.k ? Object.assign(out(r.text, r.buttons, "otra"), { conv: { msg: { k: r.k, a: m.a, kind: "pregunta", nivel: 0 }, step: "otra", buttons: r.buttons } }) : out(r.text, btns, step, null, { ops: r.ops, ir: r.ir }); }
+    if (x.t === "saludo" && c.channel !== "whatsapp") return out(/gracias/.test(flat(txt)) ? "A ti. Seguimos." : Z.VOZ[m.a || M.F[m.k].a].saludo, btns, step);
     if (x.t === "pregunta") { const r = contesta(x.q, m.a, c); return r.k ? Object.assign(out(r.text, r.buttons, "otra"), { conv: { msg: { k: r.k, a: m.a, kind: "pregunta", nivel: 0 }, step: "otra", buttons: r.buttons } }) : out(r.text, btns, step); }
     if (x.t !== "boton") return out(app[x.t] || FIJAS[x.t], btns, step);
     const k = m.k, t = T[k], regla = r => out(`Trato hecho.\n\n${ruleTxt(k, r[0])}\n\n${M.F[k].seg ? `Cuando lleves ${M.F[k].need} ${t.oc} seguidas haciéndolo bien, te lo digo.` : `${Z.F[k].luego}, te digo con números si a ti te sirve.`}`, [], "fin", { do: "regla", k, txt: r[0], min: k === "prisa" ? r[2] || 10 : null });
@@ -352,17 +431,17 @@
     }
     if (step === "decide") { const o = left(k, c); if (x.i === 1) return aparte(); return o.length ? out("Me alegro. ¿Con cuál empezamos?", o.slice(0, 3).map(r => r[1]), "otra") : out("Me alegro. Escribe tu regla en Tickora, en Mejorar, y empiezo a contar.", [], "fin"); }
     if (step === "porque") {
-      const a = t.ans[x.i], prev = (c.log || []).filter(l => l.k === k && l.answer === a[0] && l.key !== m.key).length, again = prev >= 2 ? ` Es la ${prev + 1}.ª vez que me lo dices, así que la clave está justo ahí.` : "";
-      const N = m.nivel || 0;
-      const C = f && f.bad ? clues(k, L, c) : [], cl = C.length ? C[(x.i + N) % C.length] : "", cola = f && N < 2 && f.rest.n + f.trades.length < 100 ? " Son pocas operaciones todavía: tómalo como una pista, no como una sentencia." : "";
-      if (m.kind === "tropiezo") return out([a[1] + again, cl && cl + cola, `Tu regla sigue siendo: «${ruleTxt(k, L.w && L.w.k === k && L.w.rule ? L.w.rule.txt : t.rules[0][0])}» La próxima es otra oportunidad de cumplirla.`].filter(Boolean).join("\n\n"), [], "fin", null, { answer: a[0] });
-      const r = left(k, c)[0]; if (!r) return out([a[1] + again, cl && cl + cola, "Ya has probado todas mis reglas para esto. Escribe la tuya en Tickora, en Mejorar."].filter(Boolean).join("\n\n"), [], "fin", null, { answer: a[0] });
-      return out([a[1] + again, cl && cl + cola, `${N >= 2 ? "Vamos a ponerle una regla. Tú la sigues y yo llevo la cuenta." : "Te propongo una cosa. ¿Te animas a probarla?"}\n\n${ruleTxt(k, r[0])}`].filter(Boolean).join("\n\n"), left(k, c).length > 1 ? ["La pruebo", "Prefiero otra"] : ["La pruebo"], "regla", null, { answer: a[0] });
+      const a = x.libre ? [null, `Te leo. Me quedo con lo que me cuentas, con tus palabras.`] : t.ans[x.i].slice(), prev = (c.log || []).filter(l => l.k === k && a[0] && l.answer === a[0] && l.key !== m.key).length, again = prev >= 2 ? ` Es la ${prev + 1}.ª vez que me lo dices, así que la clave está justo ahí.` : "";
+      const N = m.nivel || 0; a[1] = a[1].replace("Gracias por decirlo tal cual.", Z.voz(k).gracias); if (!N) a[1] += "\n\n" + Z.F[k].por; 
+      const C = f && f.bad ? clues(k, L, c) : [], cl = C.length ? C[(x.i + N) % C.length] : "", cola = f && N < 2 && f.rest.n + f.trades.length < 100 ? " Son pocas todavía: tómalo como una pista." : "";
+      if (m.kind === "tropiezo") return out([a[1] + again, cl && cl + cola, `Tu regla sigue siendo: «${ruleTxt(k, L.w && L.w.k === k && L.w.rule ? L.w.rule.txt : t.rules[0][0])}» La próxima es otra oportunidad de cumplirla.`].filter(Boolean).join("\n\n"), [], "fin", null, { answer: a[0] || "con sus palabras" });
+      const r = left(k, c)[0]; if (!r) return out([a[1] + again, cl && cl + cola, "Ya has probado todas mis reglas para esto. Escribe la tuya en Tickora, en Mejorar."].filter(Boolean).join("\n\n"), [], "fin", null, { answer: a[0] || "con sus palabras" });
+      return out([a[1] + again, cl && cl + cola, `${N >= 2 ? "Vamos a ponerle una regla. Tú la sigues y yo llevo la cuenta." : Z.voz(k).propone}\n\n${ruleTxt(k, r[0])}`].filter(Boolean).join("\n\n"), left(k, c).length > 1 ? ["La pruebo", "Prefiero otra"] : ["La pruebo"], "regla", null, { answer: a[0] || "con sus palabras" });
     }
     const o = left(k, c);
     if (step === "regla") { if (!o.length) return out("Tus reglas han cambiado mientras hablábamos. Míralas en Tickora, en Mejorar.", [], "fin"); return x.i === 0 ? regla(o[0]) : out("Elige la que veas más fácil de cumplir.", o.slice(1, 4).map(r => r[1]), "otra"); }
     const r = t.rules.find(z => z[1] === btns[x.i]); return r ? regla(r) : out(FIJAS.otra, btns, step);
   }
 
-  G.TkProfes = { T, CFG, PROFES, MAX, decide, still, reply, classify, look, clues, gate, trato, hola, conoce, PREGUNTAS, FIJAS, FIJAS_APP };
+  G.TkProfes = { T, CFG, PROFES, MAX, decide, still, reply, classify, look, clues, gate, trato, hola, conoce, preguntas, PREGUNTAS, FIJAS, FIJAS_APP };
 })(typeof globalThis !== "undefined" ? globalThis : this);

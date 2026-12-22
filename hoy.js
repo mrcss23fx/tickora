@@ -1,7 +1,7 @@
-/* Tickora · «Hoy» en una sola página (22-dic-2026): Inicio, Mi día y el Informe diario, según el momento del día.
+/* Tickora · «Mi día» (#hoy): la sesión y el Informe diario en una página, según el momento del día (22-dic-2026).
    Antes de operar (3 pasos) · Mientras operas · Al cerrar (tu cierre y el informe). Se abre en el momento que toca por tu horario.
-   Las piezas las calculan los archivos de siempre: hoyParts() e infParts() en extra2.js, y los cuadros en extra15.js.
-   Las direcciones antiguas valen: #inicio y #hoy abren hoy; #informe/2026-12-18 abre ese día por «Al cerrar». */
+   Las piezas las calculan hoyParts() e infParts() en extra2.js. Inicio (#inicio) es otra página, con sus diseños de siempre.
+   #informe/2026-12-18 abre ese día por «Al cerrar». */
 (function () {
   "use strict";
   const A = window.TKAPP, V = window.TK_VIEWS, X2 = window.TK_X2, X3 = window.TK_X3, X = window.TK_X;
@@ -55,7 +55,7 @@
   const NEWS = 15; // minutos antes y después de una noticia fuerte
   const typing = () => { const a = document.activeElement; return !!(a && a.closest && a.closest("#main") && a.matches("input,textarea,select")); };
   const re = () => { S.lastView = null; A.render(); };
-  let rq = 0; const rep = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { if (window.tkOn("inicio") && !typing()) re(); }); };
+  let rq = 0; const rep = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { if (window.tkOn("hoy") && !typing()) re(); }); };
 
   /* el día que se mira: hoy, o el de #informe/AAAA-MM-DD */
   function dayOf() {
@@ -172,12 +172,11 @@
     const un = S.user && S.user.user_metadata && S.user.user_metadata.name, ask = hoy && !(un && !/\d/.test(un)) ? ' <button type="button" class="hw-name" data-hyname>¿Cómo te llamas?</button>' : "";
     const info = { antes: `${nOk} de 3 listo${nOk === 1 ? "" : "s"}`, mientras: ph === "antes" && !P.used ? `a las ${hm(D.a)}` : `${P.used} de ${P.mx} hechas`, cerrar: ph !== "despues" ? `a las ${hm(D.b)}` : dlog(k).ts ? "cierre guardado" : "falta tu cierre" };
     const body = m === "antes" ? antes(D, P) : m === "mientras" ? mientras(D, P) : cerrar(D, P, k);
-    return `${window.tkCrumb ? window.tkCrumb("inicio") : ""}<div class="hc hw" data-m="${m}" data-day="${k}">
+    return `<div class="hc hw" data-m="${m}" data-day="${k}">
       <header class="hw-top"><div><h1>${h1}</h1><p>${hoy ? `${hi}${nm ? ", " + nm : ""}. ` : ""}${sub}${ask}</p></div>
-        <div class="hw-days"><button type="button" class="xpb" data-hyday="-1" aria-label="Día anterior">${I(IC.left, 16, 2)}</button><label class="hw-date"><span>${dl({ weekday: "short", day: "numeric", month: "short" })}</span><input type="date" id="hyD" value="${k}" max="${todayKey()}" aria-label="Elegir día"></label><button type="button" class="xpb" data-hyday="1" aria-label="Día siguiente"${hoy ? " disabled" : ""}>${I(IC.right, 16, 2)}</button>${hoy ? "" : '<a class="btn2" href="#inicio">Volver a hoy</a>'}<button type="button" class="btn hw-add" data-act="addop">${I(IC.plus, 15, 2.2)} Operación</button></div></header>
+        <div class="hw-days"><button type="button" class="xpb" data-hyday="-1" aria-label="Día anterior">${I(IC.left, 16, 2)}</button><label class="hw-date"><span>${dl({ weekday: "short", day: "numeric", month: "short" })}</span><input type="date" id="hyD" value="${k}" max="${todayKey()}" aria-label="Elegir día"></label><button type="button" class="xpb" data-hyday="1" aria-label="Día siguiente"${hoy ? " disabled" : ""}>${I(IC.right, 16, 2)}</button>${hoy ? "" : '<a class="btn2" href="#hoy">Volver a hoy</a>'}<button type="button" class="btn hw-add" data-act="addop">${I(IC.plus, 15, 2.2)} Operación</button></div></header>
       ${hoy ? `<div class="hw-tabs" role="group" aria-label="Momento del día">${MOM.map(([x, l, s]) => `<button type="button" data-hym="${x}" aria-pressed="${x === m}"><b><span class="l">${l}</span><span class="s">${s}</span></b><small>${info[x]}</small></button>`).join("")}</div>` : ""}
-      ${body}
-      ${hoy ? `<section class="hb hb-full hw-blq" aria-label="Tus bloques"><div class="hb-l"><div class="hb-mrow"><h2>Tus bloques</h2><div class="hx-sw" role="group" aria-label="Tus diseños"${window.tkBloques && window.tkBloques.many() ? "" : " hidden"}><button type="button" data-home="grid" aria-pressed="true" title="Tus bloques" aria-label="Tus bloques">${I('<rect x="3" y="3" width="6" height="6" rx="1.5"/><rect x="11" y="3" width="6" height="6" rx="1.5"/><rect x="3" y="11" width="6" height="6" rx="1.5"/><rect x="11" y="11" width="6" height="6" rx="1.5"/>', 15)}</button></div></div>${X2.homeGrid(D)}</div></section>` : ""}</div>`;
+      ${body}</div>`;
   }
 
   /* lo que falta por cargar se pide una vez; al llegar se vuelve a pintar */
@@ -188,13 +187,12 @@
     go("mente", S.menteLoaded || !healthOk(), () => X2.loadMente()); go("plan", S.planOk, () => X2.loadPlanOk());
     go("dlog", S.d3Loaded, () => X3.loadAllD()); go("news", S.news || !window.tkLoadNews, () => window.tkLoadNews());
   }
-  const goDay = k => { const t = todayKey(); if (k > t) k = t; S.repDay = k; S.hyM = null; const h = k === t ? "#inicio" : "#informe/" + k; if (document.activeElement) document.activeElement.blur(); if (location.hash === h) re(); else location.hash = h; };
+  const goDay = k => { const t = todayKey(); if (k > t) k = t; S.repDay = k; S.hyM = null; const h = k === t ? "#hoy" : "#informe/" + k; if (document.activeElement) document.activeElement.blur(); if (location.hash === h) re(); else location.hash = h; };
   function bind() {
     const root = document.querySelector(".hw"); if (!root) return;
     const k = root.dataset.day, q = s => root.querySelectorAll(s), on = (s, f) => q(s).forEach(b => { b.onclick = e => f(b, e); });
     load(); X2.bindHero(); X2.bindTiles(); X2.infBind(k);
     if (window.tkMejorarBind) window.tkMejorarBind(root);
-    if (window.tkBloques) { window.tkBloques.load(); if (root.querySelector(".hw-blq")) window.tkBloques.bind(); }
     on("[data-hym]", b => { setM(b.dataset.hym); const x = document.querySelector(`[data-hym="${b.dataset.hym}"]`); if (x) x.focus({ preventScroll: true }); });
     on("[data-hyday]", b => { const d = new Date(k + "T12:00"); d.setDate(d.getDate() + +b.dataset.hyday); goDay(dayKey(d)); });
     const di = root.querySelector("#hyD"); if (di) { di.onchange = () => { if (di.value) goDay(di.value); }; di.parentNode.onclick = e => { if (di.showPicker && e.target !== di) { try { di.showPicker(); } catch (x) { di.focus(); } } }; }
@@ -221,6 +219,6 @@
       catch (e) { b.disabled = false; toast("No se pudo guardar. Lo que has escrito sigue aquí: prueba otra vez"); }
     });
   }
-  V.inicio = { view, bind };
-  if (S.loaded && window.tkOn("inicio")) re();
+  V.hoy = { view, bind };
+  if (S.loaded && window.tkOn("hoy")) re();
 })();

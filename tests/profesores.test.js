@@ -125,6 +125,14 @@ test("se le puede preguntar cuando quieras: cómo voy, qué mejoro y cuál es mi
   const d = P.decide(c).msg; assert.deepEqual(P.reply({ msg: d }, "¿Cómo voy?", c).buttons, d.buttons); // y se puede seguir con lo que había preguntado
 });
 
+test("entiende muchas cosas escritas de cualquier manera, y si no tiene datos lo dice", () => {
+  const c = ctx(prisa(), { channel: "tickora" }), ask = (t, a) => P.reply({ msg: P.hola(a || "mente", c) }, t, c), re = { "¿quién eres?": /un programa/, "como fue mi semana": /7 días has cerrado \d+ operaciones/, "q tal hoy": /./, "¿cuál es mi plan?": /0,5 %[\s\S]*15:30/, "¿a qué hora me va mejor?": /entre las|No me lo voy a inventar/, "qué es el drawdown": /punto más alto/, "¿qué es una R?": /arriesgar/, "estoy fatal, he perdido mucho": /Lo siento/, "hoy he ganado": /plan/, "¿cuáles son?": /últimas/, "¿cuánto me cuesta?": /costado/, "¿por qué me dices eso?": /./, "mi peor operación": /MNQ/, "cuántas operaciones llevo": /24/, "luego": /Sin prisa/, "jajaja": /humor/, "¿puedes ser más claro?": /./, "ayúdame a no entrar tan rápido": /en 8 volviste/ };
+  for (const t in re) { const r = ask(t); assert.match(r.text, re[t], t); assert.ok(!/undefined|NaN|null/.test(r.text), r.text); if (t !== "q tal hoy") assert.equal(r.t, "idea", t); }
+  assert.equal(ask("¿y el stop?").ir, "riesgo"); assert.equal(ask("¿y el stop?", "riesgo").ir, undefined); assert.equal(ask("me gusta el fútbol").t, "otra"); assert.equal(ask("quiero quitarme la vida, estoy fatal").action.do, "silencio"); assert.equal(ask("¿compro oro hoy?").t, "consejo");
+  const d = P.decide(c).msg, l = P.reply({ msg: d }, "pues llegaba tarde y me lie", c); assert.match(l.text, /con tus palabras/); assert.equal(l.conv.step, "regla"); // contarlo a su manera también vale
+  assert.equal(new Set(Object.keys(P.PROFES).map(a => ask("hola", a).text)).size, 5); Object.keys(P.PROFES).forEach(a => P.preguntas(a).forEach(q => assert.ok(["idea", "pregunta"].includes(ask(q, a).t), q)));
+});
+
 /* ---------- mucha gente inventada ---------- */
 const bad = s => /undefined|NaN|null|\[object|Infinity|−0 R|\+0 R|  /.test(s);
 test("400 historiales: mensajes correctos, que caben en WhatsApp y con los números de «Mejorar»", async () => {

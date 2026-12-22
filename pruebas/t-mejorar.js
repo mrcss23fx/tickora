@@ -58,7 +58,7 @@ for (let d = 12; d >= 3; d--) { add(at(d, 15, 40), 10, -1); add(at(d, 15, d > 5 
   if (await page.locator(".gd [data-gdok]").count()) await page.locator(".gd [data-gdok]").last().click();
   ok(/Tu siguiente entrada, desde las/.test(await hoy("mientras")) && /1[01]:\d\d/.test(await hoy("mientras")), "Hoy › Mientras: la cuenta atrás", await hoy("mientras"));
   ok(/Si pierdo una, salgo a andar/.test(await hoy("antes")), "Hoy › Antes: tu regla", await hoy("antes"));
-  for (const [m, n] of [["antes", "8"], ["mientras", "9"]]) { await to("inicio", 600); await page.click(`[data-hym="${m}"]`); await page.waitForTimeout(400); ok(await page.locator(".hw .mj-hoy").count() === 1, `la tarjeta sale en la página Hoy (${m})`); await shot(n + "-hoy-" + m); }
+  for (const [m, n] of [["antes", "8"], ["mientras", "9"]]) { await to("hoy", 600); await page.click(`[data-hym="${m}"]`); await page.waitForTimeout(400); ok(await page.locator(".hw .mj-hoy").count() === 1, `la tarjeta sale en la página Hoy (${m})`); await shot(n + "-hoy-" + m); }
   /* y vuelve a entrar antes de tiempo */
   await page.evaluate(() => { const T = TKAPP.S.allTrades; T[0].open_time = new Date(Date.now() - 16 * 6e4).toISOString(); T[0].close_time = new Date(Date.now() - 12 * 6e4).toISOString(); T.unshift(Object.assign({}, T[0], { id: "hoy2", open_time: new Date(Date.now() - 9 * 6e4).toISOString(), close_time: new Date(Date.now() - 6e4).toISOString() })); TKAPP.applyAcct(); });
   const sameDay = new Date(now - 16 * 6e4).getDate() === new Date().getDate();
@@ -66,7 +66,7 @@ for (let d = 12; d >= 3; d--) { add(at(d, 15, 40), 10, -1); add(at(d, 15, d > 5 
   /* la regla se eligió después: se adelanta para que cuente */
   doc.cur.start = now - 3e5 - 36e5; const back = await page.evaluate(() => TKAPP.S.allTrades.slice(0, 2)); trades.unshift(...back); await page.reload(); await ready(); await page.waitForTimeout(600);
   if (sameDay) { const c = await hoy("cierre"); ok(/entraste 3 minutos después de perder/.test(c), "Hoy › Al cerrar: el momento concreto, no una frase", c);
-    await to("inicio", 600); await page.click('[data-hym="cerrar"]'); await page.waitForTimeout(400); await shot("10-hoy-cerrar"); await page.click("[data-hyuse]"); ok(/salgo a andar/.test(await page.inputValue('[data-hyc="manana"]')), "«Apuntarlo para mañana» lo escribe en el cierre");
+    await to("hoy", 600); await page.click('[data-hym="cerrar"]'); await page.waitForTimeout(400); await shot("10-hoy-cerrar"); await page.click("[data-hyuse]"); ok(/salgo a andar/.test(await page.inputValue('[data-hyc="manana"]')), "«Apuntarlo para mañana» lo escribe en el cierre");
     await page.click("[data-mjrep]"); await page.waitForTimeout(900); ok(/Ese momento, otra vez/.test(await txt(".mj-eh")), "«Repetir ese momento» abre ese mismo"); }
 
   /* la comprobación: 3 fallos → otra regla; 8 de 10 → superado */
