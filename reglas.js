@@ -130,6 +130,17 @@
         else if (!after.length && now < until) add({ rule: "streak", key: `streak:${last.id}`, tradeId: last.id, prio: 86, level: "stop", action: "pause", until, title: `${N} pérdidas seguidas`, msg: `${ruleTxt} Levántate de la pantalla: la cuenta atrás es tuya.` });
       }
     }
+    /* la regla que estás entrenando en «Mejorar» (cfg.foco = { k, min, txt }) */
+    const fo = cfg.foco;
+    if (fo && fo.k) {
+      const last = closed[closed.length - 1], lost = last && isLoss(last) && !T.some(t => t.ot > last.ct), ru = fo.txt ? `Tu regla: «${String(fo.txt).replace(/\.$/, "")}». ` : "";
+      if (fo.k === "prisa" && lost) {
+        const until = last.ct + (+fo.min || 10) * 60e3;
+        if (now < until) add({ rule: "foco", key: `foco:prisa:${last.id}`, tradeId: last.id, prio: 85, level: "stop", action: "pause", until, title: "Has perdido una: toca tu regla", msg: `${ru}Tu siguiente entrada, desde las ${hhmm(parts(until, tz).min)}.` });
+      }
+      if (fo.k === "subes" && lost && now - last.ct < 30 * 60e3) add({ rule: "foco", key: `foco:subes:${last.id}`, tradeId: last.id, prio: 65, level: "warn", action: "none", title: "La siguiente, con el mismo tamaño", msg: `${ru}Tu riesgo es ${nf(+plan.riskPct || 0.5, 2)} % por operación, gane o pierda la anterior.` });
+      if (fo.k === "pasas" && +plan.riskPct) T.filter(t => recent(t) && +t.risk_pct > plan.riskPct * 1.15).forEach(t => add({ rule: "foco", key: `foco:pasas:${t.id}`, tradeId: t.id, prio: 76, level: "warn", action: "none", title: "Más riesgo del tuyo", msg: `En ${t.symbol} arriesgas ${nf(+t.risk_pct, 2)} % y tu riesgo es ${nf(+plan.riskPct, 2)} %. ${ru}` .trim() }));
+    }
     /* noticia fuerte de tus mercados */
     if (cfg.news && (ctx.news || []).length) {
       const curs = new Set(); (ctx.syms || []).concat(T.map(t => t.symbol)).forEach(sy => curOf(sy).forEach(c => curs.add(c)));

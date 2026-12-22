@@ -37,6 +37,13 @@
     return r;
   }
   window.tkLogEvent = logEvent;
+  /* la regla que se entrena en «Mejorar»: el guardián avisa con ella (se guarda con sus ajustes) */
+  let focoWait;
+  window.tkGuardianFoco = async f => {
+    if (!G.loaded) { focoWait = f; return; } const c = (G.cfg || (G.cfg = {})).cfg || {};
+    if (JSON.stringify(c.foco || null) === JSON.stringify(f || null)) return;
+    G.cfg.cfg = Object.assign({}, c, { foco: f || null }); await saveCfg(); evaluate();
+  };
   async function ack(key) {
     const e = evByKey(key); const ts = new Date().toISOString();
     if (e) e.ack_at = ts;
@@ -116,7 +123,7 @@
       .subscribe();
   }
   async function start() {
-    await Promise.all([loadCfg(), loadEvents()]); G.loaded = true; listen(); evaluate();
+    await Promise.all([loadCfg(), loadEvents()]); G.loaded = true; listen(); evaluate(); if (focoWait !== undefined) window.tkGuardianFoco(focoWait);
     if (/^#ajustes/.test(location.hash)) { S.lastView = null; A.render(); }
     setInterval(() => { if (!document.hidden) evaluate(); }, 15000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) evaluate(); });
@@ -171,59 +178,28 @@
 (function () {
   "use strict";
   const A = window.TKAPP, R = window.TkRules; if (!A || !R) return;
-  const { S, sb, esc, toast, todayKey, dayKey, evaluate } = A;
+  const { S, sb, esc, todayKey, dayKey, evaluate } = A;
   const X2 = () => window.TK_X2 || {};
-  const LBL = { stop: "Entrar siempre con stop", stopmov: "No mover el stop en contra", riesgo: "Respetar tu riesgo", horario: "Operar solo en tu horario", maxops: "Respetar tu máximo de operaciones", limite: "Parar en tu límite del día" };
-  const KEYOF = f => /sin stop/i.test(f.bad) ? "stop" : /moviste el stop/i.test(f.bad) ? "stopmov" : /arriesgaste/i.test(f.bad) ? "riesgo" : /horario/i.test(f.bad) ? "horario" : /operación número/i.test(f.bad) ? "maxops" : /límite/i.test(f.bad) ? "limite" : null;
   const monday = (d) => { const x = new Date(d); x.setHours(12, 0, 0, 0); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return dayKey(x); };
   const addDays = (k, n) => { const x = new Date(k + "T12:00:00"); x.setDate(x.getDate() + n); return dayKey(x); };
 
   /* foco aceptado (docs col «foco», id w<lunes>) */
   S.foco = S.foco || null;
   async function loadFoco() { try { const { data } = await sb.from("docs").select("id,data").eq("col", "foco"); S.foco = {}; (data || []).forEach(d => { S.foco[d.id] = d.data; }); } catch (e) { S.foco = S.foco || {}; } }
-  window.tkFocoOf = (mon) => (S.foco || {})["w" + mon] || null;
-  async function setFoco(mon, k, why) {
-    S.foco = S.foco || {}; S.foco["w" + mon] = { k, label: LBL[k] || k, why: why || "", ts: Date.now() };
-    await sb.from("docs").upsert({ user_id: S.user.id, col: "foco", id: "w" + mon, data: S.foco["w" + mon], updated_at: new Date().toISOString() });
-    window.tkLogEvent && window.tkLogEvent({ agent: "revisor", kind: "foco", key: "foco:" + mon, title: "Foco elegido", msg: `Tu foco para la semana del ${mon}: «${LBL[k] || k}».`, data: { k, week: mon } });
-  }
+  /* desde el 22-dic el foco de esta semana es lo que trabajas en «Mejorar»: un solo sitio lo decide (los de antes se conservan) */
+  window.tkFocoOf = (mon) => mon === monday(new Date()) ? (window.tkMejorarFoco && window.tkMejorarFoco()) || null : (S.foco || {})["w" + mon] || null;
 
-  /* propuesta: la norma más rota o la que más te costó en la semana (cálculo con código, el texto lo escribe Tickora) */
-  function proposal(mon) {
-    const end = addDays(mon, 6), C = (S.trades || []).filter(t => t.status === "closed" && t.open_time && dayKey(t.open_time) >= mon && dayKey(t.open_time) <= end);
-    const cnt = {}, cost = {}; let good = 0, evR = 0;
-    C.forEach(t => { const e = evaluate(t); if (e.good) good++; else if (+t.r < 0) evR -= +t.r; e.fail.forEach(f => { const k = KEYOF(f); if (!k) return; cnt[k] = (cnt[k] || 0) + 1; if (+t.r < 0) cost[k] = (cost[k] || 0) - +t.r; }); });
-    const most = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0], dear = Object.entries(cost).sort((a, b) => b[1] - a[1])[0];
-    const pick = dear && (!most || dear[0] !== most[0]) && dear[1] > 0 ? dear : most;
-    return { n: C.length, good, evR, cnt, cost, k: pick ? pick[0] : null, why: pick ? (pick === most ? `la que más rompiste (${most[1]} ${most[1] === 1 ? "vez" : "veces"})` : `la que más te costó (${R.nf(dear[1], 1)} R)`) : null };
-  }
-
-  /* bloque para «Lo que te ahorras»: el revisor semanal */
-  window.tkFocoBlock = () => {
-    if (S.foco === null) { loadFoco().then(() => { if (window.tkOn("ahorro")) { S.lastView = null; A.render(); } }); return ""; }
-    const now = new Date(), mon = monday(now), wd = (now.getDay() + 6) % 7, late = wd >= 4; // desde el viernes se propone la siguiente
-    const base = late ? mon : monday(addDays(mon, -7)), target = late ? addDays(mon, 7) : mon, P = proposal(base), have = window.tkFocoOf(target), cur = window.tkFocoOf(mon);
-    const opts = Object.keys(LBL).map(k => `<option value="${k}" ${(have ? have.k : P.k) === k ? "selected" : ""}>${LBL[k]}</option>`).join("");
-    return `<div class="card sv-c sv-foco"><div class="sv-k">Tu foco de la semana${late ? " que viene" : ""}</div>
-      ${cur && !late ? `<p class="sv-fnow">Esta semana trabajas: <b>${esc(cur.label)}</b>.</p>` : ""}
-      ${have ? `<p>Has elegido <b>«${esc(have.label)}»</b>${have.why ? `: ${esc(have.why)}` : ""}. Saldrá en tu misión de Disciplina y en «Tu mañana».</p>`
-        : P.k ? `<p>Te propongo <b>«${LBL[P.k]}»</b>: es ${P.why} ${late ? "esta semana" : "la semana pasada"}. ${P.n} operaciones, ${Math.round(P.good / P.n * 100)} % dentro del plan; lo evitable te costó ${R.nf(P.evR, 1)} R.</p>`
-        : P.n ? `<p>${late ? "Esta semana" : "La semana pasada"} no rompiste ninguna norma en ${P.n} operaciones. Elige una para seguir afinando, si quieres.</p>` : `<p>Cuando operes, aquí te propondré la norma en la que centrarte cada semana.</p>`}
-      <div class="sv-frow"><select class="input" data-fsel aria-label="Elegir foco">${opts}</select><button type="button" class="btn" data-fok data-mon="${target}" data-k="${esc(P.k || "")}" data-why="${esc(P.why || "")}">${have ? "Cambiar" : P.k ? "Acepto" : "Elegir"}</button></div></div>`;
-  };
-  document.addEventListener("click", async e => {
-    const b = e.target.closest("[data-fok]"); if (b) { const sel = document.querySelector("[data-fsel]"); const k = sel ? sel.value : null; if (!k) return; b.disabled = true; await setFoco(b.dataset.mon, k, k === b.dataset.k ? b.dataset.why : "elegida por ti"); toast("Foco guardado"); S.lastView = null; A.render(); return; }
+  document.addEventListener("click", e => {
     if (e.target.closest("[data-hc-commit],[data-pcommit]")) { const d = todayKey(); window.tkLogEvent && window.tkLogEvent({ agent: "coach", kind: "compromiso", key: "compromiso:" + d, title: "Te comprometiste con tu plan", msg: "Compromiso de la mañana registrado." }); }
   });
 
-  /* coach: «Tu mañana» con lo de ayer, tu foco y, si llegas mal, tu regla para días malos */
+  /* coach: «Tu mañana» con lo de ayer y, si llegas mal, tu regla para días malos (lo que entrenas lo pone «Mejorar» en su tarjeta) */
   window.tkCoachLines = () => {
     try {
       const T = (S.trades || []).filter(t => t.status === "closed" && t.open_time), today = todayKey();
       const lastDay = T.map(t => dayKey(t.open_time)).filter(k => k < today).sort().pop(), L = lastDay ? T.filter(t => dayKey(t.open_time) === lastDay) : [];
       const out = [];
       if (L.length) { const g = L.filter(t => evaluate(t).good).length, r = L.reduce((s, t) => s + (+t.r || 0), 0), wd = new Date(lastDay + "T12:00:00").toLocaleDateString("es-ES", { weekday: "long" }); out.push(`${lastDay === addDays(today, -1) ? "Ayer" : "El " + wd} hiciste ${L.length} ${L.length === 1 ? "operación" : "operaciones"}, ${g === L.length ? "todas dentro del plan" : g + " dentro del plan"} (${r >= 0 ? "+" : "−"}${R.nf(Math.abs(r), 1)} R).`); }
-      const f = window.tkFocoOf && window.tkFocoOf(monday(new Date())); if (f) out.push(`Tu foco de esta semana: <b>${esc(f.label)}</b>.`);
       const m = (S.mente || {})[today], X = X2();
       if (m && X.mDone && X.mDone(m) && (X.mScore(m) < 45 || m.r <= 2)) out.push(`Hoy llegas ${m.r <= 2 ? "habiendo dormido poco" : "con cuidado"}. Tu regla para los días malos: <b>«${esc(window.tkBadRule ? window.tkBadRule() : R.DEF.badRule)}»</b>`);
       return out.length ? `<p class="f9-p">${out.slice(0, 3).join(" ")}</p>` : "";

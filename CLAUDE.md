@@ -44,6 +44,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Con los mismos datos sale siempre el mismo dibujo; una sola decisión distinta lo cambia (`tests/trazo.test.js`).
   - Se abre si se cumple el plan y se aprieta donde se rompe. Nunca enseña dinero.
   - Para reutilizarlo: `tkTrazo.of(ops, { from, to, max, min })` y `tkTrazo.svg(D, lado, { upto, hi, day, ink, mark, w, fit, deco })`. Las decisiones están en `D.B.ev`.
+- `mejorar-motor.js` (solo cuentas, con `tests/mejorar.test.js`) y `mejorar.js`: «Mejorar», el entrenador (`#mejorar`, ejercicio en `#mejorar/entrenar`). Es el único sitio que dice en qué centrarse: no vuelvas a crear «focos» ni «retos» aparte. Guarda en `docs` (`mejorar/ahora`). Hechas las partes Mente y Riesgo.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
   - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.
@@ -96,5 +97,5 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - El análisis del backtesting son los Números de la cuenta `p:bt`.
 
 ## Siguiente trabajo (al 22-dic-2026)
-Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Hoy», en `hoy.js`) hechas. En marcha, aparte: «Mejorar» (`mejorar.js`). Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
+Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Hoy», en `hoy.js`) hechas. «Mejorar» publicado con Mente y Riesgo; quedan Entrada, Salida y Análisis. Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
 Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció «Hoy».
