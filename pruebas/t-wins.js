@@ -6,8 +6,7 @@ const setPlan = async page => page.evaluate(() => { const A = TKAPP; A.S.planDoc
     const { browser, page, errors } = await open({ mobile: false, hash: "#inicio", ls: { "tk-onb-done": 1 }, init: shim(Date.parse(iso)) });
     await page.waitForTimeout(4000); await setPlan(page); await page.waitForTimeout(1200);
     const r = await page.evaluate(() => ({
-      ph: document.querySelector(".f9").dataset.ph, hi: document.querySelector(".f9-hi").innerText.replace(/\s+/g, " "), sub: document.querySelector(".f9-sub").innerText,
-      bar: [...document.querySelectorAll(".hx-c.on .hb-sbar span")].map(s => s.textContent).join("–"), strip: (document.querySelector(".fD-strip .f9-lbl") || {}).textContent,
+      ph: document.querySelector(".hw").dataset.m, hi: document.querySelector(".hw-top h1").innerText, sub: document.querySelector(".hw-top p").innerText,
       inS: TKAPP.inSession(TKAPP.S.plan)
     }));
     console.log(hhmm, JSON.stringify(r));

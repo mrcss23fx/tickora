@@ -61,7 +61,7 @@
     return { today, st, p, C90, s90, good, nextHigh: ev && ev.find(e => e.impact === "High"), todayEv, sess, pages, phase, a, b, now, wi: W ? W.i : 0, wn: W ? W.n : 1 };
   }
   /* portada: 8 aplicaciones en cuadros vivos; al entrar en una ves sus categorías */
-  const HAPPS = ["hoy", "analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"];
+  const HAPPS = A.NAV_SIMPLE ? ["analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"] : ["hoy", "analizar", "backtest", "resultados", "diario", "cartera", "plan", "asistente", "calendario"];
   const appDef = k => NAV_APPS.find(a => a[0] === k) || (A.APP_DEFS || []).find(a => a[0] === k); // con la navegación sencilla, los cuadros de Inicio usan las definiciones de siempre
   const APPDESC = {
     hoy: "Tu sesión de hoy: lo que llevas, tus límites, tu horario y las noticias.",
@@ -1083,6 +1083,8 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
   }
   function bindHomeSw() { $$("[data-home]").forEach(b => b.onclick = () => { lsSet("tk-home", b.dataset.home); re(); }); }
+  /* los cuadros de cada apartado: la portada de cuadros y «Tus bloques» de la página «Hoy» */
+  const homeGrid = D => `<div class="hb-grid${HAPPS.filter(k => appDef(k)).length === 9 ? " g9" : ""}${S.hcSel ? " has" : ""}">${HAPPS.filter(k => appDef(k)).map(k => { const on = S.hcSel === k; return `<div class="hb-t t-${k} ${S.hbAnim ? "noanim" : ""}${on ? " sel" : ""}" role="button" tabindex="0" data-hc="${k}" data-href="${appHref(k)}" aria-expanded="${on}" aria-label="${esc(appDef(k)[1])}: ${esc(APPDESC[k])}">${on ? calmOpen(k, D) : appTile(k, D)}</div>`; }).join("")}</div>`;
   V.inicio = {
     view() {
       loadAll();
@@ -1092,7 +1094,7 @@
       return `<div class="hb hb-full${HAPPS.filter(k => appDef(k)).length === 9 ? " bento" : ""}">
         <section class="hb-l"><div class="hb-mrow">${metaRow(D)}${homeSw("grid")}</div>
           <h1 class="hb-hi">Hola, ${first},<br>${greetLine(D)}</h1>
-          <div class="hb-grid${HAPPS.filter(k => appDef(k)).length === 9 ? " g9" : ""}${S.hcSel ? " has" : ""}">${HAPPS.filter(k => appDef(k)).map(k => { const on = S.hcSel === k; return `<div class="hb-t t-${k} ${S.hbAnim ? "noanim" : ""}${on ? " sel" : ""}" role="button" tabindex="0" data-hc="${k}" data-href="${appHref(k)}" aria-expanded="${on}" aria-label="${esc(appDef(k)[1])}: ${esc(APPDESC[k])}">${on ? calmOpen(k, D) : appTile(k, D)}</div>`; }).join("")}</div>
+          ${homeGrid(D)}
         </section></div>`;
     },
     bind() { bindHomeSw(); if ((!A.NAV_SIMPLE && lsGet("tk-home", "car") !== "grid")) bindCar(); else bindTiles(); }
@@ -1167,7 +1169,7 @@
   window.tkCrumb = function (view) {
     const app = appOf(view === "op" ? "historial" : view), many = app && app[2].length > 1;
     const back = view === "informe" ? ["#calendario", "Calendario"] : !app ? ["#inicio", "Inicio"] : view === "op" ? ["#historial", "Operaciones"] : ["#inicio", "Inicio"];
-    return `<div class="pgbar"><a class="hb-back" href="${back[0]}">${I('<path d="M12 5l-5 5 5 5"/>', 16, 2.2)} ${esc(back[1])}</a>
+    return `<div class="pgbar">${view === "inicio" ? "" : `<a class="hb-back" href="${back[0]}">${I('<path d="M12 5l-5 5 5 5"/>', 16, 2.2)} ${esc(A.NAV_SIMPLE && back[1] === "Inicio" ? "Hoy" : back[1])}</a>`}
       ${many && view !== "op" ? `<nav class="pgtabs${app[2].length < 4 ? " few" : ""}" aria-label="${esc(app[1])}">${app[2].map(([k, l]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ""}>${ico(k, 16)}<span>${esc(l)}</span></a>`).join("")}</nav>` : `<span class="pgtabs-sp"></span>`}
       <div class="xpop pgadd"><button type="button" class="hbtb" data-plus aria-haspopup="true" aria-expanded="false" title="Crear" aria-label="Crear">${I(IC.plus, 18, 2.2)}</button><div class="xpopm right" id="plusM" hidden>${actions().slice(0, 5).map((a, i) => `<button type="button" class="xpopb" data-pa="${i}">${esc(a[0])}</button>`).join("")}</div></div></div>`;
   };
@@ -1532,10 +1534,10 @@
   };
 
   // ---------- Hoy · Mi día: cabina de la sesión ----------
-  V.hoy = {
-    view() {
-      const D = hData(); let X = {}; try { X = dayX(D); } catch (e) { }
-      const p = D.p, mx = p.maxTrades || 3, used = D.today.length, L = p.dayLimitR || 2, dr = D.st.n ? D.st.tot : 0, now = D.now, tk = todayKey(), ph = D.phase;
+  /* las piezas de la sesión: las usan «Mi día» (navegación antigua) y la página «Hoy» (hoy.js). D puede ser otro día */
+  function hoyParts(D) {
+      let X = {}; try { X = dayX(D); } catch (e) { }
+      const p = D.p, mx = p.maxTrades || 3, used = D.today.length, L = p.dayLimitR || 2, dr = D.st.n ? D.st.tot : 0, now = D.now, tk = D.day || todayKey(), ph = D.phase;
       const tm = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
       const TT = D.today.slice().sort((a, b) => new Date(a.open_time) - new Date(b.open_time));
       let a0 = D.a, b0 = D.b; TT.forEach(t => { a0 = Math.min(a0, tm(t.open_time)); if (t.close_time) b0 = Math.max(b0, tm(t.close_time)); });
@@ -1552,7 +1554,7 @@
         return `<a class="hc-mk${o ? " open" : +t.r < 0 ? " neg" : ""}${ok ? "" : o ? "" : " bad"}" href="#op/${encodeURIComponent(t.id)}" style="left:${xp(m).toFixed(2)}%;top:${yp(v).toFixed(1)}%" title="${esc(t.symbol || "")} ${hhmm(t.open_time)}"><b></b><small class="${i % 2 ? "dn" : ""}">${esc(t.symbol || "")} · ${o ? "abierta" : fmtMs(+t.r, mOf(t))}</small></a>`; }).join("");
       // noticias del día
       const ev = (D.todayEv || []).filter(e => (e.impact === "High" || e.impact === "Medium") && inR(tm(e.ts)));
-      const flags = ev.map(e => `<span class="hc-nw ${e.impact === "High" ? "hi" : ""}" style="left:${xp(tm(e.ts)).toFixed(2)}%" title="${esc((e.country || e.cur || "") + " · " + (e.title || ""))}"><em>${hhmm(e.ts)} · ${esc(e.country || e.cur || "")} ${esc(String(e.title || "").slice(0, 22))}</em></span>`).join("");
+      const flags = ev.map(e => `<span class="hc-nw ${e.impact === "High" ? "hi" : ""}" style="left:${xp(tm(e.ts)).toFixed(2)}%" title="${esc((e.country || e.cur || "") + " · " + (e.title || ""))}"><em>${hhmm(e.ts)}<span> · ${esc(e.country || e.cur || "")} ${esc(String(e.title || "").slice(0, 22))}</span></em></span>`).join("");
       // mejor y peor hora (90 días)
       const byH = {}; D.C90.forEach(t => { const h = new Date(t.open_time).getHours(); byH[h] = byH[h] || [0, 0]; byH[h][1]++; if (evaluate(t).good) byH[h][0]++; });
       const hs = Object.entries(byH).filter(([, v]) => v[1] >= 3).map(([h, v]) => [+h, v[0] / v[1]]).sort((a, b) => b[1] - a[1]);
@@ -1580,7 +1582,7 @@
       const rules = `<div class="hc-rules">${rows.map(([l, s, c]) => `<div class="hc-r ${c}"><i>${c === "ok" ? ico("check", 12, 2.8) : c === "bad" ? ico("x", 11, 2.8) : c === "warn" ? "!" : ""}</i><span><b>${l}</b><small>${s}</small></span></div>`).join("")}</div>`;
       // operaciones de hoy
       const ops = TT.length ? TT.slice().reverse().map(t => { const ev = evaluate(t), o = !t.close_time || t.status !== "closed", f = ev.fail[0], dur = t.close_time ? Math.max(1, Math.round((new Date(t.close_time) - new Date(t.open_time)) / 6e4)) : null;
-        return `<a class="hc-op" href="#op/${encodeURIComponent(t.id)}"><time>${hhmm(t.open_time)}</time><span class="hc-ob"><b>${esc(t.symbol || "")} · ${t.side === "buy" ? "Compra" : "Venta"}</b><small>${o ? "Abierta" : (dur ? durTxt(dur) + " · " : "") + (ev.good ? (+t.r < 0 ? "pérdida buena" : "dentro del plan") : "fuera: " + esc((NLAB[NK(f && f.fix || "")] || (f && f.label) || "una norma").toLowerCase()))}</small></span><span class="hc-tag ${o ? "" : ev.good ? "ok" : "bad"}">${o ? "Abierta" : ev.good ? "En plan" : "Evitable"}</span><b class="mono">${o ? "—" : fmtV(+t.r, mOf(t))}</b></a>`; }).join("") : `<div class="hc-emp">Aún sin operaciones hoy.<br><small>Cuando entres, aparecerán aquí y en la línea de tu sesión.</small></div>`;
+        return `<a class="hc-op" href="#op/${encodeURIComponent(t.id)}"><time>${hhmm(t.open_time)}</time><span class="hc-ob"><b>${esc(t.symbol || "")} · ${t.side === "buy" ? "Compra" : "Venta"}</b><small>${o ? "Abierta" : (dur ? durTxt(dur) + " · " : "") + (ev.good ? (+t.r < 0 ? "pérdida buena" : "dentro del plan") : "fuera: " + esc((NLAB[NK(f && f.fix || "")] || (f && f.label) || "una norma").toLowerCase()))}${healthOk() && (t.review || {}).feel ? " · " + esc(t.review.feel) : ""}</small></span><span class="hc-tag ${o ? "" : ev.good ? "ok" : "bad"}">${o ? "Abierta" : ev.good ? "En plan" : "Evitable"}</span><b class="mono">${o ? "—" : fmtV(+t.r, mOf(t))}</b></a>`; }).join("") : `<div class="hc-emp">Aún sin operaciones hoy.<br><small>Cuando entres, aparecerán aquí y en la línea de tu sesión.</small></div>`;
       // regla y consejo
       const M = healthOk() ? (S.mente || {})[tk] : null; let adv = null; try { adv = mDone(M) ? psyAdvice(M, D) : null; } catch (e) { }
       const regla = `<div class="hc-c hc-rg"><span class="hc-k">Tu regla de hoy</span>${M && M.sit ? `<p class="hc-si"><b>Si</b> ${esc(M.sit)} <b>→</b> ${esc(M.then)}</p>` : `<p class="hc-si m">${mDone(M) ? "Hoy no hay regla especial." : "Haz el chequeo y te propongo una regla para hoy."}</p>`}${adv && adv.tip ? `<span class="hc-k" style="margin-top:14px">Consejo</span><p class="hc-tip">${esc(adv.tip)}</p>` : ""}${(() => { const rc = window.tkRecFor ? tkRecFor(hl >= 1 ? "calenton" : D.st.n && dr < 0 ? "perdida" : "antes") : null; return rc ? `<span class="hc-k" style="margin-top:14px">Tu recordatorio</span><p class="hc-tip hc-rc">«${esc(rc)}»</p>` : ""; })()}${!mDone(M) && healthOk() ? `<a class="x-ch pri" href="#inicio">Hacer el chequeo · 1 min</a>` : ""}</div>`;
@@ -1594,6 +1596,11 @@
         <span class="hc-k" style="margin-top:16px">Próximas noticias</span>${nx.length ? `<div class="hc-nx">${nx.map(e => `<a href="#noticias" data-hcnv><time>${hhmm(e.ts)}</time><i class="${e.impact === "High" ? "hi" : ""}"></i><span>${esc(e.country || e.cur || "")} · ${esc(e.title || "")}</span></a>`).join("")}</div>` : `<p class="m hc-sm">No quedan noticias importantes hoy.</p>`}</div>`;
       const title = ph === "antes" ? `${D.wi ? "Tu siguiente horario empieza" : "Tu sesión empieza"} <em>a las ${hmM(D.a)}</em>` : ph === "en" ? `Tu sesión, <em>en directo</em>` : `Tu sesión <em>de hoy</em>`;
       const live = ph === "en" ? `<span class="hc-live on"><i></i>En sesión · quedan ${durTxt(D.b - now)}</span>` : ph === "antes" ? `<span class="hc-live"><i></i>Empieza en ${durTxt(D.a - now)}</span>` : `<span class="hc-live"><i></i>Sesión terminada</span>`;
+      return { tl, ins, rules, ops, regla, prep, title, live, pu, nx, lt, lv, why, hl, margin, dr, used, mx, L, M, com, nh, fails, TT, cum };
+  }
+  V.hoy = {
+    view() {
+      const D = hData(), p = D.p, tk = todayKey(), ph = D.phase, { tl, ins, rules, ops, regla, prep, title, live, pu } = hoyParts(D);
       return `<div class="stack hc">
         <div class="xhead"><div><h1>${title}</h1><div class="small muted">${cap(new Date().toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long" }))} · ${esc(A.winsTxt ? A.winsTxt(p) : p.start + "–" + p.end)}</div></div>
           <div class="hc-acts">${live}<button type="button" class="x-ch" data-act="emo">Registrar emoción</button>${ph === "en" ? `<button type="button" class="x-ch" data-hcpause>${pu ? "Terminar pausa" : window.tkPauseLabel ? window.tkPauseLabel() : "Pausa 10 min"}</button>` : ""}<button type="button" class="x-ch pri" data-act="addop">+ Operación</button></div></div>
@@ -1807,36 +1814,45 @@
   };
 
   /* ======================= INFORME DIARIO ======================= */
-  V.informe = {
-    view() {
-      const k = S.repDay || todayKey(), D = S.trades.filter(t => t.open_time && dayKey(t.open_time) === k).sort((a, b) => new Date(a.open_time) - new Date(b.open_time)), C = closed(D), st = tradeStats(D);
+  /* las piezas del informe de un día: las usan «Informe diario» (navegación antigua) y «Al cerrar» de la página «Hoy» */
+  function infParts(k) {
+      const D = S.trades.filter(t => t.open_time && dayKey(t.open_time) === k).sort((a, b) => new Date(a.open_time) - new Date(b.open_time)), C = closed(D), st = tradeStats(D);
       const good = C.filter(t => evaluate(t).good).length, dt = new Date(k + "T12:00");
       let cum = 0; const curve = [0].concat(C.map(t => cum += t.r));
       const bySym = {}; C.forEach(t => bySym[t.symbol] = (bySym[t.symbol] || 0) + t.r);
-      if (healthOk() && !S.emoLoaded) loadEmo().then(() => { if (location.hash.startsWith("#informe")) re(); });
-      if (!S.pagesLoaded && DI()) DI().loadPages().then(() => { if (location.hash.startsWith("#informe")) re(); });
+      if (healthOk() && !S.emoLoaded) loadEmo().then(() => { if (window.tkOn("informe")) re(); });
+      if (!S.pagesLoaded && DI()) DI().loadPages().then(() => { if (window.tkOn("informe")) re(); });
       const emo = healthOk() ? (S.emoLog || []).filter(x => dayKey(x.ts) === k).sort((a, b) => a.ts - b.ts) : [], notes = (S.pages || []).filter(p => !p.isTpl && p.day === k);
+      const kpis = `${kpi("Resultado del día", st.n ? fmtV(st.tot, st.mt) : "—", st.n + " de " + S.plan.maxTrades + " operaciones", "")}
+            ${kpi("Caída máxima", st.n ? fmtV(st.dd, st.mdd) : "—", "desde el máximo del día", "")}
+            ${kpi("Esperanza", st.exp != null ? fmtV(st.exp, st.mexp) : "—", st.win == null ? "" : num(st.win, 0) + " % de acierto", "")}
+            ${kpi("Dentro del plan", C.length ? good + " de " + C.length : "—", C.length ? (good === C.length ? "Día limpio" : (C.length - good) + " evitable" + (C.length - good > 1 ? "s" : "")) : "", "")}`;
+      const symC = `<div class="card stack" style="gap:10px"><h2 class="h2b">Resultado por símbolo</h2>${barsV(Object.entries(bySym).map(([l, v]) => ({ l, v })), { emptyText: "Aún no hay símbolos este día." })}</div>`;
+      const emoC = healthOk() ? `<div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Emociones del día</h2>${k === todayKey() ? `<button type="button" class="btn2" data-remo style="height:32px">Registrar</button>` : ""}</div>${emo.length || C.some(t => (t.review || {}).feel) ? `<div class="elog">${emo.map(x => `<div class="elogi"><span class="elogd">${new Date(x.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span><b>${esc(x.feel)}</b><span class="xtag">${x.int}/5</span>${x.note ? `<span class="small elogn">${esc(x.note)}</span>` : ""}</div>`).join("")}${C.filter(t => (t.review || {}).feel).map(t => `<div class="elogi"><span class="elogd">${new Date(t.open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span><b>${esc(t.review.feel)}</b><span class="small muted">al entrar en ${esc(t.symbol)}</span></div>`).join("")}</div>` : `<div class="small muted">Nada registrado este día.</div>`}</div>` : "";
+      const notC = `<div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Notas del día</h2><button type="button" class="btn2" data-rnote style="height:32px">${I(IC.plus, 14, 2)} Escribir revisión</button></div>
+            ${notes.length ? notes.map(p => `<a class="rnote" href="#diario/${encodeURIComponent(p.id)}"><b>${esc(p.title || "Sin título")}</b><span class="small muted">${esc(DI().txt(p.html).slice(0, 140))}</span></a>`).join("") : `<div class="small muted">Las páginas del diario que unas a este día aparecen aquí.</div>`}</div>`;
+      return { D, C, st, dt, good, curve, kpis, symC, emoC, notC };
+  }
+  V.informe = {
+    view() {
+      const k = S.repDay || todayKey(), { D, C, dt, curve, kpis, symC, emoC, notC } = infParts(k);
       return `<div class="stack" style="gap:18px">
         <div class="xhead"><div><h1>Informe diario</h1><div class="small muted">${cap(dt.toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" }))}</div></div>
           <div class="calnav"><button type="button" class="xpb" data-rday="-1" aria-label="Día anterior">${I(IC.left, 16, 2)}</button><label class="xdate"><input type="date" id="repD" value="${k}" max="${todayKey()}" aria-label="Día"></label><button type="button" class="xpb" data-rday="1" aria-label="Día siguiente" ${k >= todayKey() ? "disabled" : ""}>${I(IC.right, 16, 2)}</button><button type="button" class="btn2" data-rtoday style="height:34px">Hoy</button></div></div>
         <div class="xg-rep">
           <div class="stack" style="gap:12px">
-            ${kpi("Resultado del día", st.n ? fmtV(st.tot, st.mt) : "—", st.n + " de " + S.plan.maxTrades + " operaciones", "")}
-            ${kpi("Caída máxima", st.n ? fmtV(st.dd, st.mdd) : "—", "desde el máximo del día", "")}
-            ${kpi("Esperanza", st.exp != null ? fmtV(st.exp, st.mexp) : "—", st.win == null ? "" : num(st.win, 0) + " % de acierto", "")}
-            ${kpi("Dentro del plan", C.length ? good + " de " + C.length : "—", C.length ? (good === C.length ? "Día limpio" : (C.length - good) + " evitable" + (C.length - good > 1 ? "s" : "")) : "", "")}
+            ${kpis}
           </div>
           <div class="card stack" style="gap:10px"><h2 class="h2b">Métricas del día</h2>${lineChart(curve, { label: "Resultado acumulado del día", from: C.length ? new Date(C[0].open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "", to: C.length ? new Date(C[C.length - 1].close_time || C[C.length - 1].open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" }) : "", h: 220, emptyText: "Aún no hay datos este día." })}</div>
         </div>
         <div class="xg2 wide">
           <div class="card stack" style="gap:10px"><h2 class="h2b">Resumen de operaciones</h2>
             ${D.length ? `<div class="xtablewrap"><table class="xtable"><thead><tr><th>Hora</th><th>Símbolo</th><th>Dirección</th><th>Resultado</th><th>Duración</th><th>Plan</th>${healthOk() ? "<th>Emoción</th>" : ""}</tr></thead><tbody>${D.map(t => { const ev = t.status === "closed" ? evaluate(t) : null; return `<tr data-op="${esc(t.id)}" tabindex="0"><td class="mono">${new Date(t.open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</td><td><b>${esc(t.symbol)}</b></td><td><span class="xside ${t.side}">${t.side === "buy" ? "Compra" : "Venta"}</span></td><td class="mono"><b>${t.status === "closed" ? fmtV(t.r, mOf(t)) : "Abierta"}</b></td><td class="mono">${dur(t.open_time, t.close_time)}</td><td>${ev ? (ev.good ? `<span class="xok">${I(IC.check, 14, 2.4)} Dentro</span>` : `<span class="xbad">${esc(ev.fail[0].bad)}</span>`) : "—"}</td>${healthOk() ? `<td>${esc((t.review || {}).feel || "—")}</td>` : ""}</tr>`; }).join("")}</tbody></table></div>` : `<div class="xchart-empty">No operaste este día.</div>`}</div>
-          <div class="card stack" style="gap:10px"><h2 class="h2b">Resultado por símbolo</h2>${barsV(Object.entries(bySym).map(([l, v]) => ({ l, v })), { emptyText: "Aún no hay símbolos este día." })}</div>
+          ${symC}
         </div>
         <div class="xg2">
-          ${healthOk() ? `<div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Emociones del día</h2>${k === todayKey() ? `<button type="button" class="btn2" data-remo style="height:32px">Registrar</button>` : ""}</div>${emo.length || C.some(t => (t.review || {}).feel) ? `<div class="elog">${emo.map(x => `<div class="elogi"><span class="elogd">${new Date(x.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span><b>${esc(x.feel)}</b><span class="xtag">${x.int}/5</span>${x.note ? `<span class="small elogn">${esc(x.note)}</span>` : ""}</div>`).join("")}${C.filter(t => (t.review || {}).feel).map(t => `<div class="elogi"><span class="elogd">${new Date(t.open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span><b>${esc(t.review.feel)}</b><span class="small muted">al entrar en ${esc(t.symbol)}</span></div>`).join("")}</div>` : `<div class="small muted">Nada registrado este día.</div>`}</div>` : ""}
-          <div class="card stack" style="gap:10px"><div class="between"><h2 class="h2b">Notas del día</h2><button type="button" class="btn2" data-rnote style="height:32px">${I(IC.plus, 14, 2)} Escribir revisión</button></div>
-            ${notes.length ? notes.map(p => `<a class="rnote" href="#diario/${encodeURIComponent(p.id)}"><b>${esc(p.title || "Sin título")}</b><span class="small muted">${esc(DI().txt(p.html).slice(0, 140))}</span></a>`).join("") : `<div class="small muted">Las páginas del diario que unas a este día aparecen aquí.</div>`}</div>
+          ${emoC}
+          ${notC}
         </div></div>`;
     },
     bind() {
@@ -1845,10 +1861,13 @@
       $("[data-rtoday]").onclick = () => set(todayKey());
       $("#repD").onchange = e => e.target.value && set(e.target.value);
       $$("[data-op]").forEach(tr => { tr.onclick = () => location.hash = "#op/" + encodeURIComponent(tr.dataset.op); tr.onkeydown = e => { if (e.key === "Enter") tr.click(); }; });
-      const em = $("[data-remo]"); if (em) em.onclick = () => window.tkEmoModal && tkEmoModal();
-      $("[data-rnote]").onclick = async () => { const D = DI(); await D.loadPages(); const tpl = D.TPL().find(x => x.id === "sesion"); const p = D.newPage(tpl); p.day = k; p.title = "Revisión del " + new Date(k + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" }); await D.savePage(p); location.hash = "#diario/" + encodeURIComponent(p.id); };
+      infBind(k);
     }
   };
+  function infBind(k) {
+      const em = $("[data-remo]"); if (em) em.onclick = () => window.tkEmoModal && tkEmoModal();
+      const rn = $("[data-rnote]"); if (rn) rn.onclick = async () => { const D = DI(); await D.loadPages(); const tpl = D.TPL().find(x => x.id === "sesion"); const p = D.newPage(tpl); p.day = k; p.title = "Revisión del " + new Date(k + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" }); await D.savePage(p); location.hash = "#diario/" + encodeURIComponent(p.id); };
+  }
 
   /* ======================= BACKTESTING: ANÁLISIS, OPERACIONES, CALENDARIO, CUADERNO ======================= */
   const simAll = () => (S.btTrades || []).filter(t => t.r != null).map(t => Object.assign({}, t, { r: +t.r, status: "closed", open_time: t.exit_time || t.entry_time }));
@@ -1967,7 +1986,7 @@
       ${inS ? `<i class="sb-k" style="left:${fill}%"></i>` : ""}</div>${ticks}</div>`;
   }
   window.tkBar = tkBar;
-  window.TK_X2 = { training, numeros, estudio, hData, dayX, mkOf, glyph, EMOL, MK, NK, NLAB, dateOf, re, gRefresh, healthOk, loadMente, PTRIG, PCALM, PTONE, mDone, mScore, heroQ, bindHero, bindDay, psyPanel, loadPlanOk, loadAll, loadMini, bindWidgets, homeSw, homeCar, bindCar };
+  window.TK_X2 = { hoyParts, infParts, infBind, homeGrid, bindTiles, training, numeros, estudio, hData, dayX, mkOf, glyph, EMOL, MK, NK, NLAB, dateOf, re, gRefresh, healthOk, loadMente, PTRIG, PCALM, PTONE, mDone, mScore, heroQ, bindHero, bindDay, psyPanel, loadPlanOk, loadAll, loadMini, bindWidgets, homeSw, homeCar, bindCar };
 })();
 
 /* si la página ya se pintó antes de cargar estos archivos, la repinto */

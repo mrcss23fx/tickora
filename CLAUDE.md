@@ -35,6 +35,11 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 ## Estructura
 - `index.html`: núcleo, estado `S`, vistas `V.*`, cuentas, menús (`NAV`, `NAV_APPS`), `window.TKAPP` (lo que usan los demás archivos).
 - `progreso.js`: las 3 páginas de Progreso (Disciplina, Tu mente, Números). Solo coloca las secciones; cada una la calcula su archivo de siempre (`disciplina()` en `index.html`, `numeros()` y `estudio()` en `extra2.js`, `tkInforme` en `extra11.js`, y las vistas de `extra.js`, `extra4`, `extra5`, `extra7` y `extra13`).
+- `hoy.js`: la página «Hoy» (`#inicio`) con sus tres momentos (antes, mientras, al cerrar) y «Tus bloques».
+  - Los textos de consejo están juntos arriba, en `window.tkHoyTxt`: cada uno dice qué pasó, por qué importa y qué hacer la próxima vez. Nada de frases vacías.
+  - Las piezas las calculan `hoyParts(D)` e `infParts(dia)` en `extra2.js` y los bloques `window.tkBloques` en `extra15.js`.
+  - Huecos para «Mejorar»: `window.tkMejorarHoy("antes" | "mientras" | "cierre")` devuelve una tarjeta o `""`; `window.tkMejorarBind(raiz)` activa sus botones.
+  - `#hoy` e `#informe` abren esta página; `#informe/AAAA-MM-DD` abre ese día. Los estilos llevan el prefijo `.hw-`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
   - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.
@@ -87,5 +92,5 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - El análisis del backtesting son los Números de la cuenta `p:bt`.
 
 ## Siguiente trabajo (al 22-dic-2026)
-Partes 1 (Cuentas y Diario) y 2 (Progreso) hechas. Sigue la parte 3, «Hoy»: juntar Inicio y Mi día. El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
-Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció Progreso.
+Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Hoy», en `hoy.js`) hechas. En marcha, aparte: «Mejorar» (`mejorar.js`). Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
+Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció «Hoy».
