@@ -1056,6 +1056,7 @@ const DEFAULT_PLAN={riskPct:0.5,maxTrades:3,dayLimitR:2,start:"15:30",end:"17:30
 const S={user:null,name:"",plan:null,planDoc:null,consents:{},trades:[],bridge:null,newKey:null,loaded:false,authMode:"login",authMsg:"",authErr:"",chan:null};
 
 /* ---------- tema ---------- */
+try{if(!localStorage.getItem("tk-ajnube")&&!localStorage.getItem("bt-tema2"))localStorage.setItem("tk-ajnube","n")}catch(e){} // navegador nuevo: ajustes-nube.js recupera lo guardado en la cuenta
 function getThemePref(){try{return localStorage.getItem("bt-tema2")||"dark"}catch(e){return "dark"}}
 function applyTheme(t){const r=document.documentElement;if(t==="light"||t==="dark")r.dataset.theme=t;else delete r.dataset.theme;try{localStorage.setItem("bt-tema2",t)}catch(e){}}
 function isDark(){const t=document.documentElement.dataset.theme;return t?t==="dark":window.matchMedia("(prefers-color-scheme: dark)").matches}
@@ -2784,6 +2785,7 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="manual.js?v=3"></script>
 <script src="progreso.js?v=3"></script>
 <script src="hoy.js?v=2"></script>
+<script src="ajustes-nube.js?v=1"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
 (function(){const sig=d=>Array.from(d.querySelectorAll('script[src],link[rel=stylesheet]')).map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(x=>/\?v=/.test(x)).sort().join('|');const mine=sig(document);let shown=false,last=0;
 async function check(){if(shown||Date.now()-last<90000)return;last=Date.now();try{const t=await(await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();const s=sig(new DOMParser().parseFromString(t,'text/html'));if(s&&s!==mine){shown=true;const b=document.createElement('div');b.className='tk-upd';b.setAttribute('role','status');b.innerHTML='<span>Hay una versión nueva de Tickora.</span><button type="button">Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}catch(e){}}
