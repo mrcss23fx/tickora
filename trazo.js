@@ -1,5 +1,5 @@
 /* Tickora · «Tu trazo» (22-dic-2026): el dibujo que hacen tus decisiones, distinto para cada persona y sin dinero.
-   Cada anillo es una semana (la última, en amarillo). La vuelta va de lunes, arriba, a viernes, como un reloj.
+   Cada anillo es una semana (la última, en morado). La vuelta va de lunes, arriba, a viernes, como un reloj.
    Los anillos se separan donde cumples tu plan y se aprietan donde lo rompes, ganes o pierdas.
    Además, los datos de cada decisión (minuto, mercado, dirección y resultado) dan al dibujo un relieve propio: con los mismos
    datos sale siempre el mismo y con otros sale otro. Ese relieve solo separa anillos, nunca los aprieta: apretado = plan roto.
@@ -88,12 +88,12 @@
     const v = of(T); memo = { sig, T, v }; return v;
   }
   const label = B => `Tu trazo: ${B.weeks} ${B.weeks === 1 ? "semana" : "semanas"}, ${B.ev.filter(e => e.ok).length} de ${B.ev.length} decisiones según tu plan`;
-  /* opciones: upto (solo hasta esa semana, sin cambiar la escala), fit, w (grosor), hi (semanas en amarillo, desde 0; por defecto la última),
+  /* opciones: upto (solo hasta esa semana, sin cambiar la escala), fit, w (grosor), hi (semanas en morado, desde 0; por defecto la última),
      day (marca un día, 0 = lunes), ink y mark (otros colores), deco (sin texto para lectores de pantalla) */
   function svg(D, size, o) {
     o = o || {}; const fit = o.fit !== false, L = paths(D.R, size, fit, o.upto), dense = Math.min(1, 26 / D.R.length), w = o.w || size / 260 * (.45 + .55 * dense), hi = o.hi || (o.day != null ? [] : [L.length - 1]);
     const st = c => c ? ` style="stroke:${esc(c)}"` : "", ln = d => `<path d="${d}" stroke-width="${w.toFixed(2)}"${st(o.ink)}/>`;
-    const on = d => `<path class="tz-y" d="${d}" stroke-width="${Math.max(w * 3, size / 75).toFixed(2)}"${st(o.mark)}/><path class="tz-l" d="${d}" stroke-width="${w.toFixed(2)}"${st(o.ink)}/>`;
+    const on = d => `<path class="tz-y" d="${d}" stroke-width="${Math.max(w * 2, size / 110).toFixed(2)}"${st(o.mark)}/>`;
     const day = o.day != null ? paths(D.R, size, fit, o.upto, [o.day / D.B.days, (o.day + 1) / D.B.days]).map(on).join("") : "";
     return `<svg class="tz" viewBox="0 0 ${size} ${size}" ${o.deco ? 'aria-hidden="true"' : `role="img" aria-label="${esc(label(D.B))}"`}>${L.map((d, i) => hi.includes(i) ? on(d) : ln(d)).join("")}${day}</svg>`;
   }
@@ -109,18 +109,11 @@
   };
   const falta = n => `Tu trazo se dibuja con tus decisiones. ${n ? `Llevas ${n} y ${MIN - n === 1 ? "falta 1" : "faltan " + (MIN - n)}` : `Hacen falta ${MIN}`} para empezar.`;
 
-  /* ---------- cabecera: tu trazo en pequeño (uno de cada tres anillos, para que se lea) ---------- */
-  G.tkTrazoLogo = () => {
-    let D; try { D = data(); } catch (e) { return ""; } if (!D.B) return "";
-    if (!D.logo) { const n = D.R.length, s = Math.max(1, Math.ceil(n / 4)), RR = D.R.filter((_, i) => (n - 1 - i) % s === 0); D.logo = svg(Object.assign({}, D, { R: RR }), 100, { deco: 1, w: 4 }).replace('class="tz"', 'class="tz tlogo"'); }
-    return D.logo;
-  };
-
   /* ---------- Hoy ---------- */
   G.tkTrazoHoy = () => {
     const D = data(); if (!D.B) return "";
     const hay = D.B.ev.some(e => e.w === D.B.weeks - 1);
-    return `<section class="hw-c tz-hoy"><a href="#progreso/trazo" class="tz-pic" aria-label="Ver tu trazo">${svg(D, 260, { deco: 1 })}</a><div><h2>Tu trazo, semana ${D.B.all}</h2><p class="hw-p">${hay ? "El anillo amarillo es esta semana, y todavía está creciendo." : "El anillo amarillo es esta semana. Lo que hagas hoy le da forma."}</p><p class="hw-m">${frase(D.B)}</p><a class="hw-l" href="#progreso/trazo">Ver cómo se lee</a></div></section>`;
+    return `<section class="hw-c tz-hoy"><a href="#progreso/trazo" class="tz-pic" aria-label="Ver tu trazo">${svg(D, 260, { deco: 1 })}</a><div><h2>Tu trazo, semana ${D.B.all}</h2><p class="hw-p">${hay ? "El anillo morado es esta semana, y todavía está creciendo." : "El anillo morado es esta semana. Lo que hagas hoy le da forma."}</p><p class="hw-m">${frase(D.B)}</p><a class="hw-l" href="#progreso/trazo">Ver cómo se lee</a></div></section>`;
   };
 
   /* ---------- Disciplina › Tu trazo ---------- */
@@ -131,14 +124,15 @@
     if (!D.B) return head + `<div class="card small muted">${falta(D.n)}</div>`;
     const B = D.B, w = wkOf(B), old = B.all - B.weeks;
     const dias = DIAS.slice(0, B.days).map((d, i) => { const a = (i + .5) / B.days * 2 * Math.PI - Math.PI / 2; return `<span style="left:${(50 + Math.cos(a) * 46).toFixed(1)}%;top:${(50 + Math.sin(a) * 46).toFixed(1)}%">${d}</span>`; }).join("");
-    return head + `<div class="tz-sec"><div class="tz-fig"><div class="tz-box">${svg(D, 500, { fit: false, upto: w })}${dias}</div>
+    const li = (t, d) => `<div class="tr-l"><b>${t}</b><small>${d}</small></div>`;
+    return head + `<div class="tr-g tz-g"><div class="tr-ms tz-fig"><span class="tr-k hl">${B.all === 1 ? "Tu primera semana" : `Tus ${B.weeks === B.all ? "" : "últimas "}${B.weeks} semanas`}</span><h2>${frase(B)}</h2><div class="tz-box">${svg(D, 500, { fit: false, upto: w })}${dias}</div>
         ${B.weeks > 1 ? `<label class="tz-rng"><span data-tzl>Semana ${w + old}</span><input type="range" min="1" max="${B.weeks}" value="${w}" data-tzw aria-label="Semana"></label>` : ""}<p class="small muted" data-tzt aria-live="polite">${semana(B, w)}</p></div>
-      <div class="tz-key"><p class="tz-f">${frase(B)}</p>
-        <dl><div><dt>Cada anillo es una semana</dt><dd>El centro es ${old ? `la primera de tus últimas ${B.weeks} semanas` : "la semana en que empezaste"}. El amarillo es ${w === B.weeks ? "esta semana" : "la semana que has elegido"}.</dd></div>
-        <div><dt>La vuelta va de lunes a ${B.days === 7 ? "domingo" : "viernes"}</dt><dd>El lunes empieza arriba y se lee como un reloj.</dd></div>
-        <div><dt>Se abre si cumples tu plan</dt><dd>Y se aprieta donde lo rompes. Da igual si ganaste o perdiste.</dd></div>
-        <div><dt>El relieve es solo tuyo</dt><dd>Sale de la hora, el mercado y el resultado de cada decisión. Con una sola distinta, el dibujo cambia.</dd></div></dl>
-        <button type="button" class="btn2" data-tzshare>Guardar imagen para compartir</button><span class="small muted">Lleva tu dibujo y cuántas decisiones siguieron tu plan${isPrac(S.acctSel) ? ", y dice que es práctica" : ""}. Nada de dinero, cuentas ni tu nombre.</span></div></div>`;
+      <div class="tr-lvl tz-key"><span class="tr-k">Cómo se lee</span>
+        ${li("Cada anillo es una semana", `El centro es ${old ? `la primera de tus últimas ${B.weeks} semanas` : "la semana en que empezaste"}. El morado es ${w === B.weeks ? "esta semana" : "la semana que has elegido"}.`)}
+        ${li(`La vuelta va de lunes a ${B.days === 7 ? "domingo" : "viernes"}`, "El lunes empieza arriba y se lee como un reloj.")}
+        ${li("Se abre si cumples tu plan", "Y se aprieta donde lo rompes. Da igual si ganaste o perdiste.")}
+        ${li("El relieve es solo tuyo", "Sale de la hora, el mercado y el resultado de cada decisión. Con una sola distinta, el dibujo cambia.")}
+        <button type="button" class="btn2" data-tzshare>Guardar imagen para compartir</button><p class="tr-how">Lleva tu dibujo y cuántas decisiones siguieron tu plan${isPrac(S.acctSel) ? ", y dice que es práctica" : ""}. Nada de dinero, cuentas ni tu nombre.</p></div></div>`;
   };
   G.tkTrazoBind = () => {
     const r = document.querySelector("[data-tzw]"), D = data(); if (!D.B) return;
@@ -150,13 +144,15 @@
     const b = document.querySelector("[data-tzshare]"); if (b) b.onclick = async () => { b.disabled = true; try { await share(D); } catch (e) { if (!e || e.name !== "AbortError") A.toast("No se pudo crear la imagen. Prueba otra vez"); } b.disabled = false; };
   };
 
-  /* ---------- imagen para compartir: 1080 × 1350, tinta sobre amarillo ---------- */
+  /* ---------- imagen para compartir: 1080 × 1350, con los colores de Tickora ---------- */
+  /* fondo de las imágenes: el negro de la app con su luz morada arriba a la derecha */
+  function back(x, w, h) { x.fillStyle = "#0b0b0c"; x.fillRect(0, 0, w, h); const g = x.createRadialGradient(w, 0, 0, w, 0, 820); g.addColorStop(0, "rgba(196,157,255,.26)"); g.addColorStop(1, "rgba(196,157,255,0)"); x.fillStyle = g; x.fillRect(0, 0, w, h); }
   function card(D) {
     const c = document.createElement("canvas"); c.width = 1080; c.height = 1350; const x = c.getContext("2d"), B = D.B, ok = B.ev.filter(e => e.ok).length;
     const F = getComputedStyle(document.documentElement).getPropertyValue("--head") || "sans-serif", t = (s, X, Y, z, al, w) => { x.font = `${w || 700} ${z}px ${F}`; x.textAlign = al || "left"; x.fillText(s, X, Y); };
-    x.fillStyle = "#fbe27a"; x.fillRect(0, 0, 1080, 1350); x.fillStyle = x.strokeStyle = "#141416"; x.lineJoin = "round";
+    back(x, 1080, 1350); x.fillStyle = "#f2f2f3"; x.lineJoin = "round";
     t("Tickora", 72, 118, 50); t(`${B.weeks} ${B.weeks === 1 ? "semana" : "semanas"}${isPrac(S.acctSel) ? " de práctica" : ""}`, 1008, 116, 34, "right", 600);
-    x.save(); x.translate(140, 185); const L = paths(D.R, 800, true); L.forEach((d, i) => { x.lineWidth = i === L.length - 1 ? 7 : 3; x.stroke(new Path2D(d)); }); x.restore();
+    x.save(); x.translate(140, 185); const L = paths(D.R, 800, true); L.forEach((d, i) => { const z = i === L.length - 1; x.lineWidth = z ? 6 : 2.5; x.strokeStyle = z ? "#c49dff" : "rgba(242,242,243,.75)"; x.shadowColor = "#c49dff"; x.shadowBlur = z ? 26 : 0; x.stroke(new Path2D(d)); }); x.restore();
     t(`${ok} de ${B.ev.length} decisiones`, 72, 1130, 74); t("según mi plan", 72, 1212, 74); t("Disciplina antes que dinero", 72, 1282, 36, "left", 500);
     return c;
   }
@@ -168,7 +164,7 @@
   }
   async function share(D) { if (document.fonts && document.fonts.ready) await document.fonts.ready; await send(card(D), "mi-trazo-tickora.png"); }
 
-  G.tkTrazo = { of, svg, card, send, frase, MIN };
+  G.tkTrazo = { of, svg, card, back, send, frase, MIN };
 
   /* la página ya pintada se repinta una vez con el trazo */
   if (S.loaded && G.tkOn && (G.tkOn("inicio") || G.tkOn("progreso"))) { S.lastView = null; A.render(); }

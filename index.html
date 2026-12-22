@@ -2756,12 +2756,12 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
   let k=null,u="lotes";if(per==null){const C=posContract(sym);k=C.k;u=C.u||"lotes";if(C.step){step=C.step;min=C.min}per=fx(d*(contract||C.c),C.q,cur);src=contract?"manual":"est";if(per==null&&C.q!==cur)return{noFx:true,k,u,min,q:C.q}}
   if(per==null||!(per>0))return null;let l=Math.floor(risk/per/step+1e-9)*step;if(max)l=Math.min(l,max);l=+l.toFixed(2);
   return{lots:l,per,small:l<min,src,k,u,min}}
-/* el símbolo de la cabecera: tu trazo cuando ya lo hay (trazo.js); si no, la T de Tickora */
-function tkMark(){return (window.tkTrazoLogo&&window.tkTrazoLogo())||`<svg class="tlogo" viewBox="0 0 28 24" aria-hidden="true"><path d="M2 3h24l-2.6 4.6H4.6z" fill="var(--cobalto)"/><path d="M11.2 9.4h6.2L13.6 21H7.4z" fill="var(--cobalto)"/><path d="M19 9.4h4.2L21.6 12H17.5z" fill="var(--cobalto2)" opacity=".8"/></svg>`}
+/* el símbolo de la cabecera */
+function tkMark(){return `<svg class="tlogo" viewBox="0 0 28 24" aria-hidden="true"><path d="M2 3h24l-2.6 4.6H4.6z" fill="var(--cobalto)"/><path d="M11.2 9.4h6.2L13.6 21H7.4z" fill="var(--cobalto)"/><path d="M19 9.4h4.2L21.6 12H17.5z" fill="var(--cobalto2)" opacity=".8"/></svg>`}
 window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1189">
+<link rel="stylesheet" href="extra2.css?v=1191">
 <script src="extra.js?v=37"></script>
 <script src="extra2.js?v=94"></script>
 <script src="extra3.js?v=11"></script>
@@ -2781,10 +2781,10 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="extra14.js?v=3"></script>
 <script src="extra15.js?v=7"></script>
 <script src="analizador.js?v=1"></script>
-<script src="trazo.js?v=2"></script>
+<script src="trazo.js?v=4"></script>
 <script src="mejorar-motor.js?v=1"></script>
 <script src="mejorar.js?v=1"></script>
-<script src="manual.js?v=1"></script>
+<script src="manual.js?v=2"></script>
 <script src="progreso.js?v=4"></script>
 <script src="hoy.js?v=2"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
