@@ -143,7 +143,7 @@
       };
     }
   };
-  let rq = 0; const rep = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { const h = location.hash; if (window.tkOn("ahorro") || ((h === "#inicio" || h === "" || h === "#") && document.querySelector(".sv-strip,.f9") && !document.querySelector("input:focus,textarea:focus"))) { S.lastView = null; A.render(); } }); };
+  let rq = 0; const rep = () => { cancelAnimationFrame(rq); rq = requestAnimationFrame(() => { if (window.tkOn("ahorro") || (window.tkOn("inicio") && document.querySelector(".sv-strip,.f9,.hw") && !document.querySelector("input:focus,textarea:focus"))) { S.lastView = null; A.render(); } }); };
   /* la franja de Inicio: si Inicio se pintó antes de tener las operaciones, se vuelve a pintar una vez */
-  let tries = 0; const tf = setInterval(() => { if (++tries > 20) return clearInterval(tf); if (!S.loaded || !(S.trades || []).length) return; const h = location.hash; if ((h === "#inicio" || h === "" || h === "#") && document.querySelector(".f9") && !document.querySelector(".sv-strip")) { if (evs === null) loadEvents(); else rep(); } clearInterval(tf); }, 700);
+  let tries = 0; const tf = setInterval(() => { if (++tries > 20) return clearInterval(tf); if (!S.loaded || !(S.trades || []).length) return; if (window.tkOn("inicio") && document.querySelector(".f9,.hw") && !document.querySelector(".sv-strip")) { if (evs === null) loadEvents(); else rep(); } clearInterval(tf); }, 700);
 })();

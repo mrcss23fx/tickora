@@ -26,7 +26,7 @@
     return S.d3Loading;
   }
   const dlogOf = k => (S.dlog || {})["d" + k] || {};
-  async function setDlog(k, patch) { const cur = Object.assign({}, dlogOf(k), patch); S.dlog = S.dlog || {}; S.dlog["d" + k] = cur; await saveDoc("dlog", "d" + k, cur); if (X2.gRefresh) X2.gRefresh(); }
+  async function setDlog(k, patch) { const cur = Object.assign({}, dlogOf(k), patch); S.dlog = S.dlog || {}; S.dlog["d" + k] = cur; const ok = await saveDoc("dlog", "d" + k, cur); if (X2.gRefresh) X2.gRefresh(); return ok; }
   async function setReview(t, patch) {
     t.review = Object.assign({}, t.review || {}, patch, { wts: Date.now() });
     const { error } = await window.TKAPP.saveTradeReview(t);
