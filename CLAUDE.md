@@ -29,7 +29,8 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - se juzga el proceso (en R), no el dinero;
   - rojo y verde solo en sitios concretos;
   - nada de naranja (salvo el semáforo y el impacto medio de las noticias);
-  - nada de emojis como iconos.
+  - nada de emojis como iconos;
+  - **lo nuevo lleva el mismo diseño que lo que ya hay**: mismos colores (blanco, negro y el morado `#c49dff`), letra, tarjetas (`.tr-ms`, `.tr-lvl`, `.hw-c`) y logo. Antes de publicar, compáralo en una captura con una página ya publicada y enséñaselo al dueño.
 - Sin IA de pago (LLM) hasta que haya presupuesto.
 
 ## Estructura
@@ -41,6 +42,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Huecos para «Mejorar»: `window.tkMejorarHoy("antes" | "mientras" | "cierre")` devuelve una tarjeta o `""`; `window.tkMejorarBind(raiz)` activa sus botones.
   - `#informe` abre esta página por «Al cerrar»; `#informe/AAAA-MM-DD` abre ese día. Los estilos llevan el prefijo `.hw-`.
 - `mejorar-motor.js` (solo cuentas, con `tests/mejorar.test.js`) y `mejorar.js`: «Mejorar», el entrenador (`#mejorar`, ejercicio en `#mejorar/entrenar`). Es el único sitio que dice en qué centrarse: no vuelvas a crear «focos» ni «retos» aparte. Guarda en `docs` (`mejorar/ahora`). Hechas las cinco partes. Lo de Salida, Entrada y Análisis se saca de las velas (`barFacts`, guardado en el navegador en `tk-mjv`), de la estrategia marcada y del detective; cortar ganadoras o ir a contracorriente solo es un fallo si de verdad cuesta. Usa las piezas de Disciplina (`.tr-ms`, `.tr-k`, `.tr-lv`, barras moradas): antes de publicar una página, compárala con una ya publicada, una al lado de la otra.
+- `manual.js`: «Tu manual» (`#manual`, en Progreso). Ordena lo que ya comprobó Mejorar (`window.tkMejorarHist()`) y no guarda nada propio. Las reglas que no sirvieron se quedan. Tests: `tests/manual.test.js` y `pruebas/t-manual.js`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
   - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.

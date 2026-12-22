@@ -4281,3 +4281,10 @@ nav.tabs a[href="#cuentas"]{display:none}
 @media (max-width:760px){.hw-tl .hc-nw em span{display:none}.hw .hw-k b{flex-wrap:wrap;white-space:normal}}
 :root[data-theme="light"] .hw .hc-nw.hi em{color:#7a4fc0}@media (prefers-color-scheme:light){:root:not([data-theme="dark"]) .hw .hc-nw.hi em{color:#7a4fc0}}
 .hw .hw-haz{background:color-mix(in srgb,var(--hb-ink) 5%,transparent)}
+/* Tu manual (manual.js) */
+.mn{display:flex;flex-direction:column;gap:18px}.mn>.xhead{margin-bottom:0}.mn-sits{display:flex;flex-wrap:wrap;gap:8px}
+.mn-sits{margin:16px 0 22px}.mn-ask .tr-sub+h2{margin-top:24px}
+.mn-s{gap:4px;padding:24px 28px}.mn-r{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(220px,1fr);gap:18px 40px;align-items:center;padding:20px 0;border-top:1px solid var(--hb-line)}.mn-s>div+.mn-r{margin-top:14px}.mn-r:last-child{padding-bottom:4px}
+.mn-r h3{margin:8px 0;font-size:19px;font-weight:600;letter-spacing:-.015em;line-height:1.5;overflow-wrap:anywhere}.mn-no{color:var(--hb-ink2)}.mn-no s{text-decoration-thickness:1.5px}.mn-s summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600}
+@media (max-width:760px){.mn-r{grid-template-columns:minmax(0,1fr)}.mn-s{padding:18px 16px}.mn-sits .mj-b{padding:9px 15px}}
+.pgmain .mn .mn-ask.tr-ms h2,.mn .mn-ask.tr-ms h2{font-size:clamp(28px,3.2vw,42px);font-weight:400;line-height:1.12;letter-spacing:-.03em;margin:0}
