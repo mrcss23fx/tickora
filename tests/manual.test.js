@@ -13,3 +13,5 @@ test("en cada momento sale primero la comprobada, y nunca una que no sirvió", (
 });
 test("entre dos comprobadas, la de verdad antes que la de práctica", () => { const m = M.moments(M.arrange([h("prisa", "p", "superada", "p:live"), h("prisa", "v", "superada")])); assert.equal(m[0].L[0].txt, "v"); });
 test("vacío y estados raros no rompen nada", () => { assert.deepEqual(M.moments(M.arrange(null)), []); assert.deepEqual(M.arrange([h("prisa", "x", "otro")]).ok, []); assert.equal(M.share({ n: 0, bad: 0 }), null); });
+test("todos los fallos de Mejorar tienen su momento", () => { require("../mejorar-motor.js"); Object.keys(globalThis.TkMejorar.F).forEach(k => assert.equal(M.moments(M.arrange([h(k, "x", "superada")])).length, 1, k)); });
+test("en un momento salen como mucho 3 reglas, las comprobadas primero", () => { const m = M.moments(M.arrange([h("pasas", "a", "prueba"), h("sinstop", "b", "superada"), h("contra", "c", "superada"), h("htf", "d", "superada")])); assert.deepEqual(m[0].L.map(x => x.txt), ["b", "c", "d"]); });

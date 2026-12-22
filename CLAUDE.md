@@ -45,7 +45,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Con los mismos datos sale siempre el mismo dibujo; una sola decisión distinta lo cambia (`tests/trazo.test.js`).
   - Se abre si se cumple el plan y se aprieta donde se rompe. Nunca enseña dinero. El único color es el morado de Tickora (`#c49dff`); el dueño descartó el amarillo.
   - Para reutilizarlo: `tkTrazo.of(ops, { from, to, max, min })` y `tkTrazo.svg(D, lado, { upto, hi, day, ink, mark, w, fit, deco })`. Las decisiones están en `D.B.ev`.
-- `mejorar-motor.js` (solo cuentas, con `tests/mejorar.test.js`) y `mejorar.js`: «Mejorar», el entrenador (`#mejorar`, ejercicio en `#mejorar/entrenar`). Es el único sitio que dice en qué centrarse: no vuelvas a crear «focos» ni «retos» aparte. Guarda en `docs` (`mejorar/ahora`). Hechas las partes Mente y Riesgo.
+- `mejorar-motor.js` (solo cuentas, con `tests/mejorar.test.js`) y `mejorar.js`: «Mejorar», el entrenador (`#mejorar`, ejercicio en `#mejorar/entrenar`). Es el único sitio que dice en qué centrarse: no vuelvas a crear «focos» ni «retos» aparte. Guarda en `docs` (`mejorar/ahora`). Hechas las cinco partes. Lo de Salida, Entrada y Análisis se saca de las velas (`barFacts`, guardado en el navegador en `tk-mjv`), de la estrategia marcada y del detective; cortar ganadoras o ir a contracorriente solo es un fallo si de verdad cuesta. Usa las piezas de Disciplina (`.tr-ms`, `.tr-k`, `.tr-lv`, barras moradas): antes de publicar una página, compárala con una ya publicada, una al lado de la otra.
 - `manual.js`: «Tu manual» (`#manual`, en Progreso). Ordena lo que ya comprobó Mejorar (`window.tkMejorarHist()`) y no guarda nada propio. Las reglas que no sirvieron se quedan. Tests: `tests/manual.test.js` y `pruebas/t-manual.js`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
@@ -99,5 +99,5 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - El análisis del backtesting son los Números de la cuenta `p:bt`.
 
 ## Siguiente trabajo (al 22-dic-2026)
-Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Hoy», en `hoy.js`) hechas. «Mejorar» publicado con Mente y Riesgo; quedan Entrada, Salida y Análisis. Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
+Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Hoy», en `hoy.js`) hechas. «Mejorar» publicado con sus cinco partes. Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
 Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció «Hoy».

@@ -16,12 +16,12 @@
     return O;
   }
   /* los momentos en los que se abre el manual, y de qué fallos habla cada uno */
-  const SITS = [["Acabo de perder", ["prisa", "subes"]], ["Quiero mover el stop", ["mueves"]], ["Voy a entrar", ["pasas", "sinstop"]], ["He llegado a mi máximo", ["demas", "limite"]], ["Estoy fuera de mi horario", ["horario"]], ["Hoy he llegado mal", ["cansado"]]];
+  const SITS = [["Acabo de perder", ["prisa", "subes"]], ["Voy a entrar", ["pasas", "sinstop", "persigues", "sinestr", "contra", "noconf", "news", "fakesig", "htf"]], ["Voy ganando", ["cortas"]], ["Voy perdiendo", ["mueves", "miedo", "aguantas"]], ["He llegado a mi máximo", ["demas", "limite"]], ["Estoy fuera de mi horario", ["horario"]], ["Hoy he llegado mal", ["cansado"]]], MAX = 3;
   /* solo salen los momentos en los que ya tienes una regla: primero la comprobada, luego la que está en prueba. Si las hay de verdad, no se mezclan con las de práctica */
   function moments(O) {
     return SITS.map(([l, ks]) => {
       const pick = k => { const f = L => L.filter(x => x.k === k).sort((a, b) => /^p:/.test(a.acct || "") - /^p:/.test(b.acct || ""))[0], a = f(O.ok), b = f(O.test); return a || b; };
-      return { l, L: ks.map(pick).filter(Boolean) };
+      return { l, L: ks.map(pick).filter(Boolean).sort((a, b) => RANK[a.st] - RANK[b.st]).slice(0, MAX) };
     }).filter(m => m.L.length);
   }
   const share = q => q && q.n ? q.bad / q.n : null;
@@ -42,7 +42,7 @@
   const bar = (l, q, c) => { const v = share(q); return `<div class="mj-bar"><div><span>${l}</span><b>${v == null ? "aún nada" : of(q)}</b></div><i><u class="${c}" style="width:${v ? Math.max(2, v * 100).toFixed(1) : 0}%"></u></i></div>`; };
   const rule = (x, how) => `<article class="mn-r"><div><p class="mj-sm">${AREA[x.area] || ""}${prac(x) ? " · en práctica" : ""}${x.end ? ` · ${dia(x.end)}` : ` · desde el ${dia(x.start)}`}</p>${how === "no" ? `<h3 class="mn-no"><s>${esc(x.rule)}.</s></h3>` : `<h3>${esc(x.rule)}.</h3>`}
       <p class="mj-p">${esc(x.title)}${x.before.cost < -.05 ? `: ${of(x.before)} veces, y esas operaciones te costaron ${num(-x.before.cost, 1)} R` : ""}.</p></div>
-      <div>${bar("Te pasaba, antes", x.before, "was")}${bar("Te pasa, con la regla", x.after, how === "ok" ? "li" : "")}</div></article>`;
+      <div>${bar("Te pasaba, antes", x.before, "was")}${bar("Te pasa, con la regla", x.after, how === "no" ? "neg" : "")}</div></article>`;
   const sec = (t, p, L, how) => L.length ? `<section class="mj-c mn-s"><div><h2>${t}</h2><p class="mj-sm">${p}</p></div>${L.map(x => rule(x, how)).join("")}</section>` : "";
 
   let tries = 0, timer = 0;
