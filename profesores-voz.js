@@ -9,7 +9,7 @@
               Son programas: no dicen que sean personas ni se inventan años de experiencia. */
 (function (G) {
   "use strict";
-  /* nombres para que cada profesor sea reconocible. Al lado va siempre «Bot» */
+  /* nombres para que cada profesor sea reconocible. En el chat no se pone «Bot» (lo pidió el dueño): se dice al activarlos y si alguien lo pregunta */
   const NOMBRE = { mente: "Vera", riesgo: "Bruno", entrada: "Leo", salida: "Nora", analisis: "Hugo" };
   const SERIO = new Set(["pasas", "subes", "sinstop", "mueves", "limite"]);
   const tono = k => SERIO.has(k) ? "serio" : "cercano";
