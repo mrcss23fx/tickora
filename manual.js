@@ -48,13 +48,12 @@
   let tries = 0, timer = 0;
   function wait() { clearTimeout(timer); if (++tries > 30) return; timer = setTimeout(() => { if (window.tkOn("manual")) (window.tkMejorarHist() || tries > 29) ? re() : wait(); }, 300); }
   const head = b => `<div class="xhead"><div><h1>Tu manual</h1><div class="small muted">Lo que te funciona a ti. Lo escriben tus operaciones.</div></div>${b || ""}</div>`;
-  const trazo = () => { const s = window.tkTrazoHoy ? window.tkTrazoHoy() : ""; return s; };
 
   function view() {
     const H = window.tkMejorarHist ? window.tkMejorarHist() : [];
     if (!H) { if (tries > 29) return head() + `<div class="mj-c mj"><p class="mj-p">No se ha podido abrir tu manual. No se ha perdido nada.</p><div class="mj-acts"><button type="button" class="mj-b pri" data-mnre>Probar otra vez</button></div></div>`; wait(); return head() + `<div class="muted" aria-busy="true">Abriendo tu manual…</div>`; }
     tries = 0; const O = arrange(H), M = moments(O);
-    if (!H.length) return `<div class="mj mn">${head()}<section class="mj-c mn-0"><h2>Aún está en blanco</h2><p class="mj-p">Se llena con las reglas que pruebas en Mejorar. Por ejemplo, si «me levanto 10 minutos después de perder» te sirve, se queda aquí con sus números. Si no te sirve, también, para que no la repitas.</p><div class="mj-acts"><a class="mj-b pri" href="#mejorar">Elegir mi primera regla</a></div></section>${trazo()}</div>`;
+    if (!H.length) return `<div class="mj mn">${head()}<section class="mj-c mn-0"><h2>Aún está en blanco</h2><p class="mj-p">Se llena con las reglas que pruebas en Mejorar. Por ejemplo, si «me levanto 10 minutos después de perder» te sirve, se queda aquí con sus números. Si no te sirve, también, para que no la repitas.</p><div class="mj-acts"><a class="mj-b pri" href="#mejorar">Elegir mi primera regla</a></div></section></div>`;
     const i = Math.min(S.mnSit || 0, M.length - 1), m = M[i];
     return `<div class="mj mn">${head(O.ok.length || O.test.length ? `<button type="button" class="btn2" data-mnimg>Guardar como imagen</button>` : "")}
       ${m ? `<section class="tr-ms mn-ask"><span class="tr-k hl">¿Qué te está pasando ahora?</span><div class="mn-sits" role="group" aria-label="Elige el momento">${M.map((x, j) => `<button type="button" class="mj-b${j === i ? " pri" : ""}" aria-pressed="${j === i}" data-mnsit="${j}">${x.l}</button>`).join("")}</div>
@@ -62,16 +61,22 @@
       ${sec("Te funciona", "Comprobado con tus operaciones.", O.ok, "ok")}
       ${sec("En prueba", "Es lo que trabajas ahora en Mejorar.", O.test)}
       ${sec("A ti no te funciona", "La probaste y te seguía pasando. Se queda aquí para que no la repitas.", O.no, "no")}
-      ${O.half.length ? `<details class="mj-c mn-s"><summary>Sin comprobar <span class="small muted">${O.half.length}</span></summary><p class="mj-sm">Las cambiaste o las dejaste antes de saber si te servían.</p>${O.half.map(x => rule(x)).join("")}</details>` : ""}
-      ${trazo()}</div>`;
+      ${O.half.length ? `<details class="mj-c mn-s"><summary>Sin comprobar <span class="small muted">${O.half.length}</span></summary><p class="mj-sm">Las cambiaste o las dejaste antes de saber si te servían.</p>${O.half.map(x => rule(x)).join("")}</details>` : ""}</div>`;
   }
 
+  function back(x, w, h) { x.fillStyle = "#0b0b0c"; x.fillRect(0, 0, w, h); const g = x.createRadialGradient(w, 0, 0, w, 0, 820); g.addColorStop(0, "rgba(196,157,255,.26)"); g.addColorStop(1, "rgba(196,157,255,0)"); x.fillStyle = g; x.fillRect(0, 0, w, h); }
+  /* en el móvil abre «compartir»; en el ordenador, la descarga */
+  async function send(canvas, name) {
+    const bl = await new Promise((s, n) => canvas.toBlob(b => b ? s(b) : n(new Error("png")), "image/png")), f = new File([bl], name, { type: "image/png" });
+    if (matchMedia("(pointer:coarse)").matches && navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f] }); return; }
+    const a = document.createElement("a"), u = URL.createObjectURL(bl); a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); toast("Imagen guardada");
+  }
   /* una imagen para llevar en el móvil: tus reglas, sin dinero, cuentas ni nombre */
   function image() {
     const O = arrange(window.tkMejorarHist()), L = O.ok.slice(0, 6).map(x => [x, 1]).concat(O.test.slice(0, 2).map(x => [x, 0])), c = document.createElement("canvas"), x = c.getContext("2d"), F = getComputedStyle(document.documentElement).getPropertyValue("--head") || "sans-serif";
     const font = (z, w) => { x.font = `${w} ${z}px ${F}`; }, wrap = (s, W) => { const R = []; let l = ""; s.split(/\s+/).forEach(w => { const n = l ? l + " " + w : w; if (x.measureText(n).width > W && l) { R.push(l); l = w; } else l = n; }); return R.concat(l); };
     c.width = 1080; font(46, 700); const B = L.map(([r, ok]) => ({ r, ok, w: wrap(r.rule + ".", 890) })), h = 300 + B.reduce((s, b) => s + b.w.length * 64 + 104, 0) + 70; c.height = Math.max(1080, h);
-    window.tkTrazo.back(x, 1080, c.height); x.fillStyle = "#f2f2f3"; font(76, 700); x.fillText("Mi manual", 72, 158); font(34, 500); x.fillStyle = "#a9a9b2"; x.fillText("Lo que me funciona a mí", 72, 214);
+    back(x, 1080, c.height); x.fillStyle = "#f2f2f3"; font(76, 700); x.fillText("Mi manual", 72, 158); font(34, 500); x.fillStyle = "#a9a9b2"; x.fillText("Lo que me funciona a mí", 72, 214);
     let y = 330; B.forEach(b => {
       font(46, 700); if (b.ok) { x.fillStyle = "#c49dff"; x.fillRect(72, y - 38, 6, b.w.length * 64 - 14); } x.fillStyle = "#f2f2f3"; b.w.forEach(l => { x.fillText(l, 104, y); y += 64; });
       font(30, 500); x.fillStyle = "#a9a9b2"; x.fillText(b.ok ? `Me pasaba ${of(b.r.before)} veces. Con la regla, ${of(b.r.after)}.${prac(b.r) ? " En práctica." : ""}` : "En prueba", 104, y + 2); y += 104;
@@ -81,7 +86,7 @@
   function bind() {
     const $ = q => document.querySelector(q), r = $("[data-mnre]"), g = $("[data-mnimg]"); if (r) r.onclick = () => { tries = 0; re(); };
     document.querySelectorAll("[data-mnsit]").forEach(b => b.onclick = () => { S.mnSit = +b.dataset.mnsit; re(); const n = $(`[data-mnsit="${S.mnSit}"]`); if (n) n.focus({ preventScroll: true }); });
-    if (g) g.onclick = async () => { g.disabled = true; try { await window.tkTrazo.send(image(), "mi-manual-tickora.png"); } catch (e) { if (!e || e.name !== "AbortError") toast("No se pudo crear la imagen. Prueba otra vez"); } g.disabled = false; };
+    if (g) g.onclick = async () => { g.disabled = true; try { await send(image(), "mi-manual-tickora.png"); } catch (e) { if (!e || e.name !== "AbortError") toast("No se pudo crear la imagen. Prueba otra vez"); } g.disabled = false; };
   }
   V.manual = { view, bind };
   if (S.loaded && window.tkOn("manual")) re();

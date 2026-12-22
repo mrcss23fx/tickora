@@ -36,15 +36,11 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 ## Estructura
 - `index.html`: núcleo, estado `S`, vistas `V.*`, cuentas, menús (`NAV`, `NAV_APPS`), `window.TKAPP` (lo que usan los demás archivos).
 - `progreso.js`: las 3 páginas de Progreso (Disciplina, Tu mente, Números). Solo coloca las secciones; cada una la calcula su archivo de siempre (`disciplina()` en `index.html`, `numeros()` y `estudio()` en `extra2.js`, `tkInforme` en `extra11.js`, y las vistas de `extra.js`, `extra4`, `extra5`, `extra7` y `extra13`).
-- `hoy.js`: la página «Hoy» (`#inicio`) con sus tres momentos (antes, mientras, al cerrar) y «Tus bloques».
+- `hoy.js`: la página «Mi día» (`#hoy`) con sus tres momentos (antes, mientras, al cerrar). Inicio (`#inicio`) es aparte y conserva sus diseños de siempre (`extra9.js`, `extra2.js` y `extra15.js`): el dueño pidió recuperarlos, no los juntes otra vez.
   - Los textos de consejo están juntos arriba, en `window.tkHoyTxt`: cada uno dice qué pasó, por qué importa y qué hacer la próxima vez. Nada de frases vacías.
-  - Las piezas las calculan `hoyParts(D)` e `infParts(dia)` en `extra2.js` y los bloques `window.tkBloques` en `extra15.js`.
+  - Las piezas las calculan `hoyParts(D)` e `infParts(dia)` en `extra2.js`.
   - Huecos para «Mejorar»: `window.tkMejorarHoy("antes" | "mientras" | "cierre")` devuelve una tarjeta o `""`; `window.tkMejorarBind(raiz)` activa sus botones.
-  - `#hoy` e `#informe` abren esta página; `#informe/AAAA-MM-DD` abre ese día. Los estilos llevan el prefijo `.hw-`.
-- `trazo.js`: «Tu trazo», el dibujo de las decisiones de cada persona (`#progreso/trazo`, tarjeta en «Hoy» e imagen para compartir).
-  - Con los mismos datos sale siempre el mismo dibujo; una sola decisión distinta lo cambia (`tests/trazo.test.js`).
-  - Se abre si se cumple el plan y se aprieta donde se rompe. Nunca enseña dinero. El único color es el morado de Tickora (`#c49dff`); el dueño descartó el amarillo.
-  - Para reutilizarlo: `tkTrazo.of(ops, { from, to, max, min })` y `tkTrazo.svg(D, lado, { upto, hi, day, ink, mark, w, fit, deco })`. Las decisiones están en `D.B.ev`.
+  - `#informe` abre esta página por «Al cerrar»; `#informe/AAAA-MM-DD` abre ese día. Los estilos llevan el prefijo `.hw-`.
 - `mejorar-motor.js` (solo cuentas, con `tests/mejorar.test.js`) y `mejorar.js`: «Mejorar», el entrenador (`#mejorar`, ejercicio en `#mejorar/entrenar`). Es el único sitio que dice en qué centrarse: no vuelvas a crear «focos» ni «retos» aparte. Guarda en `docs` (`mejorar/ahora`). Hechas las cinco partes. Lo de Salida, Entrada y Análisis se saca de las velas (`barFacts`, guardado en el navegador en `tk-mjv`), de la estrategia marcada y del detective; cortar ganadoras o ir a contracorriente solo es un fallo si de verdad cuesta. Usa las piezas de Disciplina (`.tr-ms`, `.tr-k`, `.tr-lv`, barras moradas): antes de publicar una página, compárala con una ya publicada, una al lado de la otra.
 - `manual.js`: «Tu manual» (`#manual`, en Progreso). Ordena lo que ya comprobó Mejorar (`window.tkMejorarHist()`) y no guarda nada propio. Las reglas que no sirvieron se quedan. Tests: `tests/manual.test.js` y `pruebas/t-manual.js`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
@@ -99,5 +95,5 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - El análisis del backtesting son los Números de la cuenta `p:bt`.
 
 ## Siguiente trabajo (al 22-dic-2026)
-Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Hoy», en `hoy.js`) hechas. «Mejorar» publicado con sus cinco partes. Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
-Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció «Hoy».
+Partes 1 (Cuentas y Diario), 2 (Progreso) y 3 («Mi día» con el Informe diario dentro, en `hoy.js`) hechas. «Mejorar» publicado con sus cinco partes. Después, la parte 4: tener las reglas en un solo sitio (Plan). El plan está en `claude/simplificar-tickora.md` y `claude/traspaso-tickora.md`.
+Antes de empezar, enseña bocetos al dueño y pregúntale qué le pareció «Mi día».
