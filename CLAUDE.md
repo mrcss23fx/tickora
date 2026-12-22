@@ -50,6 +50,8 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - `grafico5.js`: ajustes de dibujos y cursores.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
 - `profesores-motor.js`: el cerebro de los profesores (decide si hay algo que decir, qué y qué se contesta). Etapa 1: **no está cargado en la app, ni publicado, ni envía nada**.
+  - `profesores-voz.js`: cómo hablan. Vera (Mente) es cercana y Bruno (Riesgo) serio; el tono cambia según las veces que se ha hablado de lo mismo y baja si la persona mejora. Nunca insultan ni dicen ser personas: siempre con la etiqueta «Bot».
+  - El chat dentro de Tickora, cuando se haga, con el mismo diseño que las páginas que ya hay.
   - Los números salen de `mejorar-motor.js`; las reglas son las de `mejorar.js` (un test avisa si se separan).
   - `supabase/functions/profesores/servidor.mjs` prepara los datos de una persona en el servidor. En el servidor se pasa siempre `tz`: la hora de la persona.
   - Descanso y ánimo nunca salen por WhatsApp. Sin permiso (`docs` › `profes` › `cfg.on`) no se escribe a nadie.

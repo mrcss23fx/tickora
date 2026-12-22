@@ -1,6 +1,6 @@
 // Tests del cerebro de los profesores. Se ejecutan con: node --test tests/*.test.js
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), { execFileSync } = require("node:child_process");
-require("../mejorar-motor.js"); require("../reglas.js"); require("../profesores-motor.js");
+require("../mejorar-motor.js"); require("../reglas.js"); require("../profesores-voz.js"); require("../profesores-motor.js");
 const { trader, DAY, MIN } = require("./profes-datos.js"), P = globalThis.TkProfes, M = globalThis.TkMejorar;
 const TZ = "Europe/Madrid", NOW = Date.parse("2026-12-17T17:30:00Z"), ON = { on: true }; // jueves, 18:30 en Madrid
 const PLAN = { riskPct: .5, maxTrades: 3, dayLimitR: 2, start: "15:30", end: "17:30" };
@@ -15,8 +15,8 @@ const W = o => ({ cur: Object.assign({ k: "prisa", acct: "", gap: 10, base: { n:
 test("cuenta lo de hoy con sus horas y los mismos números que «Mejorar»", () => {
   const T = prisa(), { msg } = P.decide(ctx(T)), f = M.analyze(T, { now: NOW, tz: TZ, planOf: () => PLAN }).by.prisa;
   assert.equal(msg.k, "prisa"); assert.equal(msg.profe, "Mente"); assert.equal(f.bad, 8); assert.equal(f.n, 16);
-  assert.match(msg.text, /^Hoy, 15:40: cierras MNQ en −1 R\. 15:44: estás dentro otra vez\. Acabó en −1 R\./);
-  assert.match(msg.text, /ha pasado en 8 de 16 veces que perdiste\. Esas 8 operaciones suman −8 R; las otras 16, \+4 R\./);
+  assert.match(msg.text, /Hoy perdiste 1 R en MNQ a las 15:40, y a las 15:44 ya estabas dentro otra vez\. Acabó en −1 R\./);
+  assert.match(msg.text, /de las 16 veces que has perdido, en 8 volviste a entrar en menos de 10 minutos\./); assert.equal(msg.nombre, "Vera");
   assert.match(msg.text, /¿Qué pensabas a las 15:44\?$/);
 });
 test("se calla cuando debe, y dice por qué", () => {
@@ -37,7 +37,7 @@ test("nunca repite lo mismo y, si no contestan, escribe menos", () => {
 });
 test("si la persona corrige o borra la operación antes del envío, no sale", () => {
   const T = prisa(), c = ctx(T), m = P.decide(c).msg; assert.equal(P.still(m, c), true);
-  assert.equal(P.still(m, ctx(T.slice(0, -2))), false); assert.equal(P.still(m, ctx(T.map((t, i) => i === 3 ? Object.assign({}, t, { r: -2 }) : t))), false);
+  assert.equal(P.still(m, ctx(T.slice(0, -2))), false); assert.equal(P.still(m, ctx(T.map((t, i) => i === T.length - 2 ? Object.assign({}, t, { r: -2 }) : t))), false);
   assert.equal(P.still(m, ctx(T, { cfg: { on: false } })), false);
 });
 test("lo de descanso y ánimo no sale por WhatsApp", () => {
@@ -48,9 +48,9 @@ test("lo de descanso y ánimo no sale por WhatsApp", () => {
 test("con una regla en marcha: tropiezo, cambio de regla, superada y bien", () => {
   const good = n => Array.from({ length: n }, (_, i) => [tr(17 - n + 1 + i, "15:30", 10, -1), tr(17 - n + 1 + i, "16:30", 5, 1)]).flat(), slip = [...good(5).slice(0, 8), tr(17, "15:30", 10, -1), tr(17, "15:44", 5, 1)];
   const say = T => P.decide(ctx(T, { mejorar: W() })).msg;
-  assert.equal(say(slip).kind, "tropiezo"); assert.match(say(slip).text, /la has cumplido 4 de 5/);
+  assert.equal(say(slip).kind, "tropiezo"); assert.match(say(slip).text, /la has cumplido 4 de 5 veces/);
   const no = say(prisa()); assert.equal(no.kind, "cambio"); assert.match(no.text, /te ha pasado 3 de 5 veces\. Antes, 9 de 14/); assert.ok(!no.buttons.includes("Levantarme 10 min"));
-  const ok = say(good(10)); assert.equal(ok.kind, "superada"); assert.match(ok.text, /0 de 10 veces\. Antes, 9 de 14/);
+  const ok = say(good(10)); assert.equal(ok.kind, "superada"); assert.match(ok.text, /Antes te pasaba 9 de 14 veces\. Desde que tienes tu regla, 0 de 10\./);
   assert.equal(say(good(1)).kind, "bien"); assert.equal(say(good(2)), undefined || null); assert.equal(say(good(4)).kind, "bien");
 });
 test("si trabajas una cosa en práctica, no se inventa números de tus cuentas para esa regla", () => { const m = P.decide(ctx(prisa(), { mejorar: W({ acct: "p:live" }) })).msg; assert.equal(m.kind, "fallo"); });
@@ -61,11 +61,11 @@ test("contestar, elegir otra regla y dejarla puesta", () => {
   const c = ctx(prisa()), a = talk(c, "Quería recuperarla"); assert.deepEqual(a.buttons, ["La pruebo", "Prefiero otra"]); assert.equal(a.answer, "Quería recuperarla"); assert.match(a.text, /Si pierdo una, me levanto 10 minutos\./);
   assert.deepEqual(talk(c, "1", "la pruebo").action, { do: "regla", k: "prisa", txt: "me levanto 10 minutos", min: 10 });
   const o = talk(c, "No lo sé", "Prefiero otra"); assert.equal(o.buttons.length, 3); assert.deepEqual(talk(c, "No lo sé", "Prefiero otra", "Parar media hora").action, { do: "regla", k: "prisa", txt: "dejo de mirar el gráfico media hora", min: 30 });
-  assert.equal(talk(c, "No lo sé", "La pruebo", "gracias").t, "otra");
+  assert.equal(talk(c, "No lo sé", "La pruebo", "gracias").t, "saludo");
 });
 test("no vuelve a ofrecer una regla que ya probó, y se acuerda de lo que contestó", () => {
   const c = ctx(prisa(), { mejorar: { hist: [{ k: "prisa", txt: "me levanto 10 minutos" }] }, log: [1, 2].map(i => ({ key: "a" + i, k: "prisa", ts: NOW - i * 5 * DAY, answered: true, answer: "Quería recuperarla" })) });
-  const a = talk(c, "quería recuperarla"); assert.match(a.text, /3\.ª vez/); assert.doesNotMatch(a.text, /me levanto/);
+  const a = talk(c, "quería recuperarla"); assert.match(a.text, /3\.ª vez que me lo dices/); assert.doesNotMatch(a.text, /me levanto/);
 });
 test("baja, persona, consejo y ayuda se entienden en cualquier momento", () => {
   const is = (t, L) => L.forEach(s => assert.equal(P.classify(s, ["La pruebo"]).t, t, s));
@@ -73,24 +73,51 @@ test("baja, persona, consejo y ayuda se entienden en cualquier momento", () => {
   is("persona", ["Prefiero hablar con una persona", "PERSONA", "quiero hablar con alguien"]);
   is("consejo", ["¿Compro ya el Nasdaq?", "¿qué compro hoy?", "dame señales", "¿va a subir el oro?", "¿entro ahora?"]);
   is("ayuda", ["me quiero morir", "no quiero vivir", "he pensado en suicidarme", "quiero hacerme daño", "quiero acabar con todo y darme de baja"]);
-  is("bot", ["¿Eres un bot?"]); is("otra", ["el euro va a la baja hoy", "gracias", "", "👍", "x".repeat(5000)]);
+  is("bot", ["¿Eres un bot?"]); is("saludo", ["gracias", "Hola!"]); is("otra", ["el euro va a la baja hoy", "", "👍", "x".repeat(5000)]);
   const c = ctx(prisa()); assert.deepEqual(talk(c, "baja").action, { do: "baja" }); assert.deepEqual(talk(c, "me quiero morir").action, { do: "silencio" }); assert.match(talk(c, "me quiero morir").text, /024/);
   assert.deepEqual(talk(c, "¿compro?").buttons, P.decide(c).msg.buttons); // y se puede seguir contestando
+});
+
+/* ---------- la voz ---------- */
+const prev = (n, o) => Array.from({ length: n }, (_, i) => Object.assign({ key: "p" + i, k: "prisa", kind: "fallo", ts: NOW - (n - i) * 1.5 * DAY, answered: true }, o));
+test("el tono cambia con las veces, y a la cuarta deja de repetirse y propone otra cosa", () => {
+  const L = [0, 1, 2, 3, 6].map(n => P.decide(ctx(prisa(), { log: prev(n) })).msg); assert.deepEqual(L.map(m => m.nivel), [0, 1, 2, 3, 3]); assert.equal(new Set(L.slice(0, 4).map(m => m.text.split("\n")[0])).size, 4);
+  assert.match(L[2].text, /Cuéntame la verdad/); assert.deepEqual(L[3].buttons, ["Dame una regla", "No lo veo tan grave", "Dejarlo por ahora"]); assert.ok(L[3].text.length < L[0].text.length);
+  const c = ctx(prisa(), { log: prev(3) }), a = talk(c, "Dejarlo por ahora"); assert.equal(a.action.do, "aparte"); assert.equal(talk(c, "no lo veo tan grave", "Lo trabajamos", "Parar media hora").action.do, "regla"); assert.equal(talk(c, "no es para tanto", "Déjalo estar").action.do, "aparte");
+  assert.equal(P.decide(ctx(prisa(), { cfg: { on: true, aparte: { prisa: a.action.until } } })).msg.k, "limite");
+});
+test("el riesgo se habla más serio que la prisa", () => {
+  const T = []; for (let d = 10; d <= 17; d++) T.push(tr(d, "15:30", 10, -1, { sl: null }), tr(d, "16:30", 5, .5)); const m = P.decide(ctx(T)).msg; assert.equal(m.k, "sinstop"); assert.equal(m.tono, "serio"); assert.equal(m.nombre, "Bruno"); assert.equal(P.decide(ctx(prisa())).msg.tono, "cercano");
+});
+test("si va a mejor lo reconoce y baja el tono; si lo hizo bien, se empieza de cero", () => {
+  const T = prisa(12); for (let d = 13; d <= 16; d++) T.push(tr(d, "15:30", 10, -1), tr(d, "16:30", 5, 1)); T.push(tr(17, "15:30", 10, -1), tr(17, "15:44", 5, -1));
+  const log = prev(4).map((l, i) => Object.assign(l, { ts: NOW - (12 - i) * DAY })).slice(0, 4).map((l, i) => Object.assign(l, { ts: NOW - (8 - i) * DAY })); log.forEach((l, i) => { l.ts = NOW - (5 + (3 - i) * .5) * DAY; });
+  const m = P.decide(ctx(T, { log })).msg; assert.equal(m.nivel, 1); assert.match(m.text, /vas a mejor/); assert.match(m.text, /lo has hecho bien \d de \d veces/);
+  assert.equal(P.decide(ctx(prisa(), { log: prev(3).concat({ key: "b", k: "prisa", kind: "bien", ts: NOW - DAY, answered: true }) })).msg.nivel, 0);
+});
+test("entiende respuestas escritas con sus palabras", () => {
+  const c = ctx(prisa()), m = P.decide(c).msg; [["pues quería recuperar lo que perdí", 0], ["tenía mucha rabia", 0], ["la veía clarísima, la verdad", 1], ["me pareció una buena entrada", 1], ["ni idea", 2], ["no lo sé", 2]].forEach(([t, i]) => { const x = P.classify(t, m.buttons); assert.equal(x.t === "boton" ? x.i : -1, i, t); });
+  assert.equal(talk(c, "ni idea", "vale, venga").action.do, "regla"); assert.equal(talk(c, "ni idea", "prefiero otra").buttons.length, 3);
+});
+test("dice bien cuándo mirará si la regla funciona", () => { for (const k in M.F) { const z = globalThis.TkProfesVoz.F[k]; assert.ok(M.F[k].seg ? !z.luego : z.luego.includes(` ${M.F[k].need} `), k); } });
+test("nunca insulta, promete ni se hace pasar por persona", () => {
+  const src = fs.readFileSync(path.join(__dirname, "../profesores-voz.js"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "") + JSON.stringify(P.FIJAS);
+  assert.doesNotMatch(src, /idiota|tont[oa]|inútil|ridícul|vergüenza|fracas|ganarás|te harás|garantiz|rentable|soy una persona|años de experiencia|cuando yo operaba/i);
 });
 
 /* ---------- mucha gente inventada ---------- */
 const bad = s => /undefined|NaN|null|\[object|Infinity|−0 R|\+0 R|  /.test(s);
 test("400 historiales: mensajes correctos, que caben en WhatsApp y con los números de «Mejorar»", async () => {
-  const S = await import("../supabase/functions/profesores/servidor.mjs"); let n = 0; const ks = new Set();
+  const S = await import("../supabase/functions/profesores/servidor.mjs"); let n = 0; const ks = new Set(), lv = new Set();
   for (let s = 1; s <= 400; s++) {
-    const u = trader(s, NOW - 40 * MIN, 60), ch = s % 2 ? "whatsapp" : "tickora", c = S.toCtx(Object.assign({ complete: true, channel: ch, now: NOW }, u)); c.cfg = ON; const { msg, why } = P.decide(c); assert.ok(msg || why, "sin motivo"); if (!msg) continue;
-    n++; ks.add(msg.k); const f = P.look(c).a.by[msg.k]; assert.ok(msg.text.includes(`${f.bad} de ${f.n} `), msg.text); assert.equal(P.look(c).a.top.find(x => ch === "tickora" || x.k !== "cansado").k, msg.k);
+    const u = trader(s, NOW - 40 * MIN, 60), ch = s % 2 ? "whatsapp" : "tickora", c = S.toCtx(Object.assign({ complete: true, channel: ch, now: NOW }, u)); c.cfg = ON; const k0 = (P.look(c).a.top.find(x => ch === "tickora" || x.k !== "cansado") || {}).k; c.log = Array.from({ length: s % 5 }, (_, i) => ({ key: "v" + i, k: k0, kind: "fallo", ts: NOW - (i + 1) * 8 * DAY, answered: true, answer: "Quería recuperarla" })); const { msg, why } = P.decide(c); assert.ok(msg || why, "sin motivo"); if (!msg) continue;
+    n++; ks.add(msg.k); const f = P.look(c).a.by[msg.k]; assert.deepEqual([msg.facts.bad, msg.facts.n, msg.facts.cost], [f.bad, f.n, f.cost]); if (msg.nivel < 3 && !msg.suave) assert.ok(new RegExp(`\\b${f.n}\\b.*\\b${f.bad}\\b`).test(msg.text), msg.text); lv.add(msg.nivel); assert.equal(P.look(c).a.top.find(x => ch === "tickora" || x.k !== "cansado").k, msg.k);
     if (ch === "whatsapp") assert.ok(!P.T[msg.k].salud); msg.trades.forEach(id => assert.ok(u.trades.some(t => t.id === id)));
     const walk = (conv, d) => (conv.buttons || msg.buttons).forEach(b => { const a = P.reply(conv, b, c); check(a.text, a.buttons); assert.equal(a.t, "boton"); if (d < 4) walk(a.conv, d + 1); });
     const check = (t, B) => { assert.ok(t.length <= 1024 && !bad(t), t); assert.ok(B.length <= 3 && B.every(b => b.length <= 20) && new Set(B).size === B.length, B.join()); };
     check(msg.text, msg.buttons); walk({ msg }, 0);
   }
-  assert.ok(n >= 60 && ks.size >= 4, `${n} mensajes de ${[...ks]}`);
+  assert.ok(n >= 60 && ks.size >= 4 && lv.size === 4, `${n} mensajes de ${[...ks]}`);
 });
 test("60 días seguidos, mirando cada 15 minutos: como mucho uno al día y nunca dos iguales", async () => {
   const S = await import("../supabase/functions/profesores/servidor.mjs"); let tot = 0;
@@ -109,7 +136,7 @@ test("60 días seguidos, mirando cada 15 minutos: como mucho uno al día y nunca
 
 /* ---------- el servidor ---------- */
 test("da igual la hora del servidor: manda la de la persona, también al cambiar la hora", () => {
-  const run = tz => execFileSync(process.execPath, ["-e", `require("./mejorar-motor.js");require("./reglas.js");require("./profesores-motor.js");const {trader}=require("./tests/profes-datos.js");(async()=>{const S=await import("./supabase/functions/profesores/servidor.mjs");const o=[];for(const now of [${NOW},Date.parse("2026-10-26T18:30:00Z")])for(let s=1;s<=60;s++){const c=S.toCtx(Object.assign({complete:true,channel:"tickora",now},trader(s,now-24e5,60)));c.cfg={on:true};const d=TkProfes.decide(c);o.push(d.why||d.msg.text)}console.log(JSON.stringify(o))})()`], { cwd: path.join(__dirname, ".."), env: Object.assign({}, process.env, { TZ: tz }) }).toString();
+  const run = tz => execFileSync(process.execPath, ["-e", `require("./mejorar-motor.js");require("./reglas.js");require("./profesores-voz.js");require("./profesores-motor.js");const {trader}=require("./tests/profes-datos.js");(async()=>{const S=await import("./supabase/functions/profesores/servidor.mjs");const o=[];for(const now of [${NOW},Date.parse("2026-10-26T18:30:00Z")])for(let s=1;s<=60;s++){const c=S.toCtx(Object.assign({complete:true,channel:"tickora",now},trader(s,now-24e5,60)));c.cfg={on:true};const d=TkProfes.decide(c);o.push(d.why||d.msg.text)}console.log(JSON.stringify(o))})()`], { cwd: path.join(__dirname, ".."), env: Object.assign({}, process.env, { TZ: tz }) }).toString();
   const a = run("UTC"); assert.equal(a, run("Asia/Tokyo")); assert.equal(a, run("Europe/Madrid")); assert.ok(/Hoy/.test(a));
 });
 /* una base de datos de mentira que entrega 1.000 filas como mucho */

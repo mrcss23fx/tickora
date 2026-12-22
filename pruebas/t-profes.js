@@ -2,7 +2,7 @@
 // Mete 120 historiales inventados en la app, lee lo que enseña «Mejorar» y lo compara con lo que calcula el servidor. No envía nada.
 const tz = process.env.HORA || "Europe/Madrid"; // la hora del navegador. El servidor usa la del perfil (docs › guardian › tz). Prueba también HORA=America/Bogota
 const { open } = require("./harness"), { routeAll } = require("./mockcuentas"), { trader } = require("../tests/profes-datos.js");
-require("../mejorar-motor.js"); require("../reglas.js"); require("../profesores-motor.js");
+require("../mejorar-motor.js"); require("../reglas.js"); require("../profesores-voz.js"); require("../profesores-motor.js");
 (async () => {
   const S = await import("../supabase/functions/profesores/servidor.mjs"), P = globalThis.TkProfes;
   const { browser, ctx, page, errors } = await open({ tz, hash: "#mejorar", ls: { "tk-tipseen": 1, "tk-onb-done": 1, "tk-acct": "" } }); await routeAll(ctx);

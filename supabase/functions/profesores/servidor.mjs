@@ -3,6 +3,7 @@
 // y se los pasa al cerebro (profesores-motor.js). Si algo no se puede cargar, no se dice nada: mejor callar que decir un dato malo.
 import "../../../mejorar-motor.js";
 import "../../../reglas.js";
+import "../../../profesores-voz.js";
 import "../../../profesores-motor.js";
 const R = globalThis.TkRules, P = globalThis.TkProfes;
 
