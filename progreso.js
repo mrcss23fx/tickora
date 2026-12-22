@@ -54,7 +54,7 @@
   function secsNum() {
     const prac = isPrac(S.acctSel), bt = S.acctSel === "p:bt", sess = (S.bts || []).filter(x => x.mode !== "fondeo"), loose = bt && S.trades.some(t => !t.session_id);
     if (!bt || (S.btaF && S.btaF !== "__none" && !sess.some(x => x.id === S.btaF))) S.btaF = "";
-    const f = S.btaF, T = !f ? S.trades : S.trades.filter(t => f === "__none" ? !t.session_id : t.session_id === f), N = X2.numeros(T), I = prac && window.tkInforme ? window.tkInforme(T.filter(A.inPer)) : null, E = bt ? X2.estudio(f) : null;
+    const f = S.btaF, T = !f ? S.trades : S.trades.filter(t => f === "__none" ? !t.session_id : t.session_id === f), N = X2.numeros(T), I = prac && window.tkInforme ? window.tkInforme(T.filter(A.inPer)) : null, ch = prac && !bt && (S.bts || []).find(x => "p:" + x.id === S.acctSel && x.when !== "live"), E = bt ? X2.estudio(f) : ch ? X2.estudio(ch.id) : null;
     const pick = bt ? `<label class="pr-ses"><span class="small muted">Sesión</span><select class="xsel" id="prSes"><option value="">Todas las sesiones</option>${loose ? `<option value="__none"${f === "__none" ? " selected" : ""}>Práctica sin sesión</option>` : ""}${sess.map(x => `<option value="${esc(x.id)}"${f === x.id ? " selected" : ""}>${esc(x.name || "Sesión")}</option>`).join("")}</select></label>`
       : !prac && A.pracList().some(x => x.a.id === "p:bt") ? `<button type="button" class="link pr-tobt" data-prbt>Ver los números de mi backtesting</button>` : "";
     /* sin nada en el periodo no se enseñan gráficos vacíos: si hay operaciones de antes, se ofrece verlas */
@@ -62,7 +62,7 @@
     if (E) O.estudio = head("Estudio", "El tiempo que has practicado con datos pasados") + E.estudio;
     if (!N.n) return O;
     O.curva = head("Curva y caída", "Cómo se ha movido tu resultado, operación a operación") + N.curva + (I ? I.curva : "");
-    if (E && !f) O.sesion = head("Por sesión", "Qué sesión te ha dado mejor resultado") + E.sesiones;
+    if (bt && !f) O.sesion = head("Por sesión", "Qué sesión te ha dado mejor resultado") + E.sesiones;
     O.mes = head("Por mes") + (I ? I.mes : N.mes);
     O.dia = head("Por día y hora", "Cuándo operas mejor") + N.dia;
     O.mercado = head("Por mercado") + N.mercado;
