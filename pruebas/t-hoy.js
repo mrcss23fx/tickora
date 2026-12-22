@@ -6,6 +6,8 @@ const MOB = process.env.MOB === "1", T0 = Date.parse("2026-12-22T15:00:00+01:00"
 const shim = `(() => { let off = ${T0} - Date.now(); const D0 = Date; class FD extends D0 { constructor(...a) { if (!a.length) super(D0.now() + off); else super(...a); } static now() { return D0.now() + off; } } window.Date = FD; window.__at = h => { off = D0.parse("2026-12-22T" + h + ":00+01:00") - D0.now(); }; })()`;
 (async () => {
   const { browser, ctx, page, errors } = await open({ mobile: MOB, hash: "#inicio", ls: { "tk-tipseen": 1, "tk-onb-done": 1 }, init: shim });
+  /* tras una operación recién cerrada sale «¿Por qué entraste?» y tapa los botones: aquí se aparta, como en t-mejorar */
+  await page.addLocatorHandler(page.locator(".dj-sheet.in"), () => page.evaluate(() => document.querySelectorAll(".dj-sheet").forEach(x => x.remove())), { noWaitAfter: true });
   await routeAll(ctx);
   /* el cierre guardado vive aquí: lo que se lee es lo que se escribió */
   const DB = { d2026_x: 0 }; let fail = false;
