@@ -1,11 +1,11 @@
-// «Hoy» en una sola página: los tres momentos, las direcciones antiguas, otros días, tu cierre y tus bloques.
+// «Mi día»: los tres momentos, las direcciones antiguas, otros días y tu cierre. Y que Inicio conserve sus diseños de siempre.
 // En móvil: MOB=1 node t-hoy.js
 const { open } = require("./harness");
 const { routeAll } = require("./mockcuentas");
 const MOB = process.env.MOB === "1", T0 = Date.parse("2026-12-22T15:00:00+01:00");
 const shim = `(() => { let off = ${T0} - Date.now(); const D0 = Date; class FD extends D0 { constructor(...a) { if (!a.length) super(D0.now() + off); else super(...a); } static now() { return D0.now() + off; } } window.Date = FD; window.__at = h => { off = D0.parse("2026-12-22T" + h + ":00+01:00") - D0.now(); }; })()`;
 (async () => {
-  const { browser, ctx, page, errors } = await open({ mobile: MOB, hash: "#inicio", ls: { "tk-tipseen": 1, "tk-onb-done": 1 }, init: shim });
+  const { browser, ctx, page, errors } = await open({ mobile: MOB, hash: "#hoy", ls: { "tk-tipseen": 1, "tk-onb-done": 1 }, init: shim });
   await routeAll(ctx);
   /* el cierre guardado vive aquí: lo que se lee es lo que se escribió */
   const DB = { d2026_x: 0 }; let fail = false;
@@ -26,10 +26,10 @@ const shim = `(() => { let off = ${T0} - Date.now(); const D0 = Date; class FD e
     S.allTrades = [mk(0, "15:32", "15:54", "NAS100", "buy", 1.8), mk(1, "16:04", "16:15", "EURUSD", "sell", -1), mk(2, "16:52", "17:02", "NAS100", "sell", -.4, { sl_moved: true })].slice(0, n).concat(S.allTrades.filter(t => !/^z/.test(t.id)));
     S.news = { events: [{ ts: Date.parse(at("17:00")), impact: "High", country: "USD", title: "Confianza del consumidor" }] }; TKAPP.applyAcct(); S.lastView = null; TKAPP.render(); }, n);
 
-  const nav = await page.evaluate(() => TKAPP.NAV_APPS.find(a => a[0] === "hoy")[2].map(x => x[1]).join()); ok(nav === "Hoy,Noticias", "el menú de Hoy tiene Hoy y Noticias", nav);
+  const nav = await page.evaluate(() => TKAPP.NAV_APPS.find(a => a[0] === "hoy")[2].map(x => x[1]).join()); ok(nav === "Inicio,Mi día,Noticias", "el menú de Hoy tiene Inicio, Mi día y Noticias", nav);
   await setOps(0); await wait(300); let s = await st();
   ok(s.m === "antes" && s.n === 1 && /15:30/.test(s.h1), "a las 15:00 se abre en «Antes de operar»", [s.m, s.h1]); ok(s.ox <= 0, "Antes: nada se sale de la pantalla", s.ox);
-  let f = has(s, ["¿Cómo llegas hoy?", "Lo que hay hoy", "Confianza del consumidor", "Ayer hiciste", "Tu regla y tu compromiso", "Tu recordatorio", "Tu sesión", "Tu mejor hora", "Semáforo", "que antes perdías", "Tus normas de hoy", "Lejos de noticias", "Tus bloques"]); ok(!f.length, "Antes: está todo lo de Inicio y lo de prepararse", f);
+  let f = has(s, ["¿Cómo llegas hoy?", "Lo que hay hoy", "Confianza del consumidor", "Ayer hiciste", "Tu regla y tu compromiso", "Tu recordatorio", "Tu sesión", "Tu mejor hora", "Semáforo", "que antes perdías", "Tus normas de hoy", "Lejos de noticias"]); ok(!f.length, "Antes: está todo lo de Inicio y lo de prepararse", f);
   await page.click("[data-hyseen]"); await wait(200); await page.click(".hw-st [data-pcommit]"); await wait(400); s = await st(); ok(/2 de 3 listos/.test(s.txt) && /Te comprometiste/.test(s.txt), "ver las noticias y comprometerse marcan su paso", s.txt.slice(0, 200));
 
   await setOps(2); await at("16:20"); s = await st(); ok(s.m === "mientras" && /1 h 10 min/.test(s.h1), "a las 16:20 pasa sola a «Mientras operas»", [s.m, s.h1]); ok(s.ox <= 0, "Mientras: nada se sale", s.ox);
@@ -57,11 +57,11 @@ const shim = `(() => { let off = ${T0} - Date.now(); const D0 = Date; class FD e
   await page.reload(); await page.waitForFunction(() => window.TKAPP && TKAPP.S.loaded && document.querySelector(".hw"), null, { timeout: 15000 }); await wait(500); ok((await st()).day === "2026-12-21", "al recargar sigue en ese día");
   await page.click(".hw-days a"); await wait(400); ok((await st()).day === "2026-12-22", "«Volver a hoy»");
   await to("noticias"); await to("hoy"); s = await st(); ok(s && s.day === "2026-12-22" && s.tabs, "la dirección antigua #hoy abre la página"); await to("noticias"); await page.evaluate(() => { TKAPP.S.repDay = "2026-12-21"; location.hash = "#informe"; }); await wait(400); s = await st(); ok(s && s.day === "2026-12-21" && s.m === "cerrar", "el día tocado en el Calendario se abre aquí", s && s.day);
-  await to("inicio"); s = await st(); ok(s.day === "2026-12-22", "y #inicio siempre es hoy");
+  await to("hoy"); s = await st(); ok(s.day === "2026-12-22", "y #hoy siempre es hoy");
 
-  const vis = () => page.evaluate(() => [...document.querySelectorAll(".hw-blq .hb-grid > .hb-t:not([hidden])")].map(t => t.dataset.hc).join()); ok(await vis() === "analizar,diario,resultados,nota", "tus bloques de entrada", await vis());
-  await page.click('[data-hz="edit"]'); await wait(200); await page.click('[data-hz="add"]'); await page.click('.hz-menu button:has-text("Mi plan"), .hz-menu button:has-text("Plan")'); await wait(200); await page.click('[data-hzx="nota"]'); await page.click('[data-hz="done"]'); await wait(200); ok(await vis() === "analizar,diario,resultados,plan", "se pueden añadir y quitar", await vis());
-  await page.evaluate(() => { TKAPP.S.lastView = null; TKAPP.render(); }); ok(await vis() === "analizar,diario,resultados,plan", "y se quedan así", await vis());
+  await to("inicio"); const ini = await page.evaluate(() => ({ hw: !!document.querySelector(".hw"), home: !!document.querySelector(".f9, .hb-grid"), sw: document.querySelectorAll(".hx-sw button").length, ox: document.documentElement.scrollWidth - innerWidth }));
+  ok(!ini.hw && ini.home && ini.sw >= 3 && ini.ox <= 0, "Inicio tiene su diseño de siempre y el botón para cambiarlo", ini);
+  await page.evaluate(() => document.querySelector('.hx-sw [data-home3="grid"], .hx-sw [data-home="grid"]').click()); await wait(500); ok(await page.evaluate(() => !!document.querySelector('.hb-grid .hb-t[data-hc="hoy"]')), "los cuadros de Inicio, con el de Hoy");
   const e = errors.filter(x => !/TUNNEL|WebSocket|ERR_|50[03]|frankfurter|Failed to load resource/.test(x)); ok(!e.length, "sin errores", e.slice(0, 3));
   await browser.close(); console.log(res.every(Boolean) ? "TODO BIEN" : "HAY FALLOS");
 })().catch(e => { console.log("Error " + e.message.slice(0, 300) + "\nHAY FALLOS"); process.exit(1); });
