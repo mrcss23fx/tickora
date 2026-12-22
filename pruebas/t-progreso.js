@@ -42,6 +42,8 @@ for (let i = 0; i < 24; i++) { const d = new Date(now - (400 - i) * DAY); d.setH
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 5000 }), page.click('[data-rpx="csv"]')]); ok(/\.csv$/.test(dl.suggestedFilename()), "las operaciones se descargan");
   await page.evaluate(() => { TKAPP.setProgPer("30"); TKAPP.S.btaF = ""; TKAPP.setAcct("p:b1", true); }); await page.waitForTimeout(400);
   const none = await page.locator(".pr-none").count(); await page.click(".pr-none button"); await page.waitForTimeout(400); ok(none === 1 && await page.locator("#ps-curva").count() === 1, "sin operaciones en el periodo, ofrece ver todo");
+  ok(await page.locator("#ps-estudio").count() === 1 && await page.locator("#ps-sesion").count() === 0, "un reto de práctica con datos pasados enseña su tiempo de estudio");
+  ok(await page.evaluate(() => TKAPP.NAV_APPS.find(a => a[0] === "analizar")[2].some(x => x[0] === "btanalisis")), "el atajo al análisis del backtesting sigue en el menú de Gráfico");
   const e = errors.filter(x => !/TUNNEL|WebSocket|ERR_|503|frankfurter|Failed to load resource/.test(x)); ok(!e.length, "sin errores", e.slice(0, 3));
   await browser.close(); console.log(res.every(Boolean) ? "TODO BIEN" : "HAY FALLOS");
 })();

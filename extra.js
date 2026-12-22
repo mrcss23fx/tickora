@@ -299,7 +299,7 @@
       const { inPer, progPer } = window.TKAPP, from = progPer() === "all" ? null : Date.now() - (+progPer()) * 864e5;
       const L = S.trades.filter(inPer), E = emoStats(L), C = closed(L);
       const ok = E.filter(e => e.n >= 2), best = ok.slice().sort((a, b) => b.avg - a.avg)[0], worst = ok.slice().sort((a, b) => a.sum - b.sum)[0], freq = E.slice().sort((a, b) => b.n - a.n)[0];
-      const tagged = C.filter(t => (t.review || {}).feel).length, untag = S.trades.filter(t => t.status === "closed" && !(t.review || {}).feel).sort((a, b) => new Date(b.open_time) - new Date(a.open_time)).slice(0, 3);
+      const tagged = C.filter(t => (t.review || {}).feel).length, untag = S.trades.filter(t => t.status === "closed" && !(t.review || {}).feel).sort((a, b) => new Date(b.open_time) - new Date(a.open_time)).slice(0, 5);
       const insight = worst && worst.avg < 0 ? `Cuando operas <b>${esc(worst.f.toLowerCase())}</b>, cumples el plan el ${num(worst.gp, 0)} % de las veces y pierdes ${fmtV(worst.avg)} de media. La próxima vez que lo notes, para cinco minutos antes de entrar.` : best ? `Tu mejor estado es <b>${esc(best.f.toLowerCase())}</b>: ${fmtV(best.avg)} de media y ${num(best.gp, 0)} % dentro del plan. Fíjate en qué haces esos días.` : "";
       const so = S.emoSort || "n", sorter = { n: (a, b) => b.n - a.n, best: (a, b) => b.avg - a.avg, worst: (a, b) => a.avg - b.avg, int: (a, b) => (b.ai || 0) - (a.ai || 0) }[so];
       const log = (S.emoLog || []).filter(x => !from || x.ts >= from).sort((a, b) => b.ts - a.ts);

@@ -1196,7 +1196,7 @@ const APP_DEFS=[
  ["ajustes","Ajustes",[["ajustes","Ajustes"]]]];
 const NAV_APPS=NAV_SIMPLE?[
  ["hoy","Hoy",[["inicio","Inicio"],["hoy","Mi día"],["noticias","Noticias"]]],
- ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"],["backtest","Backtesting"],["btnotas","Cuaderno de práctica"]]],
+ ["analizar","Gráfico",[["analizar","Gráfico"],["analizador","Analizador de mercados"],["backtest","Backtesting"],["btanalisis","Análisis del backtesting"],["btnotas","Cuaderno de práctica"]]],
  ["diario","Diario",[["calendario","Calendario"],["historial","Operaciones"],["diario","Notas"]]],
  ["resultados","Progreso",[["progreso","Disciplina"],["mente","Tu mente"],["rendimiento","Números"]]],
  ["plan","Plan",[["plan","Reglas"],["estrategias","Estrategias"]]],
@@ -2756,7 +2756,7 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,PERS,progPer,setProgPer,inPer,perT
 })();
 </script>
 <link rel="stylesheet" href="extra2.css?v=1185">
-<script src="extra.js?v=35"></script>
+<script src="extra.js?v=36"></script>
 <script src="extra2.js?v=92"></script>
 <script src="extra3.js?v=10"></script>
 <script src="extra4.js?v=2"></script>
@@ -2766,7 +2766,7 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,PERS,progPer,setProgPer,inPer,perT
 <script src="extra8.js?v=5"></script>
 <script src="extra9.js?v=14"></script>
 <script src="extra10.js?v=2"></script>
-<script src="extra11.js?v=2"></script>
+<script src="extra11.js?v=3"></script>
 <script src="extra12.js?v=4"></script>
 <script src="extra13.js?v=3"></script>
 <script src="reglas.js?v=2"></script>
@@ -2775,7 +2775,7 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,PERS,progPer,setProgPer,inPer,perT
 <script src="extra14.js?v=2"></script>
 <script src="extra15.js?v=6"></script>
 <script src="analizador.js?v=1"></script>
-<script src="progreso.js?v=1"></script>
+<script src="progreso.js?v=2"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
 (function(){const sig=d=>Array.from(d.querySelectorAll('script[src],link[rel=stylesheet]')).map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(x=>/\?v=/.test(x)).sort().join('|');const mine=sig(document);let shown=false,last=0;
 async function check(){if(shown||Date.now()-last<90000)return;last=Date.now();try{const t=await(await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();const s=sig(new DOMParser().parseFromString(t,'text/html'));if(s&&s!==mine){shown=true;const b=document.createElement('div');b.className='tk-upd';b.setAttribute('role','status');b.innerHTML='<span>Hay una versión nueva de Tickora.</span><button type="button">Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}catch(e){}}
