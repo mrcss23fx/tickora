@@ -8,7 +8,7 @@
 <meta name="description" content="Tickora: tu diario de trading. Tus operaciones se apuntan solas desde MT5 y la app te ayuda a cumplir tu plan.">
 <meta name="theme-color" content="#f2f4f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1526" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="Tickora">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314213a'/%3E%3Crect x='15' y='6' width='2' height='20' fill='%23fff'/%3E%3Crect x='12' y='11' width='8' height='10' rx='2' fill='%23fbe27a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -2759,7 +2759,7 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
 window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1192">
+<link rel="stylesheet" href="extra2.css?v=1193">
 <script src="extra.js?v=37"></script>
 <script src="extra2.js?v=95"></script>
 <script src="extra3.js?v=11"></script>
@@ -2784,6 +2784,7 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="manual.js?v=3"></script>
 <script src="progreso.js?v=3"></script>
 <script src="hoy.js?v=2"></script>
+<script src="extra16.js?v=1"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
 (function(){const sig=d=>Array.from(d.querySelectorAll('script[src],link[rel=stylesheet]')).map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(x=>/\?v=/.test(x)).sort().join('|');const mine=sig(document);let shown=false,last=0;
 async function check(){if(shown||Date.now()-last<90000)return;last=Date.now();try{const t=await(await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();const s=sig(new DOMParser().parseFromString(t,'text/html'));if(s&&s!==mine){shown=true;const b=document.createElement('div');b.className='tk-upd';b.setAttribute('role','status');b.innerHTML='<span>Hay una versión nueva de Tickora.</span><button type="button">Actualizar</button>';b.querySelector('button').onclick=()=>location.reload();document.body.appendChild(b);}}catch(e){}}

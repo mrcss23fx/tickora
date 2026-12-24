@@ -4288,3 +4288,10 @@ nav.tabs a[href="#cuentas"]{display:none}
 .mn-r h3{margin:8px 0;font-size:19px;font-weight:600;letter-spacing:-.015em;line-height:1.5;overflow-wrap:anywhere}.mn-no{color:var(--hb-ink2)}.mn-no s{text-decoration-thickness:1.5px}.mn-s summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:600}
 @media (max-width:760px){.mn-r{grid-template-columns:minmax(0,1fr)}.mn-s{padding:18px 16px}.mn-sits .mj-b{padding:9px 15px}}
 .pgmain .mn .mn-ask.tr-ms h2,.mn .mn-ask.tr-ms h2{font-size:clamp(28px,3.2vw,42px);font-weight:400;line-height:1.12;letter-spacing:-.03em;margin:0}
+
+/* Tickora como aplicación (extra16.js) */
+.ap-st{list-style:none;margin:0;padding:0;display:grid;gap:10px;counter-reset:ap}.ap-st li{counter-increment:ap;display:flex;gap:10px;font-size:14px;line-height:1.5}
+.ap-st li::before{content:counter(ap);flex:none;width:22px;height:22px;border-radius:50%;border:1px solid var(--linea);display:grid;place-items:center;font-size:12px;font-weight:600}.ap-sh{display:inline-flex;vertical-align:-3px}
+.ap-inv{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:390;display:flex;align-items:center;gap:12px;padding:12px;border-radius:18px;background:var(--card);border:1px solid var(--linea);box-shadow:0 14px 40px rgba(0,0,0,.28);color:var(--tinta);max-width:480px;margin:0 auto}
+.ap-inv img{border-radius:10px;flex:none}.ap-inv span{flex:1;min-width:0;display:grid;gap:2px}.ap-inv b{font-size:14px}.ap-inv small{font-size:12.5px;color:var(--suave)}
+.ap-inv button{border:0;font:inherit;cursor:pointer;min-height:44px}.ap-inv .ok{border-radius:12px;background:var(--tinta);color:var(--card);font-weight:600;font-size:14px;padding:0 14px;white-space:nowrap}.ap-inv .x{background:none;color:inherit;font-size:22px;opacity:.7;min-width:32px;padding:0}
