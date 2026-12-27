@@ -449,7 +449,7 @@
     if (p.form) p.html = formHtml(p);
     S.pages = (S.pages || []).concat([p]); return p;
   }
-  const newHoja = () => { const p = newPage(null); p.hoja = { v: 1, it: [] }; return p; }; // la hoja para dibujar y escribir (hoja.js)
+  const newHoja = () => { const p = newPage(null); p.hoja = { v: 2, it: [] }; return p; }; // la hoja para dibujar y escribir (hoja.js)
   const isHoja = p => !!(p && p.hoja && window.TK_HOJA);
   const txt = h => { const d = document.createElement("div"); d.innerHTML = h || ""; return d.textContent || ""; };
   function pageCard(p) {

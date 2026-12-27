@@ -15,6 +15,7 @@
     undo: '<path d="M7 4L3.5 7.5 7 11"/><path d="M3.5 7.5H12a4.5 4.5 0 010 9H8"/>', redo: '<path d="M13 4l3.5 3.5L13 11"/><path d="M16.5 7.5H8a4.5 4.5 0 000 9h4"/>', more: '<path d="M4.5 10h0M10 10h0M15.5 10h0" stroke-width="2.6"/>', back: '<path d="M12.5 4.5L7 10l5.5 5.5"/>',
     full: '<path d="M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4"/>', small: '<path d="M7 3v4H3M13 3v4h4M7 17v-4H3M13 17v-4h4"/>', hand: '<path d="M6 10V5.2a1.2 1.2 0 012.4 0V9 3.9a1.2 1.2 0 012.4 0V9 4.8a1.2 1.2 0 012.4 0V10 7a1.2 1.2 0 012.3 0v5a5 5 0 01-5 5h-1a5 5 0 01-4-2l-3-4.4a1.2 1.2 0 012-1.3z"/>',
     dup: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V4.5A1.5 1.5 0 0011.5 3h-7A1.5 1.5 0 003 4.5v7A1.5 1.5 0 004.5 13H7"/>', del: '<path d="M4 6h12M8 6V4h4v2M5.5 6l.8 10.5h7.4L14.5 6"/>', name: '<path d="M3 5.5h8l5.5 4.5L11 14.5H3z"/>', flip: '<path d="M6 16V4M3 7l3-3 3 3M14 4v12M11 13l3 3 3-3"/>', order: '<rect x="3" y="3" width="9" height="9" rx="1.5" fill="currentColor" fill-opacity=".35"/><rect x="8" y="8" width="9" height="9" rx="1.5"/>',
+    paper: '<path d="M10 2.8a7.2 7.2 0 1 0 0 14.4c1 0 1.5-.6 1.5-1.4 0-.9-.7-1.2-.7-2 0-.7.6-1.3 1.4-1.3h1.6a3.4 3.4 0 0 0 3.4-3.4c0-3.600-3.200-6.300-7.200-6.300z"/><path d="M6.500 10h0M8 6.500h0M12 6.300h0" stroke-width="2.400"/>',
     fit: '<path d="M3 7V4a1 1 0 011-1h3M13 3h3a1 1 0 011 1v3M17 13v3a1 1 0 01-1 1h-3M7 17H4a1 1 0 01-1-1v-3"/><circle cx="10" cy="10" r="2"/>', check: '<path d="M4.5 10.5l3.5 3.5 7.5-8"/>', down: '<path d="M10 3v10M6 9l4 4 4-4M4 17h12"/>', day: '<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4"/>', x: '<path d="M5 5l10 10M15 5L5 15"/>'
   };
   const TOOLS = [["sel", "Elegir", "Elegir y mover (V)"], ["pen", "Lápiz", "Lápiz (L)"], ["hl", "Marcador", "Marcador (M)"], ["era", "Borrar", "Borrar dibujos (B). Los gráficos y las imágenes se quitan eligiéndolos"], ["text", "Texto", "Texto (T)"], ["shape", "Formas", "Líneas, flechas, rectángulos y círculos"], ["els", "Elementos", "Velas, niveles, operaciones y etiquetas"], ["chart", "Gráfico", "Traer un gráfico de verdad"], ["img", "Imagen", "Añadir una imagen (o pégala con Ctrl+V)"]];
@@ -34,7 +35,7 @@
   { const c = document.createElement("canvas").getContext("2d"), memo = new Map(); // ancho de verdad de cada texto
     H.setMeasure((t, s, b) => { const k = (b ? 1 : 0) + t; let v = memo.get(k); if (v == null) { c.font = `${b ? 700 : 450} 100px ${H.FONT}`; v = c.measureText(t).width; if (memo.size > 5000) memo.clear(); memo.set(k, v); } return v * s / 100; });
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { memo.clear(); if (live) live.repaint(); }); }
-  const themeFor = h => { const dark = h.paper === "app" ? isDark() : h.paper === "oscura", C = window.TkChart && TkChart.U && TkChart.U.CFG || {}, ok = v => /^#[0-9a-f]{6}$/i.test(v || ""); return H.theme(dark, Object.assign({}, ok(C.up) && h.paper === "app" ? { up: C.up } : {}, ok(C.down) && h.paper === "app" ? { down: C.down } : {})); };
+  const themeFor = h => { const C = window.TkChart && TkChart.U && TkChart.U.CFG || {}, ok = v => /^#[0-9a-f]{6}$/i.test(v || ""); return H.themeOf(h.paper, isDark(), Object.assign({}, ok(C.up) ? { up: C.up } : {}, ok(C.down) ? { down: C.down } : {})); };
 
   let live = null; // la hoja abierta: sobrevive a los repintados de la página
   const view = p => `<div class="hj-host" data-hj="${esc(p.id)}"></div>`;
@@ -55,6 +56,7 @@
         <input class="hj-title" placeholder="Sin título" maxlength="120" aria-label="Título de la hoja" value="${esc(p.title || "")}">
         <span class="hj-saved" role="status"></span>
         <button type="button" class="hj-b" data-a="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">${I(IC.undo)}</button><button type="button" class="hj-b" data-a="redo" title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer">${I(IC.redo)}</button>
+        <button type="button" class="hj-b hj-pb" data-a="paper" title="Color y fondo de la hoja" aria-label="Fondo de la hoja" aria-haspopup="true">${I(IC.paper)}<span>Fondo</span></button>
         <button type="button" class="hj-b hj-pc" data-a="full" title="Pantalla completa" aria-label="Pantalla completa">${I(IC.full)}</button>
         <button type="button" class="hj-b" data-a="menu" title="Más opciones" aria-label="Más opciones" aria-haspopup="true">${I(IC.more)}</button></header>
       <div class="hj-body"><nav class="hj-tools" role="toolbar" aria-label="Herramientas">${TOOLS.map(([k, l, t]) => `<button type="button" data-t="${k}" title="${esc(t)}" aria-label="${esc(l)}">${I(IC[k], 21)}<span>${l}</span></button>`).join("")}</nav>
@@ -73,7 +75,7 @@
     async function flush() {
       if (busy) return busy.then(() => dirty ? flush() : undefined);
       if (!dirty || p.gone) return; dirty = false; clearTimeout(timer);
-      p.title = title.value.trim(); p.hoja = { v: 1, bg: h.bg, paper: h.paper, it: L }; p.html = H.html(p.hoja);
+      p.title = title.value.trim(); p.hoja = { v: 2, bg: h.bg, paper: h.paper, it: L }; p.html = H.html(p.hoja);
       busy = D.savePage(p).catch(() => false); const ok = await busy; busy = null;
       if (!ok) { dirty = true; setSaved("no", "Sin guardar"); clearTimeout(timer); if (!p.gone) timer = setTimeout(flush, 6000); } // lo vuelve a intentar solo
       else if (!dirty) setSaved("ok", "Guardado");
@@ -267,7 +269,7 @@
 
     /* ---- paneles ---- */
     function closePop() { if (pop) { pop.remove(); pop = null; } }
-    function openPop(k, btn, html) { const was = pop && pop.dataset.k === k; closePop(); if (was) return null; pop = document.createElement("div"); pop.className = "hj-pop"; pop.dataset.k = k; pop.innerHTML = html; root.appendChild(pop); if (!matchMedia("(max-width:760px)").matches) { const r = root.getBoundingClientRect(), b = btn.getBoundingClientRect(); if (k === "menu") { pop.style.right = r.right - b.right + "px"; pop.style.top = b.bottom - r.top + 8 + "px"; } else { pop.style.left = b.right - r.left + 12 + "px"; pop.style.top = Math.max(8, Math.min(b.top - r.top - 20, r.height - pop.offsetHeight - 12)) + "px"; } } return pop; }
+    function openPop(k, btn, html) { const was = pop && pop.dataset.k === k; closePop(); if (was) return null; pop = document.createElement("div"); pop.className = "hj-pop"; pop.dataset.k = k; pop.innerHTML = html; root.appendChild(pop); if (!matchMedia("(max-width:760px)").matches) { const r = root.getBoundingClientRect(), b = btn.getBoundingClientRect(); if (k === "menu" || k === "paper") { pop.style.right = r.right - b.right + "px"; pop.style.top = b.bottom - r.top + 8 + "px"; } else { pop.style.left = b.right - r.left + 12 + "px"; pop.style.top = Math.max(8, Math.min(b.top - r.top - 20, r.height - pop.offsetHeight - 12)) + "px"; } } return pop; }
     const tile = ([k, l, s]) => `<button type="button" data-p="${k}"><svg viewBox="0 0 44 30" aria-hidden="true">${s}</svg><span>${l}</span></button>`;
     root.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
@@ -277,17 +279,23 @@
         else if (d.t === "img") { closePop(); file.click(); } else if (d.t === "chart") { closePop(); if (ed) ed.end(); chartModal(); }
         else setTool(d.t);
       } else if (d.p) setTool(d.p); else if (d.tag) { tagV = d.tag; setTool("tag"); }
-      else if (d.bg) { h.bg = d.bg; view_(); mark(); menu(); } else if (d.paper) { h.paper = d.paper; repaint(); mark(); menu(); }
+      else if (d.bg) { h.bg = d.bg; view_(); mark(); paperPop(); } else if (d.paper) { h.paper = d.paper; repaint(); mark(); paperPop(); }
       else if (d.a === "undo") undo(past, next); else if (d.a === "redo") undo(next, past); else if (d.a === "hand") setTool(tool === "hand" ? "sel" : "hand");
       else if (d.a === "zi" || d.a === "zo") zoomAt(stage.clientWidth / 2, stage.clientHeight / 2, d.a === "zi" ? 1.25 : .8); else if (d.a === "z1") zoomAt(stage.clientWidth / 2, stage.clientHeight / 2, 1 / Z); else if (d.a === "fit") fit();
-      else if (d.a === "full") full(!root.classList.contains("full")); else if (d.a === "menu") menu(b);
+      else if (d.a === "full") full(!root.classList.contains("full")); else if (d.a === "menu") menu(b); else if (d.a === "paper") paperPop(b);
       else if (d.a === "day") { p.day = p.day ? null : dayKey(p.created || Date.now()); mark(); menu(); }
       else if (d.a === "png") { closePop(); png(); } else if (d.a === "del") { closePop(); erasePage(); }
     });
+    function paperPop(btn) {
+      const own = h.paper[0] === "#", sw = (k, l, c) => `<button type="button" data-paper="${k}" aria-pressed="${k === h.paper}" title="${l}" aria-label="${l}" style="--k:${c}"></button>`;
+      const s = `<b class="hj-k">Color de la hoja</b><div class="hj-pp">${Object.entries(H.PAPERS).map(([k, [l, c]]) => sw(k, l, c)).join("")}<label class="hj-own${own ? " on" : ""}" title="Otro color" style="--k:${own ? h.paper : "transparent"}">${own ? "" : I('<path d="M10 4v12M4 10h12"/>', 16, 2)}<input type="color" aria-label="Otro color" value="${own ? h.paper : th.paper}"></label></div>
+        <div class="hj-sg"><button type="button" data-paper="app" aria-pressed="${h.paper === "app"}">Como la app</button></div>
+        <b class="hj-k">Dibujo de fondo</b><div class="hj-sg">${[["liso", "Liso"], ["puntos", "Puntos"], ["cuadros", "Cuadros"], ["rayas", "Rayas"]].map(([k, l]) => `<button type="button" data-bg="${k}" aria-pressed="${k === h.bg}">${l}</button>`).join("")}</div>`;
+      if (btn) { if (!openPop("paper", btn, s)) return; } else if (pop) pop.innerHTML = s; else return;
+      const c = pop.querySelector("input"); c.oninput = () => { h.paper = c.value; repaint(); mark(); pop.querySelectorAll("[data-paper]").forEach(b => b.setAttribute("aria-pressed", "false")); const l = c.parentNode; l.classList.add("on"); l.style.setProperty("--k", c.value); }; // sin rehacer el panel: se cerraría el selector de color
+    }
     function menu(btn) {
-      const seg = (at, L2, cur) => `<div class="hj-sg">${L2.map(([k, l]) => `<button type="button" data-${at}="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
-      const s = `<b class="hj-k">Fondo de la hoja</b>${seg("bg", [["puntos", "Puntos"], ["cuadros", "Cuadros"], ["rayas", "Rayas"], ["liso", "Liso"]], h.bg)}<b class="hj-k">Color de la hoja</b>${seg("paper", [["app", "Como la app"], ["clara", "Blanca"], ["oscura", "Negra"]], h.paper)}
-        <button type="button" class="hj-mi" data-a="day" aria-pressed="${!!p.day}">${I(IC.day, 18)}<span>${p.day ? "Unida al " + new Date(p.day + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" }) : "Unir a un día"}<small>${p.day ? "Toca para separarla" : "Saldrá en el informe y en el calendario del día en que la creaste"}</small></span></button>
+      const s = `<button type="button" class="hj-mi" data-a="day" aria-pressed="${!!p.day}">${I(IC.day, 18)}<span>${p.day ? "Unida al " + new Date(p.day + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" }) : "Unir a un día"}<small>${p.day ? "Toca para separarla" : "Saldrá en el informe y en el calendario del día en que la creaste"}</small></span></button>
         <button type="button" class="hj-mi" data-a="png">${I(IC.down, 18)}<span>Descargar como imagen</span></button><button type="button" class="hj-mi" data-a="del">${I(IC.del, 18)}<span>Borrar la hoja</span></button>`;
       if (btn) openPop("menu", btn, s); else if (pop) pop.innerHTML = s;
     }
