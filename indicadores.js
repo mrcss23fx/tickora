@@ -752,8 +752,9 @@
       if (g.i1 < from || g.i0 > to) return;
       const c = parseC(I["c" + g.k]), fill = col(c.c, c.op), line = col(c.c, Math.max(60, Math.min(100, c.op * 4))), txt = col(c.c, 100);
       const x0 = Math.round(X(g.i0) - half) + .5, x1 = Math.round(X(g.i1) + half) - .5, yt = Math.round(Y(g.hi)) + .5, yb = Math.round(Y(g.lo)) + .5;
-      ctx.fillStyle = fill; ctx.fillRect(x0, yt, x1 - x0, yb - yt); ctx.strokeStyle = line; ctx.setLineDash([]); if (I.border !== false) ctx.strokeRect(x0, yt, x1 - x0, yb - yt);
       const hl = (v, dash) => { const y = Math.round(Y(v)) + .5; ctx.setLineDash(dash); ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke(); ctx.setLineDash([]); };
+      if (I.look === "lines") { ctx.strokeStyle = txt; ctx.lineWidth = 1.5; hl(g.hi, []); hl(g.lo, []); ctx.lineWidth = 1; } /* solo el máximo y el mínimo, sin caja */
+      else { ctx.fillStyle = fill; ctx.fillRect(x0, yt, x1 - x0, yb - yt); ctx.strokeStyle = line; ctx.setLineDash([]); if (I.border !== false) ctx.strokeRect(x0, yt, x1 - x0, yb - yt); }
       ctx.strokeStyle = line;
       if (I.oc) { hl(g.o, [4, 3]); hl(g.c, [4, 3]); }
       const avg = g.sum / g.cnt; if (I.avg) hl(avg, [1, 2]);
@@ -763,8 +764,8 @@
       ctx.textBaseline = "top"; below.forEach((t, r) => ctx.fillText(t, x0 + 2, yb + 3 + r * 13));
     });
   }
-  def("SESSIONS", { tfable: false, noScale: true, name: "Sesiones de trading", short: "Sesiones", cat: "Niveles", ov: true, prec: "price", desc: "Marca en el gráfico las sesiones de Tokio, Londres y Nueva York (horario y zona horaria a tu gusto), con su máximo y su mínimo.",
-    inputs: [In.b("names", "Mostrar los nombres de las sesiones", true), In.b("border", "Mostrar el borde de las cajas", true), In.b("oc", "Dibujar las líneas de apertura y cierre de la sesión", false),
+  def("SESSIONS", { tfable: false, noScale: true, name: "Sesiones de trading", short: "Sesiones", cat: "Niveles", ov: true, prec: "price", desc: "Marca en el gráfico las sesiones de Tokio, Londres y Nueva York (horario y zona horaria a tu gusto), con su máximo y su mínimo (en una caja o solo con dos líneas).",
+    inputs: [In.o("look", "Dibujo", "box", [["box", "Caja"], ["lines", "Líneas de máximo y mínimo"]], { sl: false }), In.b("names", "Mostrar los nombres de las sesiones", true), In.b("border", "Mostrar el borde de las cajas", true), In.b("oc", "Dibujar las líneas de apertura y cierre de la sesión", false),
       In.b("range", "Mostrar el rango en ticks de cada sesión", false), In.b("avg", "Mostrar el precio medio de cada sesión", false)]
       .concat(...SESS.map(([g, nm, t, tz, c], j) => [In.g(g), In.b("on" + (j + 1), "Mostrar la sesión", true), { id: "n" + (j + 1), l: "Nombre", t: "text", d: nm, sl: false },
         { id: "t" + (j + 1), l: "Horario", t: "sess", d: t, sl: false }, In.o("tz" + (j + 1), "Zona horaria", tz, TZS, { sl: false }), { id: "c" + (j + 1), l: "Color", t: "color", d: c, sl: false }])),

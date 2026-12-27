@@ -1,5 +1,7 @@
 // «Mi día»: los tres momentos, las direcciones antiguas, otros días y tu cierre. Y que Inicio conserve sus diseños de siempre.
 // En móvil: MOB=1 node t-hoy.js
+// Los datos de ejemplo se calculan con el reloj de Node: se fija el mismo día que en el navegador, o la prueba falla según cuándo se ejecute.
+{ const D0 = Date, off = D0.parse("2026-12-22T11:28:00Z") - D0.now(); global.Date = class extends D0 { constructor(...a) { if (!a.length) super(D0.now() + off); else super(...a); } static now() { return D0.now() + off; } }; }
 const { open } = require("./harness");
 const { routeAll } = require("./mockcuentas");
 const MOB = process.env.MOB === "1", T0 = Date.parse("2026-12-22T15:00:00+01:00");
