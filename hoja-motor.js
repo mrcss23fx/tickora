@@ -11,10 +11,21 @@
   };
   const NAMES = { tinta: "Tinta", gris: "Gris", morado: "Morado", azul: "Azul", agua: "Verde agua", rosa: "Rosa", amarillo: "Amarillo" };
   const FIB = [0, .236, .382, .5, .618, .786, 1], AX = 62, TOP = 28, BOT = 22, LH = 1.35, FONT = "Inter,system-ui,-apple-system,'Segoe UI',sans-serif";
-  const BGS = ["puntos", "cuadros", "rayas", "liso"], PAPERS = ["app", "clara", "oscura"];
+  const BGS = ["liso", "puntos", "cuadros", "rayas"];
+  /* color de la hoja: «app» (el de Tickora), uno de estos o cualquiera (#rrggbb). La tinta se aclara u oscurece sola para que se lea */
+  const PAPERS = { clara: ["Blanca", "#ffffff"], crema: ["Crema", "#f7f0df"], gris: ["Gris claro", "#e6e6ea"], cielo: ["Azul claro", "#dfe9fb"], lila: ["Lila", "#ebe1fb"], menta: ["Menta", "#dcf1ea"], oscura: ["Negra", "#101012"], grafito: ["Grafito", "#26262b"], noche: ["Azul noche", "#121c33"], ciruela: ["Morado oscuro", "#241a38"], bosque: ["Verde oscuro", "#10271f"] };
+  const HEX = /^#[0-9a-f]{6}$/i, paperOk = k => k === "app" || Object.prototype.hasOwnProperty.call(PAPERS, k) || HEX.test(k);
+  const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)), lum = c => { const [r, g, b] = rgb(c).map(v => (v /= 255) <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4)); return .2126 * r + .7152 * g + .0722 * b; };
+  const mix = (c, d, k) => { const a = rgb(c), b = rgb(d); return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * k).toString(16).padStart(2, "0")).join(""); };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000 /* de la altura salen precios: con un decimal, 20.915,0 salía 20.914,9 */, es = (v, d) => Number(v).toFixed(d == null ? 2 : d).replace(".", ","), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const theme = (dark, o) => Object.assign({ dark: !!dark, col: k => (COL[k] || COL.tinta)[dark ? 0 : 1], paper: dark ? "#101012" : "#ffffff", card: dark ? "#17171a" : "#f7f7f8", up: dark ? "#c49dff" : "#7b4fd6", down: dark ? "#d6d6dc" : "#3a3a42" }, o || {});
+
+  function themeOf(paper, appDark, o) {
+    if (paper === "app" || !paperOk(paper)) return theme(appDark, o);
+    const c = HEX.test(paper) ? paper : PAPERS[paper][1], dark = lum(c) < .18;
+    return theme(dark, { paper: c, card: mix(c, dark ? "#ffffff" : "#000000", dark ? .05 : .035) });
+  }
 
   /* ---------- texto: partir en líneas ---------- */
   let measure = (t, s, b) => t.length * s * (b ? .58 : .54); // en el navegador se cambia por la medida de verdad
@@ -232,11 +243,11 @@
     if (a.t === "velas") { if (!Array.isArray(a.b) || !a.b.length || !a.b.every(c => Array.isArray(c) && c.length === 4 && c.every(num))) return null; n.b = a.b; if (a.sym) { n.sym = String(a.sym).slice(0, 32); n.tf = String(a.tf || "").slice(0, 8); } }
     return n;
   }
-  const clean = h => { h = h && typeof h === "object" ? h : {}; return { v: 1, bg: BGS.includes(h.bg) ? h.bg : "puntos", paper: PAPERS.includes(h.paper) ? h.paper : "app", it: (Array.isArray(h.it) ? h.it : []).map(cleanItem).filter(Boolean) }; };
+  const clean = h => { h = h && typeof h === "object" ? h : {}; return { v: 2, bg: BGS.includes(h.bg) && !(h.v === 1 && h.bg === "puntos") ? h.bg : "liso" /* en las primeras los puntos salían sin elegirlos */, paper: paperOk(h.paper) ? h.paper : "app", it: (Array.isArray(h.it) ? h.it : []).map(cleanItem).filter(Boolean) }; };
   /* resumen en texto: lo usan el buscador, las tarjetas, el Informe diario y el calendario */
   function html(h) {
     const L = h.it.slice().sort((a, b) => { const p = box(a), q = box(b); return p.y - q.y || p.x - q.x; }), P = L.filter(i => i.v && i.t !== "tag").map(i => i.v.split("\n").filter(l => l.trim()).map(l => `<p>${esc(l)}</p>`).join("")).concat(L.filter(i => i.sym).map(i => `<p>Gráfico de ${esc(i.sym)} · ${esc(i.tf)}</p>`));
     return P.length ? P.join("") : L.length ? "<p>Hoja con dibujos</p>" : "";
   }
-  G.TkHoja = { COL, NAMES, BGS, PAPERS, LH, FONT, theme, esc, es, wrap, box, boxAll, apply, move, handles, cornerF, drag, rr, flip, plot, range, yOf, priceAt, chartAt, sketch, simplify, penPath, touches, hit, riders, isBase, draw, svg, clean, cleanItem, html, setMeasure: f => { measure = f; } };
+  G.TkHoja = { COL, NAMES, BGS, PAPERS, LH, FONT, theme, themeOf, esc, es, wrap, box, boxAll, apply, move, handles, cornerF, drag, rr, flip, plot, range, yOf, priceAt, chartAt, sketch, simplify, penPath, touches, hit, riders, isBase, draw, svg, clean, cleanItem, html, setMeasure: f => { measure = f; } };
 })(typeof window !== "undefined" ? window : globalThis);

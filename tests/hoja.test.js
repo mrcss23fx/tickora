@@ -4,7 +4,7 @@ const chart = { t: "velas", x: 100, y: 100, w: 462, h: 250, sym: "NAS100", tf: "
 const lvl = { t: "lvl", x: 100, y: 228, w: 400, c: "morado", v: "Máximo" };
 test("lo guardado que no se entiende o es peligroso se quita", () => {
   const h = H.clean({ bg: "x", it: [null, { t: "nada" }, { t: "constructor" }, { t: "rect", x: 0, y: 0, w: "9", h: 1, k: 2 }, { t: "img", x: 0, y: 0, w: 5, h: 5, src: "https://malo/x.png" }, { t: "img", x: 0, y: 0, w: 5, h: 5, src: 'data:image/png;base64,AA"onload="x' }, { t: "text", x: 0, y: 0, w: 90, s: 20, v: " " }, { t: "lvl", x: 0, y: 0, w: 9, c: "url(x)" }] });
-  assert.equal(h.bg, "puntos"); assert.equal(h.it.length, 1); assert.equal(h.it[0].c, "tinta"); assert.deepEqual(H.clean(null).it, []);
+  assert.equal(h.bg, "liso"); assert.equal(h.it.length, 1); assert.equal(h.it[0].c, "tinta"); assert.deepEqual(H.clean(null).it, []);
 });
 test("el texto no puede meter código en la hoja", () => { for (const t of [{ t: "text", x: 0, y: 0, w: 900, s: 20 }, { t: "tag", x: 0, y: 0 }, { t: "zone", x: 0, y: 0, w: 9, h: 9 }]) assert.ok(!/<img/.test(H.draw(Object.assign({ v: "<img src=x>" }, t), th, []))); assert.ok(!/<img/.test(H.html({ it: [{ t: "text", x: 0, y: 0, w: 900, s: 20, v: "<img src=x>" }] }))); });
 test("un nivel encima de un gráfico real dice su precio; fuera, no", () => {
@@ -36,3 +36,10 @@ test("texto: se parte por palabras, respeta los saltos y una palabra larguísima
 test("el trazo se aligera sin cambiar de forma", () => { const p = []; for (let i = 0; i <= 100; i++) p.push(i, 0); p.push(100, 50); assert.deepEqual(H.simplify(p, .4), [0, 0, 100, 0, 100, 50]); });
 test("el resumen para el buscador lleva el texto y los gráficos", () => { assert.match(H.html({ it: [chart, lvl] }), /Máximo.*NAS100 · 5m/); assert.match(H.html({ it: [{ t: "pen", w: 2, p: [0, 0] }] }), /dibujos/); assert.equal(H.html({ it: [] }), ""); });
 test("el resultado de estirar por una esquina respeta la proporción en imágenes", () => { const i = { t: "img", x: 0, y: 0, w: 100, h: 50, src: "" }, n = H.drag(i, "se", 200, 60); assert.deepEqual([n.w, n.h], [200, 100]); const m = H.drag(i, "nw", 50, 25); assert.deepEqual([m.x, m.y, m.w], [50, 25, 50]); });
+test("color de la hoja: cualquiera, y lo escrito siempre se lee encima", () => {
+  const L = c => { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255).map(x => x <= .04045 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4); return .2126 * v[0] + .7152 * v[1] + .0722 * v[2]; }, con = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  Object.keys(H.PAPERS).concat("#808080", "#ff0000", "#777777", "#ffff00").forEach(k => { const t = H.themeOf(k, true); assert.ok(con(t.paper, t.col("tinta")) >= 4, k); });
+  Object.keys(H.PAPERS).forEach(k => { const t = H.themeOf(k, true); Object.keys(H.COL).forEach(c => assert.ok(con(t.paper, t.col(c)) >= 3, k + " " + c + " " + con(t.paper, t.col(c)).toFixed(2))); });
+  assert.equal(H.clean({ paper: "#12ab34" }).paper, "#12ab34"); for (const p of ["red;x", "constructor", "#12345", 7]) assert.equal(H.clean({ paper: p }).paper, "app");
+});
+test("lisa de entrada; los puntos de las primeras hojas se quitan y los elegidos ahora se quedan", () => { assert.equal(H.clean({}).bg, "liso"); assert.equal(H.clean({ v: 1, bg: "puntos" }).bg, "liso"); assert.equal(H.clean({ v: 1, bg: "rayas" }).bg, "rayas"); assert.equal(H.clean({ v: 2, bg: "puntos" }).bg, "puntos"); });
