@@ -174,7 +174,7 @@
       else if (k === "emo") { window.tkEmoModal && tkEmoModal(); }
       else if (k === "newacct") { S.acctEdit = "new"; S.lastView = null; location.hash = "#cuentas"; }
       else if (k === "finmov") { location.hash = "#finanzas"; setTimeout(finModal, 80); }
-      else if (k === "write") { const Dd = DI(); if (!Dd) return; await Dd.loadPages(); const p = Dd.newPage(null); p.title = b.dataset.title || ""; await Dd.savePage(p); location.hash = "#diario/" + encodeURIComponent(p.id); }
+      else if (k === "write") { const Dd = DI(); if (!Dd) return; await window.TK_NOTAS.create("", { title: b.dataset.title || "" }); }
     });
     q("[data-askf]").forEach(f => f.onsubmit = e => { e.preventDefault(); const v = (f.q.value || "").trim(); if (!v) { f.q.focus(); return; } S.asPrefill = v; location.hash = "#asistente"; });
     q("[data-btnewf]").forEach(b => b.onclick = () => { location.hash = "#backtest"; setTimeout(() => BT() && BT().drawer("fondeo"), 60); });
@@ -1120,7 +1120,7 @@
   function actions() {
     return [
       ["Nueva sesión de backtesting", "Acción", () => { location.hash = "#backtest"; setTimeout(() => BT() && BT().drawer(), 60); }],
-      ["Nueva página del diario", "Acción", async () => { const D = DI(); await D.loadPages(); const p = D.newPage(null); await D.savePage(p); location.hash = "#diario/" + encodeURIComponent(p.id); }],
+      ["Nueva hoja en blanco", "Acción", () => window.TK_NOTAS.create("")],
       ["Añadir operación a mano", "Acción", () => { location.hash = "#historial"; setTimeout(() => window.tkAddTrade && tkAddTrade(), 60); }],
       ["Registrar emoción", "Acción", () => window.tkEmoModal && tkEmoModal()],
       ["Añadir movimiento de dinero", "Acción", () => { location.hash = "#finanzas"; setTimeout(finModal, 60); }],

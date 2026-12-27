@@ -22,6 +22,7 @@
 - `t-mejorar2.js`: «Mejorar», Salida, Entrada y Análisis (velas, «si las hubieras dejado» y sus ejercicios). Con `PARTE=1`, `2` o `3` se lanza por trozos.
 - `t-progreso.js`: las 3 páginas de Progreso (secciones, direcciones antiguas, un solo periodo y los extras de Backtesting). En móvil, con `MOB=1`.
 - `t-hoja.js`: la hoja libre del cuaderno (lápiz, goma, texto, elementos, gráfico de una operación, deshacer, guardar, imagen y volver a abrir). En móvil, con `MOB=1`; con `SHOT=carpeta` guarda capturas.
+- `t-notas.js`: la lista de hojas de Diario › Notas, sus opciones y lo de antes. `MOB=1`, `THEME=light`, `SHOT=carpeta`.
 - `t-manual.js`: «Tu manual» vacío, lleno, la respuesta de cada momento, la imagen y qué pasa si no carga.
 - `t-*.js`: cada una escribe OK o NO, y muchas acaban con «TODO BIEN» o «HAY FALLOS».
   - Algunas son de diagnóstico: solo escriben datos y «errores: []».

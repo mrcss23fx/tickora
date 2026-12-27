@@ -52,7 +52,7 @@
     if (!H.COL[st.c]) st.c = "tinta"; if (!H.COL[st.hc]) st.hc = "amarillo"; if (!H.COL[st.ec]) st.ec = "morado"; ["w", "hw"].forEach(k => { if (!WID[st[k]]) st[k] = 1; }); if (!SIZ[st.s]) st.s = 1;
     const keepSt = () => lsSet("tk-hoja", st);
     const root = document.createElement("section"); root.className = "hj"; root.setAttribute("aria-label", "Hoja libre");
-    root.innerHTML = `<header class="hj-bar"><a class="hj-b hj-back" href="#diario" aria-label="Volver al diario">${I(IC.back, 18, 2)}<span>Diario</span></a>
+    root.innerHTML = `<header class="hj-bar"><a class="hj-b hj-back" href="#diario" aria-label="Volver a tus hojas">${I(IC.back, 18, 2)}<span>Mis hojas</span></a>
         <input class="hj-title" placeholder="Sin título" maxlength="120" aria-label="Título de la hoja" value="${esc(p.title || "")}">
         <span class="hj-saved" role="status"></span>
         <button type="button" class="hj-b" data-a="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">${I(IC.undo)}</button><button type="button" class="hj-b" data-a="redo" title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer">${I(IC.redo)}</button>

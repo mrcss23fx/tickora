@@ -286,7 +286,7 @@
       const untag = closed(S.trades || []).filter(t => !(t.review || {}).strat).length;
       return `<div class="stack es" style="gap:18px"><div class="xhead"><div><h1>Mis <em>estrategias</em></h1><div class="small muted">Cada estrategia con sus condiciones y sus resultados reales. Marca cuál usaste en cada operación desde el Diario.</div></div><button type="button" class="x-ch pri" data-esnew>${I(IC.plus, 14, 2)} Nueva estrategia</button></div>
         ${ed === "new" ? `<div class="es-c ed">${stratForm(null)}</div>` : ""}
-        ${L.length ? `<div class="es-g">${cards}</div>${untag ? `<p class="small muted">${untag} ${untag === 1 ? "operación cerrada sin" : "operaciones cerradas sin"} estrategia. Márcalas en el <a href="#diario">Diario</a>.</p>` : ""}` : ed === "new" ? "" : `<div class="es-empty"><b>Aún no tienes estrategias</b><p>Escribe tu forma de operar: qué buscas, las condiciones para entrar y una captura de ejemplo. Después verás cuánto te da cada una.</p><button type="button" class="x-ch pri" data-esnew>Crear mi primera estrategia</button></div>`}</div>`;
+        ${L.length ? `<div class="es-g">${cards}</div>${untag ? `<p class="small muted">${untag} ${untag === 1 ? "operación cerrada sin" : "operaciones cerradas sin"} estrategia. Márcalas en el <a href="#diario/dia">Día a día</a>.</p>` : ""}` : ed === "new" ? "" : `<div class="es-empty"><b>Aún no tienes estrategias</b><p>Escribe tu forma de operar: qué buscas, las condiciones para entrar y una captura de ejemplo. Después verás cuánto te da cada una.</p><button type="button" class="x-ch pri" data-esnew>Crear mi primera estrategia</button></div>`}</div>`;
     },
     bind() {
       $$("[data-esnew]").forEach(b => b.onclick = () => { S.esEdit = "new"; re(); });
