@@ -29,19 +29,26 @@
 
   /* ---------- texto: partir en líneas ---------- */
   let measure = (t, s, b) => t.length * s * (b ? .58 : .54); // en el navegador se cambia por la medida de verdad
-  function wrap(it) {
+  /* cada línea: { t, x (sangría), m (casilla «☐» o «☑», solo en la primera), i (qué renglón de lo escrito es) }. Vacío, se lee la pista «ph» */
+  const MARK = /^([☐☑])(?: |$)/;
+  function lines(it) {
     const out = [];
-    String(it.v || "").split("\n").forEach(p => {
+    String(it.v || it.ph || "").split("\n").forEach((p, i) => {
+      const mk = MARK.exec(p), x = mk ? it.s * 1.5 : 0, W = it.w - x; if (mk) p = p.slice(mk[0].length); const push = t => out.push({ t, x, m: mk && !out.some(l => l.i === i) ? mk[1] : "", i });
       const words = p.match(/\S*\s*/g) || []; let l = ""; // (sin «mirar hacia atrás»: los iPhone antiguos no lo entienden)
       words.forEach(w => {
-        if (l && measure((l + w).trimEnd(), it.s, it.b) > it.w) { out.push(l.trimEnd()); l = ""; }
-        while (measure(w.trimEnd(), it.s, it.b) > it.w && w.length > 1) { let n = w.length - 1; while (n > 1 && measure(w.slice(0, n), it.s, it.b) > it.w) n--; out.push(w.slice(0, n)); w = w.slice(n); }
+        if (l && measure((l + w).trimEnd(), it.s, it.b) > W) { push(l.trimEnd()); l = ""; }
+        while (measure(w.trimEnd(), it.s, it.b) > W && w.length > 1) { let n = w.length - 1; while (n > 1 && measure(w.slice(0, n), it.s, it.b) > W) n--; push(w.slice(0, n)); w = w.slice(n); }
         l += w;
       });
-      out.push(l.trimEnd());
+      push(l.trimEnd());
     });
     return out;
   }
+  const wrap = it => lines(it).map(l => l.t);
+  /* casillas: cuál hay en un punto y cómo queda el texto al marcarla */
+  function checkAt(it, x, y) { if (it.t !== "text" || !it.v || x < it.x - 8 || x > it.x + it.s * 1.5) return -1; const l = lines(it)[Math.floor((y - it.y) / (it.s * LH))]; return l && l.m ? l.i : -1; }
+  const toggle = (it, i) => Object.assign({}, it, { v: it.v.split("\n").map((l, j) => j !== i ? l : l[0] === "☐" ? "☑" + l.slice(1) : "☐" + l.slice(1)).join("\n") });
 
   /* ---------- medidas ---------- */
   const TAGS = 14, tagW = it => Math.max(34, measure(it.v || "", TAGS, true) + 20);
@@ -50,7 +57,7 @@
       case "pen": { let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity; for (let i = 0; i < it.p.length; i += 2) { a = Math.min(a, it.p[i]); c = Math.max(c, it.p[i]); b = Math.min(b, it.p[i + 1]); d = Math.max(d, it.p[i + 1]); } const k = it.w / 2; return { x: a - k, y: b - k, w: c - a + it.w, h: d - b + it.w }; }
       case "line": case "arrow": case "fib": return { x: Math.min(it.x1, it.x2), y: Math.min(it.y1, it.y2), w: Math.abs(it.x2 - it.x1), h: Math.abs(it.y2 - it.y1) };
       case "chan": { const a = Math.min(it.y1, it.y2, it.y1 + it.o, it.y2 + it.o), b = Math.max(it.y1, it.y2, it.y1 + it.o, it.y2 + it.o); return { x: Math.min(it.x1, it.x2), y: a, w: Math.abs(it.x2 - it.x1), h: b - a }; }
-      case "text": { const L = wrap(it), w = it.fix ? it.w : Math.max(it.s * .6, ...L.map(l => measure(l, it.s, it.b))); const p = it.n ? 14 : 0; return { x: it.x - p, y: it.y - p, w: w + 2 * p, h: Math.max(1, L.length) * it.s * LH + 2 * p }; }
+      case "text": { const L = lines(it), w = it.fix ? it.w : Math.max(it.s * .6, ...L.map(l => l.x + measure(l.t, it.s, it.b))); const p = it.n ? 14 : 0; return { x: it.x - p, y: it.y - p, w: w + 2 * p, h: Math.max(Math.max(1, L.length) * it.s * LH, it.mh || 0) + 2 * p }; }
       case "lvl": return { x: it.x, y: it.y - 1, w: it.w, h: 2 };
       case "tag": { const w = tagW(it); return { x: it.x - w / 2, y: it.y - 13, w, h: 26 }; }
       case "pos": { const a = Math.min(it.s, it.g, it.e), b = Math.max(it.s, it.g, it.e); return { x: it.x, y: a, w: it.w, h: b - a }; }
@@ -69,7 +76,7 @@
       n.x = X(it.x); if (it.w != null) n.w = r3(it.w * sx);
       if (it.t === "pos") { n.e = Y(it.e); n.s = Y(it.s); n.g = Y(it.g); } else n.y = Y(it.y);
       if (it.h != null) n.h = r3(it.h * sy);
-      if (it.t === "text") n.s = r1(it.s * sy);
+      if (it.t === "text") { n.s = r1(it.s * sy); if (it.mh) n.mh = r1(it.mh * sy); }
     }
     return n;
   }
@@ -198,7 +205,7 @@
       case "arrow": { const a = Math.atan2(it.y2 - it.y1, it.x2 - it.x1), k = 7 + it.w * 2.6, p = s => `${r1(it.x2 - Math.cos(a + s) * k)} ${r1(it.y2 - Math.sin(a + s) * k)}`; return ln(it.x1, it.y1, it.x2, it.y2, it.w, dash) + `<path d="M${p(.5)}L${it.x2} ${it.y2}L${p(-.5)}" fill="none" stroke="${c}" stroke-width="${it.w}" stroke-linecap="round" stroke-linejoin="round"/>`; }
       case "rect": return `<rect x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" rx="6" fill="none" stroke="${c}" stroke-width="${it.k}"${it.d ? ` stroke-dasharray="${it.k * 3} ${it.k * 2.5}"` : ""}/>`;
       case "oval": return `<ellipse cx="${r1(it.x + it.w / 2)}" cy="${r1(it.y + it.h / 2)}" rx="${r1(it.w / 2)}" ry="${r1(it.h / 2)}" fill="none" stroke="${c}" stroke-width="${it.k}"${it.d ? ` stroke-dasharray="${it.k * 3} ${it.k * 2.5}"` : ""}/>`;
-      case "text": { const b = box(it); return (it.n ? `<rect x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="12" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-opacity=".35"/>` : "") + `<text font-family="${FONT}" font-size="${it.s}" font-weight="${it.b ? 700 : 450}" fill="${it.n ? th.col("tinta") : c}" xml:space="preserve">${wrap(it).map((l, i) => `<tspan x="${it.x}" y="${r1(it.y + it.s * (LH * i + 1))}">${esc(l) || " "}</tspan>`).join("")}</text>`; }
+      case "text": { const b = box(it), hue = !it.v && it.ph, ink = hue ? th.col("gris") : it.n ? th.col("tinta") : c, LN = hue && th.noph ? [] : lines(it), k = it.s; return (it.n ? `<rect x="${r1(b.x)}" y="${r1(b.y)}" width="${r1(b.w)}" height="${r1(b.h)}" rx="12" fill="${c}" fill-opacity=".13" stroke="${c}" stroke-opacity=".35"/>` : "") + `<text font-family="${FONT}" font-size="${it.s}" font-weight="${it.b ? 700 : 450}" fill="${ink}" xml:space="preserve">${LN.map((l, i) => `<tspan x="${r1(it.x + l.x)}" y="${r1(it.y + k * (LH * i + 1))}"${l.m === "☑" ? ' opacity=".6"' : ""}>${esc(l.t) || " "}</tspan>`).join("")}</text>` + LN.map((l, i) => l.m ? `<rect x="${r1(it.x + 1)}" y="${r1(it.y + k * (LH * i + .16))}" width="${r1(k)}" height="${r1(k)}" rx="${r1(k * .26)}" fill="${l.m === "☑" ? th.col("morado") : "none"}" stroke="${th.col(l.m === "☑" ? "morado" : "gris")}" stroke-width="1.5"/>` + (l.m === "☑" ? `<path d="M${r1(it.x + 1 + k * .25)} ${r1(it.y + k * (LH * i + .68))}l${r1(k * .19)} ${r1(k * .19)}l${r1(k * .33)} ${r1(-k * .4)}" fill="none" stroke="${th.paper}" stroke-width="${r1(k * .13)}" stroke-linecap="round" stroke-linejoin="round"/>` : "") : "").join(""); }
       case "img": return `<image x="${it.x}" y="${it.y}" width="${it.w}" height="${it.h}" href="${esc(it.src)}" preserveAspectRatio="none"/>`;
       case "candle": { const k = it.up ? th.up : th.down, x = r1(it.x + it.w / 2), a = it.y + it.h * it.a, b = it.y + it.h * (1 - it.z); return `<line x1="${x}" x2="${x}" y1="${it.y}" y2="${r1(it.y + it.h)}" stroke="${k}" stroke-width="2" stroke-linecap="round"/><rect x="${it.x}" y="${r1(a)}" width="${it.w}" height="${r1(Math.max(2, b - a))}" rx="2" fill="${k}"/>`; }
       case "velas": {
@@ -228,7 +235,7 @@
 
   /* ---------- lo guardado: solo se acepta lo que se entiende ---------- */
   const NUM = { pen: ["w"], line: ["x1", "y1", "x2", "y2", "w"], arrow: ["x1", "y1", "x2", "y2", "w"], rect: ["x", "y", "w", "h", "k"], oval: ["x", "y", "w", "h", "k"], text: ["x", "y", "w", "s"], img: ["x", "y", "w", "h"], candle: ["x", "y", "w", "h", "a", "z"], velas: ["x", "y", "w", "h"], lvl: ["x", "y", "w"], zone: ["x", "y", "w", "h"], chan: ["x1", "y1", "x2", "y2", "o"], fib: ["x1", "y1", "x2", "y2"], pos: ["x", "w", "e", "s", "g"], tag: ["x", "y"] };
-  const OPT = ["t0", "t1", "lo", "hi", "d"], num = v => typeof v === "number" && isFinite(v);
+  const OPT = ["t0", "t1", "lo", "hi", "d", "mh"], num = v => typeof v === "number" && isFinite(v);
   function cleanItem(a) {
     if (!a || !Object.prototype.hasOwnProperty.call(NUM, a.t)) return null;
     const n = { t: a.t }; for (const k of NUM[a.t]) { if (!num(a[k])) return null; n[k] = a[k]; }
@@ -237,7 +244,8 @@
     ["fix", "b", "n", "hl", "up"].forEach(k => { if (a[k] && !Array.isArray(a[k])) n[k] = 1; });
     n.c = Object.prototype.hasOwnProperty.call(COL, a.c) ? a.c : "tinta";
     if (a.v != null) n.v = String(a.v).slice(0, 20000);
-    if (a.t === "text" && !(n.v || "").trim()) return null;
+    if (a.t === "text" && a.ph) n.ph = String(a.ph).slice(0, 300);
+    if (a.t === "text" && !(n.v || "").trim()) { if (!n.ph) return null; n.v = ""; }
     if (a.t === "pen") { if (!Array.isArray(a.p) || a.p.length < 2 || a.p.length % 2 || !a.p.every(num)) return null; n.p = a.p; }
     if (a.t === "img") { if (!/^data:image\/(png|jpe?g|webp|gif);base64,[a-z0-9+/=]+$/i.test(String(a.src))) return null; n.src = a.src; }
     if (a.t === "velas") { if (!Array.isArray(a.b) || !a.b.length || !a.b.every(c => Array.isArray(c) && c.length === 4 && c.every(num))) return null; n.b = a.b; if (a.sym) { n.sym = String(a.sym).slice(0, 32); n.tf = String(a.tf || "").slice(0, 8); } }
@@ -249,5 +257,5 @@
     const L = h.it.slice().sort((a, b) => { const p = box(a), q = box(b); return p.y - q.y || p.x - q.x; }), P = L.filter(i => i.v && i.t !== "tag").map(i => i.v.split("\n").filter(l => l.trim()).map(l => `<p>${esc(l)}</p>`).join("")).concat(L.filter(i => i.sym).map(i => `<p>Gráfico de ${esc(i.sym)} · ${esc(i.tf)}</p>`));
     return P.length ? P.join("") : L.length ? "<p>Hoja con dibujos</p>" : "";
   }
-  G.TkHoja = { COL, NAMES, BGS, PAPERS, LH, FONT, theme, themeOf, esc, es, wrap, box, boxAll, apply, move, handles, cornerF, drag, rr, flip, plot, range, yOf, priceAt, chartAt, sketch, simplify, penPath, touches, hit, riders, isBase, draw, svg, clean, cleanItem, html, setMeasure: f => { measure = f; } };
+  G.TkHoja = { COL, NAMES, BGS, PAPERS, LH, FONT, theme, themeOf, esc, es, wrap, lines, checkAt, toggle, box, boxAll, apply, move, handles, cornerF, drag, rr, flip, plot, range, yOf, priceAt, chartAt, sketch, simplify, penPath, touches, hit, riders, isBase, draw, svg, clean, cleanItem, html, setMeasure: f => { measure = f; } };
 })(typeof window !== "undefined" ? window : globalThis);

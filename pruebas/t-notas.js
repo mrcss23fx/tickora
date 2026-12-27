@@ -16,7 +16,7 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   const W = ms => page.waitForTimeout(ms), shot = async (n, full) => { if (SHOT) await page.screenshot({ path: `${SHOT}/${n}-${MOB ? "movil" : "ordenador"}${THEME ? "-claro" : ""}.png`, fullPage: !!full }); };
   const names = () => page.$$eval(".nt-c a>b", L => L.map(x => x.textContent));
   const menu = async (id, k) => { await page.click(`[data-ntm=${id}]`); await page.click(`.nt-pop [data-k=${k}]`); await W(150); };
-  await page.waitForSelector("[data-ntnew]"); await W(500); ok("sin hojas, invita a empezar", (await page.$$(".nt-c")).length === 0 && !(await page.$("#ntQ")));
+  await page.waitForSelector("[data-ntnew]"); await W(500); await shot("notas-vacia"); ok("siete maneras de empezar, con su dibujo", (await page.$$("[data-ntnew]")).length === 7 && (await page.$$(".nt-new .hj-th")).length === 6); ok("sin hojas, invita a empezar", (await page.$$(".nt-c")).length === 0 && !(await page.$("#ntQ")));
   await page.evaluate(P => { const S = TKAPP.S; S.pages = P; S.pagesLoaded = true; S.lastView = null; TKAPP.render(); }, PAGES);
   await page.waitForSelector(".nt-c"); await W(500);
   ok("salen las hojas y no las páginas de texto", (await names()).join("|") === "Ruptura del martes|Niveles del oro|Lo que aprendí en la semana|Ideas sueltas", await names());
@@ -29,8 +29,27 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   await page.click(".nt-old summary"); await W(150); await page.evaluate(() => document.querySelector(".nt-old").scrollIntoView({ block: "center" })); await shot("notas-antes");
   for (const [k, t] of [["dia", "Antes de empezar"], ["semana", "Repaso del"], ["libro", "Tu historia"], ["textos", "Chequeo antiguo"]]) { await page.evaluate(k => { location.hash = "#diario/" + k; }, k); await W(500); ok(`lo de antes: ${k}`, (await page.textContent("#main")).includes(t) && !!(await page.$(".nt-back"))); }
   await page.click("[data-djtab=hoy]"); await W(300); ok("las pestañas de antes siguen funcionando", /#diario\/dia$/.test(page.url())); await page.click(".nt-back"); await W(300);
-  await page.click('[data-ntnew="chart"]'); await page.waitForSelector(".hj-stage"); await W(700); ok("empezar con un gráfico abre la hoja con su panel", (await page.textContent("body")).includes("Traer un gráfico a la hoja")); await shot("notas-grafico");
-  await page.keyboard.press("Escape"); await page.click(".hj-back"); await page.waitForSelector("[data-ntnew]"); await W(300);
+  const its = () => page.evaluate(() => TK_HOJA.live.items);
+  const start = async k => { await page.evaluate(() => { location.hash = "#diario"; }); await page.waitForSelector("[data-ntnew]"); await W(250); await page.click(`[data-ntnew="${k}"]`); await page.waitForSelector(".hj-stage"); await W(500); };
+  const tapOn = async re => { // toca el principio del primer texto que encaje
+    const q = await page.evaluate(s => { const r = new RegExp(s), i = TK_HOJA.live.items.find(x => x.t === "text" && r.test(x.v || x.ph)), v = TK_HOJA.live.view, b = document.querySelector(".hj-stage").getBoundingClientRect(); return [b.left + (i.x + 7) * v.Z + v.ox, b.top + (i.y + 9) * v.Z + v.oy]; }, re);
+    await (MOB ? page.touchscreen.tap(...q) : page.mouse.click(...q)); await W(200);
+  };
+  await start("chart"); ok("«Analizar un gráfico» pregunta cuál", (await page.textContent("body")).includes("Traer un gráfico a la hoja"));
+  await page.click(".xmodal [data-go]"); await W(1200); let A = await its(); ok("trae las velas y las notas", A.some(i => i.sym) && A.filter(i => i.ph).length === 3, A.map(i => i.t)); await shot("notas-grafico");
+  await start("plan"); A = await its(); await shot("notas-plan"); ok("plan del día con tus límites", A.some(i => /Máximo|Arriesgo/.test(i.v || "")), A.length);
+  const lim = L => L.find(i => i.v === "Mis límites").y, y0 = lim(A);
+  await tapOn("^Sueño"); ok("un toque en un hueco y escribes", (await page.$$("textarea.hj-ed")).length === 1);
+  for (const w of ["Uno", "Dos", "Tres", "Cuatro", "Cinco", "Seis", "Siete"]) { await page.keyboard.type(w); await page.keyboard.press("Enter"); }
+  await page.keyboard.press("Escape"); await W(150); A = await its(); ok("se guarda lo escrito y lo de debajo baja", A.some(i => (i.v || "").startsWith("Uno")) && lim(A) > y0 + 20, [y0, lim(A)]);
+  await page.click('[data-a="fit"]'); await W(150); await tapOn("^☐ Está"); ok("un toque marca la casilla", (await its()).some(i => (i.v || "").startsWith("☑ Está")));
+  for (const k of ["semana", "patron", "ejemplo"]) { await start(k); await shot("notas-" + k); ok("hoja preparada: " + k, (await its()).length > 6); }
+  await start("trade"); await W(400); ok("sin operaciones, ofrece un gráfico", (await page.$$(".xmodal")).length === 1); await page.keyboard.press("Escape"); await W(150);
+  await page.evaluate(() => { location.hash = "#diario"; }); await W(400); const n0 = (await names()).length;
+  await start(""); await shot("notas-en-blanco"); await page.click(".hj-back"); await page.waitForSelector("[data-ntnew]"); await W(300); ok("una hoja en blanco sin tocar no se queda guardada", (await names()).length === n0, await names());
+  await start(""); await page.click('.hj-empty [data-go="check"]'); await page.keyboard.type("Uno"); await page.keyboard.press("Enter"); await page.keyboard.type("Dos"); await page.keyboard.press("Enter"); await page.keyboard.press("Escape"); await W(150);
+  ok("la lista sigue sola", (await its())[0].v.split("\n").join("|") === "☐ Uno|☐ Dos", (await its())[0]);
+  await page.click(".hj-back"); await page.waitForSelector("[data-ntnew]"); await W(300);
   const n = (await names()).length; await menu("h4", "del"); await W(200); await page.getByRole("button", { name: "Borrar", exact: true }).last().click(); await W(300); ok("quitar una hoja pregunta antes", (await names()).length === n - 1, await names());
   const E = errors.filter(e => !/TUNNEL|WebSocket|Failed to load|ERR_|frankfurter|503/.test(e)); ok("sin errores", !E.length, E.slice(0, 3));
   await browser.close(); console.log(bad ? "HAY FALLOS" : "TODO BIEN"); process.exit(bad ? 1 : 0);
