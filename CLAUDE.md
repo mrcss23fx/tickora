@@ -47,6 +47,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Es una página más del cuaderno (`docs`, col `page`) con el campo `hoja`; `html` lleva el resumen en texto para el buscador y el Informe. `extra.js` solo la abre (`TK_HOJA.view`, `bind`, `thumb`). «Página de texto» es el editor de siempre.
   - Las cosas de la hoja no se modifican: se cambia una por otra nueva (de ahí sale deshacer). Un tipo nuevo hay que ponerlo en `NUM` (lo que se acepta al abrir), `box`, `draw` y, si hace falta, `handles`.
   - Mientras la hoja está abierta, `render()` no repinta la página. Prueba: `pruebas/t-hoja.js`.
+- `ajustes-nube.js`: copia a la cuenta los ajustes que solo vivían en el navegador (fondo, colores, tema, vista de Inicio…) y los recupera en uno nuevo. Si añades un ajuste nuevo en `localStorage` que cueste elegir, ponlo en su lista `KEYS`.
 - `extra16.js`: Tickora como aplicación (tarjeta en Ajustes e invitación única en el móvil). `sw.js` solo guarda `sin-conexion.html`: no guardes ahí la app ni los datos, porque sin internet el diario saldría vacío. Prueba: `pruebas/t-app.js`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
 - `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
