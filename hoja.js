@@ -1,0 +1,399 @@
+/* Tickora · hoja libre del cuaderno (dic 2026): una hoja en blanco para escribir, dibujar y analizar el gráfico.
+   Se abre desde Diario › Notas › Cuaderno libre › «Hoja en blanco» (#diario/<id>). Se guarda en la página de siempre
+   (docs, col «page») dentro de «hoja»; en «html» va el resumen en texto que usan el buscador, las tarjetas y el Informe.
+   Las cuentas y el dibujo están en hoja-motor.js. extra.js solo llama a TK_HOJA.view / bind / thumb. */
+(function () {
+  "use strict";
+  const H = window.TkHoja, A = window.TKAPP; if (!H || !A) return;
+  const { S, sb, esc, toast, dayKey, lsGet, lsSet, isDark } = A;
+  const I = (d, s, w) => `<svg width="${s || 20}" height="${s || 20}" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w || 1.6}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const IC = {
+    sel: '<path d="M5 3l10.5 6.2-4.6 1.3-2.2 4.4z"/>', pen: '<path d="M3.5 16.5l1-4L13.4 3.6a1.4 1.4 0 012 0l1 1a1.4 1.4 0 010 2L7.5 15.5z"/><path d="M11.8 5.2l3 3"/>',
+    hl: '<path d="M6 11l6.5-7 4 3.7-6.6 6.8H7.6L6 13z"/><path d="M6.6 13.8L4 16.5h4"/><path d="M11 17h6"/>', era: '<path d="M8 16.5l-4.3-4.3a1.4 1.4 0 010-2l6.4-6.4a1.4 1.4 0 012 0l4 4a1.4 1.4 0 010 2l-6.6 6.7z"/><path d="M7 7l6.3 6.3M8 16.5h8.5"/>',
+    text: '<path d="M4 6V4h12v2M10 4v12.5M7.5 16.5h5"/>', shape: '<rect x="3" y="3" width="8.5" height="8.5" rx="1.5"/><circle cx="12.8" cy="12.8" r="4.2"/>',
+    els: '<path d="M6 3v2.5M6 13v4M14 3v4M14 14.5V17"/><rect x="4" y="5.5" width="4" height="7.5" rx="1"/><rect x="12" y="7" width="4" height="7.5" rx="1" fill="currentColor"/>', chart: '<path d="M3 3v14h14"/><path d="M6 12.5l3-4 2.5 2.2L16 5.5"/>', img: '<rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.3" cy="8.2" r="1.3"/><path d="M4 14.5l4-3.6 2.6 2.2 2.6-2.8 3.4 3.6"/>',
+    undo: '<path d="M7 4L3.5 7.5 7 11"/><path d="M3.5 7.5H12a4.5 4.5 0 010 9H8"/>', redo: '<path d="M13 4l3.5 3.5L13 11"/><path d="M16.5 7.5H8a4.5 4.5 0 000 9h4"/>', more: '<path d="M4.5 10h0M10 10h0M15.5 10h0" stroke-width="2.6"/>', back: '<path d="M12.5 4.5L7 10l5.5 5.5"/>',
+    full: '<path d="M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4"/>', small: '<path d="M7 3v4H3M13 3v4h4M7 17v-4H3M13 17v-4h4"/>', hand: '<path d="M6 10V5.2a1.2 1.2 0 012.4 0V9 3.9a1.2 1.2 0 012.4 0V9 4.8a1.2 1.2 0 012.4 0V10 7a1.2 1.2 0 012.3 0v5a5 5 0 01-5 5h-1a5 5 0 01-4-2l-3-4.4a1.2 1.2 0 012-1.3z"/>',
+    dup: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V4.5A1.5 1.5 0 0011.5 3h-7A1.5 1.5 0 003 4.5v7A1.5 1.5 0 004.5 13H7"/>', del: '<path d="M4 6h12M8 6V4h4v2M5.5 6l.8 10.5h7.4L14.5 6"/>', name: '<path d="M3 5.5h8l5.5 4.5L11 14.5H3z"/>', flip: '<path d="M6 16V4M3 7l3-3 3 3M14 4v12M11 13l3 3 3-3"/>', order: '<rect x="3" y="3" width="9" height="9" rx="1.5" fill="currentColor" fill-opacity=".35"/><rect x="8" y="8" width="9" height="9" rx="1.5"/>',
+    fit: '<path d="M3 7V4a1 1 0 011-1h3M13 3h3a1 1 0 011 1v3M17 13v3a1 1 0 01-1 1h-3M7 17H4a1 1 0 01-1-1v-3"/><circle cx="10" cy="10" r="2"/>', check: '<path d="M4.5 10.5l3.5 3.5 7.5-8"/>', down: '<path d="M10 3v10M6 9l4 4 4-4M4 17h12"/>', day: '<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4"/>', x: '<path d="M5 5l10 10M15 5L5 15"/>'
+  };
+  const TOOLS = [["sel", "Elegir", "Elegir y mover (V)"], ["pen", "Lápiz", "Lápiz (L)"], ["hl", "Marcador", "Marcador (M)"], ["era", "Borrar", "Borrar dibujos (B). Los gráficos y las imágenes se quitan eligiéndolos"], ["text", "Texto", "Texto (T)"], ["shape", "Formas", "Líneas, flechas, rectángulos y círculos"], ["els", "Elementos", "Velas, niveles, operaciones y etiquetas"], ["chart", "Gráfico", "Traer un gráfico de verdad"], ["img", "Imagen", "Añadir una imagen (o pégala con Ctrl+V)"]];
+  /* cada elemento: [clave, nombre, dibujo de muestra 44×30] */
+  const SHAPES = [["line", "Línea", '<path d="M6 25L38 5"/>'], ["arrow", "Flecha", '<path d="M6 25L38 5M28 5h10v10"/>'], ["rect", "Rectángulo", '<rect x="7" y="5" width="30" height="20" rx="3"/>'], ["oval", "Círculo", '<ellipse cx="22" cy="15" rx="15" ry="10.5"/>']];
+  const ELS = [
+    ["Velas", [["sketch", "Velas a mano", '<path d="M4 24C12 4 18 26 26 13S36 8 40 4" stroke-dasharray="3 3"/><g class="f"><rect x="6" y="14" width="4" height="8"/><rect x="14" y="10" width="4" height="7"/><rect x="24" y="12" width="4" height="8"/><rect x="33" y="5" width="4" height="8"/></g>'], ["cup", "Vela alcista", '<path d="M22 2v26"/><rect class="f" x="17" y="8" width="10" height="13" rx="1.5"/>'], ["cdn", "Vela bajista", '<path d="M22 2v26" class="g"/><rect class="fg" x="17" y="8" width="10" height="13" rx="1.5"/>']]],
+    ["Niveles", [["lvl", "Nivel", '<path d="M4 15h36"/><path d="M6 24l7-8 6 6 8-7 5 6 6-6" class="g"/>'], ["zone", "Zona", '<rect class="z" x="4" y="9" width="36" height="12" rx="2"/>'], ["chan", "Canal", '<path d="M5 19L34 4M10 27L39 12"/>'], ["fib", "Fibonacci", '<path d="M5 4h34M5 11h34M5 15h34M5 19h34M5 26h34"/>']]],
+    ["Operación", [["long", "Compra", '<rect class="z" x="6" y="3" width="32" height="15"/><rect class="zg" x="6" y="18" width="32" height="8"/><path d="M6 18h32"/>'], ["short", "Venta", '<rect class="zg" x="6" y="4" width="32" height="8"/><rect class="z" x="6" y="12" width="32" height="15"/><path d="M6 12h32"/>']]]
+  ];
+  const TAGS = ["HH", "HL", "LH", "LL", "BOS", "CHoCH", "Liquidez", "Soporte", "Resistencia", "Entrada", "Stop", "Objetivo"];
+  const PLACE = { line: 1, arrow: 1, rect: 1, oval: 1, cup: 1, cdn: 1, lvl: 1, zone: 1, chan: 1, fib: 1, long: 1, short: 1, tag: 1 };
+  const HINT = { sketch: "Dibuja el recorrido del precio y saldrán las velas", lvl: "Toca donde quieras el nivel", long: "Toca donde quieras la entrada", short: "Toca donde quieras la entrada", cup: "Toca donde quieras la vela", cdn: "Toca donde quieras la vela", tag: "Toca donde quieras la etiqueta", text: "Toca donde quieras escribir", zone: "Arrastra para marcar la zona", fib: "Arrastra de un extremo del movimiento al otro", chan: "Arrastra a lo largo del canal" };
+  const HASC = { pen: 1, line: 1, arrow: 1, rect: 1, oval: 1, text: 1, lvl: 1, zone: 1, chan: 1, fib: 1, tag: 1 }, HASW = { pen: "w", line: "w", arrow: "w", rect: "k", oval: "k" }, HASV = { lvl: "Nombre del nivel", zone: "Nombre de la zona", tag: "Texto de la etiqueta" };
+  const WID = [2, 4, 8], HLW = [12, 20, 32], SIZ = [["S", 15], ["M", 20], ["L", 30], ["XL", 46]];
+
+  { const c = document.createElement("canvas").getContext("2d"), memo = new Map(); // ancho de verdad de cada texto
+    H.setMeasure((t, s, b) => { const k = (b ? 1 : 0) + t; let v = memo.get(k); if (v == null) { c.font = `${b ? 700 : 450} 100px ${H.FONT}`; v = c.measureText(t).width; if (memo.size > 5000) memo.clear(); memo.set(k, v); } return v * s / 100; });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { memo.clear(); if (live) live.repaint(); }); }
+  const themeFor = h => { const dark = h.paper === "app" ? isDark() : h.paper === "oscura", C = window.TkChart && TkChart.U && TkChart.U.CFG || {}, ok = v => /^#[0-9a-f]{6}$/i.test(v || ""); return H.theme(dark, Object.assign({}, ok(C.up) && h.paper === "app" ? { up: C.up } : {}, ok(C.down) && h.paper === "app" ? { down: C.down } : {})); };
+
+  let live = null; // la hoja abierta: sobrevive a los repintados de la página
+  const view = p => `<div class="hj-host" data-hj="${esc(p.id)}"></div>`;
+  function bind(p, D) {
+    const host = document.querySelector("[data-hj]"); if (!host) return;
+    if (live && live.id !== p.id) live.close();
+    if (!live) live = open(p, D);
+    host.appendChild(live.root); live.layout();
+  }
+
+  function open(p, D) {
+    const h = H.clean(p.hoja); let L = h.it, past = [], next = [], sel = [], tool = L.length ? "sel" : "pen", tagV = "HH", pop = null, Z = 1, ox = 0, oy = 0, th = themeFor(h), placed = false, penSeen = false, ed = null, dead = false;
+    const st = Object.assign({ c: "tinta", hc: "amarillo", ec: "morado", w: 1, hw: 1, s: 1 }, lsGet("tk-hoja", {}));
+    if (!H.COL[st.c]) st.c = "tinta"; if (!H.COL[st.hc]) st.hc = "amarillo"; if (!H.COL[st.ec]) st.ec = "morado"; ["w", "hw"].forEach(k => { if (!WID[st[k]]) st[k] = 1; }); if (!SIZ[st.s]) st.s = 1;
+    const keepSt = () => lsSet("tk-hoja", st);
+    const root = document.createElement("section"); root.className = "hj"; root.setAttribute("aria-label", "Hoja libre");
+    root.innerHTML = `<header class="hj-bar"><a class="hj-b hj-back" href="#diario" aria-label="Volver al diario">${I(IC.back, 18, 2)}<span>Diario</span></a>
+        <input class="hj-title" placeholder="Sin título" maxlength="120" aria-label="Título de la hoja" value="${esc(p.title || "")}">
+        <span class="hj-saved" role="status"></span>
+        <button type="button" class="hj-b" data-a="undo" title="Deshacer (Ctrl+Z)" aria-label="Deshacer">${I(IC.undo)}</button><button type="button" class="hj-b" data-a="redo" title="Rehacer (Ctrl+Mayús+Z)" aria-label="Rehacer">${I(IC.redo)}</button>
+        <button type="button" class="hj-b hj-pc" data-a="full" title="Pantalla completa" aria-label="Pantalla completa">${I(IC.full)}</button>
+        <button type="button" class="hj-b" data-a="menu" title="Más opciones" aria-label="Más opciones" aria-haspopup="true">${I(IC.more)}</button></header>
+      <div class="hj-body"><nav class="hj-tools" role="toolbar" aria-label="Herramientas">${TOOLS.map(([k, l, t]) => `<button type="button" data-t="${k}" title="${esc(t)}" aria-label="${esc(l)}">${I(IC[k], 21)}<span>${l}</span></button>`).join("")}</nav>
+        <div class="hj-stage" tabindex="0" role="application" aria-label="Hoja en blanco"><svg class="hj-svg"><g class="hj-w"><g class="hj-it"></g><g class="hj-tmp"></g></g><g class="hj-ui"></g></svg>
+          <div class="hj-empty"><b>Tu hoja en blanco</b><span>Dibuja con el lápiz, toca <i>Texto</i> para escribir o trae un <i>Gráfico</i> y analízalo encima.</span></div>
+          <div class="hj-opt" role="toolbar" aria-label="Opciones" hidden></div><div class="hj-hint" role="status" hidden></div>
+          <div class="hj-zoom"><button type="button" data-a="hand" title="Mover la hoja (H). También con la barra espaciadora o con dos dedos" aria-label="Mover la hoja">${I(IC.hand, 18)}</button><button type="button" data-a="zo" aria-label="Alejar">−</button><button type="button" data-a="z1" class="hj-pct" title="Tamaño normal" aria-label="Tamaño normal">100 %</button><button type="button" data-a="zi" aria-label="Acercar">+</button><button type="button" data-a="fit" title="Ver toda la hoja" aria-label="Ver toda la hoja">${I(IC.fit, 18)}</button></div></div></div>
+      <input type="file" accept="image/*" hidden>`;
+    const $ = q => root.querySelector(q), stage = $(".hj-stage"), W = $(".hj-w"), GI = $(".hj-it"), TMP = $(".hj-tmp"), UI = $(".hj-ui"), OPT = $(".hj-opt"), HN = $(".hj-hint"), title = $(".hj-title"), saved = $(".hj-saved"), file = $("input[type=file]");
+    const NS = "http://www.w3.org/2000/svg", nodes = new Map();
+
+    /* ---- guardar ---- */
+    let timer = null, dirty = false, busy = null;
+    const setSaved = (k, t) => { saved.dataset.k = k; saved.innerHTML = (k === "ok" ? I(IC.check, 14, 2.2) : "") + `<span>${t}</span>`; };
+    const mark = () => { dirty = true; setSaved("w", "Guardando…"); clearTimeout(timer); timer = setTimeout(flush, L.some(i => i.t === "img") ? 1500 : 800); };
+    async function flush() {
+      if (busy) return busy.then(() => dirty ? flush() : undefined);
+      if (!dirty || p.gone) return; dirty = false; clearTimeout(timer);
+      p.title = title.value.trim(); p.hoja = { v: 1, bg: h.bg, paper: h.paper, it: L }; p.html = H.html(p.hoja);
+      busy = D.savePage(p).catch(() => false); const ok = await busy; busy = null;
+      if (!ok) { dirty = true; setSaved("no", "Sin guardar"); clearTimeout(timer); if (!p.gone) timer = setTimeout(flush, 6000); } // lo vuelve a intentar solo
+      else if (!dirty) setSaved("ok", "Guardado");
+    }
+
+    /* ---- pintar ---- */
+    const node = s => { const g = document.createElementNS(NS, "g"); g.innerHTML = s; return g; };
+    const onChart = it => it.t === "lvl" || it.t === "pos" || it.t === "fib"; // sus precios dependen del gráfico de debajo
+    function paint() {
+      const seen = new Set(L); nodes.forEach((n, it) => { if (!seen.has(it)) { n.remove(); nodes.delete(it); } });
+      L.forEach((it, i) => { let n = nodes.get(it); if (!n || onChart(it)) { const m = node(H.draw(it, th, L)); if (n) n.replaceWith(m); n = m; nodes.set(it, n); } if (GI.children[i] !== n) GI.insertBefore(n, GI.children[i] || null); });
+      $(".hj-empty").hidden = L.length > 0 || !!ed; $('[data-a="undo"]').disabled = !past.length; $('[data-a="redo"]').disabled = !next.length;
+      paintUi();
+    }
+    function repaint() { th = themeFor(h); nodes.forEach(n => n.remove()); nodes.clear(); root.classList.toggle("hj-dark", th.dark); stage.style.setProperty("--pap", th.paper); view_(); paint(); opts(); }
+    const sx = x => x * Z + ox, sy = y => y * Z + oy;
+    function paintUi() {
+      sel = sel.filter(i => L.includes(i)); let s = ""; const b1 = sel.length === 1 && H.box(sel[0]), hr = b1 ? Math.max(8, Math.min(matchMedia("(pointer:coarse)").matches ? 17 : 11, sel[0].x1 != null ? 99 : Math.max(b1.w, b1.h) * Z / 5)) : 0; // en cosas pequeñas, que las asas no tapen lo de dentro
+      sel.forEach(it => { const b = H.box(it), q = it.x1 != null ? 0 : 5; if (it.t !== "line" && it.t !== "arrow") s += `<rect class="hj-sb" x="${sx(b.x) - q}" y="${sy(b.y) - q}" width="${b.w * Z + 2 * q}" height="${b.h * Z + 2 * q}" rx="4"/>`; });
+      if (sel.length === 1 && !ed) H.handles(sel[0]).forEach(k => { s += `<g data-h="${k.k}" style="cursor:${k.cur}"><circle class="hj-hh" cx="${sx(k.x)}" cy="${sy(k.y)}" r="${hr}"/><circle class="hj-hd" cx="${sx(k.x)}" cy="${sy(k.y)}" r="5.5"/></g>`; });
+      UI.innerHTML = s;
+    }
+    function view_() {
+      W.setAttribute("transform", `translate(${ox} ${oy}) scale(${Z})`);
+      const g = 28 * Z * (Z < .5 ? 2 : 1), c = th.dark ? "rgba(255,255,255," : "rgba(20,20,22,";
+      stage.style.backgroundImage = h.bg === "liso" ? "none" : h.bg === "puntos" ? `radial-gradient(circle at 1px 1px,${c}.2) 1px,transparent 1.4px)` : h.bg === "rayas" ? `linear-gradient(${c}.1) 1px,transparent 1px)` : `linear-gradient(${c}.08) 1px,transparent 1px),linear-gradient(90deg,${c}.08) 1px,transparent 1px)`;
+      stage.style.backgroundSize = `${g}px ${g}px`; stage.style.backgroundPosition = `${ox}px ${oy}px`; $(".hj-pct").textContent = Math.round(Z * 100) + " %"; paintUi(); if (ed) ed.place();
+    }
+    function zoomAt(x, y, k) { const z = Math.max(.15, Math.min(6, Z * k)); ox = x - (x - ox) * z / Z; oy = y - (y - oy) * z / Z; Z = z; view_(); }
+    function fit() { const b = H.boxAll(L), r = stage.getBoundingClientRect(); if (!r.width) return; if (!b) { Z = 1; ox = 0; oy = 0; return view_(); } const m = Math.min(48, r.width * .07), up = 40; Z = Math.max(.15, Math.min(1, (r.width - 2 * m) / Math.max(b.w, 1), (r.height - m - 2 * up) / Math.max(b.h, 1))); ox = (r.width - b.w * Z) / 2 - b.x * Z; oy = Math.max(up, (r.height - b.h * Z) / 2) - b.y * Z; view_(); }
+    function layout() { const r = root.getBoundingClientRect(); if (!root.classList.contains("full")) root.style.setProperty("--hj-top", Math.max(0, Math.round(r.top + (window.scrollY || 0))) + "px"); if (!placed && stage.clientWidth) { placed = true; fit(); } }
+
+    /* ---- cambios (con deshacer) ---- */
+    const commit = N => { past.push(L); if (past.length > 200) past.shift(); next = []; L = N; paint(); mark(); };
+    const undo = (a, b) => { if (ed) ed.end(); if (!a.length) return; b.push(L); L = a.pop(); paint(); opts(); mark(); };
+    const swap = m => L.map(i => m.get(i) || i); // m: antiguo → nuevo
+    const change = f => { const m = new Map(sel.map(i => [i, f(i)])); sel = sel.map(i => m.get(i)); commit(swap(m)); opts(); };
+    const add = its => { commit(L.concat(its)); };
+    const setTool = t => { if (ed) ed.end(); tool = t; if (t !== "sel") sel = []; closePop(); paintUi(); opts(); };
+    const choose = its => { tool = "sel"; sel = its; paintUi(); opts(); };
+    const remove = () => { if (!sel.length) return; const s = new Set(sel); sel = []; commit(L.filter(i => !s.has(i))); opts(); };
+    const dup = () => { if (!sel.length) return; const n = sel.map(i => H.move(i, 24, 24)); add(n); choose(n); };
+
+    /* ---- barra de opciones ---- */
+    function opts() {
+      root.dataset.tool = tool; root.querySelectorAll("[data-t]").forEach(b => { const k = b.dataset.t; b.setAttribute("aria-pressed", String(k === tool || (k === "shape" && SHAPES.some(x => x[0] === tool)) || (k === "els" && !SHAPES.some(x => x[0] === tool) && (PLACE[tool] || tool === "sketch")))); });
+      $('[data-a="hand"]').setAttribute("aria-pressed", String(tool === "hand"));
+      const O = sel.length ? sel : null, one = O && O.length === 1 ? O[0] : null, kind = { long: "pos", short: "pos", cup: "candle", cdn: "candle" }[tool] || tool, has = M => O ? O.some(i => M[i.t]) : !!M[kind === "hl" ? "pen" : kind];
+      const cur = O ? (O.find(i => HASC[i.t]) || {}).c : colOf(), isHl = O ? O.every(i => i.hl) : tool === "hl", WW = isHl ? HLW : WID, wOf = i => i[HASW[i.t]], cw = O ? wOf(O.find(i => HASW[i.t]) || {}) : WW[isHl ? st.hw : st.w];
+      let s = "";
+      if (has(HASC)) s += `<span class="hj-cs">${Object.keys(H.COL).map(k => `<button type="button" data-c="${k}" aria-pressed="${k === cur}" title="${H.NAMES[k]}" aria-label="${H.NAMES[k]}" style="--k:${th.col(k)}"></button>`).join("")}</span>`;
+      if (has(HASW)) s += `<span class="hj-ws">${WW.map((w, i) => `<button type="button" data-w="${i}" aria-pressed="${w === cw}" aria-label="${["Fino", "Medio", "Grueso"][i]}" title="${["Fino", "Medio", "Grueso"][i]}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join("")}</span>`;
+      if (O && O.every(i => i.t !== "pen" && HASW[i.t] || i.t === "lvl")) s += `<button type="button" data-o="dash" aria-pressed="${!!O[0].d}" title="Línea discontinua" aria-label="Línea discontinua">${I('<path d="M2 10h3.5M8.2 10h3.5M14.5 10H18"/>', 19, 2.2)}</button>`;
+      if (has({ text: 1 })) { const t = O && O.find(i => i.t === "text"), z = t ? t.s : SIZ[st.s][1]; s += `<span class="hj-ss">${SIZ.map(([l, v], i) => `<button type="button" data-s="${i}" aria-pressed="${v === z}" aria-label="Letra ${l}">${l}</button>`).join("")}</span><button type="button" data-o="bold" aria-pressed="${!!(t ? t.b : st.b)}" title="Negrita" aria-label="Negrita"><b>B</b></button><button type="button" data-o="note" aria-pressed="${!!(t ? t.n : st.n)}" title="Con fondo, como una nota adhesiva" aria-label="Con fondo">${I('<path d="M4 4h12v8l-4 4H4z"/><path d="M16 12h-4v4"/>', 18)}</button>`; }
+      if (O) {
+        if (one && (HASV[one.t] || one.t === "text")) s += `<button type="button" data-o="name" class="hj-tx">${I(one.t === "text" ? IC.pen : IC.name, 17)}<span>${one.t === "text" ? "Editar" : "Nombre"}</span></button>`;
+        if (one && one.t === "pos") s += `<button type="button" data-o="flip" class="hj-tx">${I(IC.flip, 17)}<span>${one.g < one.e ? "Pasar a venta" : "Pasar a compra"}</span></button>`;
+        s += `<button type="button" data-o="dup" title="Duplicar (Ctrl+D)" aria-label="Duplicar">${I(IC.dup, 18)}</button><button type="button" data-o="order" title="Enviar detrás" aria-label="Enviar detrás">${I(IC.order, 18)}</button><button type="button" data-o="del" title="Borrar (Supr)" aria-label="Borrar">${I(IC.del, 18)}</button>`;
+      }
+      OPT.innerHTML = s; OPT.hidden = !s; const hint = sel.length ? "" : HINT[tool] || ""; HN.textContent = hint; HN.hidden = !hint;
+    }
+    const colKey = () => tool === "hl" ? "hc" : tool === "pen" || tool === "text" || SHAPES.some(x => x[0] === tool) ? "c" : "ec", colOf = () => st[colKey()];
+    ["pointerdown", "mousedown"].forEach(t => OPT.addEventListener(t, e => { if (ed) e.preventDefault(); })); // cambiar el color sin dejar de escribir
+    OPT.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+      if (ed && ed.it && (d.c || d.s || d.o === "bold" || d.o === "note")) { if (d.c) ed.it.c = st.c = d.c; if (d.s) { st.s = +d.s; ed.it.s = SIZ[d.s][1]; } if (d.o === "bold") ed.it.b = st.b = ed.it.b ? 0 : 1; if (d.o === "note") ed.it.n = st.n = ed.it.n ? 0 : 1; keepSt(); ed.place(); opts(); return; }
+      if (d.c) { if (sel.length) change(i => HASC[i.t] ? Object.assign({}, i, { c: d.c }) : i); else { st[colKey()] = d.c; keepSt(); opts(); } }
+      else if (d.w) { if (sel.length) change(i => HASW[i.t] ? Object.assign({}, i, { [HASW[i.t]]: (i.hl ? HLW : WID)[d.w] }) : i); else { st[tool === "hl" ? "hw" : "w"] = +d.w; keepSt(); opts(); } }
+      else if (d.s) { st.s = +d.s; keepSt(); if (sel.length) change(i => i.t === "text" ? Object.assign({}, i, { s: SIZ[d.s][1] }) : i); else opts(); }
+      else if (d.o === "bold" || d.o === "note") { const k = d.o === "bold" ? "b" : "n", v = sel.length ? (sel.find(i => i.t === "text")[k] ? 0 : 1) : st[k] ? 0 : 1; st[k] = v; keepSt(); if (sel.length) change(i => i.t === "text" ? Object.assign({}, i, { [k]: v }) : i); else opts(); }
+      else if (d.o === "dash") { const v = sel[0].d ? 0 : 1; change(i => Object.assign({}, i, { d: v })); }
+      else if (d.o === "flip") change(H.flip); else if (d.o === "dup") dup(); else if (d.o === "del") remove();
+      else if (d.o === "order") { const s = new Set(sel); commit(sel.concat(L.filter(i => !s.has(i)))); }
+      else if (d.o === "name") edit(sel[0]);
+    });
+
+    /* ---- escribir ---- */
+    function edit(it, at) {
+      if (ed) ed.end();
+      const isT = !it || it.t === "text", ta = document.createElement(isT ? "textarea" : "input"); ta.className = "hj-ed" + (isT ? "" : " one"); ta.setAttribute("aria-label", isT ? "Escribe aquí" : HASV[it.t]);
+      const cur = isT ? Object.assign(it ? Object.assign({}, it) : { t: "text", x: at.x, y: at.y - SIZ[st.s][1] * .7, w: Math.max(160, Math.min(560, (stage.clientWidth - 24 - sx(at.x)) / Z)), s: SIZ[st.s][1], c: st.c, b: st.b ? 1 : 0, n: st.n ? 1 : 0, v: "" }) : Object.assign({}, it);
+      if (it && nodes.get(it) && isT) nodes.get(it).style.display = "none";
+      ta.value = cur.v || ""; if (!isT) { ta.maxLength = 60; ta.placeholder = HASV[it.t]; }
+      const place = () => {
+        if (!isT) { const b = H.box(it); ta.style.left = Math.max(8, Math.min(stage.clientWidth - 228, sx(b.x))) + "px"; ta.style.top = Math.max(60, sy(b.y) - 44) + "px"; return; }
+        ta.style.cssText = `left:${sx(cur.x)}px;top:${sy(cur.y)}px;width:${cur.w + 4}px;font-size:${cur.s}px;line-height:${H.LH};font-weight:${cur.b ? 700 : 450};color:${cur.n ? th.col("tinta") : th.col(cur.c)};caret-color:${th.col("morado")};transform:scale(${Z});${cur.n ? `background:color-mix(in srgb,${th.col(cur.c)} 16%,${th.paper});box-shadow:0 0 0 14px color-mix(in srgb,${th.col(cur.c)} 16%,${th.paper})` : ""}`;
+        ta.style.height = "auto"; ta.style.height = Math.max(cur.s * H.LH, ta.scrollHeight) + "px";
+      };
+      const end = no => {
+        if (!ed) return; ed = null; ta.remove(); const v = ta.value.replace(/\s+$/, "").replace(/^[-*] /gm, "• "); // «- » al principio de la línea hace una lista
+        if (it && nodes.get(it)) nodes.get(it).style.display = "";
+        if (no) { paint(); return; }
+        if (isT && !v.trim()) { if (it) commit(L.filter(i => i !== it)); else paint(); opts(); return; }
+        const n = Object.assign({}, cur, { v: isT ? v : v.trim() }); if (!isT && it.t === "tag" && !n.v) { paint(); return; }
+        if (it) { if (JSON.stringify(n) === JSON.stringify(it)) { paint(); return; } const was = sel.includes(it); commit(L.map(i => i === it ? n : i)); if (was) sel = [n]; } else add([n]);
+        paintUi(); opts();
+      };
+      ed = { end, place, ta, it: isT ? cur : null }; stage.appendChild(ta); place(); paint(); if (isT) { ta.addEventListener("input", place); if (it) { tool = "text"; sel = []; paintUi(); opts(); } }
+      ta.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape" || (e.key === "Enter" && (!isT || e.ctrlKey || e.metaKey))) { e.preventDefault(); end(); if (tool === "text") setTool("sel"); stage.focus({ preventScroll: true }); } });
+      ta.addEventListener("blur", () => setTimeout(() => { if (ed && ed.place === place && document.activeElement !== ta) { end(); if (tool === "text") setTool("sel"); } }, 0));
+      if (matchMedia("(pointer:coarse)").matches && isT && sy(cur.y) > stage.clientHeight * .35) { oy -= sy(cur.y) - stage.clientHeight * .22; view_(); } // que no lo tape el teclado
+      ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
+    }
+
+    /* ---- poner cosas nuevas ---- */
+    function make(k, a, b, tap) {
+      const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y), w = Math.abs(a.x - b.x), h2 = Math.abs(a.y - b.y), c = colOf(), z = 1 / Math.max(.5, Math.min(Z, 1.5)), box = (dw, dh) => tap ? { x: a.x - dw / 2, y: a.y - dh / 2, w: dw, h: dh } : { x, y, w: Math.max(w, 8), h: Math.max(h2, 8) }, ln = (dx, dy) => tap ? { x1: a.x - dx / 2, y1: a.y + dy / 2, x2: a.x + dx / 2, y2: a.y - dy / 2 } : { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+      switch (k) {
+        case "line": case "arrow": return Object.assign({ t: k, c, w: WID[st.w] }, ln(140 * z, 60 * z));
+        case "rect": case "oval": return Object.assign({ t: k, c, k: WID[st.w] }, box(150 * z, 100 * z));
+        case "zone": return Object.assign({ t: "zone", c }, box(240 * z, 60 * z));
+        case "cup": case "cdn": return Object.assign({ t: "candle", up: k === "cup" ? 1 : 0, a: .2, z: .2 }, box(26 * z, 120 * z));
+        case "chan": return Object.assign({ t: "chan", c, o: 70 * z }, ln(220 * z, 90 * z));
+        case "fib": return Object.assign({ t: "fib", c }, ln(200 * z, 180 * z));
+        case "lvl": { const g = tap && H.chartAt(L, a.x, a.y); if (g) { const q = H.plot(g); return { t: "lvl", c, x: q.x, y: a.y, w: q.w }; } return tap ? { t: "lvl", c, x: a.x - 150 * z, y: a.y, w: 300 * z } : { t: "lvl", c, x, y: a.y, w: Math.max(w, 40) }; }
+        case "long": case "short": { const up = k === "long" ? -1 : 1, d = tap ? 50 * z : Math.max(20, h2 / 2); return { t: "pos", x: tap ? a.x : x, w: tap ? 200 * z : Math.max(w, 80), e: a.y, g: a.y + up * 2 * d, s: a.y - up * d }; }
+        case "tag": return { t: "tag", c, x: b.x, y: b.y, v: tagV };
+      }
+    }
+
+    /* ---- dedo, ratón y lápiz ---- */
+    const P = new Map(); let act = null, space = false, lastTap = 0;
+    const loc = e => { const r = stage.getBoundingClientRect(); return { X: e.clientX - r.left, Y: e.clientY - r.top }; }, wor = q => ({ x: (q.X - ox) / Z, y: (q.Y - oy) / Z });
+    const cancel = () => { TMP.innerHTML = ""; if (act && act.k === "drag") { act.nodes.forEach(([n]) => n.removeAttribute("transform")); GI.querySelectorAll("[data-ghost]").forEach(n => n.remove()); nodes.forEach(n => { n.style.display = ""; }); } if (act && act.gone) act.gone.forEach(i => { const n = nodes.get(i); if (n) n.style.opacity = ""; }); act = null; };
+    stage.addEventListener("pointerdown", e => {
+      if (e.target.closest(".hj-opt,.hj-zoom,.hj-ed")) return;
+      closePop(); if (ed) { const wasNew = tool === "text"; ed.end(); if (wasNew) { setTool("sel"); return; } }
+      e.preventDefault(); stage.focus({ preventScroll: true }); try { stage.setPointerCapture(e.pointerId); } catch (x) { /* ya se levantó */ }
+      const q = loc(e), w = wor(q); P.set(e.pointerId, q); if (e.pointerType === "pen") penSeen = true;
+      if (P.size === 2) { cancel(); const [a, b] = [...P.values()]; act = { k: "pinch", d: Math.hypot(a.X - b.X, a.Y - b.Y), mx: (a.X + b.X) / 2, my: (a.Y + b.Y) / 2 }; return; }
+      if (P.size > 2 || act) return;
+      const drawT = tool === "pen" || tool === "hl" || tool === "era";
+      if (e.button === 1 || space || tool === "hand" || (penSeen && e.pointerType === "touch" && drawT)) { act = { k: "pan", X: q.X, Y: q.Y }; root.classList.add("grab"); return; } // con lápiz digital, el dedo mueve la hoja
+      if (e.button !== 0) return;
+      const tol = (e.pointerType === "touch" ? 14 : 7) / Z;
+      if (tool === "pen" || tool === "hl" || tool === "sketch") { act = { k: "ink", p: [w.x, w.y], el: null }; ink(); return; }
+      if (tool === "era") { act = { k: "era", gone: new Set(), w }; erase(w, tol); return; }
+      if (tool === "text") { act = { k: "text", w, q }; return; }
+      if (PLACE[tool]) { act = { k: "place", a: w, b: w, q, tap: true }; if (tool !== "tag") return; ghost(); return; }
+      const t = H.hit(L, w.x, w.y, tol), now = Date.now(), dbl = now - lastTap < 350 && act === null && sel.length === 1 && t === sel[0]; lastTap = now;
+      if (dbl && t && (t.t === "text" || HASV[t.t])) { act = { k: "none" }; lastTap = 0; setTimeout(() => { act = null; edit(t); }, 0); return; }
+      const hEl = e.target.closest("[data-h]");
+      if (hEl && sel.length === 1) { act = { k: "size", hk: hEl.dataset.h, it: sel[0], n: null, a: w, rid: H.riders(L, sel[0]) }; return; }
+      if (!t) { if (!e.shiftKey) { sel = []; } act = { k: "box", a: w, b: w, base: sel.slice(), touch: e.pointerType === "touch", q }; paintUi(); opts(); return; }
+      if (e.shiftKey) sel = sel.includes(t) ? sel.filter(i => i !== t) : sel.concat([t]); else if (!sel.includes(t)) sel = [t];
+      const mv = new Set(sel); sel.forEach(i => H.riders(L, i).forEach(r => mv.add(r))); // lo dibujado encima del gráfico va con él
+      act = { k: "drag", a: w, q, moved: false, its: L.filter(i => mv.has(i)), nodes: [], dx: 0, dy: 0 }; act.nodes = act.its.map(i => [nodes.get(i), i]); paintUi(); opts();
+    });
+    function ink() {
+      if (tool === "sketch") { const v = H.sketch(act.p); TMP.innerHTML = (v ? H.draw(v, th, L) : "") + `<path d="${H.penPath(act.p)}" fill="none" stroke="${th.col("gris")}" stroke-width="${1.5 / Z}" stroke-dasharray="${4 / Z} ${4 / Z}"/>`; act.v = v; return; }
+      const it = penItem(act.p); if (!act.el) { TMP.innerHTML = H.draw(it, th, L); act.el = TMP.firstChild; } else act.el.setAttribute("d", H.penPath(act.p));
+    }
+    const penItem = pts => tool === "hl" ? { t: "pen", c: st.hc, w: HLW[st.hw], hl: 1, p: pts } : { t: "pen", c: st.c, w: WID[st.w], p: pts };
+    function erase(w, tol) { L.forEach(i => { if (!act.gone.has(i) && !H.isBase(i) && H.touches(i, w.x, w.y, tol)) { act.gone.add(i); nodes.get(i).style.opacity = .15; } }); }
+    function ghost() { TMP.innerHTML = `<g opacity=".75">${H.draw(H.cleanItem(rnd(make(tool, act.a, act.b, act.tap))) || { t: "" }, th, L)}</g>`; }
+    const rnd = o => { const n = {}; for (const k in o) n[k] = typeof o[k] === "number" ? Math.round(o[k] * 1000) / 1000 : o[k]; return n; };
+    stage.addEventListener("pointermove", e => {
+      if (!P.has(e.pointerId)) return; const q = loc(e), w = wor(q); P.set(e.pointerId, q); if (!act) return;
+      if (act.k === "pinch") { if (P.size < 2) return; const [a, b] = [...P.values()], d = Math.hypot(a.X - b.X, a.Y - b.Y), mx = (a.X + b.X) / 2, my = (a.Y + b.Y) / 2; ox += mx - act.mx; oy += my - act.my; zoomAt(mx, my, d / Math.max(1, act.d)); act.d = d; act.mx = mx; act.my = my; return; }
+      if (act.k === "pan") { ox += q.X - act.X; oy += q.Y - act.Y; act.X = q.X; act.Y = q.Y; view_(); return; }
+      if (act.k === "ink") { const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : []; (ev.length ? ev : [e]).forEach(c => { const m = wor(loc(c)), n = act.p.length; if (Math.hypot(m.x - act.p[n - 2], m.y - act.p[n - 1]) > .8 / Z) act.p.push(m.x, m.y); }); if (e.shiftKey && tool !== "sketch") act.p = [act.p[0], act.p[1], w.x, Math.abs(w.y - act.p[1]) < Math.abs(w.x - act.p[0]) * .2 ? act.p[1] : w.y]; ink(); return; }
+      if (act.k === "era") { const tol = (e.pointerType === "touch" ? 14 : 7) / Z, o = act.w, n = Math.min(200, Math.ceil(Math.hypot(w.x - o.x, w.y - o.y) / tol)); for (let i = 1; i <= n; i++) erase({ x: o.x + (w.x - o.x) * i / n, y: o.y + (w.y - o.y) * i / n }, tol); act.w = w; return; } // si vas rápido, tampoco se salta nada
+      if (act.k === "place") { if (Math.hypot(q.X - act.q.X, q.Y - act.q.Y) > 8) act.tap = false; act.b = w; if (e.shiftKey && (tool === "line" || tool === "arrow")) { const l = H.drag({ x1: act.a.x, y1: act.a.y, x2: w.x, y2: w.y }, "p2", w.x, w.y, true); act.b = { x: l.x2, y: l.y2 }; } if (!act.tap) ghost(); return; }
+      if (act.k === "size") {
+        if (act.rid.length) { const f = H.cornerF(act.it, act.hk, w.x, w.y, e.shiftKey); act.n = H.apply(act.it, f); act.rn = act.rid.map(i => H.apply(i, i.t === "text" || i.t === "pen" ? Object.assign({}, f) : f)); }
+        else act.n = H.drag(act.it, act.hk, w.x, w.y, e.shiftKey);
+        const all = [[act.it, act.n]].concat(act.rid.map((i, j) => [i, act.rn[j]])), m = new Map(all), L2 = swap(m); // se pinta en su sitio, sin tocar todavía la lista
+        all.forEach(([o, n]) => { nodes.get(o).innerHTML = H.draw(n, th, L2); }); const s0 = sel, l0 = L; L = L2; sel = [act.n]; paintUi(); L = l0; sel = s0; return;
+      }
+      if (act.k === "drag") { if (!act.moved && Math.hypot(q.X - act.q.X, q.Y - act.q.Y) < 5) return; act.moved = true; act.dx = w.x - act.a.x; act.dy = w.y - act.a.y; if (e.shiftKey) { if (Math.abs(act.dx) > Math.abs(act.dy)) act.dy = 0; else act.dx = 0; } act.nodes.forEach(([n]) => n.setAttribute("transform", `translate(${act.dx} ${act.dy})`)); UI.setAttribute("transform", `translate(${act.dx * Z} ${act.dy * Z})`); return; }
+      if (act.k === "box") { if (act.touch) { if (Math.hypot(q.X - act.q.X, q.Y - act.q.Y) > 6 || act.pan) { act.pan = true; ox += q.X - act.q.X; oy += q.Y - act.q.Y; act.q = q; view_(); } return; } // con el dedo, arrastrar en un hueco mueve la hoja
+        act.b = w; const a = act.a, B = { x: Math.min(a.x, w.x), y: Math.min(a.y, w.y), w: Math.abs(a.x - w.x), h: Math.abs(a.y - w.y) }; sel = [...new Set(act.base.concat(L.filter(i => { const b = H.box(i); return b.x >= B.x && b.y >= B.y && b.x + b.w <= B.x + B.w && b.y + b.h <= B.y + B.h; })))]; paintUi(); UI.insertAdjacentHTML("beforeend", `<rect class="hj-mq" x="${sx(B.x)}" y="${sy(B.y)}" width="${B.w * Z}" height="${B.h * Z}"/>`); }
+    });
+    const up = e => {
+      if (!P.has(e.pointerId)) return; P.delete(e.pointerId); const a = act; if (!a) return;
+      if (a.k === "pinch") { if (!P.size) act = null; return; }
+      root.classList.remove("grab"); UI.removeAttribute("transform"); act = null; TMP.innerHTML = "";
+      if (e.type === "pointercancel") { act = a; cancel(); if (a.k === "size") { [a.it].concat(a.rid).forEach(i => { nodes.get(i).innerHTML = H.draw(i, th, L); }); } paintUi(); return; }
+      if (a.k === "ink") { if (tool === "sketch") { if (a.v) { add([a.v]); choose([a.v]); } else toast("Dibuja un recorrido más largo, de izquierda a derecha"); return; } add([penItem(H.simplify(a.p, .35 / Z))]); return; }
+      if (a.k === "era") { if (a.gone.size) commit(L.filter(i => !a.gone.has(i))); return; }
+      if (a.k === "text") { edit(null, a.w); return; }
+      if (a.k === "place") { const it = H.cleanItem(rnd(make(tool, a.a, a.b, a.tap))); if (it) { add([it]); choose([it]); } return; }
+      if (a.k === "size") { if (a.n) { const m = new Map([[a.it, a.n]].concat(a.rid.map((i, j) => [i, a.rn[j]]))); sel = [a.n]; commit(swap(m)); } return; }
+      if (a.k === "drag") { a.nodes.forEach(([n]) => n.removeAttribute("transform")); if (a.moved) { const m = new Map(a.its.map(i => [i, H.move(i, a.dx, a.dy)])); sel = sel.map(i => m.get(i) || i); commit(swap(m)); } return; }
+      if (a.k === "box") { paintUi(); opts(); }
+    };
+    stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+    stage.addEventListener("wheel", e => { if (e.target.closest(".hj-ed")) return; e.preventDefault(); const q = loc(e), k = e.deltaMode === 1 ? 18 : 1; if (e.ctrlKey || e.metaKey) zoomAt(q.X, q.Y, Math.exp(-e.deltaY * k * .0045)); else { ox -= (e.shiftKey ? e.deltaY : e.deltaX) * k; oy -= (e.shiftKey ? 0 : e.deltaY) * k; view_(); } }, { passive: false });
+    stage.addEventListener("touchend", () => { if (ed && document.activeElement !== ed.ta) ed.ta.focus({ preventScroll: true }); }); // iPhone: el teclado solo sale si se pide al levantar el dedo
+    ["touchstart", "gesturestart"].forEach(t => stage.addEventListener(t, e => { if (!e.target.closest(".hj-ed,.hj-opt,.hj-zoom")) e.preventDefault(); }, { passive: false })); // iPhone: ni lupa ni ampliar la página
+
+    /* ---- paneles ---- */
+    function closePop() { if (pop) { pop.remove(); pop = null; } }
+    function openPop(k, btn, html) { const was = pop && pop.dataset.k === k; closePop(); if (was) return null; pop = document.createElement("div"); pop.className = "hj-pop"; pop.dataset.k = k; pop.innerHTML = html; root.appendChild(pop); if (!matchMedia("(max-width:760px)").matches) { const r = root.getBoundingClientRect(), b = btn.getBoundingClientRect(); if (k === "menu") { pop.style.right = r.right - b.right + "px"; pop.style.top = b.bottom - r.top + 8 + "px"; } else { pop.style.left = b.right - r.left + 12 + "px"; pop.style.top = Math.max(8, Math.min(b.top - r.top - 20, r.height - pop.offsetHeight - 12)) + "px"; } } return pop; }
+    const tile = ([k, l, s]) => `<button type="button" data-p="${k}"><svg viewBox="0 0 44 30" aria-hidden="true">${s}</svg><span>${l}</span></button>`;
+    root.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+      if (d.t) {
+        if (d.t === "shape") openPop("shape", b, `<div class="hj-g">${SHAPES.map(tile).join("")}</div>`);
+        else if (d.t === "els") openPop("els", b, ELS.map(([l, X]) => `<b class="hj-k">${l}</b><div class="hj-g">${X.map(tile).join("")}</div>`).join("") + `<b class="hj-k">Etiquetas</b><div class="hj-tg">${TAGS.map(t => `<button type="button" data-tag="${t}">${t}</button>`).join("")}</div>`);
+        else if (d.t === "img") { closePop(); file.click(); } else if (d.t === "chart") { closePop(); if (ed) ed.end(); chartModal(); }
+        else setTool(d.t);
+      } else if (d.p) setTool(d.p); else if (d.tag) { tagV = d.tag; setTool("tag"); }
+      else if (d.bg) { h.bg = d.bg; view_(); mark(); menu(); } else if (d.paper) { h.paper = d.paper; repaint(); mark(); menu(); }
+      else if (d.a === "undo") undo(past, next); else if (d.a === "redo") undo(next, past); else if (d.a === "hand") setTool(tool === "hand" ? "sel" : "hand");
+      else if (d.a === "zi" || d.a === "zo") zoomAt(stage.clientWidth / 2, stage.clientHeight / 2, d.a === "zi" ? 1.25 : .8); else if (d.a === "z1") zoomAt(stage.clientWidth / 2, stage.clientHeight / 2, 1 / Z); else if (d.a === "fit") fit();
+      else if (d.a === "full") full(!root.classList.contains("full")); else if (d.a === "menu") menu(b);
+      else if (d.a === "day") { p.day = p.day ? null : dayKey(p.created || Date.now()); mark(); menu(); }
+      else if (d.a === "png") { closePop(); png(); } else if (d.a === "del") { closePop(); erasePage(); }
+    });
+    function menu(btn) {
+      const seg = (at, L2, cur) => `<div class="hj-sg">${L2.map(([k, l]) => `<button type="button" data-${at}="${k}" aria-pressed="${k === cur}">${l}</button>`).join("")}</div>`;
+      const s = `<b class="hj-k">Fondo de la hoja</b>${seg("bg", [["puntos", "Puntos"], ["cuadros", "Cuadros"], ["rayas", "Rayas"], ["liso", "Liso"]], h.bg)}<b class="hj-k">Color de la hoja</b>${seg("paper", [["app", "Como la app"], ["clara", "Blanca"], ["oscura", "Negra"]], h.paper)}
+        <button type="button" class="hj-mi" data-a="day" aria-pressed="${!!p.day}">${I(IC.day, 18)}<span>${p.day ? "Unida al " + new Date(p.day + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" }) : "Unir a un día"}<small>${p.day ? "Toca para separarla" : "Saldrá en el informe y en el calendario del día en que la creaste"}</small></span></button>
+        <button type="button" class="hj-mi" data-a="png">${I(IC.down, 18)}<span>Descargar como imagen</span></button><button type="button" class="hj-mi" data-a="del">${I(IC.del, 18)}<span>Borrar la hoja</span></button>`;
+      if (btn) openPop("menu", btn, s); else if (pop) pop.innerHTML = s;
+    }
+    function full(on) { root.classList.toggle("full", on); const b = $('[data-a="full"]'); b.innerHTML = I(on ? IC.small : IC.full); b.title = on ? "Salir de pantalla completa" : "Pantalla completa"; b.setAttribute("aria-label", b.title); layout(); }
+    async function erasePage() {
+      if (!(await window.tkConfirm("¿Borrar esta hoja? No se puede deshacer.", { ok: "Borrar", danger: true }))) return;
+      p.gone = true; if (busy) await busy; // que un guardado a medias no la vuelva a crear
+      const { error } = await sb.from("docs").delete().eq("col", "page").eq("id", p.id); if (error) { p.gone = false; toast("No se pudo borrar"); return; }
+      S.pages = S.pages.filter(x => x.id !== p.id); dirty = false; location.hash = "#diario"; toast("Hoja borrada");
+    }
+    async function png() {
+      const v = H.svg({ it: L }, th); if (!v) { toast("La hoja está vacía"); return; }
+      try {
+        const k = Math.min(2, 5000 / Math.max(v.w, v.h)), o = H.svg({ it: L }, th, { size: [Math.round(v.w * k), Math.round(v.h * k)] }), url = URL.createObjectURL(new Blob([o.s], { type: "image/svg+xml" })), im = new Image(); im.src = url; await im.decode();
+        const c = document.createElement("canvas"); c.width = Math.round(v.w * k); c.height = Math.round(v.h * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        const bl = await new Promise(r => c.toBlob(r, "image/png")), a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = (title.value.trim() || "Hoja de Tickora").replace(/[\\/:*?"<>|]/g, "") + ".png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      } catch (x) { toast("No se pudo crear la imagen"); }
+    }
+
+    /* ---- imágenes ---- */
+    const center = () => wor({ X: stage.clientWidth / 2, Y: stage.clientHeight / 2 });
+    async function addImg(f, at) {
+      if (!f) return;
+      try { const src = await D.compress(f), im = new Image(); im.src = src; await im.decode(); const k = Math.min(1, stage.clientWidth * .8 / Z / im.width, stage.clientHeight * .7 / Z / im.height), w = im.width * k, hh = im.height * k, c = at || center(), it = H.cleanItem(rnd({ t: "img", x: c.x - w / 2, y: c.y - hh / 2, w, h: hh, src })); if (dead || !it) return; add([it]); choose([it]); }
+      catch (x) { toast("No se pudo añadir la imagen"); }
+    }
+    file.onchange = () => { addImg(file.files[0]); file.value = ""; };
+    stage.addEventListener("dragover", e => e.preventDefault()); stage.addEventListener("drop", e => { e.preventDefault(); const f = [...(e.dataTransfer.files || [])].find(x => x.type.startsWith("image/")); if (f) addImg(f, wor(loc(e))); });
+    const free = e => !dead && root.isConnected && !document.querySelector(".xmodal,.mk-root,.tk-askn") && !(e.target.closest && e.target.closest("input,textarea,select,[contenteditable=true]"));
+    const onPaste = e => {
+      if (!free(e)) return; const c = e.clipboardData; if (!c) return; const f = [...(c.items || [])].find(i => i.type.startsWith("image/")); if (f) { e.preventDefault(); addImg(f.getAsFile()); return; }
+      const t = c.getData("text/plain").trim(); if (t) { e.preventDefault(); const m = center(), it = H.cleanItem(rnd({ t: "text", x: m.x - 200, y: m.y - 40, w: 420, s: SIZ[st.s][1], c: st.c, v: t.slice(0, 20000) })); add([it]); choose([it]); }
+    };
+    const onKey = e => {
+      if (!free(e)) return; const k = String(e.key || "").toLowerCase(), mod = e.ctrlKey || e.metaKey; if (act && act.k !== "pan") return;
+      if (mod && k === "z") { e.preventDefault(); e.shiftKey ? undo(next, past) : undo(past, next); } else if (mod && k === "y") { e.preventDefault(); undo(next, past); }
+      else if (mod && k === "d") { e.preventDefault(); dup(); } else if (mod && k === "a") { e.preventDefault(); choose(L.slice()); } else if (mod || e.altKey) return;
+      else if (k === " " && e.target === stage) { e.preventDefault(); space = true; root.classList.add("grab"); }
+      else if ((k === "delete" || k === "backspace") && sel.length) { e.preventDefault(); remove(); }
+      else if (k === "escape") { if (pop) closePop(); else if (sel.length || tool !== "sel") { sel = []; setTool("sel"); } else if (root.classList.contains("full")) full(false); }
+      else if (k === "enter" && e.target === stage && sel.length === 1 && (sel[0].t === "text" || HASV[sel[0].t])) { e.preventDefault(); edit(sel[0]); }
+      else if (/^arrow/.test(k) && sel.length) { e.preventDefault(); const s = e.shiftKey ? 10 : 1, mv = new Set(sel); sel.forEach(i => H.riders(L, i).forEach(r => mv.add(r))); const m = new Map([...mv].map(i => [i, H.move(i, k === "arrowleft" ? -s : k === "arrowright" ? s : 0, k === "arrowup" ? -s : k === "arrowdown" ? s : 0)])); sel = sel.map(i => m.get(i)); commit(swap(m)); }
+      else { const t = { v: "sel", l: "pen", m: "hl", b: "era", t: "text", h: "hand" }[k]; if (t) { e.preventDefault(); setTool(t); } }
+    };
+    const onUp = e => { if (e.key === " ") { space = false; if (!act) root.classList.remove("grab"); } };
+
+    /* ---- traer un gráfico de verdad ---- */
+    const invoke = (n, b) => sb.functions.invoke(n, { body: b }), TFS = [["1m", "1 min"], ["5m", "5 min"], ["15m", "15 min"], ["1h", "1 hora"], ["4h", "4 horas"], ["1d", "1 día"]], MS = { "1m": 6e4, "5m": 3e5, "15m": 9e5, "1h": 36e5, "4h": 144e5, "1d": 864e5 };
+    async function getBars(sym, tf, n, to) {
+      const C = window.TkChart; if (!C) throw new Error("sin gráfico"); const dg = C.digits(sym), src = C.U.binSym(sym) ? C.sources.binance() : C.sources.publico(invoke, dg), r = await src.bars(sym, tf, to && to < Date.now() ? to : null), b = r.bars.filter(x => !to || x.timestamp < to).slice(-n);
+      if (b.length < 3) throw new Error("sin velas"); return { t: "velas", sym, tf, d: dg, t0: b[0].timestamp, t1: b[b.length - 1].timestamp, b: b.map(x => [x.open, x.high, x.low, x.close]) };
+    }
+    /* debajo de lo que ya hay, para no tapar nada */
+    function place(v) { const mob = stage.clientWidth < 700, w = mob ? 620 : 900, hh = mob ? 460 : 480, b = H.boxAll(L), c = center(); return Object.assign(v, b ? { x: Math.round(b.x), y: Math.round(b.y + b.h + 48) } : { x: Math.round(c.x - w / 2), y: Math.round(c.y - hh / 2) }, { w, h: hh, c: "tinta" }); }
+    function show(its) { add(its); choose([its[0]]); const b = H.boxAll(its), r = stage.getBoundingClientRect(); Z = Math.min(1, (r.width - 32) / b.w, (r.height - 130) / b.h); ox = (r.width - b.w * Z) / 2 - b.x * Z; oy = (r.height - b.h * Z) / 2 - b.y * Z; view_(); }
+    function chartModal() {
+      const last = (S.trades || []).filter(t => t.status === "closed" && t.symbol && t.open_time && t.close_time && t.open_price != null).sort((a, b) => new Date(b.open_time) - new Date(a.open_time)), mine = [...new Set(last.map(t => t.symbol))].slice(0, 5), g = lsGet("tk-hoja-g", {});
+      let sym = g.sym || mine[0] || "EURUSD", tf = MS[g.tf] ? g.tf : "5m", n = [60, 120, 200].includes(g.n) ? g.n : 120, wait = false; const M = document.createElement("div"); M.className = "xmodal"; M.setAttribute("role", "dialog"); M.setAttribute("aria-modal", "true"); M.setAttribute("aria-label", "Traer un gráfico");
+      const seg = (at, X, cur) => `<div class="hj-sg">${X.map(([k, l]) => `<button type="button" data-${at}="${esc(k)}" aria-pressed="${k === cur}">${esc(l)}</button>`).join("")}</div>`; let when = "";
+      const paintM = () => { M.innerHTML = `<div class="xmodal-card hj-m"><div class="xmodal-h"><b>Traer un gráfico a la hoja</b><button type="button" class="xib" data-x aria-label="Cerrar">${I(IC.x, 18, 2)}</button></div><div class="xmodal-b">
+          <b class="hj-k">Mercado</b><div class="hj-sg"><button type="button" class="hj-mk" data-mk>${esc(sym)} <small>Cambiar</small></button>${mine.filter(s => s !== sym).map(s => `<button type="button" data-sym="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+          <b class="hj-k">Cada vela</b>${seg("tf", TFS, tf)}<b class="hj-k">Cuántas velas</b>${seg("n", [["60", "Pocas"], ["120", "Normal"], ["200", "Muchas"]], String(n))}
+          <b class="hj-k">Hasta cuándo</b><div class="hj-sg"><button type="button" data-now aria-pressed="${!when}">Ahora</button><input type="datetime-local" aria-label="Hasta esta fecha y hora" value="${esc(when)}"></div>
+          ${last.length ? `<b class="hj-k">O una operación tuya, con su entrada y su salida</b><div class="hj-ops">${last.slice(0, 6).map(t => `<button type="button" data-op="${esc(t.id)}"><b>${esc(t.symbol)}</b><span>${t.side === "buy" ? "Compra" : "Venta"} · ${new Date(t.open_time).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}, ${new Date(t.open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span></button>`).join("")}</div>` : ""}</div>
+          <div class="xmodal-f"><button type="button" class="btn2" data-x style="height:40px">Cancelar</button><button type="button" class="btn" data-go style="height:40px">Traer gráfico</button></div></div>`; M.querySelector("input").onchange = e => { when = e.target.value; M.querySelector("[data-now]").setAttribute("aria-pressed", String(!when)); }; };
+      const close = () => { M.remove(); document.removeEventListener("keydown", ek); if (!dead) stage.focus({ preventScroll: true }); }, ek = e => { if (e.key === "Escape" && !document.querySelector(".mk-root")) close(); };
+      const busyM = on => { wait = on; const b = M.querySelector("[data-go]"); if (b) { b.disabled = on; b.textContent = on ? "Cargando velas…" : "Traer gráfico"; } };
+      const run = async f => { if (wait) return; busyM(true); try { const its = await f(); if (dead || !M.isConnected) return; close(); show(its); } catch (x) { busyM(false); toast("No hay velas de ese mercado en esa fecha. Prueba con otra fecha u otro marco"); } };
+      M.addEventListener("click", e => {
+        if (e.target === M || e.target.closest("[data-x]")) return close(); const b = e.target.closest("button"); if (!b || wait) return; const d = b.dataset;
+        if (b.hasAttribute("data-mk")) { if (window.TkMarkets) TkMarkets.open({ title: "Elige un mercado", invoke, mt5: () => A.symbolsInfo().map(x => x.s), onPick: s => { sym = s; paintM(); } }); }
+        else if (d.sym) { sym = d.sym; paintM(); } else if (d.tf) { tf = d.tf; paintM(); } else if (d.n) { n = +d.n; paintM(); } else if (b.hasAttribute("data-now")) { when = ""; paintM(); }
+        else if (d.op) run(() => fromTrade(last.find(t => String(t.id) === d.op)));
+        else if (b.hasAttribute("data-go")) run(async () => { const v = await getBars(sym, tf, n, when ? new Date(when).getTime() : null); lsSet("tk-hoja-g", { sym, tf, n }); return [H.cleanItem(place(v))]; });
+      });
+      document.addEventListener("keydown", ek); paintM(); document.body.appendChild(M); M.querySelector("[data-go]").focus();
+    }
+    /* una operación tuya: el gráfico de alrededor, con la entrada, la salida, el stop y el objetivo marcados */
+    async function fromTrade(t) {
+      const a = new Date(t.open_time).getTime(), z = new Date(t.close_time).getTime(), tf = TFS.map(x => x[0]).slice(1).find(k => (z - a) / MS[k] <= 90) || "1d", ms = MS[tf], aft = 25, n = Math.ceil((z - a) / ms) + 45 + aft, v = await getBars(t.symbol, tf, n, z + aft * ms);
+      if (v.t0 > a) throw new Error("sin esas velas");
+      const en = +t.open_price, sl = t.sl != null && +t.sl ? +t.sl : null, tp = t.tp != null && +t.tp ? +t.tp : null, out = t.close_price != null ? +t.close_price : null; let lo = Math.min(...v.b.map(c => c[2])), hi = Math.max(...v.b.map(c => c[1])); const rg = hi - lo, near = x => x != null && x > lo - rg * 1.5 && x < hi + rg * 1.5;
+      [en, sl, tp, out].filter(near).forEach(x => { lo = Math.min(lo, x); hi = Math.max(hi, x); }); v.lo = lo - (hi - lo) * .06; v.hi = hi + (hi - lo) * .06; place(v);
+      const q = H.plot(v), X = ts => q.x + Math.max(0, Math.min(1, (ts - v.t0) / (v.t1 - v.t0 || 1))) * q.w, Y = x => H.yOf(v, x), xa = X(a), xb = Math.max(X(z), xa + 60), its = [v], buy = t.side === "buy";
+      if (near(en)) {
+        if (near(sl) && near(tp) && (buy ? sl < en && tp > en : sl > en && tp < en)) its.push({ t: "pos", x: xa, w: xb - xa, e: Y(en), s: Y(sl), g: Y(tp) });
+        else { its.push({ t: "lvl", c: "tinta", x: xa, y: Y(en), w: xb - xa, v: buy ? "Compra" : "Venta" }); if (near(sl)) its.push({ t: "lvl", c: "gris", x: xa, y: Y(sl), w: xb - xa, v: "Stop", d: 1 }); if (near(tp)) its.push({ t: "lvl", c: "morado", x: xa, y: Y(tp), w: xb - xa, v: "Objetivo", d: 1 }); }
+        if (near(out)) its.push({ t: "arrow", c: "azul", w: 2, x1: xa, y1: Y(en), x2: xb, y2: Y(out) });
+      }
+      return its.map(i => H.cleanItem(i === v ? v : rnd(i))).filter(Boolean);
+    }
+
+    /* ---- abrir y cerrar ---- */
+    title.oninput = mark; title.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); stage.focus(); } };
+    const onHash = () => { if (!location.hash.startsWith("#diario/" + encodeURIComponent(p.id))) close(); }, onHide = () => { if (ed && document.hidden) ed.end(); flush(); }, onTheme = new MutationObserver(() => { if (themeFor(h).dark !== th.dark) repaint(); }), onSize = new ResizeObserver(() => layout());
+    function close() {
+      if (dead) return; if (ed) ed.end(); dead = true; if (live && live.root === root) live = null; closePop(); flush(); onTheme.disconnect(); onSize.disconnect(); document.documentElement.classList.remove("hj-on");
+      window.removeEventListener("hashchange", onHash); window.removeEventListener("pagehide", onHide); document.removeEventListener("visibilitychange", onHide); document.removeEventListener("keydown", onKey); document.removeEventListener("keyup", onUp); document.removeEventListener("paste", onPaste); root.remove();
+    }
+    window.addEventListener("hashchange", onHash); window.addEventListener("pagehide", onHide); document.addEventListener("visibilitychange", onHide); document.addEventListener("keydown", onKey); document.addEventListener("keyup", onUp); document.addEventListener("paste", onPaste);
+    onTheme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); onSize.observe(stage); document.documentElement.classList.add("hj-on");
+    setSaved("ok", "Guardado"); repaint();
+    return { id: p.id, root, layout, repaint, close, get items() { return L; }, get view() { return { Z, ox, oy, tool, sel: sel.length }; } };
+  }
+
+  /* miniatura para «Mis páginas» */
+  const thumb = p => { const h = H.clean(p.hoja), v = H.svg(h, themeFor(h), { pad: 24, cls: "hj-th" }); return v ? `<span class="hj-thw" style="background:${themeFor(h).paper}">${v.s}</span>` : ""; };
+  window.TK_HOJA = { view, bind, thumb, get live() { return live; } };
+})();

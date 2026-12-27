@@ -186,7 +186,7 @@
       if (!S.d3Loaded) loadAllD().then(() => { if ((location.hash || "").startsWith("#diario")) re(); });
       const tab = S.djTab || "hoy";
       const tabs = `<div class="dj-tabs" role="tablist">${[["hoy", "Hoy"], ["semana", "Semana"], ["libro", "Tu libro"], ["cuaderno", "Cuaderno libre"]].map(([k, l]) => `<button type="button" role="tab" data-djtab="${k}" aria-selected="${tab === k}">${l}</button>`).join("")}</div>`;
-      if (tab === "cuaderno") return `<div class="stack dj" style="gap:18px"><div class="xhead"><div><h1>Tu cuaderno <em>libre</em></h1><div class="small muted">Para escribir largo: páginas en blanco o con plantilla</div></div></div>${tabs}${DI0.view(r)}</div>`;
+      if (tab === "cuaderno") return `<div class="stack dj" style="gap:18px"><div class="xhead"><div><h1>Tu cuaderno <em>libre</em></h1><div class="small muted">Escribe, dibuja y analiza el gráfico en una hoja, o usa una plantilla</div></div></div>${tabs}${DI0.view(r)}</div>`;
       if (tab === "libro" && window.TK_LIBRO) return `<div class="stack dj" style="gap:18px">${window.TK_LIBRO.head()}${tabs}${!S.d3Loaded ? `<div class="dj-c" aria-busy="true">Cargando tu libro…</div>` : window.TK_LIBRO.view()}</div>`;
       const body = !S.d3Loaded ? `<div class="dj-c" aria-busy="true">Cargando tu diario…</div>` : tab === "semana" ? weekView() : `<div class="dj-g"><div>${dayView()}</div><aside class="dj-side">
         <div class="dj-c"><span class="dj-k">Lo que te dijiste ayer</span>${ayer()}</div>
