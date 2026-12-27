@@ -28,3 +28,4 @@
 - `proxytest.ts` y `proxy-e2e.ts`: pruebas de Deno del servidor de velas (`supabase/functions/velas/servidor.ts`), con `deno run -A`.
 
 Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el repositorio es público.
+- `t-ajustes.js`: el fondo y los ajustes viajan con la cuenta a otra dirección de la web, y no se pisan en un navegador que ya se usaba.
