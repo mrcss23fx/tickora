@@ -2476,6 +2476,7 @@ function render(){
   if(!(S.consents.adult&&S.consents.risk&&S.consents.privacy)){$app.innerHTML=viewConsent();bindConsent();return}
   const r=route(), key=r.view+(r.id||""), ae=document.activeElement;
   if(S.lastView===key&&ae&&ae.closest&&ae.closest("#main")&&ae.matches("input,textarea,select,[contenteditable]"))return; // no borrar lo que estás escribiendo
+  if(S.lastView===key&&document.querySelector("#main .hj"))return; // ni cortar un trazo en la hoja libre
   if(key==="analizar"&&S.lastView==="analizar"&&document.getElementById("tkchart")){paintAnalizar();return} // no recargar el gráfico
   S.lastView=key;
   document.documentElement.classList.toggle("an-lock",r.view==="analizar");if(r.view!=="analizar"&&document.body.classList.contains("tk-fullchart")){document.body.classList.remove("tk-fullchart","tk-land");document.body.style.overflow=""}   // en el gráfico la página no se desplaza
@@ -2760,10 +2761,12 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
 window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1193">
-<script src="extra.js?v=37"></script>
+<link rel="stylesheet" href="extra2.css?v=1194">
+<script src="hoja-motor.js?v=1"></script>
+<script src="hoja.js?v=1"></script>
+<script src="extra.js?v=38"></script>
 <script src="extra2.js?v=95"></script>
-<script src="extra3.js?v=11"></script>
+<script src="extra3.js?v=12"></script>
 <script src="extra4.js?v=3"></script>
 <script src="extra5.js?v=3"></script>
 <script src="extra6.js?v=3"></script>

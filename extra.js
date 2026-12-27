@@ -380,6 +380,7 @@
     bt: `<path d="M20 58l12-8 10 6 12-14 10 6 12-12" /><path d="M88 10v70" class="a"/><path d="M92 14h50v62H92z" class="h"/><circle cx="56" cy="78" r="8" class="fl s"/><path d="M54 74v8l6-4z" class="w2"/>`,
     reto: `<path d="M16 78l34-40 18 20 22-34 38 54z"/><path d="M90 24V6l16 6-16 6" class="fl s"/><path d="M30 64l20-14 18 10 22-20" class="a"/>`,
     blank: `<rect x="46" y="10" width="68" height="74" rx="6"/><path d="M58 28h44M58 40h36M58 52h40" class="d"/><path d="M96 60l22-22 8 8-22 22-10 2z" class="fl s"/>`,
+    hoja: `<rect x="30" y="10" width="100" height="70" rx="7"/><path d="M42 62h76" class="d"/><path d="M52 40v20M70 26v22M88 34v18"/><rect x="48" y="45" width="8" height="11" rx="1.5" class="fl"/><rect x="66" y="31" width="8" height="12" rx="1.5" class="fl"/><rect x="84" y="37" width="8" height="10" rx="1.5" class="fl"/><path d="M46 68c12-6 20 5 32-2s18-4 26-6" class="a"/><path d="M106 56l20-24 8 7-20 24-10 3z" class="fl s"/>`,
     mine: `<rect x="34" y="16" width="40" height="28" rx="5"/><rect x="86" y="16" width="40" height="28" rx="5" class="d"/><rect x="34" y="52" width="40" height="28" rx="5" class="d"/><rect x="86" y="52" width="40" height="28" rx="5" class="fl s"/><path d="M106 60v12M100 66h12" class="w"/>`
   };
   const illo = (id, col) => `<svg class="cqi" viewBox="0 0 160 90" aria-hidden="true" style="--c:${col}">${ILL[id] || ILL.blank}</svg>`;
@@ -448,8 +449,12 @@
     if (p.form) p.html = formHtml(p);
     S.pages = (S.pages || []).concat([p]); return p;
   }
+  const newHoja = () => { const p = newPage(null); p.hoja = { v: 1, it: [] }; return p; }; // la hoja para dibujar y escribir (hoja.js)
+  const isHoja = p => !!(p && p.hoja && window.TK_HOJA);
   const txt = h => { const d = document.createElement("div"); d.innerHTML = h || ""; return d.textContent || ""; };
   function pageCard(p) {
+    const th = isHoja(p) ? window.TK_HOJA.thumb(p) : "";
+    if (th) return `<a class="pgcard" href="#diario/${encodeURIComponent(p.id)}">${th}<span class="pgbody"><b>${esc(p.title || "Sin título")}</b><small>${esc(txt(String(p.html || "").replace(/<\/p>/g, " $&")).replace(/\s+/g, " ").trim().slice(0, 90))}</small><span class="pgdate">${p.day ? "Diario del " + new Date(p.day + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + " · " : ""}Editada ${new Date(p.updated).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span></span></a>`;
     return `<a class="pgcard" href="#diario/${encodeURIComponent(p.id)}" ${themeOf(p) ? `style="--c:${MCOL[themeOf(p).cat]}"` : ""}>${themeOf(p) ? temaCover(themeOf(p)) : `<span class="pgcover" style="background:${COVERS[p.cover] || COVERS.cobalto}"></span>`}<span class="pgbody"><b>${esc(p.title || "Sin título")}</b><small>${esc(txt(String(p.html || "").replace(/<\/(p|h[1-6]|li|div|blockquote)>/g, " $&")).replace(/\s+/g, " ").trim().slice(0, 90)) || "Página vacía"}</small><span class="pgdate">${p.isTpl ? "Plantilla · " : p.day ? "Diario del " + new Date(p.day + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "short" }) + " · " : ""}Editada ${new Date(p.updated).toLocaleDateString("es-ES", { day: "numeric", month: "short" })}</span></span></a>`;
   }
   /* -------- lista -------- */
@@ -458,7 +463,7 @@
     return `<div class="stack" style="gap:20px">
       ${(() => { const T = TPL(); return `<div class="cq"><div class="cq-h"><div><h2>¿Qué quieres escribir?</h2><p>Elige según el momento. Cada página ya viene con las preguntas: solo tienes que rellenarlas.</p></div><button type="button" class="x-ch" id="pgNew">Ver todas las plantillas</button></div>
         <div class="cq-g2">${CATS.filter(c => c[0] !== "todo").map(([k, l]) => { const ts = T.filter(t => t.cat === k); return ts.length ? `<section class="cq-s2" style="--c:${MCOL[k]}"><div class="cq-sh"><h3>${l}</h3><small>${CATD[k] || ""}</small></div><div class="cq-tg">${ts.map(t => cqTile(t.id, k, t.title, meta(t.id).why || t.desc, meta(t.id).time, meta(t.id).when)).join("")}</div></section>` : ""; }).join("")}
-          <section class="cq-s2" style="--c:${MCOL.libre}"><div class="cq-sh"><h3>Libre</h3><small>Para lo que quieras, sin preguntas</small></div><div class="cq-tg">${cqTile("blank", "libre", "Página en blanco", "Escribe lo que te pase por la cabeza. Pulsa «/» para añadir listas, casillas o imágenes.", "", "Cuando quieras")}${cqTile("mine", "libre", "Crear mi plantilla", "Diseña tus propias preguntas una vez y úsalas siempre que quieras.", "", "Una vez")}</div></section></div></div>`; })()}
+          <section class="cq-s2" style="--c:${MCOL.libre}"><div class="cq-sh"><h3>Libre</h3><small>Para lo que quieras, sin preguntas</small></div><div class="cq-tg">${window.TK_HOJA ? cqTile("hoja", "libre", "Hoja en blanco", "Como un cuaderno: escribe, dibuja y analiza el gráfico con velas, niveles y operaciones.", "", "Cuando quieras") : ""}${cqTile("blank", "libre", "Página de texto", "Solo para escribir largo. Pulsa «/» para añadir listas, casillas o imágenes.", "", "Cuando quieras")}${cqTile("mine", "libre", "Crear mi plantilla", "Diseña tus propias preguntas una vez y úsalas siempre que quieras.", "", "Una vez")}</div></section></div></div>`; })()}
       <div class="between" style="gap:12px;flex-wrap:wrap"><h2 class="h2b">Mis páginas</h2><label class="pgsearch cq-q">${I(IC.search, 16)}<input id="pgQ" placeholder="Buscar en tus páginas" value="${esc(S.pgQ || "")}" aria-label="Buscar en tus páginas"></label></div>
       <div class="pggrid">${L.map(pageCard).join("") || (S.pagesLoaded && !q ? `<div class="small muted">Aún no tienes páginas. Empieza por una de arriba: se guardará aquí.</div>` : "")}</div>
       ${TP.length ? `<div class="between"><h2 class="h2b">Mis plantillas</h2><span class="small muted">${TP.length}</span></div><div class="pggrid">${TP.map(pageCard).join("")}</div>` : ""}
@@ -484,7 +489,7 @@
           <div class="tplm-prev">${(() => { const m = meta(t.id), secs = (t.html.match(/<h2>(.*?)<\/h2>/g) || []).map(x => x.replace(/<\/?h2>/g, "").replace(/^\d+\.\s*/, "")); return `<div class="tplm-why"><b>${esc(t.title)}</b><p>${esc(m.why || t.desc)}</p>${m.when ? `<div class="tplm-meta"><span><i>Cuándo</i>${esc(m.when)}</span><span><i>Tiempo</i>${esc(m.time)}</span></div>` : ""}${secs.length ? `<div class="tplm-secs"><i>Qué tiene</i><ol>${secs.map(x => `<li>${x}</li>`).join("")}</ol></div>` : ""}</div>`; })()}<div class="tplm-mini">${t.cat === "tuya" ? `<span class="pgcover" style="background:${COVERS[t.cover] || COVERS.cobalto}"></span>` : temaCover({ cat: t.cat, ill: t.id, m: meta(t.id) })}<div class="tplm-mini-t"><b>${esc(t.title)}</b><div class="tplm-mini-c">${clean(t.html)}</div></div></div>
             
             <div class="tplm-acts">
-              <button type="button" class="tplm-blank" data-blank>${I(IC.plus, 16, 2)} Página en blanco</button>
+              <button type="button" class="tplm-blank" data-blank>${I(IC.plus, 16, 2)} ${ctx.page || !window.TK_HOJA ? "Página en blanco" : "Hoja en blanco"}</button>
               ${ctx.page ? `<button type="button" class="tplm-blank" data-saveas>${I('<path d="M5 3h8l3 3v11H5z"/><path d="M8 3v4h5M8 12h5"/>', 16)} Guardar esta página como plantilla</button>` : `<button type="button" class="tplm-blank" data-create>${I('<path d="M4 4h12v12H4z"/><path d="M10 7v6M7 10h6"/>', 16)} Crear plantilla</button>`}
               ${t.cat === "tuya" ? `<button type="button" class="tplm-blank" data-edittpl>${I('<path d="M4 16l1-4 8-8 3 3-8 8z"/>', 16)} Editar esta plantilla</button>` : ""}
             </div></div>
@@ -760,19 +765,19 @@
     window.addEventListener("hashchange", function h() { window.removeEventListener("hashchange", h); flush(); });
     if (!p.title) title.focus(); else if (!txt(p.html).trim()) doc.focus();
   }
-  window.TK_DIARIO = { newPage, savePage, loadPages, tplModal, pages, COVERS, txt, TPL };
+  window.TK_DIARIO = { newPage, newHoja, savePage, loadPages, tplModal, pages, COVERS, txt, TPL };
   V.diario = {
     view(r) {
       if (!S.pagesLoaded) { loadPages().then(() => { if (location.hash.startsWith("#diario")) { S.lastView = null; render(); } }); }
-      if (r.id) { const p = (S.pages || []).find(x => x.id === r.id); if (!p) return S.pagesLoaded ? `<div class="stack"><a href="#diario" class="link">← Diario</a><div class="card">No encuentro esta página.</div></div>` : `<div class="muted">Cargando…</div>`; return editorView(p); }
+      if (r.id) { const p = (S.pages || []).find(x => x.id === r.id); if (!p) return S.pagesLoaded ? `<div class="stack"><a href="#diario" class="link">← Diario</a><div class="card">No encuentro esta página.</div></div>` : `<div class="muted">Cargando…</div>`; return isHoja(p) ? window.TK_HOJA.view(p) : editorView(p); }
       return listView();
     },
     bind(r) {
-      if (r.id) { const p = (S.pages || []).find(x => x.id === r.id); if (p) bindEditor(p); return; }
+      if (r.id) { const p = (S.pages || []).find(x => x.id === r.id); if (isHoja(p)) window.TK_HOJA.bind(p, { savePage, compress }); else if (p) bindEditor(p); return; }
       S.pgRead = false;
       const q = $("#pgQ"); if (q) q.oninput = () => { S.pgQ = q.value; const pos = q.selectionStart; S.lastView = null; render(); const n = $("#pgQ"); n.focus(); n.setSelectionRange(pos, pos); };
-      const nb = $("#pgNew"); if (nb) nb.onclick = () => tplModal(async tpl => { const p = newPage(tpl); await savePage(p); location.hash = "#diario/" + encodeURIComponent(p.id); });
-      $$("[data-tplgo]").forEach(b => b.onclick = async () => { const id = b.dataset.tplgo; let p; if (id === "mine") { p = newPage(null); p.isTpl = true; p.title = "Nueva plantilla"; } else p = newPage(id === "blank" ? null : TPL().find(t => t.id === id)); await savePage(p); location.hash = "#diario/" + encodeURIComponent(p.id); });
+      const nb = $("#pgNew"); if (nb) nb.onclick = () => tplModal(async tpl => { const p = tpl || !window.TK_HOJA ? newPage(tpl) : newHoja(); await savePage(p); location.hash = "#diario/" + encodeURIComponent(p.id); });
+      $$("[data-tplgo]").forEach(b => b.onclick = async () => { const id = b.dataset.tplgo; let p; if (id === "mine") { p = newPage(null); p.isTpl = true; p.title = "Nueva plantilla"; } else if (id === "hoja") p = newHoja(); else p = newPage(id === "blank" ? null : TPL().find(t => t.id === id)); await savePage(p); location.hash = "#diario/" + encodeURIComponent(p.id); });
     }
   };
 })();
