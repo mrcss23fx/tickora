@@ -635,7 +635,7 @@
     const day = p.day || null;
     const th0 = themeOf(p) || themeOf(Object.assign({}, p, { coverSet: false }));
     return `<div class="pged ${S.pgRead ? "reading" : ""} pg-acc${useForm(p) ? " fm-on" : ""}" style="--c:${MCOL[th0.cat] || MCOL.libre}">
-      <div class="pgbar"><a href="#diario" class="row" style="gap:6px;text-decoration:none;font-weight:600;font-size:14px">${I(IC.left, 16, 2)} Diario</a><span class="muted small">/</span><span class="small" style="max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.title || "Sin título")}</span>
+      <div class="pgbar"><a href="#diario/textos" class="row" style="gap:6px;text-decoration:none;font-weight:600;font-size:14px">${I(IC.left, 16, 2)} Notas</a><span class="muted small">/</span><span class="small" style="max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.title || "Sin título")}</span>
         <span style="flex:1"></span><span class="small muted" id="pgSaved">${I(IC.check, 14, 2.2)} Guardado</span>
         ${p.isTpl ? "" : `<button type="button" class="chipb" id="pgDay" aria-pressed="${!!day}" title="Une esta página a un día: saldrá en el informe y en el calendario de ese día">${I(IC.check, 13, 2.4)} ${day ? "Unida al " + new Date(day + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "short" }) : "Unir a hoy"}</button>`}
         <button type="button" class="btn2" id="pgRead" style="height:34px" aria-pressed="${!S.pgRead}" title="${S.pgRead ? "Volver a escribir" : "Ver la página limpia, sin poder cambiarla"}">${S.pgRead ? I('<path d="M4 16l1-4 8-8 3 3-8 8z"/>', 15) + " Editar" : I('<path d="M2 10s3-6 8-6 8 6 8 6-3 6-8 6-8-6-8-6z"/><circle cx="10" cy="10" r="2.5"/>', 15) + " Leer"}</button>
@@ -760,16 +760,16 @@
     $("#pgDel").onclick = async () => {
       if (!(await tkConfirm("¿Borrar esta página? No se puede deshacer.", { ok: "Borrar", danger: true }))) return;
       const { error } = await sb.from("docs").delete().eq("col", "page").eq("id", p.id); if (error) { toast("No se pudo borrar"); return; }
-      S.pages = S.pages.filter(x => x.id !== p.id); S.pgFlush = null; location.hash = "#diario"; toast("Página borrada");
+      S.pages = S.pages.filter(x => x.id !== p.id); S.pgFlush = null; location.hash = "#diario/textos"; toast("Página borrada");
     };
     window.addEventListener("hashchange", function h() { window.removeEventListener("hashchange", h); flush(); });
     if (!p.title) title.focus(); else if (!txt(p.html).trim()) doc.focus();
   }
-  window.TK_DIARIO = { newPage, newHoja, savePage, loadPages, tplModal, pages, COVERS, txt, TPL };
+  window.TK_DIARIO = { newPage, newHoja, pageCard, savePage, loadPages, tplModal, pages, COVERS, txt, TPL };
   V.diario = {
     view(r) {
       if (!S.pagesLoaded) { loadPages().then(() => { if (location.hash.startsWith("#diario")) { S.lastView = null; render(); } }); }
-      if (r.id) { const p = (S.pages || []).find(x => x.id === r.id); if (!p) return S.pagesLoaded ? `<div class="stack"><a href="#diario" class="link">← Diario</a><div class="card">No encuentro esta página.</div></div>` : `<div class="muted">Cargando…</div>`; return isHoja(p) ? window.TK_HOJA.view(p) : editorView(p); }
+      if (r.id) { const p = (S.pages || []).find(x => x.id === r.id); if (!p) return S.pagesLoaded ? `<div class="stack"><a href="#diario" class="link">← Notas</a><div class="card">No encuentro esta página.</div></div>` : `<div class="muted">Cargando…</div>`; return isHoja(p) ? window.TK_HOJA.view(p) : editorView(p); }
       return listView();
     },
     bind(r) {

@@ -8,9 +8,8 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   await page.emulateMedia({ reducedMotion: "reduce" }); // el fondo animado hace la prueba lentísima sin tarjeta gráfica
   const saves = []; page.on("request", r => { if (r.method() === "POST" && /\/rest\/v1\/docs/.test(r.url())) try { const d = JSON.parse(r.postData()); if (d.col === "page") saves.push(d); } catch (e) { /* otra cosa */ } });
   const W = ms => page.waitForTimeout(ms), shot = async n => { if (SHOT) await page.screenshot({ path: `${SHOT}/${n}-${MOB ? "movil" : "ordenador"}.png` }); }, items = () => page.evaluate(() => TK_HOJA.live.items), last = async () => (await items()).at(-1), view = () => page.evaluate(() => TK_HOJA.live.view);
-  await page.waitForSelector("[data-djtab=cuaderno]"); await W(600); await page.click("[data-djtab=cuaderno]"); await W(300);
-  if (SHOT) { await page.evaluate(() => document.querySelector("[data-tplgo=hoja]").scrollIntoView({ block: "center" })); await W(300); await shot("0-cuaderno"); }
-  await page.click("[data-tplgo=hoja]"); await page.waitForSelector(".hj-stage"); await W(400);
+  await page.waitForSelector("[data-ntnew]"); await W(600); await shot("0-notas");
+  await page.click(".nt-n1"); await page.waitForSelector(".hj-stage"); await W(400);
   const B = await page.locator(".hj-stage").boundingBox(), at = (x, y) => [B.x + B.width * x, B.y + B.height * y];
   const drag = async (pts) => { await page.mouse.move(...at(...pts[0])); await page.mouse.down(); for (const q of pts.slice(1)) await page.mouse.move(...at(...q), { steps: 6 }); await page.mouse.up(); await W(40); };
   const tap = async (x, y) => { MOB ? await page.touchscreen.tap(...at(x, y)) : await page.mouse.click(...at(x, y)); await W(80); };
@@ -58,8 +57,8 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   await W(1300); let s = saves.at(-1); ok("se guarda sola", s && s.data.title === "Apuntes del Nasdaq" && s.data.hoja.it.length === nb && s.data.hoja.bg === "cuadros" && s.data.day && /Espero el retroceso/.test(s.data.html), s && s.data.html); ok("pesa poco", JSON.stringify(s).length < 40000, JSON.stringify(s).length);
   const dl = page.waitForEvent("download"); await page.click('[data-a="menu"]'); if (!(await page.$('.hj-pop [data-a="png"]'))) await page.click('[data-a="menu"]'); await page.click('.hj-pop [data-a="png"]'); ok("descargar imagen", /Apuntes del Nasdaq\.png/.test((await dl).suggestedFilename())); if (SHOT) await (await dl).saveAs(SHOT + "/descargada.png");
   await page.evaluate(() => { document.querySelector('[data-a="fit"]').click(); }); await W(100); await shot("5-clara");
-  await page.click(".hj-back"); await page.waitForSelector(".hj-thw"); ok("miniatura en Mis páginas", await page.evaluate(() => !!document.querySelector(".pgcard .hj-th path"))); await page.evaluate(() => document.querySelector(".hj-thw").scrollIntoView({ block: "center" })); await W(300); await shot("6-lista");
-  await page.click(".pgcard:has(.hj-thw)"); await page.waitForSelector(".hj-stage"); await W(300); ok("al volver está todo", (await items()).length === nb && !(await page.$(".hj-dark")));
-  await page.evaluate(() => { location.hash = "#diario"; }); await W(300); await page.click("[data-tplgo=blank]"); await page.waitForSelector("#pgDoc"); ok("la página de texto sigue igual", !(await page.$(".hj")));
+  await page.click(".hj-back"); await page.waitForSelector(".hj-thw"); ok("miniatura en Mis páginas", await page.evaluate(() => !!document.querySelector(".nt-c .hj-th path"))); await page.evaluate(() => document.querySelector(".hj-thw").scrollIntoView({ block: "center" })); await W(300); await shot("6-lista");
+  await page.click(".nt-c a"); await page.waitForSelector(".hj-stage"); await W(300); ok("al volver está todo", (await items()).length === nb && !(await page.$(".hj-dark")));
+  await page.evaluate(() => { location.hash = "#diario/textos"; }); await W(500); await page.click("[data-tplgo=blank]"); await page.waitForSelector("#pgDoc"); ok("la página de texto sigue igual", !(await page.$(".hj")));
   const E = errors.filter(e => !/TUNNEL|WebSocket|Failed to load|ERR_/.test(e)); ok("sin errores", !E.length, E); console.log(bad ? "HAY FALLOS" : "TODO BIEN"); await browser.close(); process.exit(bad ? 1 : 0);
 })().catch(e => { console.error("NO", e); process.exit(1); });

@@ -105,7 +105,7 @@
     clearInterval(tick); if (a.until) tick = setInterval(() => { const el = box && box.querySelector("[data-gdcd]"); if (!el) return clearInterval(tick); const left = a.until - Date.now(); el.textContent = mmss(left); if (left <= 0) { clearInterval(tick); el.textContent = "Ya puedes volver"; } }, 1000);
     box.querySelectorAll("[data-gdok]").forEach(b => b.onclick = () => close(a));
     const pb = box.querySelector("[data-gdp]"); if (pb) pb.onclick = () => { close(a); if (window.tkPause) window.tkPause(); else toast("Pausa: levántate y vuelve cuando acabe"); };
-    const eb = box.querySelector("[data-gde]"); if (eb) eb.onclick = () => { close(a); logEvent({ agent: "coach", kind: "fin", key: "fin:" + R.parts(Date.now(), TZ).day, title: "Día cerrado", msg: "Cerraste el día desde el aviso del guardián." }); location.hash = "#diario"; };
+    const eb = box.querySelector("[data-gde]"); if (eb) eb.onclick = () => { close(a); logEvent({ agent: "coach", kind: "fin", key: "fin:" + R.parts(Date.now(), TZ).day, title: "Día cerrado", msg: "Cerraste el día desde el aviso del guardián." }); location.hash = "#informe"; };
   }
   function close(a) {
     ack(a.key); G.cur = null;

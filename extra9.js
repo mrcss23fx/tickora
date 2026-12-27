@@ -118,7 +118,7 @@
         <div class="f9-learnt"><span class="f9-tag">Lo que aprendiste hoy</span><p class="f9-serif">${learnTxt}</p></div></div>
       <div class="f9-card f9-close"><h2 class="f9-lbl">Cierre del día · 2 minutos</h2>${fld("bien", "Lo que hiciste bien", "Escribe o dicta…")}${fld("mejor", "Lo que mejorarías", "Escribe o dicta…")}${fld("manana", "Una cosa para mañana", "Mañana la verás aquí al empezar")}
         <div class="f9-row"><button type="button" class="x-ch pri" data-f9="close">${cl.ts ? "Guardar cambios" : "Guardar mi cierre"}</button>${cl.ts ? `<span class="f9-ok">${I('<path d="M5 10.5l3 3 7-7"/>', 14)} Guardado</span>` : `<span class="f9-m">+1 punto a tus objetivos</span>`}</div></div></div>
-      <div class="f9-row f9-acts"><a class="x-ch" href="#diario">Ver el día en tu diario</a><a class="x-ch" href="#comofuncionas">Cómo funcionas tú</a><a class="x-ch" href="#backtest">Practicar en backtesting</a></div>`;
+      <div class="f9-row f9-acts"><a class="x-ch" href="#diario/dia">Ver el día en tu diario</a><a class="x-ch" href="#comofuncionas">Cómo funcionas tú</a><a class="x-ch" href="#backtest">Practicar en backtesting</a></div>`;
   }
   /* ---------- diseño D: una franja según el momento del día ---------- */
   const okLine = () => S.planOk && S.planOk.day === todayKey() ? `<span class="f9-ok">${I('<path d="M5 10.5l3 3 7-7"/>', 14)} Te comprometiste a las ${new Date(S.planOk.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span>` : `<button type="button" class="x-ch pri" data-pcommit>Me comprometo hoy</button>`;
