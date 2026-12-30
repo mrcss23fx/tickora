@@ -16,6 +16,7 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   const el = async (g, sel) => { await page.click(`[data-t=${g}]`); await page.click(`.hj-pop ${sel}`); };
   ok("la hoja cabe entera en la pantalla", await page.evaluate(() => { const r = document.querySelector(".hj").getBoundingClientRect(), z = document.querySelector(".hj-zoom").getBoundingClientRect(), t = document.elementFromPoint(z.left + 15, z.top + 15); return r.bottom <= innerHeight + 1 && !!t.closest(".hj-zoom") && document.documentElement.scrollWidth <= innerWidth; }));
   await shot("1-vacia");
+  await page.click(".hj-empty [data-go=draw]"); await W(100); ok("elegir quita la ayuda", !(await page.isVisible(".hj-empty")));
   // lápiz, deshacer y rehacer
   await drag([[.2, .4], [.3, .3], [.4, .45]]); ok("lápiz", (await last()).t === "pen" && (await items()).length === 1);
   await page.click('[data-a="undo"]'); ok("deshacer", (await items()).length === 0); await page.click('[data-a="redo"]'); ok("rehacer", (await items()).length === 1);

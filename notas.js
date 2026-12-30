@@ -7,7 +7,7 @@
   const { S, sb, esc, toast, render } = A, DI0 = V.diario;
   const OLD = { dia: "hoy", semana: "semana", libro: "libro", textos: "cuaderno" };
   const ic = (d, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
-  const PLUS = '<path d="M12 5v14M5 12h14"/>', PIN = '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>', GRAF = '<path d="M7 4v16M17 3v15"/><rect x="4.5" y="8" width="5" height="7" rx="1"/><rect x="14.5" y="6" width="5" height="8" rx="1"/>', LUPA = '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', MAS = '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>', GO = '<path d="m9 6 6 6-6 6"/>';
+  const PLUS = '<path d="M12 5v14M5 12h14"/>', PIN = '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>', LUPA = '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', MAS = '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>', GO = '<path d="m9 6 6 6-6 6"/>';
   const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), re = () => { S.lastView = null; render(); };
   const plain = p => D.txt(String(p.html || "").replace(/<\/(p|h[1-6]|li|div|blockquote)>/g, " $&")).replace(/\s+/g, " ").trim();
   const isH = p => !!p.hoja, hojas = () => D.pages().filter(p => isH(p) && !p.isTpl), textos = () => D.pages().filter(p => !isH(p));
@@ -19,10 +19,16 @@
     const th = window.TK_HOJA.thumb(p), t = p.title || plain(p).slice(0, 60) || "Sin título";
     return `<article class="nt-c"><a href="#diario/${encodeURIComponent(p.id)}" aria-label="Abrir ${esc(t)}">${th || `<span class="hj-thw nt-e"></span>`}<b>${esc(t)}</b><small>${p.pin ? ic(PIN, 13) + "Fijada · " : ""}${when(p)}</small></a><button type="button" class="nt-m" data-ntm="${esc(p.id)}" aria-haspopup="true" aria-label="Opciones de ${esc(t)}">${ic(MAS)}</button></article>`;
   }
+  /* las hojas ya empezadas, con su dibujo de verdad en miniatura */
+  function starts() {
+    const o = window.TK_HOJA.kitOpts(false);
+    return TkKits.LIST.map(([k, t, d]) => `<button type="button" data-ntnew="${k}">${window.TK_HOJA.thumb({ hoja: { v: 2, it: TkKits.cover(k, o) } })}<b>${t}</b><small>${d}</small></button>`).join("");
+  }
   function list() {
     const q = norm(S.ntQ).trim(), hit = p => norm((p.title || "") + " " + plain(p)).includes(q), L = hojas().filter(p => !q || hit(p)), TX = q ? textos().filter(p => !p.isTpl && hit(p)) : [];
     if (!S.pagesLoaded) return `<div class="small muted" aria-busy="true">Cargando tus hojas…</div>`;
     if (q && !L.length && !TX.length) return `<p class="small muted">Nada coincide con «${esc(S.ntQ)}».</p>`;
+    if (!L.length && !TX.length) return `<section class="nt-s"><h2>Mis hojas</h2><p class="nt-no">Aquí se guardan solas las hojas que hagas. Empieza por cualquiera de arriba.</p></section>`;
     return (L.length ? `<section class="nt-s"><h2>Mis hojas</h2><div class="nt-g">${L.filter(p => p.pin).concat(L.filter(p => !p.pin)).map(card).join("")}</div></section>` : "")
       + (TX.length ? `<section class="nt-s"><h2>En tus páginas de texto</h2><div class="pggrid">${TX.map(D.pageCard).join("")}</div></section>` : "");
   }
@@ -33,8 +39,7 @@
     const n = hojas().length, nt = textos().length;
     const old = [["dia", "Día a día", "Por qué entraste en cada operación"], ["semana", "Repaso de la semana", "Lo que escribiste, junto"], ["libro", "Tu libro", "Tu historia, que se escribe sola"], ["textos", "Páginas de texto y plantillas", S.pagesLoaded && nt ? `${nt} ${nt === 1 ? "guardada" : "guardadas"}` : "Con preguntas ya puestas"]];
     return `<div class="stack nt" style="gap:22px"><div class="xhead"><div><h1>Tus <em>hojas</em></h1><div class="small muted">Tu cuaderno: escribe, dibuja y analiza el gráfico en una hoja en blanco</div></div>${n > 3 || S.ntQ ? `<label class="nt-q">${ic(LUPA, 16)}<input id="ntQ" type="search" placeholder="Buscar en tus hojas" value="${esc(S.ntQ || "")}" aria-label="Buscar en tus hojas"></label>` : ""}</div>
-      <div class="nt-new"><button type="button" class="nt-n1" data-ntnew="">${ic(PLUS, 26)}<span><b>Nueva hoja en blanco</b><small>Lisa y vacía. El color lo eliges tú.</small></span></button>
-        <button type="button" class="nt-n2" data-ntnew="chart">${ic(GRAF, 24)}<span><b>Empezar con un gráfico</b><small>Trae tus velas y dibuja encima.</small></span></button></div>
+      <section class="nt-s"><h2>Empezar una hoja</h2><div class="nt-new"><button type="button" class="nt-n1" data-ntnew=""><span class="hj-thw">${ic(PLUS, 34)}</span><b>En blanco</b><small>Vacía, a tu manera</small></button>${starts()}</div></section>
       <div id="ntL" class="nt-l">${list()}</div>
       <details class="nt-old"${S.ntOld ? " open" : ""}><summary>${ic(GO, 16)}<span><b>Lo de antes</b><small>Tus notas anteriores siguen aquí, no se ha borrado nada</small></span></summary><div class="nt-og">${old.map(([k, t, d]) => `<a href="#diario/${k}"><b>${t}</b><small>${d}</small></a>`).join("")}</div></details></div>`;
   }
@@ -42,10 +47,11 @@
   /* ---------- acciones ---------- */
   async function create(kind, o) {
     await D.loadPages(); const p = Object.assign(D.newHoja(), o || {});
-    if (!(await D.savePage(p))) toast("Sin conexión: se guardará cuando vuelva");
-    go(p); if (kind === "chart") openTool("chart", 0); return p;
+    const mob = window.innerWidth < 760; if (kind && kind !== "chart" && kind !== "trade") { const k = window.TK_HOJA.kitOpts(mob); p.title = TkKits.title(kind, k); p.hoja.it = TkKits.build(kind, k); }
+    if (kind === "chart" || kind === "trade") window.TK_HOJA.startWith(kind);
+    if (p.hoja.it.length || p.title) { if (!(await D.savePage(p))) toast("Sin conexión: se guardará cuando vuelva"); } else p.fresh = true; // vacía no se guarda: si te vas sin poner nada, no queda una hoja en blanco de más
+    go(p); return p;
   }
-  function openTool(k, n) { const b = document.querySelector(`.hj [data-t="${k}"]`); if (b) return void setTimeout(() => b.click(), 120); if (n < 30) setTimeout(() => openTool(k, n + 1), 60); }
   let menu = null;
   const shut = () => { if (!menu) return; menu.remove(); menu = null; document.removeEventListener("pointerdown", out, true); document.removeEventListener("keydown", key, true); window.removeEventListener("scroll", shut, true); window.removeEventListener("hashchange", shut); };
   const out = e => { if (menu && !menu.contains(e.target)) shut(); }, key = e => { if (e.key === "Escape") shut(); };

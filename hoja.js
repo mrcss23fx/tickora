@@ -11,7 +11,7 @@
     sel: '<path d="M5 3l10.5 6.2-4.6 1.3-2.2 4.4z"/>', pen: '<path d="M3.5 16.5l1-4L13.4 3.6a1.4 1.4 0 012 0l1 1a1.4 1.4 0 010 2L7.5 15.5z"/><path d="M11.8 5.2l3 3"/>',
     hl: '<path d="M6 11l6.5-7 4 3.7-6.6 6.8H7.6L6 13z"/><path d="M6.6 13.8L4 16.5h4"/><path d="M11 17h6"/>', era: '<path d="M8 16.5l-4.3-4.3a1.4 1.4 0 010-2l6.4-6.4a1.4 1.4 0 012 0l4 4a1.4 1.4 0 010 2l-6.6 6.7z"/><path d="M7 7l6.3 6.3M8 16.5h8.5"/>',
     text: '<path d="M4 6V4h12v2M10 4v12.5M7.5 16.5h5"/>', shape: '<rect x="3" y="3" width="8.5" height="8.5" rx="1.5"/><circle cx="12.8" cy="12.8" r="4.2"/>',
-    els: '<path d="M6 3v2.5M6 13v4M14 3v4M14 14.5V17"/><rect x="4" y="5.5" width="4" height="7.5" rx="1"/><rect x="12" y="7" width="4" height="7.5" rx="1" fill="currentColor"/>', chart: '<path d="M3 3v14h14"/><path d="M6 12.5l3-4 2.5 2.2L16 5.5"/>', img: '<rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.3" cy="8.2" r="1.3"/><path d="M4 14.5l4-3.6 2.6 2.2 2.6-2.8 3.4 3.6"/>',
+    els: '<path d="M6 3v2.5M6 13v4M14 3v4M14 14.5V17"/><rect x="4" y="5.5" width="4" height="7.5" rx="1"/><rect x="12" y="7" width="4" height="7.5" rx="1" fill="currentColor"/>', chart: '<path d="M3 3v14h14"/><path d="M6 12.5l3-4 2.5 2.2L16 5.5"/>', lista: '<rect x="3" y="3" width="5.500" height="5.500" rx="1.500"/><rect x="3" y="11.500" width="5.500" height="5.500" rx="1.500"/><path d="M11.500 5.800H17M11.500 14.200H17M4.500 5.800l1 1 1.800-2.200"/>', img: '<rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.3" cy="8.2" r="1.3"/><path d="M4 14.5l4-3.6 2.6 2.2 2.6-2.8 3.4 3.6"/>',
     undo: '<path d="M7 4L3.5 7.5 7 11"/><path d="M3.5 7.5H12a4.5 4.5 0 010 9H8"/>', redo: '<path d="M13 4l3.5 3.5L13 11"/><path d="M16.5 7.5H8a4.5 4.5 0 000 9h4"/>', more: '<path d="M4.5 10h0M10 10h0M15.5 10h0" stroke-width="2.6"/>', back: '<path d="M12.5 4.5L7 10l5.5 5.5"/>',
     full: '<path d="M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4"/>', small: '<path d="M7 3v4H3M13 3v4h4M7 17v-4H3M13 17v-4h4"/>', hand: '<path d="M6 10V5.2a1.2 1.2 0 012.4 0V9 3.9a1.2 1.2 0 012.4 0V9 4.8a1.2 1.2 0 012.4 0V10 7a1.2 1.2 0 012.3 0v5a5 5 0 01-5 5h-1a5 5 0 01-4-2l-3-4.4a1.2 1.2 0 012-1.3z"/>',
     dup: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V4.5A1.5 1.5 0 0011.5 3h-7A1.5 1.5 0 003 4.5v7A1.5 1.5 0 004.5 13H7"/>', del: '<path d="M4 6h12M8 6V4h4v2M5.5 6l.8 10.5h7.4L14.5 6"/>', name: '<path d="M3 5.5h8l5.5 4.5L11 14.5H3z"/>', flip: '<path d="M6 16V4M3 7l3-3 3 3M14 4v12M11 13l3 3 3-3"/>', order: '<rect x="3" y="3" width="9" height="9" rx="1.5" fill="currentColor" fill-opacity=".35"/><rect x="8" y="8" width="9" height="9" rx="1.5"/>',
@@ -26,9 +26,10 @@
     ["Niveles", [["lvl", "Nivel", '<path d="M4 15h36"/><path d="M6 24l7-8 6 6 8-7 5 6 6-6" class="g"/>'], ["zone", "Zona", '<rect class="z" x="4" y="9" width="36" height="12" rx="2"/>'], ["chan", "Canal", '<path d="M5 19L34 4M10 27L39 12"/>'], ["fib", "Fibonacci", '<path d="M5 4h34M5 11h34M5 15h34M5 19h34M5 26h34"/>']]],
     ["Operación", [["long", "Compra", '<rect class="z" x="6" y="3" width="32" height="15"/><rect class="zg" x="6" y="18" width="32" height="8"/><path d="M6 18h32"/>'], ["short", "Venta", '<rect class="zg" x="6" y="4" width="32" height="8"/><rect class="z" x="6" y="12" width="32" height="15"/><path d="M6 12h32"/>']]]
   ];
+  ELS.unshift(["Para apuntar", [["title", "Título", '<path d="M12 6h20M22 6v19"/>'], ["note", "Nota", '<path d="M9 4h26v15l-7 7H9z"/><path d="M35 19h-7v7M15 11h14M15 16h8"/>'], ["check", "Casillas", '<rect x="7" y="3" width="9" height="9" rx="2"/><path d="M9 7.500l2 2 3.500-4M21 7.500h17"/><rect x="7" y="18" width="9" height="9" rx="2"/><path d="M21 22.500h17"/>']]]);
   const TAGS = ["HH", "HL", "LH", "LL", "BOS", "CHoCH", "Liquidez", "Soporte", "Resistencia", "Entrada", "Stop", "Objetivo"];
-  const PLACE = { line: 1, arrow: 1, rect: 1, oval: 1, cup: 1, cdn: 1, lvl: 1, zone: 1, chan: 1, fib: 1, long: 1, short: 1, tag: 1 };
-  const HINT = { sketch: "Dibuja el recorrido del precio y saldrán las velas", lvl: "Toca donde quieras el nivel", long: "Toca donde quieras la entrada", short: "Toca donde quieras la entrada", cup: "Toca donde quieras la vela", cdn: "Toca donde quieras la vela", tag: "Toca donde quieras la etiqueta", text: "Toca donde quieras escribir", zone: "Arrastra para marcar la zona", fib: "Arrastra de un extremo del movimiento al otro", chan: "Arrastra a lo largo del canal" };
+  const NOTE = { title: 1, note: 1, check: 1 }, PLACE = { title: 1, note: 1, check: 1, line: 1, arrow: 1, rect: 1, oval: 1, cup: 1, cdn: 1, lvl: 1, zone: 1, chan: 1, fib: 1, long: 1, short: 1, tag: 1 };
+  const HINT = { title: "Toca donde quieras el título", note: "Toca donde quieras la nota", check: "Toca donde quieras la lista", sketch: "Dibuja el recorrido del precio y saldrán las velas", lvl: "Toca donde quieras el nivel", long: "Toca donde quieras la entrada", short: "Toca donde quieras la entrada", cup: "Toca donde quieras la vela", cdn: "Toca donde quieras la vela", tag: "Toca donde quieras la etiqueta", text: "Toca donde quieras escribir", zone: "Arrastra para marcar la zona", fib: "Arrastra de un extremo del movimiento al otro", chan: "Arrastra a lo largo del canal" };
   const HASC = { pen: 1, line: 1, arrow: 1, rect: 1, oval: 1, text: 1, lvl: 1, zone: 1, chan: 1, fib: 1, tag: 1 }, HASW = { pen: "w", line: "w", arrow: "w", rect: "k", oval: "k" }, HASV = { lvl: "Nombre del nivel", zone: "Nombre de la zona", tag: "Texto de la etiqueta" };
   const WID = [2, 4, 8], HLW = [12, 20, 32], SIZ = [["S", 15], ["M", 20], ["L", 30], ["XL", 46]];
 
@@ -37,6 +38,7 @@
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { memo.clear(); if (live) live.repaint(); }); }
   const themeFor = h => { const C = window.TkChart && TkChart.U && TkChart.U.CFG || {}, ok = v => /^#[0-9a-f]{6}$/i.test(v || ""); return H.themeOf(h.paper, isDark(), Object.assign({}, ok(C.up) ? { up: C.up } : {}, ok(C.down) ? { down: C.down } : {})); };
 
+  let first = null; // con qué empieza la próxima hoja que se abra («chart» o «trade»)
   let live = null; // la hoja abierta: sobrevive a los repintados de la página
   const view = p => `<div class="hj-host" data-hj="${esc(p.id)}"></div>`;
   function bind(p, D) {
@@ -47,7 +49,7 @@
   }
 
   function open(p, D) {
-    const h = H.clean(p.hoja); let L = h.it, past = [], next = [], sel = [], tool = L.length ? "sel" : "pen", tagV = "HH", pop = null, Z = 1, ox = 0, oy = 0, th = themeFor(h), placed = false, penSeen = false, ed = null, dead = false;
+    const h = H.clean(p.hoja); let skip = false, L = h.it, past = [], next = [], sel = [], tool = L.length ? "sel" : "pen", tagV = "HH", pop = null, Z = 1, ox = 0, oy = 0, th = themeFor(h), placed = false, penSeen = false, ed = null, dead = false, wait0 = false;
     const st = Object.assign({ c: "tinta", hc: "amarillo", ec: "morado", w: 1, hw: 1, s: 1 }, lsGet("tk-hoja", {}));
     if (!H.COL[st.c]) st.c = "tinta"; if (!H.COL[st.hc]) st.hc = "amarillo"; if (!H.COL[st.ec]) st.ec = "morado"; ["w", "hw"].forEach(k => { if (!WID[st[k]]) st[k] = 1; }); if (!SIZ[st.s]) st.s = 1;
     const keepSt = () => lsSet("tk-hoja", st);
@@ -61,7 +63,9 @@
         <button type="button" class="hj-b" data-a="menu" title="Más opciones" aria-label="Más opciones" aria-haspopup="true">${I(IC.more)}</button></header>
       <div class="hj-body"><nav class="hj-tools" role="toolbar" aria-label="Herramientas">${TOOLS.map(([k, l, t]) => `<button type="button" data-t="${k}" title="${esc(t)}" aria-label="${esc(l)}">${I(IC[k], 21)}<span>${l}</span></button>`).join("")}</nav>
         <div class="hj-stage" tabindex="0" role="application" aria-label="Hoja en blanco"><svg class="hj-svg"><g class="hj-w"><g class="hj-it"></g><g class="hj-tmp"></g></g><g class="hj-ui"></g></svg>
-          <div class="hj-empty"><b>Tu hoja en blanco</b><span>Dibuja con el lápiz, toca <i>Texto</i> para escribir o trae un <i>Gráfico</i> y analízalo encima.</span></div>
+          <div class="hj-empty"><b>¿Por dónde empiezas?</b><span>Toca una opción o dibuja directamente en la hoja.</span>
+            <div class="hj-st">${[["write", "text", "Escribir"], ["draw", "pen", "Dibujar"], ["chart", "chart", "Un gráfico"], ["trade", "els", "Una operación"], ["photo", "img", "Una foto"], ["check", "lista", "Una lista"]].map(([k, i, l]) => `<button type="button" data-go="${k}">${I(IC[i], 22)}<span>${l}</span></button>`).join("")}</div>
+            <span>O con la hoja ya preparada</span><div class="hj-st2">${[["plan", "Plan del día"], ["semana", "Repaso de la semana"], ["patron", "Guardar un patrón"], ["ejemplo", "Ver un ejemplo"]].map(([k, l]) => `<button type="button" data-kit="${k}">${l}</button>`).join("")}</div></div>
           <div class="hj-opt" role="toolbar" aria-label="Opciones" hidden></div><div class="hj-hint" role="status" hidden></div>
           <div class="hj-zoom"><button type="button" data-a="hand" title="Mover la hoja (H). También con la barra espaciadora o con dos dedos" aria-label="Mover la hoja">${I(IC.hand, 18)}</button><button type="button" data-a="zo" aria-label="Alejar">−</button><button type="button" data-a="z1" class="hj-pct" title="Tamaño normal" aria-label="Tamaño normal">100 %</button><button type="button" data-a="zi" aria-label="Acercar">+</button><button type="button" data-a="fit" title="Ver toda la hoja" aria-label="Ver toda la hoja">${I(IC.fit, 18)}</button></div></div></div>
       <input type="file" accept="image/*" hidden>`;
@@ -74,7 +78,7 @@
     const mark = () => { dirty = true; setSaved("w", "Guardando…"); clearTimeout(timer); timer = setTimeout(flush, L.some(i => i.t === "img") ? 1500 : 800); };
     async function flush() {
       if (busy) return busy.then(() => dirty ? flush() : undefined);
-      if (!dirty || p.gone) return; dirty = false; clearTimeout(timer);
+      if (!dirty || p.gone) return; dirty = false; clearTimeout(timer); delete p.fresh;
       p.title = title.value.trim(); p.hoja = { v: 2, bg: h.bg, paper: h.paper, it: L }; p.html = H.html(p.hoja);
       busy = D.savePage(p).catch(() => false); const ok = await busy; busy = null;
       if (!ok) { dirty = true; setSaved("no", "Sin guardar"); clearTimeout(timer); if (!p.gone) timer = setTimeout(flush, 6000); } // lo vuelve a intentar solo
@@ -87,7 +91,7 @@
     function paint() {
       const seen = new Set(L); nodes.forEach((n, it) => { if (!seen.has(it)) { n.remove(); nodes.delete(it); } });
       L.forEach((it, i) => { let n = nodes.get(it); if (!n || onChart(it)) { const m = node(H.draw(it, th, L)); if (n) n.replaceWith(m); n = m; nodes.set(it, n); } if (GI.children[i] !== n) GI.insertBefore(n, GI.children[i] || null); });
-      $(".hj-empty").hidden = L.length > 0 || !!ed; $('[data-a="undo"]').disabled = !past.length; $('[data-a="redo"]').disabled = !next.length;
+      $(".hj-empty").hidden = L.length > 0 || !!ed || skip || !!PLACE[tool] || !!wait0; $('[data-a="undo"]').disabled = !past.length; $('[data-a="redo"]').disabled = !next.length;
       paintUi();
     }
     function repaint() { th = themeFor(h); nodes.forEach(n => n.remove()); nodes.clear(); root.classList.toggle("hj-dark", th.dark); stage.style.setProperty("--pap", th.paper); view_(); paint(); opts(); }
@@ -106,7 +110,9 @@
     }
     function zoomAt(x, y, k) { const z = Math.max(.15, Math.min(6, Z * k)); ox = x - (x - ox) * z / Z; oy = y - (y - oy) * z / Z; Z = z; view_(); }
     function fit() { const b = H.boxAll(L), r = stage.getBoundingClientRect(); if (!r.width) return; if (!b) { Z = 1; ox = 0; oy = 0; return view_(); } const m = Math.min(48, r.width * .07), up = 40; Z = Math.max(.15, Math.min(1, (r.width - 2 * m) / Math.max(b.w, 1), (r.height - m - 2 * up) / Math.max(b.h, 1))); ox = (r.width - b.w * Z) / 2 - b.x * Z; oy = Math.max(up, (r.height - b.h * Z) / 2) - b.y * Z; view_(); }
-    function layout() { const r = root.getBoundingClientRect(); if (!root.classList.contains("full")) root.style.setProperty("--hj-top", Math.max(0, Math.round(r.top + (window.scrollY || 0))) + "px"); if (!placed && stage.clientWidth) { placed = true; fit(); } }
+    /* al abrir: en el móvil, a lo ancho y desde arriba, para que las letras no salgan diminutas */
+    function start_() { fit(); const b = H.boxAll(L), w = stage.clientWidth; if (!b || w >= 700) return; const z = Math.min(1, (w - 28) / Math.max(b.w, 1)); if (z <= Z * 1.05) return; Z = Math.max(.35, z); ox = (w - b.w * Z) / 2 - b.x * Z; oy = 64 - b.y * Z; view_(); }
+    function layout() { const r = root.getBoundingClientRect(); if (!root.classList.contains("full")) root.style.setProperty("--hj-top", Math.max(0, Math.round(r.top + (window.scrollY || 0))) + "px"); if (!placed && stage.clientWidth) { placed = true; start_(); } }
 
     /* ---- cambios (con deshacer) ---- */
     const commit = N => { past.push(L); if (past.length > 200) past.shift(); next = []; L = N; paint(); mark(); };
@@ -114,7 +120,7 @@
     const swap = m => L.map(i => m.get(i) || i); // m: antiguo → nuevo
     const change = f => { const m = new Map(sel.map(i => [i, f(i)])); sel = sel.map(i => m.get(i)); commit(swap(m)); opts(); };
     const add = its => { commit(L.concat(its)); };
-    const setTool = t => { if (ed) ed.end(); tool = t; if (t !== "sel") sel = []; closePop(); paintUi(); opts(); };
+    const setTool = t => { if (ed) ed.end(); tool = t; if (t !== "sel") sel = []; closePop(); paint(); opts(); };
     const choose = its => { tool = "sel"; sel = its; paintUi(); opts(); };
     const remove = () => { if (!sel.length) return; const s = new Set(sel); sel = []; commit(L.filter(i => !s.has(i))); opts(); };
     const dup = () => { if (!sel.length) return; const n = sel.map(i => H.move(i, 24, 24)); add(n); choose(n); };
@@ -123,7 +129,7 @@
     function opts() {
       root.dataset.tool = tool; root.querySelectorAll("[data-t]").forEach(b => { const k = b.dataset.t; b.setAttribute("aria-pressed", String(k === tool || (k === "shape" && SHAPES.some(x => x[0] === tool)) || (k === "els" && !SHAPES.some(x => x[0] === tool) && (PLACE[tool] || tool === "sketch")))); });
       $('[data-a="hand"]').setAttribute("aria-pressed", String(tool === "hand"));
-      const O = sel.length ? sel : null, one = O && O.length === 1 ? O[0] : null, kind = { long: "pos", short: "pos", cup: "candle", cdn: "candle" }[tool] || tool, has = M => O ? O.some(i => M[i.t]) : !!M[kind === "hl" ? "pen" : kind];
+      const O = sel.length ? sel : null, one = O && O.length === 1 ? O[0] : null, kind = { long: "pos", short: "pos", cup: "candle", cdn: "candle", title: "text", note: "text", check: "text" }[tool] || tool, has = M => O ? O.some(i => M[i.t]) : !!M[kind === "hl" ? "pen" : kind];
       const cur = O ? (O.find(i => HASC[i.t]) || {}).c : colOf(), isHl = O ? O.every(i => i.hl) : tool === "hl", WW = isHl ? HLW : WID, wOf = i => i[HASW[i.t]], cw = O ? wOf(O.find(i => HASW[i.t]) || {}) : WW[isHl ? st.hw : st.w];
       let s = "";
       if (has(HASC)) s += `<span class="hj-cs">${Object.keys(H.COL).map(k => `<button type="button" data-c="${k}" aria-pressed="${k === cur}" title="${H.NAMES[k]}" aria-label="${H.NAMES[k]}" style="--k:${th.col(k)}"></button>`).join("")}</span>`;
@@ -158,23 +164,27 @@
       const isT = !it || it.t === "text", ta = document.createElement(isT ? "textarea" : "input"); ta.className = "hj-ed" + (isT ? "" : " one"); ta.setAttribute("aria-label", isT ? "Escribe aquí" : HASV[it.t]);
       const cur = isT ? Object.assign(it ? Object.assign({}, it) : { t: "text", x: at.x, y: at.y - SIZ[st.s][1] * .7, w: Math.max(160, Math.min(560, (stage.clientWidth - 24 - sx(at.x)) / Z)), s: SIZ[st.s][1], c: st.c, b: st.b ? 1 : 0, n: st.n ? 1 : 0, v: "" }) : Object.assign({}, it);
       if (it && nodes.get(it) && isT) nodes.get(it).style.display = "none";
-      ta.value = cur.v || ""; if (!isT) { ta.maxLength = 60; ta.placeholder = HASV[it.t]; }
+      ta.value = cur.v || ""; if (isT && cur.ph) ta.placeholder = cur.ph; if (!isT) { ta.maxLength = 60; ta.placeholder = HASV[it.t]; }
       const place = () => {
         if (!isT) { const b = H.box(it); ta.style.left = Math.max(8, Math.min(stage.clientWidth - 228, sx(b.x))) + "px"; ta.style.top = Math.max(60, sy(b.y) - 44) + "px"; return; }
         ta.style.cssText = `left:${sx(cur.x)}px;top:${sy(cur.y)}px;width:${cur.w + 4}px;font-size:${cur.s}px;line-height:${H.LH};font-weight:${cur.b ? 700 : 450};color:${cur.n ? th.col("tinta") : th.col(cur.c)};caret-color:${th.col("morado")};transform:scale(${Z});${cur.n ? `background:color-mix(in srgb,${th.col(cur.c)} 16%,${th.paper});box-shadow:0 0 0 14px color-mix(in srgb,${th.col(cur.c)} 16%,${th.paper})` : ""}`;
-        ta.style.height = "auto"; ta.style.height = Math.max(cur.s * H.LH, ta.scrollHeight) + "px";
+        ta.style.height = "auto"; ta.style.height = Math.max(cur.s * H.LH, cur.mh || 0, ta.scrollHeight) + "px";
       };
       const end = no => {
-        if (!ed) return; ed = null; ta.remove(); const v = ta.value.replace(/\s+$/, "").replace(/^[-*] /gm, "• "); // «- » al principio de la línea hace una lista
+        if (!ed) return; ed = null; ta.remove(); const v = ta.value.replace(/\s+$/, "").replace(/^[-*] /gm, "• ").replace(/^\[ ?\] ?/gm, "☐ ").replace(/^\[x\] ?/gim, "☑ ").replace(/(?:\n[☐☑•])+$/, ""); // «- » hace una lista y «[] » una casilla; el último renglón, si está vacío, sobra
         if (it && nodes.get(it)) nodes.get(it).style.display = "";
         if (no) { paint(); return; }
-        if (isT && !v.trim()) { if (it) commit(L.filter(i => i !== it)); else paint(); opts(); return; }
+        if (isT && !v.replace(/[☐☑•\s]/g, "")) { if (it && it.ph) { if (it.v) { const n = Object.assign({}, cur, { v: "" }); commit(swap(new Map([[it, n]]))); } else paint(); } else if (it) commit(L.filter(i => i !== it)); else paint(); opts(); return; }
         const n = Object.assign({}, cur, { v: isT ? v : v.trim() }); if (!isT && it.t === "tag" && !n.v) { paint(); return; }
-        if (it) { if (JSON.stringify(n) === JSON.stringify(it)) { paint(); return; } const was = sel.includes(it); commit(L.map(i => i === it ? n : i)); if (was) sel = [n]; } else add([n]);
+        if (it) { if (JSON.stringify(n) === JSON.stringify(it)) { paint(); return; } const was = sel.includes(it), m = new Map([[it, n]]), o = H.box(it), dh = isT && it.ph ? H.box(n).h - o.h : 0; if (dh > 0) L.forEach(i => { const q = H.box(i); if (i !== it && q.y >= o.y + o.h - 2 && q.x < o.x + o.w && q.x + q.w > o.x) m.set(i, H.move(i, 0, dh)); }); commit(swap(m)); /* si la nota crece, lo de debajo baja */ if (was) sel = [n]; } else add([n]);
         paintUi(); opts();
       };
       ed = { end, place, ta, it: isT ? cur : null }; stage.appendChild(ta); place(); paint(); if (isT) { ta.addEventListener("input", place); if (it) { tool = "text"; sel = []; paintUi(); opts(); } }
-      ta.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Escape" || (e.key === "Enter" && (!isT || e.ctrlKey || e.metaKey))) { e.preventDefault(); end(); if (tool === "text") setTool("sel"); stage.focus({ preventScroll: true }); } });
+      ta.addEventListener("keydown", e => { e.stopPropagation();
+        if (isT && e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) { // la lista sigue sola; en un renglón vacío, se acaba
+          const a = ta.selectionStart, s = ta.value.lastIndexOf("\n", a - 1) + 1, l = ta.value.slice(s, a), k = /^([☐☑•]|[-*]|\[ ?\])(?: |$)/.exec(l);
+          if (k) { e.preventDefault(); if (l.length <= k[0].length) ta.setRangeText("", s, a, "end"); else ta.setRangeText("\n" + (k[1] === "☑" ? "☐" : k[1]) + " ", a, ta.selectionEnd, "end"); place(); return; }
+        } if (e.key === "Escape" || (e.key === "Enter" && (!isT || e.ctrlKey || e.metaKey))) { e.preventDefault(); end(); if (tool === "text") setTool("sel"); stage.focus({ preventScroll: true }); } });
       ta.addEventListener("blur", () => setTimeout(() => { if (ed && ed.place === place && document.activeElement !== ta) { end(); if (tool === "text") setTool("sel"); } }, 0));
       if (matchMedia("(pointer:coarse)").matches && isT && sy(cur.y) > stage.clientHeight * .35) { oy -= sy(cur.y) - stage.clientHeight * .22; view_(); } // que no lo tape el teclado
       ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
@@ -192,6 +202,9 @@
         case "fib": return Object.assign({ t: "fib", c }, ln(200 * z, 180 * z));
         case "lvl": { const g = tap && H.chartAt(L, a.x, a.y); if (g) { const q = H.plot(g); return { t: "lvl", c, x: q.x, y: a.y, w: q.w }; } return tap ? { t: "lvl", c, x: a.x - 150 * z, y: a.y, w: 300 * z } : { t: "lvl", c, x, y: a.y, w: Math.max(w, 40) }; }
         case "long": case "short": { const up = k === "long" ? -1 : 1, d = tap ? 50 * z : Math.max(20, h2 / 2); return { t: "pos", x: tap ? a.x : x, w: tap ? 200 * z : Math.max(w, 80), e: a.y, g: a.y + up * 2 * d, s: a.y - up * d }; }
+        case "title": return { t: "text", c: "tinta", x: a.x, y: a.y - 20, w: 460, s: 30, b: 1, v: "", ph: "Título" };
+        case "note": return { t: "text", c, x: a.x, y: a.y, w: 250, s: 16, n: 1, fix: 1, mh: 88, v: "", ph: "Escribe aquí…" };
+        case "check": return { t: "text", c: "tinta", x: a.x, y: a.y - 10, w: 320, s: 18, v: "☐ " };
         case "tag": return { t: "tag", c, x: b.x, y: b.y, v: tagV };
       }
     }
@@ -201,7 +214,7 @@
     const loc = e => { const r = stage.getBoundingClientRect(); return { X: e.clientX - r.left, Y: e.clientY - r.top }; }, wor = q => ({ x: (q.X - ox) / Z, y: (q.Y - oy) / Z });
     const cancel = () => { TMP.innerHTML = ""; if (act && act.k === "drag") { act.nodes.forEach(([n]) => n.removeAttribute("transform")); GI.querySelectorAll("[data-ghost]").forEach(n => n.remove()); nodes.forEach(n => { n.style.display = ""; }); } if (act && act.gone) act.gone.forEach(i => { const n = nodes.get(i); if (n) n.style.opacity = ""; }); act = null; };
     stage.addEventListener("pointerdown", e => {
-      if (e.target.closest(".hj-opt,.hj-zoom,.hj-ed")) return;
+      if (e.target.closest(".hj-opt,.hj-zoom,.hj-ed,.hj-empty button")) return;
       closePop(); if (ed) { const wasNew = tool === "text"; ed.end(); if (wasNew) { setTool("sel"); return; } }
       e.preventDefault(); stage.focus({ preventScroll: true }); try { stage.setPointerCapture(e.pointerId); } catch (x) { /* ya se levantó */ }
       const q = loc(e), w = wor(q); P.set(e.pointerId, q); if (e.pointerType === "pen") penSeen = true;
@@ -222,7 +235,7 @@
       if (!t) { if (!e.shiftKey) { sel = []; } act = { k: "box", a: w, b: w, base: sel.slice(), touch: e.pointerType === "touch", q }; paintUi(); opts(); return; }
       if (e.shiftKey) sel = sel.includes(t) ? sel.filter(i => i !== t) : sel.concat([t]); else if (!sel.includes(t)) sel = [t];
       const mv = new Set(sel); sel.forEach(i => H.riders(L, i).forEach(r => mv.add(r))); // lo dibujado encima del gráfico va con él
-      act = { k: "drag", a: w, q, moved: false, its: L.filter(i => mv.has(i)), nodes: [], dx: 0, dy: 0 }; act.nodes = act.its.map(i => [nodes.get(i), i]); paintUi(); opts();
+      act = { k: "drag", t, solo: !e.shiftKey, a: w, q, moved: false, its: L.filter(i => mv.has(i)), nodes: [], dx: 0, dy: 0 }; act.nodes = act.its.map(i => [nodes.get(i), i]); paintUi(); opts();
     });
     function ink() {
       if (tool === "sketch") { const v = H.sketch(act.p); TMP.innerHTML = (v ? H.draw(v, th, L) : "") + `<path d="${H.penPath(act.p)}" fill="none" stroke="${th.col("gris")}" stroke-width="${1.5 / Z}" stroke-dasharray="${4 / Z} ${4 / Z}"/>`; act.v = v; return; }
@@ -257,15 +270,15 @@
       if (a.k === "ink") { if (tool === "sketch") { if (a.v) { add([a.v]); choose([a.v]); } else toast("Dibuja un recorrido más largo, de izquierda a derecha"); return; } add([penItem(H.simplify(a.p, .35 / Z))]); return; }
       if (a.k === "era") { if (a.gone.size) commit(L.filter(i => !a.gone.has(i))); return; }
       if (a.k === "text") { edit(null, a.w); return; }
-      if (a.k === "place") { const it = H.cleanItem(rnd(make(tool, a.a, a.b, a.tap))); if (it) { add([it]); choose([it]); } return; }
+      if (a.k === "place") { const k0 = tool, it = H.cleanItem(rnd(make(tool, a.a, a.b, a.tap))); if (it) { add([it]); choose([it]); if (NOTE[k0]) edit(it); } return; }
       if (a.k === "size") { if (a.n) { const m = new Map([[a.it, a.n]].concat(a.rid.map((i, j) => [i, a.rn[j]]))); sel = [a.n]; commit(swap(m)); } return; }
-      if (a.k === "drag") { a.nodes.forEach(([n]) => n.removeAttribute("transform")); if (a.moved) { const m = new Map(a.its.map(i => [i, H.move(i, a.dx, a.dy)])); sel = sel.map(i => m.get(i) || i); commit(swap(m)); } return; }
+      if (a.k === "drag") { a.nodes.forEach(([n]) => n.removeAttribute("transform")); if (a.moved) { const m = new Map(a.its.map(i => [i, H.move(i, a.dx, a.dy)])); sel = sel.map(i => m.get(i) || i); commit(swap(m)); } else if (a.solo && a.t.t === "text") { const w = wor(loc(e)), i = H.checkAt(a.t, w.x, w.y); if (i >= 0) { const n = H.toggle(a.t, i); sel = []; commit(swap(new Map([[a.t, n]]))); opts(); } else if (a.t.ph && !a.t.v) edit(a.t); } return; } // un toque marca la casilla o abre el hueco para escribir
       if (a.k === "box") { paintUi(); opts(); }
     };
     stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
     stage.addEventListener("wheel", e => { if (e.target.closest(".hj-ed")) return; e.preventDefault(); const q = loc(e), k = e.deltaMode === 1 ? 18 : 1; if (e.ctrlKey || e.metaKey) zoomAt(q.X, q.Y, Math.exp(-e.deltaY * k * .0045)); else { ox -= (e.shiftKey ? e.deltaY : e.deltaX) * k; oy -= (e.shiftKey ? 0 : e.deltaY) * k; view_(); } }, { passive: false });
     stage.addEventListener("touchend", () => { if (ed && document.activeElement !== ed.ta) ed.ta.focus({ preventScroll: true }); }); // iPhone: el teclado solo sale si se pide al levantar el dedo
-    ["touchstart", "gesturestart"].forEach(t => stage.addEventListener(t, e => { if (!e.target.closest(".hj-ed,.hj-opt,.hj-zoom")) e.preventDefault(); }, { passive: false })); // iPhone: ni lupa ni ampliar la página
+    ["touchstart", "gesturestart"].forEach(t => stage.addEventListener(t, e => { if (!e.target.closest(".hj-ed,.hj-opt,.hj-zoom,.hj-empty button")) e.preventDefault(); }, { passive: false })); // iPhone: ni lupa ni ampliar la página
 
     /* ---- paneles ---- */
     function closePop() { if (pop) { pop.remove(); pop = null; } }
@@ -273,11 +286,12 @@
     const tile = ([k, l, s]) => `<button type="button" data-p="${k}"><svg viewBox="0 0 44 30" aria-hidden="true">${s}</svg><span>${l}</span></button>`;
     root.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-      if (d.t) {
+      if (d.go) go(d.go); else if (d.kit) kit(d.kit);
+      else if (d.t) {
         if (d.t === "shape") openPop("shape", b, `<div class="hj-g">${SHAPES.map(tile).join("")}</div>`);
         else if (d.t === "els") openPop("els", b, ELS.map(([l, X]) => `<b class="hj-k">${l}</b><div class="hj-g">${X.map(tile).join("")}</div>`).join("") + `<b class="hj-k">Etiquetas</b><div class="hj-tg">${TAGS.map(t => `<button type="button" data-tag="${t}">${t}</button>`).join("")}</div>`);
         else if (d.t === "img") { closePop(); file.click(); } else if (d.t === "chart") { closePop(); if (ed) ed.end(); chartModal(); }
-        else setTool(d.t);
+        else { skip = true; setTool(d.t); }
       } else if (d.p) setTool(d.p); else if (d.tag) { tagV = d.tag; setTool("tag"); }
       else if (d.bg) { h.bg = d.bg; view_(); mark(); paperPop(); } else if (d.paper) { h.paper = d.paper; repaint(); mark(); paperPop(); }
       else if (d.a === "undo") undo(past, next); else if (d.a === "redo") undo(next, past); else if (d.a === "hand") setTool(tool === "hand" ? "sel" : "hand");
@@ -307,9 +321,9 @@
       S.pages = S.pages.filter(x => x.id !== p.id); dirty = false; location.hash = "#diario"; toast("Hoja borrada");
     }
     async function png() {
-      const v = H.svg({ it: L }, th); if (!v) { toast("La hoja está vacía"); return; }
+      const tp = Object.assign({}, th, { noph: 1 }), v = H.svg({ it: L }, tp); if (!v) { toast("La hoja está vacía"); return; }
       try {
-        const k = Math.min(2, 5000 / Math.max(v.w, v.h)), o = H.svg({ it: L }, th, { size: [Math.round(v.w * k), Math.round(v.h * k)] }), url = URL.createObjectURL(new Blob([o.s], { type: "image/svg+xml" })), im = new Image(); im.src = url; await im.decode();
+        const k = Math.min(2, 5000 / Math.max(v.w, v.h)), o = H.svg({ it: L }, tp, { size: [Math.round(v.w * k), Math.round(v.h * k)] }), url = URL.createObjectURL(new Blob([o.s], { type: "image/svg+xml" })), im = new Image(); im.src = url; await im.decode();
         const c = document.createElement("canvas"); c.width = Math.round(v.w * k); c.height = Math.round(v.h * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
         const bl = await new Promise(r => c.toBlob(r, "image/png")), a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = (title.value.trim() || "Hoja de Tickora").replace(/[\\/:*?"<>|]/g, "") + ".png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       } catch (x) { toast("No se pudo crear la imagen"); }
@@ -349,10 +363,27 @@
       if (b.length < 3) throw new Error("sin velas"); return { t: "velas", sym, tf, d: dg, t0: b[0].timestamp, t1: b[b.length - 1].timestamp, b: b.map(x => [x.open, x.high, x.low, x.close]) };
     }
     /* debajo de lo que ya hay, para no tapar nada */
-    function place(v) { const mob = stage.clientWidth < 700, w = mob ? 620 : 900, hh = mob ? 460 : 480, b = H.boxAll(L), c = center(); return Object.assign(v, b ? { x: Math.round(b.x), y: Math.round(b.y + b.h + 48) } : { x: Math.round(c.x - w / 2), y: Math.round(c.y - hh / 2) }, { w, h: hh, c: "tinta" }); }
+    function place(v) { const mob = stage.clientWidth < 700, w = mob ? 400 : 900, hh = mob ? 350 : 480, b = H.boxAll(L), c = center(); return Object.assign(v, b ? { x: Math.round(b.x), y: Math.round(b.y + b.h + 48) } : { x: Math.round(c.x - w / 2), y: Math.round(c.y - hh / 2) }, { w, h: hh, c: "tinta" }); }
     function show(its) { add(its); choose([its[0]]); const b = H.boxAll(its), r = stage.getBoundingClientRect(); Z = Math.min(1, (r.width - 32) / b.w, (r.height - 130) / b.h); ox = (r.width - b.w * Z) / 2 - b.x * Z; oy = (r.height - b.h * Z) / 2 - b.y * Z; view_(); }
-    function chartModal() {
-      const last = (S.trades || []).filter(t => t.status === "closed" && t.symbol && t.open_time && t.close_time && t.open_price != null).sort((a, b) => new Date(b.open_time) - new Date(a.open_time)), mine = [...new Set(last.map(t => t.symbol))].slice(0, 5), g = lsGet("tk-hoja-g", {});
+    /* ---- empezar ---- */
+    function kit(k) { const o = kitOpts(stage.clientWidth < 700); if (!title.value.trim()) title.value = TkKits.title(k, o); add(TkKits.build(k, o)); tool = "sel"; start_(); opts(); }
+    function go(k) {
+      if (k === "write") { const m = stage.clientWidth < 700; setTool("text"); edit(null, wor({ X: m ? 20 : stage.clientWidth * .2, Y: m ? 90 : stage.clientHeight * .24 })); }
+      else if (k === "draw") { skip = true; setTool("pen"); } else if (k === "photo") file.click(); else if (k === "chart") chartModal("chart");
+      else if (k === "check") { const it = H.cleanItem(rnd(make("check", wor({ X: stage.clientWidth < 700 ? 24 : stage.clientWidth * .3, Y: stage.clientHeight * .24 }), { x: 0, y: 0 }, true))); add([it]); edit(it); }
+      else if (k === "trade") trade();
+    }
+    async function trade(t) {
+      t = t || lastTrades()[0]; if (!t) { toast("Aún no tienes operaciones cerradas. Trae un gráfico y márcala tú"); return chartModal("chart"); }
+      if (wait0) return; wait0 = true; paint(); HN.textContent = "Trayendo las velas de tu operación…"; HN.hidden = false; let its = [];
+      try { its = await fromTrade(t); } catch (x) { if (!dead) toast("No encuentro las velas de ese día. Te dejo las notas para repasarla"); }
+      wait0 = false; if (dead) return; const rv = t.review || {}, o = Object.assign(kitOpts(stage.clientWidth < 700), { porque: [(rv.mot || []).join(", "), rv.wtxt || (typeof rv.why === "string" ? rv.why : "")].filter(Boolean).join(". ") });
+      if (!title.value.trim()) title.value = `${t.symbol} · ${new Date(t.open_time).toLocaleDateString("es-ES", { day: "numeric", month: "long" })}`;
+      add(its.concat(TkKits.side("trade", its.length ? H.box(its[0]) : { x: -32, y: 0, w: 0, h: 0 }, o))); tool = "sel"; start_(); opts();
+    }
+    const lastTrades = () => (S.trades || []).filter(t => t.status === "closed" && t.symbol && t.open_time && t.close_time && t.open_price != null).sort((a, b) => new Date(b.open_time) - new Date(a.open_time));
+    function chartModal(kitK) {
+      const last = lastTrades(), mine = [...new Set(last.map(t => t.symbol))].slice(0, 5), g = lsGet("tk-hoja-g", {});
       let sym = g.sym || mine[0] || "EURUSD", tf = MS[g.tf] ? g.tf : "5m", n = [60, 120, 200].includes(g.n) ? g.n : 120, wait = false; const M = document.createElement("div"); M.className = "xmodal"; M.setAttribute("role", "dialog"); M.setAttribute("aria-modal", "true"); M.setAttribute("aria-label", "Traer un gráfico");
       const seg = (at, X, cur) => `<div class="hj-sg">${X.map(([k, l]) => `<button type="button" data-${at}="${esc(k)}" aria-pressed="${k === cur}">${esc(l)}</button>`).join("")}</div>`; let when = "";
       const paintM = () => { M.innerHTML = `<div class="xmodal-card hj-m"><div class="xmodal-h"><b>Traer un gráfico a la hoja</b><button type="button" class="xib" data-x aria-label="Cerrar">${I(IC.x, 18, 2)}</button></div><div class="xmodal-b">
@@ -363,12 +394,12 @@
           <div class="xmodal-f"><button type="button" class="btn2" data-x style="height:40px">Cancelar</button><button type="button" class="btn" data-go style="height:40px">Traer gráfico</button></div></div>`; M.querySelector("input").onchange = e => { when = e.target.value; M.querySelector("[data-now]").setAttribute("aria-pressed", String(!when)); }; };
       const close = () => { M.remove(); document.removeEventListener("keydown", ek); if (!dead) stage.focus({ preventScroll: true }); }, ek = e => { if (e.key === "Escape" && !document.querySelector(".mk-root")) close(); };
       const busyM = on => { wait = on; const b = M.querySelector("[data-go]"); if (b) { b.disabled = on; b.textContent = on ? "Cargando velas…" : "Traer gráfico"; } };
-      const run = async f => { if (wait) return; busyM(true); try { const its = await f(); if (dead || !M.isConnected) return; close(); show(its); } catch (x) { busyM(false); toast("No hay velas de ese mercado en esa fecha. Prueba con otra fecha u otro marco"); } };
+      const run = async f => { if (wait) return; busyM(true); try { const its = await f(); if (dead || !M.isConnected) return; close(); if (!kitK || L.length) return show(its); if (!title.value.trim()) title.value = its[0].sym + " · " + new Date().toLocaleDateString("es-ES", { day: "numeric", month: "long" }); add(its.concat(TkKits.side("chart", H.box(its[0]), kitOpts(stage.clientWidth < 700)))); tool = "sel"; start_(); opts(); } catch (x) { busyM(false); toast("No hay velas de ese mercado en esa fecha. Prueba con otra fecha u otro marco"); } };
       M.addEventListener("click", e => {
         if (e.target === M || e.target.closest("[data-x]")) return close(); const b = e.target.closest("button"); if (!b || wait) return; const d = b.dataset;
         if (b.hasAttribute("data-mk")) { if (window.TkMarkets) TkMarkets.open({ title: "Elige un mercado", invoke, mt5: () => A.symbolsInfo().map(x => x.s), onPick: s => { sym = s; paintM(); } }); }
         else if (d.sym) { sym = d.sym; paintM(); } else if (d.tf) { tf = d.tf; paintM(); } else if (d.n) { n = +d.n; paintM(); } else if (b.hasAttribute("data-now")) { when = ""; paintM(); }
-        else if (d.op) run(() => fromTrade(last.find(t => String(t.id) === d.op)));
+        else if (d.op) { const t = last.find(x => String(x.id) === d.op); if (kitK) { close(); trade(t); } else run(() => fromTrade(t)); }
         else if (b.hasAttribute("data-go")) run(async () => { const v = await getBars(sym, tf, n, when ? new Date(when).getTime() : null); lsSet("tk-hoja-g", { sym, tf, n }); return [H.cleanItem(place(v))]; });
       });
       document.addEventListener("keydown", ek); paintM(); document.body.appendChild(M); M.querySelector("[data-go]").focus();
@@ -392,16 +423,23 @@
     title.oninput = mark; title.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); stage.focus(); } };
     const onHash = () => { if (!location.hash.startsWith("#diario/" + encodeURIComponent(p.id))) close(); }, onHide = () => { if (ed && document.hidden) ed.end(); flush(); }, onTheme = new MutationObserver(() => { if (themeFor(h).dark !== th.dark) repaint(); }), onSize = new ResizeObserver(() => layout());
     function close() {
-      if (dead) return; if (ed) ed.end(); dead = true; if (live && live.root === root) live = null; closePop(); flush(); onTheme.disconnect(); onSize.disconnect(); document.documentElement.classList.remove("hj-on");
+      if (dead) return; if (ed) ed.end(); dead = true; if (live && live.root === root) live = null; closePop(); if (p.fresh && !L.length && !title.value.trim()) S.pages = S.pages.filter(x => x.id !== p.id); else flush(); onTheme.disconnect(); onSize.disconnect(); document.documentElement.classList.remove("hj-on");
       window.removeEventListener("hashchange", onHash); window.removeEventListener("pagehide", onHide); document.removeEventListener("visibilitychange", onHide); document.removeEventListener("keydown", onKey); document.removeEventListener("keyup", onUp); document.removeEventListener("paste", onPaste); root.remove();
     }
     window.addEventListener("hashchange", onHash); window.addEventListener("pagehide", onHide); document.addEventListener("visibilitychange", onHide); document.addEventListener("keydown", onKey); document.addEventListener("keyup", onUp); document.addEventListener("paste", onPaste);
     onTheme.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] }); onSize.observe(stage); document.documentElement.classList.add("hj-on");
-    setSaved("ok", "Guardado"); repaint();
+    setSaved("ok", "Guardado"); repaint(); if (first) { const k = first; first = null; setTimeout(() => { if (!dead) go(k); }, 60); }
     return { id: p.id, root, layout, repaint, close, get items() { return L; }, get view() { return { Z, ox, oy, tool, sel: sel.length }; } };
   }
 
+  /* lo tuyo que ya va escrito en las hojas preparadas: tu plan y tus números de la semana */
+  function kitOpts(mob) {
+    const p = S.plan || {}, es = v => String(v).replace(".", ","), w = A.winsTxt ? A.winsTxt(p) : "", ln = []; if (p.riskPct != null) ln.push(`Arriesgo ${es(p.riskPct)} % en cada una`); if (p.maxTrades) ln.push(`Máximo ${p.maxTrades} operaciones`); if (p.dayLimitR != null) ln.push(`Paro si pierdo ${es(Math.abs(p.dayLimitR))} R`); if (w && w !== "—") ln.push("Horario: " + w);
+    const hoy = new Date(), mon = new Date(hoy); mon.setHours(0, 0, 0, 0); mon.setDate(mon.getDate() - (mon.getDay() + 6) % 7); const sun = new Date(mon); sun.setDate(sun.getDate() + 6);
+    const C = (S.trades || []).filter(t => t.status === "closed" && t.open_time && new Date(t.open_time) >= mon), f = (d, m) => d.toLocaleDateString("es-ES", m ? { day: "numeric", month: "short" } : { day: "numeric" });
+    return { mob, hoy, plan: { lineas: ln }, sem: { rango: `del ${f(mon, mon.getMonth() !== sun.getMonth())} al ${f(sun, true)}`, n: C.length, r: A.fmtR(C.reduce((s, t) => s + (+t.r || 0), 0)), plan: C.filter(t => A.evaluate(t).good).length } };
+  }
   /* miniatura para «Mis páginas» */
   const thumb = p => { const h = H.clean(p.hoja), v = H.svg(h, themeFor(h), { pad: 24, cls: "hj-th" }); return v ? `<span class="hj-thw" style="background:${themeFor(h).paper}">${v.s}</span>` : ""; };
-  window.TK_HOJA = { view, bind, thumb, get live() { return live; } };
+  window.TK_HOJA = { view, bind, thumb, kitOpts, startWith: k => { first = k; }, get live() { return live; } };
 })();
