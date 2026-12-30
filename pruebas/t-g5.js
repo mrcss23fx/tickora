@@ -12,11 +12,11 @@ const look = page => page.evaluate(() => {
   await page.waitForSelector(".g3-bot", { timeout: 15000 }); await page.waitForTimeout(3500);
   log("oscuro + fondo claro:", JSON.stringify(await look(page)));
   await page.screenshot({ path: "g5-oscuro-fondo-claro.png" });
-  // cambiar el fondo a oscuro desde Ajustes › Lienzo: los indicadores se rehacen y la leyenda vuelve a los colores del tema
+  // cambiar el fondo a oscuro desde Ajustes › Fondo y cuadrícula: los indicadores se rehacen y la leyenda vuelve a los colores del tema
   const nInd = () => page.evaluate(() => TkChart.current.X.ch.getIndicators().length);
   log("indicadores antes:", await nInd());
   await page.click('[data-act="settings"]'); await page.waitForTimeout(300);
-  await page.click('[data-stab="lienzo"]'); await page.waitForTimeout(150);
+  await page.click('[data-stab="fondo"]'); await page.waitForTimeout(150);
   await page.evaluate(() => { const i = document.querySelector('.gx-dlg [data-cfg="bg"]'); i.value = "#101318"; i.dispatchEvent(new Event("change", { bubbles: true })); });
   await page.waitForTimeout(400);
   log("oscuro + fondo oscuro:", JSON.stringify(await look(page)), "· indicadores:", await nInd());

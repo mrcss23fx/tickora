@@ -14,12 +14,12 @@ const { open } = require("./harness");
   await page.evaluate(id => TkChart.current.X.HK.drawSettings(id), id); await page.waitForTimeout(300);
   console.log("resumen:", await page.$eval(".tvd-psum", e => e.innerText.replace(/\s+/g, " ")));
   await page.screenshot({ path: "poslot2-in.png" });
-  await page.click('.tvd [data-tab="st"]'); await page.waitForTimeout(200);
+  await page.click('.tvd [data-tab="lb"]'); await page.waitForTimeout(200);
   await page.check('.tvd [data-k="onlyMoney"]'); await page.waitForTimeout(100);
   // colores: fondo del objetivo con el selector, borde del stop
   await page.click('.tvd [data-pcol="tpBg"]'); await page.waitForTimeout(200);
   await page.locator(".tvd-pop:not([hidden]) [data-c]").nth(20).click(); await page.waitForTimeout(100);
-  await page.click(".tvd .tvd-t"); await page.check('.tvd [data-k="slBdOn"]');
+  await page.click(".tvd .tvd-t"); await page.click('.tvd [data-lbk="sl"]'); await page.check('.tvd [data-k="slBdOn"]'); await page.click('.tvd [data-lbk="c"]');
   await page.click('.tvd [data-pcol="cTx"]'); await page.waitForTimeout(200); await page.locator(".tvd-pop:not([hidden]) [data-c]").nth(5).click(); await page.click(".tvd .tvd-t");
   await page.locator('.tvd [data-k="onlyMoney"]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: "poslot2-st.png" });

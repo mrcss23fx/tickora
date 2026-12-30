@@ -143,6 +143,7 @@
     const slot = n => { const A = tplAll(); return A[n] || (A[n] = { list: [], def: null }); }, clean = e => { e = Object.assign({}, e); ["text", "title", "side"].forEach(k => delete e[k]); return e; };
     const X = {
       st: { sel: null, tfsById: {}, hidden: false }, ch, F, POP, MOD, DLG, HK, opts: {}, allText: true, closedShape: n => !!CLOSED[n], skipTabs: () => W.A ? ["vi"] : ["vi", "co", "in"], TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, posInfo, digits: () => W.o && W.o.chart ? W.o.chart.d : 0,
+      sample: () => { const it = item(), b = H.box(it), w = Math.max(b.w + 40, 180), h = Math.max(b.h + 30, 60), k = w / h < PW / PH ? h * PW / PH : w; return crop(H.draw(it, W.o.th, W.o.L.map(i => i === W.o.it ? it : i)), b.x + b.w / 2 - k / 2, b.y + b.h / 2 - k * PH / PW / 2, k, k * PH / PW); },
       getOv: ov, patchSel: no, hint: no, closePop: no, openPop: no, showFloat: no, removeSel: no, menuTpl: no, save: () => { W.saved = true; },
       openModal: (html, bind) => { DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const x = DLG.querySelector("[data-tab]"); if (x) x.focus(); },
       closeModal: () => { MOD.hidden = true; setTimeout(done, 0); },
@@ -163,5 +164,17 @@
     Object.assign(W, { o: Object.assign({}, o, { chart: c }), A, saved: false, moved: false, ov: { id: "hoja", name: o.it.n, groupId: "hoja", points, extendData: e, visible: true, lock: false } }); W.p0 = JSON.stringify(points);
     W.rel = D.hold(px(o.th, { digits: c ? c.d : 0, tf: c ? c.tf : "5m", nop: !c })); W.HK.drawSettings("hoja", tab); return true;
   }
-  window.TK_DIB = { tool, FREE, BARS, VOL, ANN, CLOSED, leveled, own, under, from, settings, name: n => TOOL_NAME[n] || (n === "tkPos" ? "Posición" : "Dibujo"), noLine: n => ["tkPriceLabel", "tkPos"].includes(n), GROUPS: D.T.GROUPS, icon: C.U.icon };
+  /* la muestra de la ventana de ajustes. En el gráfico: los puntos del dibujo, encajados en un hueco pequeño con sus precios de verdad */
+  const PW = 430, PH = 128, crop = (s, x, y, w, h) => `<svg viewBox="${r1(x)} ${r1(y)} ${r1(w)} ${r1(h)}" preserveAspectRatio="xMidYMid meet">${s}</svg>`;
+  function sample(o, q) {
+    if (BARS[o.name] || !tool(o.name).fn) return ""; const V = (o.points || []).map(p => p.value), T = o.points.map(p => p.timestamp || 0), ed = o.extendData || {}, pos = o.name === "tkPos", one = V.length === 1; if (!V.length || V.some(v => v == null || !isFinite(v))) return "";
+    const a = Math.min(...V), b = Math.max(...V), pad = Math.max((b - a) * (pos ? .42 : .3), one ? Math.abs(a) * .001 : 0) || Math.abs(a) * .001 || 1, t0 = Math.min(...T), t1 = Math.max(...T), n = 40, i0 = pos ? 6 : one ? 20 : 11, i1 = n - 1 - i0, ms = t1 > t0 ? (t1 - t0) / (i1 - i0) : 3e5;
+    const c = { t: "velas", x: 0, y: 0, w: 600, h: 250, sym: q.sym || "—", tf: q.tf || "5m", d: q.digits || 0, lo: a - pad, hi: b + pad, t0: t0 - i0 * ms, t1: t0 + (n - 1 - i0) * ms, b: Array.from({ length: n }, () => pos ? [V[0], V[0], V[0], V[0]] : [a, a, a, a]) }; c.ti = c.b.map((_, i) => c.t0 + i * ms);
+    if (pos && q.bars) { let v = null; const G = c.b.map(() => null); q.bars.forEach(z => { const i = Math.floor((z.timestamp - c.t0) / ms + 1e-6); if (i < 0 || i >= n) return; G[i] = G[i] ? [G[i][0], Math.max(G[i][1], z.high), Math.min(G[i][2], z.low), z.close] : [z.open, z.high, z.low, z.close]; }); G.forEach((g, i) => { v = g || (v ? [v[3], v[3], v[3], v[3]] : null); if (v) c.b[i] = v; }); } // el resultado de la posición sale de las velas de verdad
+    const A = axes(c), p = []; o.points.forEach((k, i) => p.push(A.q.x + A.X(A.idx(T[i])), A.q.y + A.Y(V[i])));
+    const it = H.cleanItem({ t: "dib", n: o.name, p, c: "morado", e: Object.assign({}, ed, { color: D.sty(o).color }, pos ? { statsAlw: ed.statsAlw, shade: false } : {}) }); if (!it) return "";
+    const s = H.draw(it, H.theme(q.dark), [c, it]), z = get(it, [c, it]).all, w = pos ? Math.max(A.q.w, z.w + 16) : A.q.w; // que quepa el cartel del centro
+    return crop(s, w > A.q.w ? z.x - 8 : A.q.x, A.q.y - (w - A.q.w) * A.q.h / A.q.w / 2, w, A.q.h * w / A.q.w);
+  }
+  window.TK_DIB = { sample, tool, FREE, BARS, VOL, ANN, CLOSED, leveled, own, under, from, settings, name: n => TOOL_NAME[n] || (n === "tkPos" ? "Posición" : "Dibujo"), noLine: n => ["tkPriceLabel", "tkPos"].includes(n), GROUPS: D.T.GROUPS, icon: C.U.icon };
 })();

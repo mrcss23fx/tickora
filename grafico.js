@@ -216,7 +216,7 @@
   uiMig(CFG, ls.get("tk-cfg", {}) || {});
   nwMig(CFG, ls.get("tk-cfg", {}) || {}); // quien había quitado las noticias del gráfico no las vuelve a ver de golpe
   if (CFG.grid === false) { CFG.gridV = false; CFG.gridH = false; CFG.grid = true; } // antes había un interruptor general de la cuadrícula
-  /* ¿el fondo del gráfico es oscuro? Con un fondo propio (Ajustes › Lienzo) manda ese color y no el tema de Tickora,
+  /* ¿el fondo del gráfico es oscuro? Con un fondo propio (Ajustes › Fondo y cuadrícula) manda ese color y no el tema de Tickora,
      así el texto de las escalas, la cruz, los dibujos y la leyenda se leen bien con cualquier fondo */
   const lumOf = c => { const m = /^#([0-9a-f]{6})$/i.exec(c || ""); if (!m) return null; const v = parseInt(m[1], 16); return 0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255); };
   let PX = null; // la hoja en blanco pinta con estas mismas herramientas, pero con sus colores (hoja-dib.js)
@@ -570,6 +570,16 @@
   const SIDE_BOX = ["tkRect"];
   function isSelOv(p) { try { const ci = p.chart.getChartStore().getClickOverlayInfo(); return !!(ci && ci.overlay && ci.overlay.id === p.overlay.id); } catch (e) { return TkChart.__sel === p.overlay.id; } }
   const TXT_TAG = ["tkText", "tkCallout", "tkPriceLabel", "tkNote", "tkPriceNote", "tkSignpost", "tkComment", "tkFlag", "tkArrowUp", "tkArrowDown", "tkPin"];
+  /* «Mantener el tamaño» (extendData.fix): el dibujo se queda en su sitio (su primer punto), pero no crece ni encoge al ampliar o
+     cambiar de temporalidad. fxo = a cuántos píxeles está cada punto del primero; fxs = los puntos que había cuando se midió: si no
+     coinciden es que lo has movido o estirado, y se vuelve a medir (fixSync). fxq = lo mismo para los trazos a mano. */
+  const FIXDEF = ["tkImage", "tkCallout"], FIXNO = /^tk(Pos|Regression|Avwap|VPFixed|VPAnchor|BarPattern|Ghost|Forecast|PriceRange|DateRange|Measure)$/;
+  const canFix = o => !!o && (o.points || []).length > 1 && !FIXNO.test(o.name), isFix = o => { if (!canFix(o)) return false; const f = (o.extendData || {}).fix; return f == null ? FIXDEF.includes(o.name) : !!f; };
+  const fixSig = o => o.points.map(q => q.timestamp + ":" + q.value).join("|");
+  function fixC(p) {
+    const o = p.overlay, ed = o && o.extendData, c = p.coordinates, F = ed && ed.fxo; if (!F || !c || c.length !== F.length || !isFix(o) || ed.fxs !== fixSig(o)) return p;
+    return Object.assign({}, p, { coordinates: c.map((q, i) => i ? { x: c[0].x + F[i][0], y: c[0].y + F[i][1] } : q) });
+  }
   function postFig(p, f) {
     const o = p.overlay, ex = (o && o.extendData) || {};
     if (o && TXT_TAG.includes(o.name)) { const want = ex.text || ""; let done = false; f.forEach(g => { if (done || !g || g.type !== "text" || !g.attrs) return; [].concat(g.attrs).forEach(a => { if (!done && a && (want ? a.text === want : true)) { a.__oid = o.id; done = true; } }); }); }
@@ -599,7 +609,7 @@
     }
   }
   function reg(name, totalStep, fig, extra) {
-    KC.registerOverlay(Object.assign({ name, totalStep, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true, createPointFigures: p => postFig(p, fig(p) || []) }, extra || {}));
+    KC.registerOverlay(Object.assign({ name, totalStep, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true, createPointFigures: p0 => { const p = fixC(p0); return postFig(p, fig(p) || []); } }, extra || {}));
   }
   reg("tkRect", 3, ({ coordinates: c, overlay: o }) => {
     if (c.length < 2) return [];
@@ -1003,9 +1013,9 @@
   reg("tkDoubleCurve", 5, ({ coordinates: c, overlay: o }) => { const s = sty(o); if (c.length < 4) return c.length > 1 ? [LN(c, s)] : []; return [LN(bez(c[0], c[2], c[3], c[1]), s)]; });
   // trazos libres (pincel, rotulador, trayecto, polilínea): los puntos van en extendData.pts, relativos al primero
   function freeFig(kind) {
-    return ({ overlay: o, chart }) => {
+    return ({ overlay: o, chart, coordinates }) => {
       const s = sty(o), ed = o.extendData || {}, p0 = o.points[0]; if (!chart || !p0 || !ed.pts) return [];
-      let px = []; try { px = chart.convertToPixel(ed.pts.map(q => ({ timestamp: p0.timestamp + q[0], value: p0.value + q[1] })), { paneId: "candle_pane" }); } catch (e) { return []; }
+      let px = []; const C0 = (coordinates || [])[0]; if (ed.fxq && isFix(o) && C0) px = ed.fxq.map(q => ({ x: C0.x + q[0], y: C0.y + q[1] })); else try { px = chart.convertToPixel(ed.pts.map(q => ({ timestamp: p0.timestamp + q[0], value: p0.value + q[1] })), { paneId: "candle_pane" }); } catch (e) { return []; }
       px = px.filter(q => q && isFinite(q.x) && isFinite(q.y)); if (px.length < 2) return [];
       const f = [];
       if (kind === "hl") f.push({ type: "line", attrs: { coordinates: px }, styles: { color: alpha(s.color, .35), size: Math.max(10, s.width * 6), style: "solid" } });
@@ -2233,7 +2243,26 @@
     const queueSave = () => { clearTimeout(qT); qT = setTimeout(() => { if (!st.quiet) save(); }, 0); };
     const onHide = () => { if (document.visibilityState === "hidden") flushRemote(); };
     document.addEventListener("visibilitychange", onHide); window.addEventListener("pagehide", flushRemote);
+    /* pone al día los dibujos que mantienen su tamaño: si los has cambiado, se miden otra vez; si ha cambiado el zoom, sus puntos
+       se llevan a donde se ven ahora (para que las asas caigan en su sitio) */
+    function fixSync() {
+      if (st.dragging) return; let L = []; try { L = ch.getOverlays({ groupId: "draw" }); } catch (e) { return; }
+      L.forEach(o => {
+        const ed = o.extendData; if (!ed || (o.currentStep != null && o.currentStep !== -1)) return;
+        if (!isFix(o)) { if (ed.fxo) { delete ed.fxo; delete ed.fxs; delete ed.fxq; } return; }
+        try {
+          const at = { paneId: o.paneId || "candle_pane" }, px = [].concat(ch.convertToPixel(o.points.map(q => ({ timestamp: q.timestamp, value: q.value })), at)); if (!px.every(q => isFinite(q.x) && isFinite(q.y))) return; const r1 = v => Math.round(v * 10) / 10;
+          if (ed.pts && !ed.fxq) { const p0 = o.points[0], Q = [].concat(ch.convertToPixel(ed.pts.map(q => ({ timestamp: p0.timestamp + q[0], value: p0.value + q[1] })), at)); ed.fxq = Q.map(q => [r1(q.x - px[0].x), r1(q.y - px[0].y)]); }
+          if (!ed.fxo || ed.fxo.length !== px.length || ed.fxs !== fixSig(o)) { ed.fxo = px.map(q => [r1(q.x - px[0].x), r1(q.y - px[0].y)]); ed.fxs = fixSig(o); return; }
+          const half = ((ch.getBarSpace() || {}).bar || 8) / 2 + 1; if (px.every((q, i) => Math.abs(q.x - px[0].x - ed.fxo[i][0]) <= half && Math.abs(q.y - px[0].y - ed.fxo[i][1]) <= .6)) return;
+          const P = pxToPts(ed.fxo.map(q => ({ x: px[0].x + q[0], y: px[0].y + q[1] })), at.paneId); if (P.length !== px.length) return;
+          P[0] = { timestamp: o.points[0].timestamp, value: o.points[0].value }; ch.overrideOverlay({ id: o.id, points: P }); ed.fxs = fixSig(getOv(o.id) || o);
+        } catch (e) { /* aún sin velas */ }
+      });
+    }
+    { let t = 0; const go = () => { clearTimeout(t); t = setTimeout(fixSync, 140); }; ["onVisibleRangeChange", "onZoom", "onScroll"].forEach(n => { try { ch.subscribeAction(n, go); } catch (e) { /* sin ese aviso */ } }); box.addEventListener("pointerdown", fixSync, true); }
     function save() {
+      fixSync();
       const list = serial(), j = JSON.stringify(list);
       if (st.hist[st.hist.length - 1] !== j) { st.hist.push(j); if (st.hist.length > 60) st.hist.shift(); st.fut = []; }
       persist(list);
@@ -2270,6 +2299,7 @@
       if (name === "tkComment") { ed.text = "Comentario"; ed.size = 13; }
       if (name === "tkPriceNote" || name === "tkFlag" || name === "tkArrowUp" || name === "tkArrowDown") { ed.text = ""; ed.size = 12; }
       if (name === "tkEmoji") { ed.text = st.emoji || "🙂"; ed.size = 28; }
+      if (FILLABLE.includes(name)) ed.fop = 24; // que el color del fondo se vea desde que lo colocas
       const def = !factory && (tplAll()[name] || {}).def; if (def) Object.assign(ed, JSON.parse(JSON.stringify(def))); // como TradingView: el último estilo que usaste en esta herramienta
       return ed;
     }
@@ -2368,8 +2398,8 @@
       if (!FR) return; const pts = FR.px.concat(FR.down || !FR.hover ? [] : [FR.hover]), col = curColor();
       SVGF.innerHTML = pts.length ? `<polyline points="${pts.map(p => p.x.toFixed(1) + "," + p.y.toFixed(1)).join(" ")}" fill="none" stroke="${col}" stroke-opacity="${FR.k === "tkHighlighter" ? .35 : 1}" stroke-width="${FR.k === "tkHighlighter" ? 10 : 2}" stroke-linecap="round" stroke-linejoin="round"/>` + (FR.k === "tkPath" || FR.k === "tkPolyline" ? FR.px.map(p => `<circle cx="${p.x}" cy="${p.y}" r="3" fill="${col}"/>`).join("") : "") : "";
     }
-    function pxToPts(px) {
-      let r = ch.convertFromPixel(px.map(p => ({ x: p.x, y: p.y })), { paneId: "candle_pane" }); r = Array.isArray(r) ? r : [r];
+    function pxToPts(px, paneId) {
+      let r = ch.convertFromPixel(px.map(p => ({ x: p.x, y: p.y })), { paneId: paneId || "candle_pane" }); r = Array.isArray(r) ? r : [r];
       const L = ch.getDataList(), last = L[L.length - 1];
       return r.map(q => { let ts = q.timestamp; if (ts == null && q.dataIndex != null) ts = L[q.dataIndex] ? L[q.dataIndex].timestamp : last.timestamp + (q.dataIndex - (L.length - 1)) * TF_MS[st.tf]; return { timestamp: ts, value: q.value }; }).filter(q => q.timestamp != null && q.value != null);
     }
@@ -2488,7 +2518,7 @@
        lo escrito, el nombre, la imagen, el trazo a mano y el lado de la posición. Al ponerla, el dibujo queda idéntico al guardado. */
     /* como TradingView, la plantilla guarda también el texto escrito (un rectángulo «Zona de compra» se copia con su texto).
        No guarda el nombre, la imagen, el trazo a mano ni el lado de la posición. v: 2 = ya guarda el texto */
-    const TPL_SKIP = ["title", "img", "pts", "side", "sim", "result"];
+    const TPL_SKIP = ["title", "img", "pts", "side", "sim", "result", "fxo", "fxs", "fxq"];
     const pickStyle = ed => { const r = {}; Object.keys(ed || {}).forEach(k => { if (!TPL_SKIP.includes(k) && ed[k] !== undefined) r[k] = ed[k]; }); return JSON.parse(JSON.stringify(r)); };
     const tplOf = id => { const o = getOv(id); if (!o) return null; const t = { v: 2, ed: pickStyle(o.extendData) }, v = (st.tfsById || {})[id]; if (v && v.length) t.tfs = v.slice(); return t; };
     /* como TradingView: cada herramienta recuerda el último estilo que usaste y los dibujos nuevos salen así */
@@ -2941,7 +2971,7 @@
       });
     }
     /* ---------- ajustes del gráfico (como en las plataformas profesionales) ---------- */
-    let SETTAB = "simbolo";
+    let SETTAB = "velas", SETAT = "sec", SETQ = ""; // apartado, si en el móvil se ve la lista o un apartado, y lo escrito en el buscador
     const cfgSave = () => { CFG.t = Date.now(); ls.set("tk-cfg", CFG); try { window.dispatchEvent(new Event("tk-land")); } catch (e) { /* nada */ } clearTimeout(cfgSave.tm); cfgSave.tm = setTimeout(() => { try { opts.saveDrawings && opts.saveDrawings("__ajustes", { cfg: CFG, tpl: ls.get("tk-cfgtpl", {}) }, CFG.t); } catch (e) { /* queda en este navegador */ } }, 800); };
     async function cfgSync() {
       if (cfgSync.done || !opts.loadDrawings) return; cfgSync.done = true;
@@ -2949,7 +2979,7 @@
     }
     const restyleAll = () => { ALL.forEach(x => { try { x.restyle(); } catch (e) { /* gráfico cerrado */ } }); };
     let SETSNAP = null; // ajustes al abrir la ventana (para «Cancelar»)
-    function modalSettings(again) {
+    function modalSettings(again, go) {
       if (!again) { const c = Object.assign({}, CFG); delete c.t; SETSNAP = JSON.stringify(c); }
       const p = pal(), upD = /^#/.test(p.cob) ? p.cob : "#2443c7", dnD = CDK() ? "#c6cee0" : "#14213a";
       const hex = (v, d) => /^#[0-9a-f]{6}$/i.test(String(v || "")) ? v : d;
@@ -2968,143 +2998,143 @@
       const lineC = hex(p.linea, CDK() ? "#26262e" : "#e6e8ee"), softC = hex(p.suave, "#8a93a8");
       const tzName = v => { try { const z = v === "auto" ? Intl.DateTimeFormat().resolvedOptions().timeZone : v; const x = new Intl.DateTimeFormat("en-US", { timeZone: z, timeZoneName: "shortOffset" }).formatToParts(new Date()).find(q => q.type === "timeZoneName"); return x ? "(" + x.value.replace("GMT", "UTC") + ") " : ""; } catch (e) { return ""; } };
       const tpls = ls.get("tk-cfgtpl", {}), tn = Object.keys(tpls);
-      const prev = `<div class="gx-sprev">${[[1, 0, .8, .2, .9], [0, .7, .9, .4, .3], [1, .35, .6, .2, .7], [1, .55, .75, .45, .95], [0, .85, .95, .5, .6], [0, .5, .65, .1, .2]].map(([u, o, h, l, c]) => { const up = !!u, bc = up ? (CFG.body !== false ? (CFG.up || upD) : "transparent") : (CFG.body !== false ? (CFG.down || dnD) : "transparent"), br = CFG.border !== false ? (up ? CFG.bUp || CFG.up || upD : CFG.bDown || CFG.down || dnD) : bc, wk = CFG.wick !== false ? (up ? CFG.wUp || CFG.up || upD : CFG.wDown || CFG.down || dnD) : "transparent", top = (1 - Math.max(o, c)) * 100, bot = Math.min(o, c) * 100; return `<span class="gx-spc"><i class="w" style="background:${esc(wk)};top:${(1 - h) * 100}%;bottom:${l * 100}%"></i><i class="b" style="background:${esc(bc)};border-color:${esc(br)};top:${top}%;bottom:${bot}%"></i></span>`; }).join("")}</div>`;
-      const SI = { simbolo: "candles", estado: "textOpt", escalas: "scaleAx", lienzo: "brushS", trading: "trade", plan: "clock", alertas: "bellS", eventos: "calS" };
-      const TABS = [["simbolo", "Símbolo"], ["estado", "Línea de estado"], ["escalas", "Escalas y líneas"], ["lienzo", "Lienzo"], ["trading", "Trading"], ["plan", "Mi plan"], ["alertas", "Alertas"], ["eventos", "Eventos"]];
-      if (!TABS.some(t => t[0] === SETTAB)) SETTAB = "simbolo";
+      const prev = () => `<div class="gx-sprev">${[[1, 0, .8, .2, .9], [0, .7, .9, .4, .3], [1, .35, .6, .2, .7], [1, .55, .75, .45, .95], [0, .85, .95, .5, .6], [0, .5, .65, .1, .2]].map(([u, o, h, l, c]) => { const up = !!u, bc = up ? (CFG.body !== false ? (CFG.up || upD) : "transparent") : (CFG.body !== false ? (CFG.down || dnD) : "transparent"), br = CFG.border !== false ? (up ? CFG.bUp || CFG.up || upD : CFG.bDown || CFG.down || dnD) : bc, wk = CFG.wick !== false ? (up ? CFG.wUp || CFG.up || upD : CFG.wDown || CFG.down || dnD) : "transparent", top = (1 - Math.max(o, c)) * 100, bot = Math.min(o, c) * 100; return `<span class="gx-spc"><i class="w" style="background:${esc(wk)};top:${(1 - h) * 100}%;bottom:${l * 100}%"></i><i class="b" style="background:${esc(bc)};border-color:${esc(br)};top:${top}%;bottom:${bot}%"></i></span>`; }).join("")}</div>`;
+      /* apartados: cada cosa en uno solo, con nombres de andar por casa. [clave, nombre, qué hay, icono, otros nombres para el buscador] */
+      const TABS = [["velas", "Velas", "Colores, movimiento y decimales", "candles", "simbolo symbol"], ["fondo", "Fondo y cuadrícula", "Fondo, líneas y cruz del cursor", "brushS", "lienzo canvas"], ["escalas", "Precio y hora", "Escalas, último precio y zona horaria", "scaleAx", "ejes"], ["datos", "Datos de arriba", "Lo que pone encima del gráfico", "textOpt", "linea de estado leyenda"], ["operar", "Operar", "Botones, sonido y marcas", "trade", "trading"], ["plan", "Tu plan y noticias", "Horario y noticias en el gráfico", "clock", "mi plan eventos calendario"], ["alertas", "Alertas", "Líneas y avisos", "bellS", ""], ["zoom", "Zoom y márgenes", "Espacios, botones y móvil", "zoom", "comportamiento"]];
+      const small = matchMedia("(max-width:700px)").matches;
+      if (typeof go === "string") { SETTAB = go; SETAT = "sec"; } else if (!again) SETAT = small ? "list" : "sec";
+      if (!TABS.some(t => t[0] === SETTAB)) SETTAB = "velas";
+      if (!again) SETQ = "";
+      /* una tarjeta con su título; las palabras de «w» solo las usa el buscador */
+      const card = (t, h, w) => `<section class="gx-card" data-w="${w || ""}"><h4>${t}</h4>${h}</section>`;
       /* Renko, Kagi, punto y figura y ruptura de líneas: sus cajas, como en TradingView (solo los del tipo que se ve) */
       const numF = (k, l, ph) => `<label class="gx-srow"><span class="gx-sl">${l}</span><span class="gx-snum"><input class="gx-in" type="number" step="any" min="0" max="1000000000" data-cfg="${k}" value="${esc(CFG[k] ?? "")}" placeholder="${esc(ph || "")}"></span></label>`;
       const boxSec = () => {
         const T = CFG.type;
-        if (T === "footprint") return sec("Huella de volumen") + sel("fpMode", [["bs", "Compras y ventas"], ["delta", "Delta"], ["vol", "Volumen"]], "Tipo") + num("fpRows", "Ticks por fila (0 = automático)", 0, 100000)
+        if (T === "footprint") return card("Huella de volumen", sel("fpMode", [["bs", "Compras y ventas"], ["delta", "Delta"], ["vol", "Volumen"]], "Tipo") + num("fpRows", "Ticks por fila (0 = automático)", 0, 100000)
           + num("fpImb", "Desequilibrio (%)", 101, 2000) + chk("fpPoc", "Resaltar el POC de cada vela") + chk("fpSum", "Delta y volumen debajo de cada vela")
-          + desc((FP.note ? FP.note + " " : "") + "Acerca el gráfico para ver los números: de lejos se ven barras de compras (derecha) y ventas (izquierda). En negrita, los desequilibrios: compras de una fila frente a las ventas de la fila de debajo, y al revés.");
+          + desc((FP.note ? FP.note + " " : "") + "Acerca el gráfico para ver los números: de lejos se ven barras de compras (derecha) y ventas (izquierda). En negrita, los desequilibrios: compras de una fila frente a las ventas de la fila de debajo, y al revés."));
         if (!NOTIME.includes(T)) return "";
         const pre = { renko: "rk", kagi: "kg", pnf: "pf" }[T], mode = pre ? CFG[pre + "Mode"] || "atr" : null, base = st.xfBase || [], sug = base.length ? boxOf(base, CFG[pre + "Atr"]) : null, dg = pp();
-        let h = sec({ renko: "Renko", kagi: "Kagi", pnf: "Punto y figura", lbreak: "Ruptura de líneas" }[T]);
-        if (T === "lbreak") return h + num("lbN", "Número de líneas", 2, 10) + desc("Una línea nueva sale cuando el cierre supera el máximo o el mínimo de las últimas líneas.");
+        const tt = { renko: "Renko", kagi: "Kagi", pnf: "Punto y figura", lbreak: "Ruptura de líneas" }[T]; let h = "";
+        if (T === "lbreak") return card(tt, num("lbN", "Número de líneas", 2, 10) + desc("Una línea nueva sale cuando el cierre supera el máximo o el mínimo de las últimas líneas."));
         h += sel(pre + "Mode", [["atr", "ATR"], ["fixed", "Fijo"], ["pct", "Porcentaje"]], T === "kagi" ? "Cantidad para dar la vuelta" : "Tamaño de la caja");
         if (mode === "atr") h += num(pre + "Atr", "Longitud del ATR", 2, 200);
         if (mode === "fixed") h += numF(pre + (T === "kagi" ? "Rev" : "Box"), T === "kagi" ? "Vuelta (precio)" : "Caja (precio)", sug ? sug.toFixed(dg) : "");
         if (mode === "pct") h += numF(pre + "Pct", "Porcentaje del precio", "1");
         if (T === "pnf") h += num("pfRev", "Vuelta (cajas)", 1, 20) + sel("pfSrc", [["close", "Cierre"], ["hl", "Máximo y mínimo"]], "Fuente");
-        return h + desc(sug ? `Con ATR, ahora mismo sería unos ${nf(sug, dg)}.` : "");
+        return card(tt, h + desc(sug ? `Con ATR, ahora mismo sería unos ${nf(sug, dg)}.` : ""));
       };
-      const body = {
-        simbolo: `${prev}${boxSec()}${sec("Velas")}
-          ${chk("prevClose", "Color de las velas según el cierre anterior")}
+      const mk = () => ({ // se vuelve a hacer al buscar, para que salga lo que acabas de cambiar
+        velas: `${prev()}${boxSec()}${card("Colores de las velas", `<div class="gx-srow gx-chd"><span></span><span class="gx-spair"><i>Sube</i><i>Baja</i></span></div>
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="body" ${CFG.body !== false ? "checked" : ""}> Cuerpo</span>${pair("up", upD, "down", dnD)}</label>
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="border" ${CFG.border !== false ? "checked" : ""}> Bordes</span>${pair("bUp", CFG.up || upD, "bDown", CFG.down || dnD)}</label>
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="wick" ${CFG.wick !== false ? "checked" : ""}> Mecha</span>${pair("wUp", CFG.up || upD, "wDown", CFG.down || dnD)}</label>
-          ${desc("Primer color: vela alcista · segundo: bajista. Sin cuerpo quedan solo los bordes (velas huecas).")}
           <div class="gx-quick"><button type="button" class="gx-btn" data-q="tickora">Tickora</button><button type="button" class="gx-btn" data-q="clasica">Verde y rojo</button><button type="button" class="gx-btn" data-q="mono">Blanco y negro</button><button type="button" class="gx-btn" data-q="hueca">Huecas</button></div>
-          ${sec("Datos")}
-          ${chk("smooth", "Movimiento suave del precio en vivo")}
-          ${desc("La vela se desliza de un precio al siguiente en vez de saltar. Los precios son los mismos; solo cambia cómo se pintan.")}
-          ${chk("ethBg", "Fondo fuera del horario regular", col("ethCol", CDK() ? "#2a3045" : "#dfe4ee"))}
-          ${desc("Sombrea las horas en las que su bolsa está cerrada: acciones, índices y futuros de índices de EE. UU., Europa y Asia.")}
-          ${sel("prec", [["auto", "Por defecto"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [String(n), n === 0 ? "Sin decimales" : n + (n === 1 ? " decimal" : " decimales")])], "Precisión")}
-          ${sel("tz", TZLIST.map(([v, l]) => [v, tzName(v) + l]), "Zona horaria")}`,
-        estado: `${sec("Mercado")}
-          ${chk("lgLogo", "Logo")}
-          ${chk("lgSym", "Título", selI("lgTitle", [["ticker", "Símbolo"], ["desc", "Nombre"], ["both", "Símbolo y nombre"]]))}
-          ${chk("lgMkt", "Situación del mercado (abierto o cerrado)")}
-          ${chk("lgSrc", "Fuente de los precios y retraso")}
-          ${chk("lgOhlc", "Valores del gráfico (apertura, máximo, mínimo y cierre)")}
+          ${chk("prevClose", "Colorear según el cierre anterior")}`, "alcista bajista huecas")}
+          ${card("Precio en vivo", `${chk("smooth", "Movimiento suave")}
+          ${desc("La vela se desliza de un precio al siguiente en vez de saltar. Los precios son los mismos.")}
+          ${sel("prec", [["auto", "Automáticos"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [String(n), n === 0 ? "Sin decimales" : n + (n === 1 ? " decimal" : " decimales")])], "Decimales del precio")}`, "precision")}`,
+        fondo: `${card("Fondo", `<label class="gx-srow"><span class="gx-sl">Color</span><span class="gx-spair">${selI("bgMode", [["solid", "Liso"], ["grad", "Degradado"]])}${col("bg", p.card.length === 7 ? p.card : (DARK ? "#16161d" : "#ffffff"))}${CFG.bgMode === "grad" ? col("bg2", DARK ? "#1d2333" : "#e9edf6") : ""}</span></label>
+          ${chk("ethBg", "Otro color con la bolsa cerrada", col("ethCol", CDK() ? "#2a3045" : "#dfe4ee"))}
+          ${desc("En acciones, índices y futuros de índices de EE. UU., Europa y Asia.")}
+          ${chk("wm", "Marca de agua (mercado y marco)", `<span class="gx-snum"><input class="gx-in" type="number" data-cfg="wmOp" min="2" max="40" value="${esc(CFG.wmOp ?? 8)}" aria-label="Intensidad"><i>%</i></span>`)}`, "horario regular")}
+          ${card("Cuadrícula", `${chk("gridV", "Líneas verticales", `<span class="gx-spair">${col("gridColV", hex(CFG.gridCol, lineC))}${styleSel("gridStyleV", CFG.gridStyle || "dashed")}</span>`)}
+          ${chk("gridH", "Líneas horizontales", `<span class="gx-spair">${col("gridColH", hex(CFG.gridCol, lineC))}${styleSel("gridStyleH", CFG.gridStyle || "dashed")}</span>`)}
+          ${chk("sessBreak", "Separar los días", `<span class="gx-spair">${col("sessCol", softC)}${styleSel("sessStyle", "dashed")}</span>`)}`, "rejilla eventos separacion")}
+          ${card("Otras líneas", `<label class="gx-srow"><span class="gx-sl">Cruz del cursor</span><span class="gx-spair">${col("crossCol", softC)}${styleSel("crossStyle", "dashed")}</span></label>
+          <label class="gx-srow"><span class="gx-sl">Separador de paneles</span>${col("sepCol", lineC)}</label>`, "reticula raton indicadores")}`,
+        escalas: `${card("Escala de precios", `${sel("scale", [["normal", "Normal"], ["logarithm", "Logarítmica"], ["percentage", "En porcentaje"]], "Tipo")}
+          ${sel("pos", [["right", "A la derecha"], ["left", "A la izquierda"]], "Lado")}
+          ${chk("inv", "Ponerla al revés")}
+          ${chk("plusBtn", "Botón «+» en la escala")}${desc("Al pasar el ratón, un «+» para crear una alerta o una línea en ese precio.")}
+          ${chk("hl", "Máximo y mínimo de lo que ves")}`, "eje invertir colocacion")}
+          ${card("Último precio", `${chk("lastLine", "Línea", styleSel("lastStyle", "dashed"))}
+          ${chk("lastLbl", "Etiqueta en la escala")}
+          <label class="gx-srow"><span class="gx-sl">Color de la etiqueta</span><span class="gx-spair">${selI("lastColMode", [["auto", "Según la vela"], ["fixed", "Color fijo"]])}${CFG.lastColMode === "fixed" ? col("lastCol", "#4b6bfb") : ""}</span></label>
+          ${chk("cd", "Cuenta atrás del cierre de la vela")}`, "actual")}
+          ${card("Cierre del día anterior", `<label class="gx-srow"><span class="gx-sl">Mostrar</span><span class="gx-spair">${selI("prevDay", [["off", "Oculto"], ["line", "Línea"], ["both", "Línea y valor"]])}${col("prevDayCol", softC)}</span></label>`, "ayer")}
+          ${card("Hora y fecha", `${sel("tz", TZLIST.map(([v, l]) => [v, tzName(v) + l]), "Zona horaria")}
+          ${sel("xH12", [["false", "24 horas"], ["true", "12 horas"]], "Formato de la hora")}
+          ${sel("xDate", [["dmy", "25 nov '26"], ["dmyN", "25/11/26"], ["dmYN", "25/11/2026"], ["iso", "2026-11-25"]], "Formato de la fecha")}
+          ${chk("xDow", "Día de la semana")}`, "tiempo utc reloj")}
+          ${card("Aspecto de las escalas", `<label class="gx-srow"><span class="gx-sl">Letra</span><span class="gx-spair">${col("axCol", softC)}${selI("axSize", [["", "Automático"], ...[9, 10, 11, 12, 13, 14].map(n => [String(n), n + " px"])])}</span></label>
+          <label class="gx-srow"><span class="gx-sl">Fondo de la de precios</span><span class="gx-spair">${selI("axBgMode", [["auto", "Como el gráfico"], ["own", "Color propio"]])}${CFG.axBgMode === "own" ? col("axBg", p.card.length === 7 ? p.card : "#20232c") : ""}</span></label>
+          <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="axLineOn" ${CFG.axLineOn === true ? "checked" : ""}> Línea que las separa del gráfico</span>${col("axLine", hex(p.borde, lineC))}</label>`, "texto tamaño color")}`,
+        datos: `${card("Del mercado", `${chk("lgLogo", "Logo")}
+          ${chk("lgSym", "Nombre", selI("lgTitle", [["ticker", "Símbolo"], ["desc", "Nombre"], ["both", "Símbolo y nombre"]]))}
+          ${chk("lgMkt", "Si está abierto o cerrado")}
+          ${chk("lgSrc", "De dónde salen los precios y su retraso")}`, "titulo fuente situacion")}
+          ${card("De la vela", `${chk("lgOhlc", "Apertura, máximo, mínimo y cierre")}
           ${chk("lgChg", "Cambio de la vela")}
-          ${chk("lgVol", "Volumen")}
           ${chk("lgDay", "Cambio del día")}
-          ${chk("qoShow", "Botones de compra y venta")}${desc("Los de práctica, encima del gráfico. Tickora nunca opera en tu cuenta.")}
-          ${chk("lgNews", "Noticia de esa vela")}
-          ${chk("lgBg", "Fondo", range("lgBgOp", 10, 100, " %"))}
-          ${sec("Indicadores")}
-          ${chk("lgInd", "Nombres")}${chk("lgIp", "Parámetros")}${chk("lgIv", "Valores")}`,
-        escalas: `${sec("Escala de precios")}
-          ${sel("scale", [["normal", "Normal"], ["logarithm", "Logarítmica"], ["percentage", "En porcentaje"]], "Tipo de escala")}
-          ${chk("inv", "Invertir la escala")}
-          ${sel("pos", [["right", "A la derecha"], ["left", "A la izquierda"]], "Colocación de la escala")}
-          ${sec("Etiquetas y líneas de precios")}
-          ${chk("plusBtn", "Botón «+» en la escala")}${desc("Al pasar el ratón por el gráfico, un «+» en la escala de precios para crear una alerta o una línea en ese precio.")}
-          ${chk("cd", "Cuenta atrás del cierre de la vela")}
-          <label class="gx-srow"><span class="gx-sl">Fondo de la escala de precios</span><span class="gx-spair">${selI("axBgMode", [["auto", "Como el gráfico"], ["own", "Color propio"]])}${CFG.axBgMode === "own" ? col("axBg", p.card.length === 7 ? p.card : "#20232c") : ""}</span></label>
-          ${chk("lastLbl", "Último precio: etiqueta en la escala")}
-          <label class="gx-srow"><span class="gx-sl">Color de la etiqueta del último precio</span><span class="gx-spair">${selI("lastColMode", [["auto", "Según la vela"], ["fixed", "Color fijo"]])}${CFG.lastColMode === "fixed" ? col("lastCol", "#4b6bfb") : ""}</span></label>
-          ${chk("lastLine", "Último precio: línea", styleSel("lastStyle", "dashed"))}
-          <label class="gx-srow"><span class="gx-sl">Cierre del día anterior</span><span class="gx-spair">${selI("prevDay", [["off", "Oculto"], ["line", "Línea"], ["both", "Línea y valor"]])}${col("prevDayCol", softC)}</span></label>
-          ${chk("hl", "Máximo y mínimo de lo que ves")}
-          ${sec("Escala de tiempo")}
-          ${chk("xDow", "Día de la semana en las etiquetas")}
-          ${sel("xDate", [["dmy", "25 nov '26"], ["dmyN", "25/11/26"], ["dmYN", "25/11/2026"], ["iso", "2026-11-25"]], "Formato de fecha")}
-          ${sel("xH12", [["false", "24 horas"], ["true", "12 horas"]], "Formato de las horas")}
-          ${chk("keepLeft", "Al cambiar de marco, mantener el borde izquierdo")}${desc("Si no, se mantiene el centro de lo que estabas viendo.")}
-          ${chk("zoomOut", "Permitir alejar más el gráfico")}`,
-        lienzo: `${sec("Estilos básicos")}
-          <label class="gx-srow"><span class="gx-sl">Fondo</span><span class="gx-spair">${selI("bgMode", [["solid", "Liso"], ["grad", "Degradado"]])}${col("bg", p.card.length === 7 ? p.card : (DARK ? "#16161d" : "#ffffff"))}${CFG.bgMode === "grad" ? col("bg2", DARK ? "#1d2333" : "#e9edf6") : ""}</span></label>
-          ${chk("gridV", "Líneas verticales de la cuadrícula", `<span class="gx-spair">${col("gridColV", hex(CFG.gridCol, lineC))}${styleSel("gridStyleV", CFG.gridStyle || "dashed")}</span>`)}
-          ${chk("gridH", "Líneas horizontales de la cuadrícula", `<span class="gx-spair">${col("gridColH", hex(CFG.gridCol, lineC))}${styleSel("gridStyleH", CFG.gridStyle || "dashed")}</span>`)}
-          <label class="gx-srow"><span class="gx-sl">Retícula (la cruz del cursor)</span><span class="gx-spair">${col("crossCol", softC)}${styleSel("crossStyle", "dashed")}</span></label>
-          ${chk("wm", "Marca de agua (mercado y marco)", `<span class="gx-snum"><input class="gx-in" type="number" data-cfg="wmOp" min="2" max="40" value="${esc(CFG.wmOp ?? 8)}"><i>%</i></span>`)}
-          <label class="gx-srow"><span class="gx-sl">Separador de paneles</span>${col("sepCol", lineC)}</label>
-          ${sec("Escalas")}
-          <label class="gx-srow"><span class="gx-sl">Texto</span><span class="gx-spair">${col("axCol", softC)}${selI("axSize", [["", "Automático"], ...[9, 10, 11, 12, 13, 14].map(n => [String(n), n + " px"])])}</span></label>
-          <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="axLineOn" ${CFG.axLineOn === true ? "checked" : ""}> Línea de separación</span>${col("axLine", hex(p.borde, lineC))}</label>
-          ${sec("Botones")}
-          ${sel("navBtns", [["hover", "Al pasar el ratón"], ["always", "Siempre"], ["off", "Ocultos"]], "Navegación (acercar, alejar, mover)")}
-          ${sec("Móvil")}
-          ${chk("landFull", "Al girar el móvil, el gráfico a pantalla completa")}${desc("Con el móvil en horizontal se esconden los menús de Tickora y el gráfico ocupa toda la pantalla. Al ponerlo en vertical, todo vuelve a su sitio.")}
-          ${sec("Márgenes")}
-          ${num("mTop", "Arriba", 0, 45, "%")}${num("mBot", "Abajo", 0, 45, "%")}${num("mRight", "A la derecha", 0, 100, "velas")}`,
-        trading: `${desc("Comprar y Vender van a la cuenta de práctica. Con tu MT5 conectado (programa 2.2), toca «Práctica» para operar en tu MT5: al principio solo en cuentas demo, siempre con stop y respetando tu plan.")}${sec("General")}
-          ${chk("qoShow", "Botones de compra y venta")}${desc("Muestra los botones de comprar y vender (práctica) encima del gráfico.")}
-          ${chk("oneClick", "Operaciones con un solo clic")}${desc("Compra o vende al momento. Si lo quitas, te pide confirmación antes de cada orden.")}
-          ${chk("snd", "Sonido al ejecutarse una orden", `<span class="gx-spair">${range("sndVol", 5, 100, " %")}<button type="button" class="gx-btn" data-q="sndtest">Probar</button></span>`)}
-          ${chk("onlyRej", "Mostrar solo los avisos de rechazo")}${desc("Sin el aviso de «orden ejecutada» u «operación cerrada»; sí los de una orden que no se pudo poner.")}
-          ${sec("En el gráfico")}
-          ${chk("showPos", "Posiciones y órdenes")}
-          ${chk("execMk", "Marcas de ejecución")}${desc("Flechas donde entraste y saliste: tus operaciones reales del diario y las de práctica de este mercado.")}
-          <div class="gx-sind">${chk("execLbl", "Etiquetas de ejecución (precio y resultado)")}</div>`,
-        alertas: `${sec("En el gráfico")}
-          ${chk("showAlerts", "Líneas de alerta", col("alertCol", CDK() ? "#5fd4c0" : "#0e8f7e"))}
-          ${chk("alertActive", "Solo alertas activas")}${desc("Si lo quitas, también se ven en gris las que ya saltaron.")}
-          ${sec("Avisos")}
-          ${chk("alertAutoHide", "Ocultar automáticamente los avisos")}${desc("Si lo quitas, el aviso de una alerta se queda en la pantalla hasta que lo cierres.")}`,
+          ${chk("lgVol", "Volumen")}
+          ${chk("lgNews", "Noticia de esa vela")}`, "valores ohlc")}
+          ${card("De los indicadores", `${chk("lgInd", "Nombres")}${chk("lgIp", "Sus números (parámetros)")}${chk("lgIv", "Valores")}`)}
+          ${card("Aspecto", chk("lgBg", "Fondo detrás de los datos", range("lgBgOp", 10, 100, " %")))}`,
+        operar: `${card("Comprar y vender", `${chk("qoShow", "Botones de comprar y vender")}
+          ${chk("oneClick", "Con un solo clic")}${desc("Compra o vende al momento. Si lo quitas, te pide confirmación antes de cada orden.")}
+          ${desc("Van a la cuenta de práctica. Con tu MT5 conectado (programa 2.2), toca «Práctica» para operar en tu MT5: al principio solo en cuentas demo, siempre con stop y respetando tu plan.")}`, "orden operaciones")}
+          ${card("En el gráfico", `${chk("showPos", "Posiciones y órdenes")}
+          ${chk("execMk", "Flechas donde entraste y saliste")}${desc("Tus operaciones reales del diario y las de práctica de este mercado.")}
+          <div class="gx-sind">${chk("execLbl", "Con su precio y resultado")}</div>`, "marcas etiquetas ejecucion")}
+          ${card("Sonido y avisos", `${chk("snd", "Sonido al ejecutarse una orden", `<span class="gx-spair">${range("sndVol", 5, 100, " %")}<button type="button" class="gx-btn" data-q="sndtest">Probar</button></span>`)}
+          ${chk("onlyRej", "Avisar solo si falla una orden")}${desc("Sin el aviso de «orden ejecutada» u «operación cerrada».")}`, "volumen rechazo")}`,
         plan: (() => { const A = window.TKAPP, W = A && A.winsTxt && A.S ? A.winsTxt(A.S.plan) : "—", has = W && W !== "—", cob0 = /^#/.test(p.cob) ? p.cob : "#2443c7";
-          return `${desc("Tu horario y las noticias van en una franja fina encima de la hora, sin tapar las velas.")}
-          ${sec("Tu horario")}
-          ${chk("plOn", "Tu horario en la franja", col("plCol", cob0))}
+          return `${card("Tu horario", `${chk("plOn", "Tu horario en la franja", col("plCol", cob0))}
           ${desc(has ? `Es el horario de tu plan: <b>${esc(W)}</b>. Se cambia en Plan.` : "Aún no has puesto horario en tu plan. Cuando lo pongas en Plan, saldrá aquí.")}
           <div class="gx-sind">${chk("plLbl", "Cuenta atrás")}${desc("Encima de la franja: cuánto queda de tu horario o cuánto falta para que empiece.")}
           ${chk("plOver", "Marcarlo también sobre las velas")}
           ${on("plOver") ? `<div class="gx-sind">${chk("plBg", "Fondo fuera de tu horario", col("plBgCol", CDK() ? "#ffffff" : "#14213a"))}<label class="gx-srow"><span class="gx-sl">Intensidad del fondo</span>${range("plBgOp", 1, 40, " %")}</label>
-          ${chk("plLines", "Línea al empezar y al acabar", `<span class="gx-spair">${styleSel("plStyle", "dashed")}</span>`)}</div>` : ""}</div>
-          ${sec("Noticias")}
-          ${chk("nwOn", "Noticias en el gráfico")}
-          <div class="gx-sind">${chk("nwChart", "Sobre las velas")}${chk("nwStrip", "En la franja de abajo")}${desc("Puedes dejar una, las dos o ninguna.")}
-          ${chk("nwHigh", "Impacto alto", col("nwColH", "#e5484d"))}
+          ${chk("plLines", "Línea al empezar y al acabar", `<span class="gx-spair">${styleSel("plStyle", "dashed")}</span>`)}</div>` : ""}</div>`, "franja sesion")}
+          ${card("Noticias", `${chk("nwOn", "Noticias en el gráfico")}${CFG.nwOn === false ? chk("showNews", "Las fuertes, en el eje de tiempo") : ""}
+          <div class="gx-sind">${chk("nwChart", "Sobre las velas")}${chk("nwStrip", "En la franja de abajo")}</div>`)}
+          ${card("Qué noticias", `${chk("nwHigh", "Impacto alto", col("nwColH", "#e5484d"))}
           ${chk("nwMed", "Impacto medio", col("nwColM", "#f2994a"))}
           ${chk("nwLow", "Impacto bajo", col("nwColL", "#30a46c"))}
-          ${chk("nwZone", "Zona de no operar")}
+          ${chk("nwMine", "Solo las divisas de este mercado")}${desc("En EURUSD, las de EUR y USD. Si lo quitas, salen las de todas las divisas.")}`, "impacto")}
+          ${card("Zona de no operar", `${chk("nwZone", "Marcar la zona de no operar")}
           ${num("nwBefore", "Desde", 0, 240, "min antes")}${num("nwAfter", "Hasta", 0, 240, "min después")}
           <label class="gx-srow"><span class="gx-sl">Intensidad del color</span>${range("nwOp", 4, 50, " %")}</label>
           ${desc("Del color de su impacto, transparente y algo más intenso a la hora de la noticia.")}
           ${chk("nwLine", "Marcar la hora exacta")}${desc("Una línea fina a la hora de la noticia (y un punto en la franja).")}
-          ${chk("nwMine", "Solo las divisas de este mercado")}${desc("En EURUSD, las de EUR y USD. Si lo quitas, salen las de todas las divisas.")}
-          ${sel("newsWarn", [["0", "No"], ["5", "5 minutos antes"], ["15", "15 minutos antes"], ["30", "30 minutos antes"], ["60", "1 hora antes"]], "Avisarme antes de una noticia fuerte")}
-          ${desc("El aviso sale aunque estés en otra parte de Tickora.")}</div>
+`)}
+          ${card("Avisos", `${sel("newsWarn", [["0", "No"], ["5", "5 minutos antes"], ["15", "15 minutos antes"], ["30", "30 minutos antes"], ["60", "1 hora antes"]], "Avisarme antes de una noticia fuerte")}
+          ${desc("El aviso sale aunque estés en otra parte de Tickora.")}`)}
           ${desc("Solo en marcos de menos de un día. Al pasar el cursor por una vela con noticia, la línea de estado dice cuál es, su previsión y el dato anterior.")}`; })(),
-        eventos: `${sec("Eventos")}
-          ${chk("sessBreak", "Separación de días", `<span class="gx-spair">${col("sessCol", softC)}${styleSel("sessStyle", "dashed")}</span>`)}
-          ${CFG.nwOn === false ? chk("showNews", "Noticias fuertes en el eje de tiempo") : ""}
-          ${desc("Tu horario y las noticias (con su zona de no operar) están en «Mi plan».")}`
+        alertas: `${card("Líneas en el gráfico", `${chk("showAlerts", "Mostrar las alertas", col("alertCol", CDK() ? "#5fd4c0" : "#0e8f7e"))}
+          ${chk("alertActive", "Solo las activas")}${desc("Si lo quitas, también se ven en gris las que ya saltaron.")}`)}
+          ${card("Avisos", `${chk("alertAutoHide", "Que se escondan solos")}${desc("Si lo quitas, el aviso se queda en la pantalla hasta que lo cierres.")}`, "ocultar automaticamente")}`,
+        zoom: `${card("Espacio alrededor de las velas", `${num("mTop", "Arriba", 0, 45, "%")}${num("mBot", "Abajo", 0, 45, "%")}${num("mRight", "A la derecha", 0, 100, "velas")}`, "margenes")}
+          ${card("Al moverte", `${sel("navBtns", [["hover", "Al pasar el ratón"], ["always", "Siempre"], ["off", "Ocultos"]], "Botones de acercar, alejar y mover")}
+          ${chk("zoomOut", "Poder alejar más el gráfico")}
+          ${chk("keepLeft", "Al cambiar de marco, mantener el borde izquierdo")}${desc("Si no, se mantiene el centro de lo que estabas viendo.")}`, "navegacion")}
+          ${card("En el móvil", `${chk("landFull", "Al girarlo, gráfico a pantalla completa")}${desc("Se esconden los menús de Tickora. Al ponerlo en vertical, todo vuelve a su sitio.")}`, "horizontal")}`
+      });
+      const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), T0 = TABS.find(t => t[0] === SETTAB);
+      const panel = () => `<button type="button" class="gx-sback" data-sback>${icon("chevL", 17)}<span>Todos los ajustes</span></button><h4 class="gx-sttl">${T0[1]}</h4>${mk()[SETTAB]}<button type="button" class="gx-sreset" data-sreset>Dejar «${T0[1]}» como venía</button>`;
+      /* el buscador mira todos los apartados: el nombre del ajuste, el de su tarjeta y los nombres de antes */
+      const find = q => {
+        const box = document.createElement("div"), W = norm(q).split(/\s+/).filter(Boolean), hit = t => W.every(w => t.includes(w)); let n = 0; const body = mk();
+        box.innerHTML = TABS.map(t => `<div class="gx-sres" data-t="${norm(t[1] + " " + t[4])}"><button type="button" class="gx-sgo" data-stab="${t[0]}">${icon(t[3], 15)}<span>${t[1]}</span>${icon("chev", 13)}</button>${body[t[0]]}</div>`).join("");
+        box.querySelectorAll(".gx-sprev").forEach(x => x.remove());
+        box.querySelectorAll(".gx-sres").forEach(R => { let any = 0; const tab = R.dataset.t;
+          R.querySelectorAll(".gx-card").forEach(C => { const head = norm(C.querySelector("h4").textContent + " " + C.dataset.w), all = hit(tab) || hit(head); let k = 0, was = false;
+            C.querySelectorAll(".gx-srow,.gx-sdesc,.gx-quick").forEach(r => { if (r.matches(".gx-sdesc")) { if (!all && !was) r.remove(); return; } const own = [...r.querySelectorAll("select")].reduce((a, s) => a + " " + s.textContent, r.textContent); was = all || hit(tab + " " + head + " " + norm(own)); if (!was || r.matches(".gx-chd")) r.remove(); else k++; });
+            if (!k) C.remove(); any += k; });
+          if (!any) R.remove(); n += any; });
+        return n ? box.innerHTML : `<div class="gx-snone"><b>No hay ningún ajuste con «${esc(q)}»</b><span>Prueba con otra palabra: fondo, hora, velas, sonido…</span></div>`;
       };
       openModal(`<div class="gx-dh"><h3>Ajustes del gráfico</h3><button type="button" class="gx-tb gx-ic" data-ok aria-label="Cerrar">${icon("x", 18)}</button></div>
-        <div class="gx-sset"><nav class="gx-stabs" role="tablist" aria-label="Apartados de los ajustes">${TABS.map(([k, l]) => `<button type="button" role="tab" data-stab="${k}" aria-selected="${SETTAB === k}">${icon(SI[k], 17)}<span>${l}</span></button>`).join("")}</nav>
-        <div class="gx-set gx-sbody" role="tabpanel">${body[SETTAB]}</div></div>
+        <label class="gx-search gx-sfind">${icon("search", 16)}<input type="search" data-sfind placeholder="Buscar un ajuste: fondo, hora, cuadrícula…" aria-label="Buscar un ajuste" autocomplete="off" value="${esc(SETQ)}"></label>
+        <div class="gx-sset" data-at="${SETQ ? "find" : SETAT}"><nav class="gx-stabs" role="tablist" aria-label="Apartados de los ajustes">${TABS.map(([k, l, d, ic]) => `<button type="button" role="tab" data-stab="${k}" aria-selected="${!SETQ && SETTAB === k}">${icon(ic, 17)}<span>${l}<small>${d}</small></span></button>`).join("")}</nav>
+        <div class="gx-set gx-sbody" role="tabpanel">${SETQ ? find(SETQ) : panel()}</div></div>
         <div class="gx-sfoot"><span class="gx-ctplw"><button type="button" class="gx-btn gx-ctplb" data-ctpl aria-haspopup="menu" aria-expanded="false">Plantilla ${icon("chev", 14)}</button>
           <div class="gx-ctplm" role="menu" hidden><button type="button" role="menuitem" data-ctsave>Guardar como…</button><button type="button" role="menuitem" data-q="reset">Aplicar valores predeterminados</button>${tn.length ? `<div class="gx-ctsep"></div>` + tn.slice().sort((a, b) => a.localeCompare(b, "es", { sensitivity: "base", numeric: true })).map(n => `<div class="gx-ctrow"><button type="button" role="menuitem" data-ctuse="${esc(n)}">${esc(n)}</button><button type="button" class="gx-ctx" data-ctdel="${esc(n)}" aria-label="Quitar la plantilla ${esc(n)}" title="Quitar">${icon("x", 13)}</button></div>`).join("") : ""}</div></span><span class="gx-sp"></span><button type="button" class="gx-btn" data-cancel>Cancelar</button><button type="button" class="gx-btn gx-pri" data-ok>Aceptar</button></div>`, () => {
         const sb = DLG.querySelector(".gx-sbody"); if (modalSettings.top != null && again) sb.scrollTop = modalSettings.top;
         sb.addEventListener("scroll", () => { modalSettings.top = sb.scrollTop; });
-        DLG.oninput = e => { const t = e.target; if (t.type === "range") { const i = t.parentElement.querySelector("i"); if (i) i.textContent = t.value + (["lgBgOp", "sndVol", "plBgOp", "nwOp"].includes(t.dataset.cfg) ? " %" : ""); } };
+        const fi = DLG.querySelector("[data-sfind]"), look = () => { SETQ = fi.value.trim(); modalSettings.top = 0; const at = DLG.querySelector(".gx-sset"); at.dataset.at = SETQ ? "find" : SETAT; sb.innerHTML = SETQ ? find(SETQ) : panel(); sb.scrollTop = 0; DLG.querySelectorAll(".gx-stabs [data-stab]").forEach(b => b.setAttribute("aria-selected", String(!SETQ && b.dataset.stab === SETTAB))); };
+        DLG.oninput = e => { const t = e.target; if (t === fi) { look(); return; } if (t.type === "range") { const i = t.parentElement.querySelector("i"); if (i) i.textContent = t.value + (["lgBgOp", "sndVol", "plBgOp", "nwOp"].includes(t.dataset.cfg) ? " %" : ""); } };
         DLG.onchange = e => {
           const t = e.target;
           const k = t.dataset.cfg; if (!k) return;
@@ -3115,7 +3145,7 @@
           if (k === "newsWarn") v = +v || 0;
           if (k === "gridColV" || k === "gridColH") CFG.gridCol = CFG.gridCol || null;
           CFG[k] = v; cfgSave(); restyleAll(); if (k === "mRight") applyRight();
-          if (["body", "border", "wick", "up", "down", "bUp", "bDown", "wUp", "wDown", "bgMode", "axBgMode", "lastColMode", "rkMode", "kgMode", "pfMode", "plOver"].includes(k)) modalSettings(true);
+          if (["body", "border", "wick", "up", "down", "bUp", "bDown", "wUp", "wDown", "bgMode", "axBgMode", "lastColMode", "rkMode", "kgMode", "pfMode", "plOver", "nwOn"].includes(k)) modalSettings(true);
         };
         DLG.onclick = e => {
           /* «Plantilla ▾» como en TradingView: guardar como…, aplicar valores predeterminados y tus plantillas (con quitar) */
@@ -3128,8 +3158,10 @@
             if (m.dataset.ctdel != null) { const n = m.dataset.ctdel; menu.hidden = true; tkConfirm(`¿Quitar la plantilla «${n}»?`, { ok: "Quitar", danger: true }).then(ok => { if (!ok) return; const T2 = ls.get("tk-cfgtpl", {}); delete T2[n]; ls.set("tk-cfgtpl", T2); cfgSave(); modalSettings(true); }); return; }
           }
           if (menu && !menu.hidden && !e.target.closest(".gx-ctplm")) { menu.hidden = true; const b0 = DLG.querySelector("[data-ctpl]"); if (b0) b0.setAttribute("aria-expanded", "false"); }
-          const t = e.target.closest("[data-q],[data-ok],[data-cancel],[data-stab]"); if (!t) return;
-          if (t.dataset.stab) { SETTAB = t.dataset.stab; modalSettings.top = 0; return modalSettings(true); }
+          const t = e.target.closest("[data-q],[data-ok],[data-cancel],[data-stab],[data-sback],[data-sreset]"); if (!t) return;
+          if (t.dataset.stab) { SETQ = ""; modalSettings.top = 0; return modalSettings(true, t.dataset.stab); }
+          if (t.hasAttribute("data-sback")) { SETAT = "list"; return modalSettings(true); }
+          if (t.hasAttribute("data-sreset")) { sb.querySelectorAll("[data-cfg]").forEach(x => { const k = x.dataset.cfg; if (k in CFG_DEF) CFG[k] = CFG_DEF[k]; else delete CFG[k]; }); if (SETTAB === "fondo") { CFG.gridCol = CFG_DEF.gridCol; CFG.gridStyle = CFG_DEF.gridStyle; } cfgSave(); restyleAll(); applyRight(); return modalSettings(true); } // solo este apartado; «Cancelar» lo deshace
           if (t.hasAttribute("data-ok")) return closeModal();
           if (t.hasAttribute("data-cancel")) { if (SETSNAP) { Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, JSON.parse(SETSNAP)); cfgSave(); restyleAll(); applyRight(); } return closeModal(); }
           const q = t.dataset.q;
@@ -3605,6 +3637,24 @@
     document.addEventListener("keyup", shiftTrack); document.addEventListener("keydown", shiftTrack, true);
     box.addEventListener("pointermove", shiftTrack, true); box.addEventListener("pointerdown", shiftTrack, true);
     window.addEventListener("blur", () => { st.shift = false; });
+    /* dibujar de un gesto, con el dedo o con el ratón: aprietas, estiras y sueltas. La librería solo entiende toques sueltos,
+       así que con el dedo no se veía nada mientras estirabas. Tocar un punto y luego otro sigue funcionando igual. */
+    { let g = null; const SL = 8;
+      const prog = () => { if (R.picking || R.cut || CURSORS.includes(st.tool)) return null; try { const i = ch.getChartStore().getProgressOverlayInfo(); return i && i.overlay && i.overlay.groupId === "draw" ? i.overlay : null; } catch (e) { return null; } };
+      const paneAt = y => { let ids = ["candle_pane"]; try { ids = ids.concat(ch.getIndicators().map(i => i.paneId)); } catch (e) { /* solo el de las velas */ } for (const id of new Set(ids)) { const d = ch.getDom(id, "main"), b = d && d.getBoundingClientRect(); if (b && y >= b.top && y < b.bottom) return { id, b }; } return null; };
+      const inMain = (x, y) => { const q = paneAt(y); return q && x >= q.b.left && x < q.b.right ? q : null; };
+      const send = (n, x, y) => { const q = g.q, X0 = Math.max(0, Math.min(q.b.width - 1, x - q.b.left)), Y0 = Math.max(0, Math.min(q.b.height - 1, y - q.b.top)); try { ch.getDrawPaneById(q.id).getMainWidget().dispatchEvent(n, { x: X0, y: Y0, pageX: x, pageY: y }); ch.getChartStore().setCrosshair({ x: X0, y: Y0, paneId: q.id }); ch.updatePane(1); } catch (e) { /* la librería ha cambiado: quedan los toques */ } };
+      const down = (e, x, y) => { g = null; const o = prog(), q = o && inMain(x, y); if (!q) return; g = { x, y, q, out: false }; e.stopPropagation(); };
+      const move = (x, y) => { if (!g.out && Math.hypot(x - g.x, y - g.y) < SL) return; const o = prog(); if (!o) return; if (!g.out) { g.out = true; if (o.isStart() && o.totalStep > 2) send("mouseClickEvent", g.x, g.y); } send("mouseMoveEvent", x, y); };
+      const up = (x, y) => { if (prog()) { send("mouseMoveEvent", x, y); send("mouseClickEvent", x, y); } g = null; };
+      box.addEventListener("touchstart", e => { if (e.touches.length > 1) { g = null; return; } down(e, e.touches[0].clientX, e.touches[0].clientY); }, { capture: true, passive: true });
+      box.addEventListener("touchmove", e => { if (!g) return; e.stopPropagation(); if (e.cancelable) e.preventDefault(); move(e.touches[0].clientX, e.touches[0].clientY); }, { capture: true, passive: false });
+      box.addEventListener("touchend", e => { if (!g) return; e.stopPropagation(); if (e.cancelable) e.preventDefault(); const t = e.changedTouches[0]; up(t.clientX, t.clientY); }, { capture: true, passive: false });
+      box.addEventListener("touchcancel", () => { g = null; }, true);
+      box.addEventListener("mousedown", e => { if (e.button === 0) down(e, e.clientX, e.clientY); }, true);
+      box.addEventListener("mousemove", e => { if (!g) return; if (!(e.buttons & 1)) { g = null; return; } e.stopPropagation(); move(e.clientX, e.clientY); }, true);
+      box.addEventListener("mouseup", e => { if (!g || e.button !== 0) return; up(e.clientX, e.clientY); }, true);
+    }
     tplSync();
     if (MODE === "bt") whenLoaded(() => enterReplay()); else if (opts.onMode) opts.onMode("live");
     const ro = new ResizeObserver(() => ch.resize()); ro.observe(box);
@@ -3634,7 +3684,7 @@
     me.hk = HK;
     me.X = { posInfo, tfOff, st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
-      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
+      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, canFix, isFix, fixSync, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));
     load(); applyInd(); applyScale(); setTimeout(applyRight, 600); restore(); cfgSync(); renderFav(); applyCursor(); renderTfq();
     if (ls.get("tk-notools", false)) el.querySelector(".gx").classList.add("notools");
@@ -3661,5 +3711,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { hold, use: useAs, T: { GROUPS, TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, posInfo }, TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { hold, use: useAs, T: { GROUPS, TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, posInfo }, TXR, TXE, lineH, posShade, postFig, fixC, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

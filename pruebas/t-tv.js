@@ -41,7 +41,7 @@ const { open } = require("./harness");
   await page.screenshot({ path: `tv-${mobile ? "m" : "pc"}-8.png` });
   await page.click('.tvb [data-tv="set"]'); await page.waitForTimeout(300);
   await page.screenshot({ path: `tv-${mobile ? "m" : "pc"}-9.png` });
-  await page.uncheck('.tvd [data-lvon="1"]'); await page.check('.tvd [data-lvon="7"]'); await page.selectOption('.tvd [data-k="lvMode"]', "p"); await page.selectOption('.tvd [data-k="labH"]', "right");
+  await page.uncheck('.tvd [data-lvon="1"]'); await page.click(".tvd [data-alllv]"); await page.check('.tvd [data-lvon="7"]'); await page.selectOption('.tvd [data-k="lvMode"]', "p"); await page.selectOption('.tvd [data-k="labH"]', "right");
   await page.waitForTimeout(200);
   await page.click('.tvd [data-tvok]'); await page.waitForTimeout(300);
   await page.screenshot({ path: `tv-${mobile ? "m" : "pc"}-10.png` });

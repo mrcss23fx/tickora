@@ -530,7 +530,7 @@
       const paint = () => {
         const params = (x.p && x.p.length ? x.p : meta[5]);
         X.openModal(`<div class="gx-dh"><h3>${esc(meta[2])}</h3><button type="button" class="gx-tb gx-ic" data-x aria-label="Cerrar">${I(IC.x, 18)}</button></div>
-          <div class="gx-seg gx-tabs3">${[["in", "Entradas"], ["st", "Estilo"], ["vis", "Visibilidad"]].map(([q, l]) => `<button type="button" data-it="${q}" aria-pressed="${t === q}">${l}</button>`).join("")}</div>
+          <div class="gx-seg gx-tabs3">${[["in", "Cálculo"], ["st", "Aspecto"], ["vis", "Dónde se ve"]].map(([q, l]) => `<button type="button" data-it="${q}" aria-pressed="${t === q}">${l}</button>`).join("")}</div>
           <div class="gx-itb">${t === "in" ? (params.length ? params.map((v, i) => `<label class="gx-irow">Valor ${i + 1}<input class="gx-in" type="number" step="any" data-ip="${i}" value="${v}"></label>`).join("") : `<p class="gx-muted">Este indicador no tiene valores que cambiar.</p>`) + `<p class="gx-muted">${esc(meta[6] || "")}</p>`
             + (HK.indSourceUI ? HK.indSourceUI(x, meta) : "")
           : t === "st" ? `<label class="gx-irow">Color<input type="color" data-is="c" value="${x.c || (U.CDARK ? "#86a9ff" : "#2443c7")}"></label>
