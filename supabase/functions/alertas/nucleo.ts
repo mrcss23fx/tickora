@@ -15,6 +15,9 @@
 import { dukaOf, binOf, clean as cleanSym, futOf, digitsFor } from "./mercados.ts";
 import { loadEngine, evaluate, describe, render, tfMs, needOf, htfOf, bucketOf, weekOf, fmtEs, priceLike, OPS, type Bar, type Cond, type Engine, type Operand } from "./motor.ts";
 import { LEGACY } from "./legacy.ts";
+import "../../../precios-motor.js"; // qué fuente rápida tiene cada mercado y cómo llevarla al nivel de la de siempre (el mismo que usa la app)
+// deno-lint-ignore no-explicit-any
+const Fast = (globalThis as any).TkFast;
 
 /* indicadores.js de esta versión del repositorio (público): así el servidor calcula igual que el gráfico de esa versión.
    Se puede cambiar sin volver a publicar la función con la clave «ind_rev» de app_secrets. */
@@ -46,6 +49,36 @@ async function dukaRows(inst: string, iv: string, toMs: number, limit: number): 
     return a.filter((b: unknown[]) => Array.isArray(b) && b.length >= 5 && b.slice(0, 5).every(v => typeof v === "number" && isFinite(v)))
       .map((b: number[]) => [b[0], b[1], b[2], b[3], b[4], b[5] || 0]).sort((x: Row, y: Row) => x[0] - y[0]);
   } finally { clearTimeout(tm); }
+}
+/* ---------- precio al instante (30-dic-2026) ----------
+   Dukascopy llega a ir 10 minutos tarde y Yahoo da los futuros 10 minutos tarde: una alerta saltaba tarde. Los minutos que
+   faltan se piden a Kraken, Binance, Hyperliquid o Gate, como en el gráfico. Si algo falla, se queda lo de siempre. */
+async function fastJson(u: string, o: RequestInit = {}): Promise<any> { const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 3500); try { const r = await fetch(u, { ...o, signal: ac.signal }); if (!r.ok) { await r.body?.cancel(); throw new Error(u.split("/")[2] + " " + r.status); } return await r.json(); } finally { clearTimeout(tm); } }
+const LEGS = new Map<string, { exp: number; p: Promise<Row[]> }>();
+function legRows(k: string, code: string, now: number, end = 0): Promise<Row[]> {
+  const id = k + code + (end || ""), c = LEGS.get(id); if (c && c.exp > now) return c.p;
+  const lim = end ? 60 : 150, to = end || now, row = (x: unknown[]) => x.slice(0, 6).map(v => +(v as number) || 0), e = end ? "&endTime=" + end : "";
+  const p = (async () => {
+    if (k === "bt" || k === "bi") return (await fastJson(`https://fapi.binance.com/fapi/v1/${k === "bt" ? "klines?symbol" : "indexPriceKlines?pair"}=${code}&interval=1m&limit=${lim}${e}`)).map((x: unknown[]) => row(k === "bt" ? x : x.slice(0, 5)));
+    if (k === "gt") return (await fastJson(`https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=index_${code}&interval=1m&from=${Math.floor(to / 1000) - lim * 60}&to=${Math.floor(to / 1000)}`)).map((x: any) => row([x.t * 1000, x.o, x.h, x.l, x.c, 0]));
+    if (k === "hl") return (await fastJson("https://api.hyperliquid.xyz/info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "candleSnapshot", req: { coin: code, interval: "1m", startTime: to - lim * 6e4, endTime: to } }) })).map((x: any) => row([x.t, x.o, x.h, x.l, x.c, x.v]));
+    const d = await fastJson(`https://api.kraken.com/0/public/OHLC?pair=${code.replace("/", "")}&interval=1`), a = Object.entries(d.result || {}).find(([z]) => z !== "last"); if (!a) throw new Error("kraken");
+    return (a[1] as unknown[][]).map(x => row([+(x[0] as number) * 1000, x[1], x[2], x[3], x[4], x[6]]));
+  })();
+  LEGS.set(id, { exp: now + 15e3, p }); p.catch(() => LEGS.delete(id)); trim(LEGS, 400); return p;
+}
+type Lv = { lv: unknown; fast: Row[]; end: number; F: any; label: string };
+async function fastLevel(sym: string, ref: Row[], now: number): Promise<Lv | null> {
+  const F = Fast.feedOf(sym); if (!F || ref.length < 12 || !Fast.isOpen(F.cat, now)) return null;
+  const end = ref[ref.length - 1][0]; if (Fast.openMin(F.cat, end, now, 60) > 45) return null; // fiesta o algo falla: no se inventa nada
+  for (const legs of F.alts) {
+    try {
+      const fast = Fast.combine(await Promise.all(legs.map((l: string[]) => legRows(l[0], l[1], now))), legs) as Row[]; let lv = Fast.level(ref.slice(0, -1), fast);
+      if (!lv && now - end > 36e5) lv = Fast.level(ref, Fast.combine(await Promise.all(legs.map((l: string[]) => legRows(l[0], l[1], now, end))), legs));
+      if (lv && fast.length && now - fast[fast.length - 1][0] < 5 * 6e4) return { lv, fast, end, F, label: Fast.labelOf(legs) };
+    } catch (_e) { /* la de reserva */ }
+  }
+  return null;
 }
 const keyFn = (ms: number) => ms >= 6048e5 ? weekOf : ms >= 864e5 ? (t: number) => Math.floor(t / 864e5) * 864e5 : (t: number) => bucketOf(t, ms);
 function group(rows: Row[], ms: number): Bar[] {
@@ -91,6 +124,18 @@ export class Data {
     if (this.shared) { SH_ROWS.set(k, { n: lim, p, exp: now + ttlOf(iv, now) }); trim(SH_ROWS, 4000); }
     return p;
   }
+  lvs = new Map<string, Promise<Lv | null>>(); at = new Map<string, number>(); // hasta qué momento llegan los precios de cada mercado
+  async fresh(sym: string, rows: Row[], base: number, now: number, ref: () => Promise<Row[]>, src: string): Promise<Row[]> {
+    this.src.set(sym, src);
+    try {
+      if (!this.shared && rows.length && Fast.feedOf(sym) && base < 6048e5) { // el analizador mira cientos de mercados a la vez: ahí no
+        let p = this.lvs.get(sym); if (!p) { p = ref().then(r => fastLevel(sym, r, now)).catch(() => null); this.lvs.set(sym, p); }
+        const L = await p; if (L) { const day = L.F.fut && base === 864e5, last = rows[rows.length - 1][0], G = day ? rows : group(rows, base).map(b => [b.timestamp, b.open, b.high, b.low, b.close, b.volume]), out = Fast.complete(G, L.fast, L.lv, Math.max(L.end, last), now, L.F.cat, keyFn(base), day); this.at.set(sym, now); this.src.set(sym, (L.F.fut ? "Calculado con " : "") + L.label); return out; }
+      }
+    } catch (e) { console.error("al instante", sym, String(e)); }
+    const end = rows.length ? Math.min(now, rows[rows.length - 1][0] + 6e4) : 0; if (end > (this.at.get(sym) || 0)) this.at.set(sym, end);
+    return rows;
+  }
   memo(sym: string) { let m = this.memos.get(sym); if (!m) { m = new Map(); this.memos.set(sym, m); } return m; }
   get(sym: string, tf: string, need: number): Promise<Bar[]> {
     const nb = need <= 300 ? 300 : need <= 800 ? 800 : 1500, k = sym + "|" + tf, c = this.bars.get(k);
@@ -130,17 +175,22 @@ export class Data {
             if (base[0] >= 864e5) { const H = (await this.raw(code, "1HOUR", 180, now)).filter(r => r[0] >= cover); rows.push(...H); if (H.length) cover = H[H.length - 1][0] + 36e5; }
             if (base[0] > 6e4 && now - cover < 5 * 36e5) rows.push(...(await this.raw(code, "1MIN", 305, now)).filter(r => r[0] >= cover));
           }
-          this.src.set(sym, "Dukascopy"); return group(rows, ms);
+          return group(await this.fresh(sym, rows, base[0], now, () => this.raw(code, "1MIN", 305, now), "Dukascopy"), ms);
         }
       }
     }
     const y = yahooSym(sym); if (!y) return [];
     const nat = Y_NAT[tf], yb = nat ? [ms, nat[0], nat[1]] as [number, string, string] : ms < 864e5 ? Y_BASE.find(([b]) => ms % b === 0) : undefined; if (!yb) return [];
-    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?interval=${yb[1]}&range=${yb[2]}`, { headers: { "User-Agent": "Mozilla/5.0" } });
-    if (!r.ok) return []; const res = (await r.json())?.chart?.result?.[0]; if (!res) return [];
+    const yahoo = async (iv: string, range: string): Promise<Row[]> => {
+    const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?interval=${iv}&range=${range}`, { headers: { "User-Agent": "Mozilla/5.0" } });
+    if (!r.ok) { await r.body?.cancel(); return []; } const res = (await r.json())?.chart?.result?.[0]; if (!res) return [];
     const t = res.timestamp || [], q = res.indicators?.quote?.[0] || {}, rows: Row[] = [];
     for (let i = 0; i < t.length; i++) { const o = q.open?.[i], h = q.high?.[i], l = q.low?.[i], c = q.close?.[i]; if ([o, h, l, c].some(v => v == null || !isFinite(v))) continue; rows.push([t[i] * 1000, o, Math.max(h, o, c), Math.min(l, o, c), c, q.volume?.[i] || 0]); }
-    this.src.set(sym, futOf(sym) ? "Yahoo (10 min de retraso)" : "Yahoo"); return group(rows.slice(-Math.ceil(need * ms / yb[0]) - 5), ms);
+    return rows; };
+    const rows = await yahoo(yb[1], yb[2]);
+    /* Yahoo acaba con un punto con la hora exacta: se junta con su minuto */
+    const ref = async () => { const a = yb[1] === "1m" ? rows : await yahoo("1m", "1d"), o: Row[] = []; for (const x of a) { const k = Math.floor(x[0] / 6e4) * 6e4, L = o[o.length - 1]; if (L && L[0] === k) { L[2] = Math.max(L[2], x[2]); L[3] = Math.min(L[3], x[3]); L[4] = x[4]; } else o.push([k, ...x.slice(1)]); } return o; };
+    return group(await this.fresh(sym, rows.slice(-Math.ceil(need * ms / yb[0]) - 5), yb[0], now, ref, futOf(sym) ? "Yahoo (10 min de retraso)" : "Yahoo"), ms);
   }
   /* velas de 1 minuto recientes (para ver si el precio tocó un nivel entre dos comprobaciones) */
   async oneMin(sym: string): Promise<Bar[]> { return (await this.get(sym, "1m", 300)).slice(-30); }
@@ -301,6 +351,8 @@ async function one(a: any, X: Ctx) {
     if (mode === "live" && s.q && now - s.q > 30 * 6e4 && now - (s.r || 0) < 5 * 6e4) continue; // sin precios nuevos hace rato (mercado cerrado): se mira cada 5 min
     const data = await loadFor(X.D, sym, conds, mainTf), mb = data.get(mainTf) || [];
     if (!mb.length) { s.e = "sin datos"; continue; }
+    /* precios más viejos que los de la pasada anterior (la fuente rápida ha fallado un momento): se espera, para no ver cruces que no han pasado */
+    const at = X.D.at.get(sym) || 0; if (at) { if (s.at && at < s.at - 18e4) continue; s.at = at; }
     const L = mb[mb.length - 1]; lastPrice = L.close; s.r = now;
     if (mode === "live") {
       if (s.lt === L.timestamp && s.lc === L.close && s.lv === L.volume) { if (!s.q) s.q = now; continue; } // nada nuevo desde la última vez

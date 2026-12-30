@@ -1752,7 +1752,7 @@
       get label() { return fast ? "En vivo · " + fast : delayed ? "Precio público · con retraso" : p.live ? "Precio público · en vivo" : "Precio público"; }, get delayed() { return delayed; }, get deep() { return deep; },
       async bars(sym, tf, to, last) {
         if ((isSec(tf) || isTR(tf)) && /!$/.test(sym)) throw new Error("no disponible: los futuros de la fuente pública no tienen ticks");
-        const aP = !to && canV(sym, tf) ? Promise.race([V.anchor(sym, invoke), new Promise(z => setTimeout(z, last ? 6000 : 2500))]) : null; // a la vez que las velas, el nivel de la fuente rápida
+        const aP = !to && canV(sym, tf) ? Promise.race([V.anchor(sym, invoke, last ? 50000 : 8000), new Promise(z => setTimeout(z, last ? 6000 : 2500))]) : null; // a la vez que las velas, el nivel de la fuente rápida
         const { data, error } = await invoke("velas", { sym, tf, to: to ? Math.floor(to / 1000) - 1 : undefined, toMs: to && isTR(tf) ? to - 1 : undefined, last: last ? 1 : undefined });
         if (error || !data || data.error) throw new Error((data && data.error) || (error && error.message) || "sin datos");
         delayed = !!data.delayed; deep = !!data.deep; if (data.digits != null && window.TkMarkets) TkMarkets.learn(sym, data.digits);
