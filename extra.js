@@ -1091,8 +1091,10 @@
   const IMP = { High: ["Alto", 3], Medium: ["Medio", 2], Low: ["Bajo", 1], Holiday: ["Festivo", 0] };
   const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch (e) { return ""; } })();
   let loading = null;
+  /* cada 20 minutos; recién salida una de EE. UU., cada 2, para que el resultado aparezca enseguida */
+  const stale = () => { if (!S.news) return true; const n = Date.now(), hot = (S.news.events || []).some(e => e.country === "USD" && e.impact !== "Holiday" && e.ts <= n && n - e.ts < 36e5 && !e.actual && e.forecast); return n - S.news.got > (hot ? 2 : 20) * 6e4; };
   function loadNews(force) {
-    if (!force && S.news && Date.now() - S.news.got < 20 * 60 * 1000) return Promise.resolve();
+    if (!force && !stale()) return Promise.resolve();
     if (loading) return loading;
     loading = sb.functions.invoke("noticias", { body: {} }).then(({ data, error }) => {
       loading = null;
@@ -1164,7 +1166,7 @@
   }
   const mm = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   /* la página Noticias la pinta noticias.js; aquí quedan la carga y las cuentas que comparten las demás páginas */
-  window.TK_NWS = { load: loadNews, TZS, tz, TZ, hm, dK, inPlan, until, explain, mine, youVsNews, zonesToday, mm, affects };
+  window.TK_NWS = { stale, load: loadNews, TZS, tz, TZ, hm, dK, inPlan, until, explain, mine, youVsNews, zonesToday, mm, affects };
   /* aviso en Hoy */
   window.tkNewsToday = function () {
     if (!S.news) { loadNews().then(() => { if (!location.hash || location.hash === "#hoy") { S.lastView = null; render(); } }); return ""; }
