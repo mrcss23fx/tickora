@@ -89,7 +89,7 @@ export const every = (src: string, age: number) => (age < 30 * 6e4 ? (src === "b
 /* pone «actual» en las noticias que ya han salido */
 export async function addReal(events: Ev[], store: Store, opt: { now?: number; fetch?: typeof fetch; blsKey?: string; log?: (s: string) => void } = {}): Promise<Ev[]> {
   const now = opt.now ?? Date.now(), get = opt.fetch || fetch, log = opt.log || (() => {});
-  const due = events.filter(e => e.country === "USD" && !e.actual && Object.hasOwn(RULES, e.title) && Date.parse(e.date) <= now && now - Date.parse(e.date) < 14 * 864e5);
+  const due = events.filter(e => e.country === "USD" && !e.actual && Object.hasOwn(RULES, e.title) && Date.parse(e.date) <= now && now - Date.parse(e.date) < 40 * 864e5);
   if (!due.length) return events;
   const val = await store.read(due.map(evId)), jobs = new Map<string, Ev[]>();
   for (const e of due) if (!val[evId(e)]) { const d = nyDay(e.date), k = RULES[e.title].src + "|" + `${d.y}-${p2(d.m)}-${p2(d.d)}`; jobs.set(k, (jobs.get(k) || []).concat(e)); }

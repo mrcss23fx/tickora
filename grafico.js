@@ -573,6 +573,8 @@
   /* «Mantener el tamaño» (extendData.fix): el dibujo se queda en su sitio (su primer punto), pero no crece ni encoge al ampliar o
      cambiar de temporalidad. fxo = a cuántos píxeles está cada punto del primero; fxs = los puntos que había cuando se midió: si no
      coinciden es que lo has movido o estirado, y se vuelve a medir (fixSync). fxq = lo mismo para los trazos a mano. */
+  /* fx0 = dónde lo pusiste (precios y horas), para volver ahí si lo desmarcas. Los dibujos nuevos vienen con «fix» marcado (newStyle):
+     lo eligió el dueño el 30-dic-2026. Los de antes, sin «fix», siguen pegados a sus precios, salvo los de FIXDEF. */
   const FIXDEF = ["tkImage", "tkCallout"], FIXNO = /^tk(Pos|Regression|Avwap|VPFixed|VPAnchor|BarPattern|Ghost|Forecast|PriceRange|DateRange|Measure)$/;
   const canFix = o => !!o && (o.points || []).length > 1 && !FIXNO.test(o.name), isFix = o => { if (!canFix(o)) return false; const f = (o.extendData || {}).fix; return f == null ? FIXDEF.includes(o.name) : !!f; };
   const fixSig = o => o.points.map(q => q.timestamp + ":" + q.value).join("|");
@@ -2249,16 +2251,21 @@
       if (st.dragging) return; let L = []; try { L = ch.getOverlays({ groupId: "draw" }); } catch (e) { return; }
       L.forEach(o => {
         const ed = o.extendData; if (!ed || (o.currentStep != null && o.currentStep !== -1)) return;
-        if (!isFix(o)) { if (ed.fxo) { delete ed.fxo; delete ed.fxs; delete ed.fxq; } return; }
+        if (!isFix(o)) { if (ed.fxo) { const P0 = ed.fx0; delete ed.fxo; delete ed.fxs; delete ed.fxq; delete ed.fx0; if (P0 && P0.length === o.points.length) ch.overrideOverlay({ id: o.id, points: P0.map(q => ({ timestamp: q[0], value: q[1] })) }); } return; }
         try {
           const at = { paneId: o.paneId || "candle_pane" }, px = [].concat(ch.convertToPixel(o.points.map(q => ({ timestamp: q.timestamp, value: q.value })), at)); if (!px.every(q => isFinite(q.x) && isFinite(q.y))) return; const r1 = v => Math.round(v * 10) / 10;
           if (ed.pts && !ed.fxq) { const p0 = o.points[0], Q = [].concat(ch.convertToPixel(ed.pts.map(q => ({ timestamp: p0.timestamp + q[0], value: p0.value + q[1] })), at)); ed.fxq = Q.map(q => [r1(q.x - px[0].x), r1(q.y - px[0].y)]); }
-          if (!ed.fxo || ed.fxo.length !== px.length || ed.fxs !== fixSig(o)) { ed.fxo = px.map(q => [r1(q.x - px[0].x), r1(q.y - px[0].y)]); ed.fxs = fixSig(o); return; }
+          if (!ed.fxo || ed.fxo.length !== px.length || ed.fxs !== fixSig(o)) { ed.fxo = px.map(q => [r1(q.x - px[0].x), r1(q.y - px[0].y)]); ed.fxs = fixSig(o); ed.fx0 = o.points.map(q => [q.timestamp, q.value]); return; }
           const half = ((ch.getBarSpace() || {}).bar || 8) / 2 + 1; if (px.every((q, i) => Math.abs(q.x - px[0].x - ed.fxo[i][0]) <= half && Math.abs(q.y - px[0].y - ed.fxo[i][1]) <= .6)) return;
           const P = pxToPts(ed.fxo.map(q => ({ x: px[0].x + q[0], y: px[0].y + q[1] })), at.paneId); if (P.length !== px.length) return;
           P[0] = { timestamp: o.points[0].timestamp, value: o.points[0].value }; ch.overrideOverlay({ id: o.id, points: P }); ed.fxs = fixSig(getOv(o.id) || o);
         } catch (e) { /* aún sin velas */ }
       });
+    }
+    /* deja una línea pegada a sus precios y horas (las que llevan alerta: la alerta mira esos precios, no el dibujo) */
+    function anchor(id, L) {
+      const o = getOv(id), ed = o && o.extendData; if (!ed || !isFix(o)) return; ["fxo", "fxs", "fxq", "fx0"].forEach(k => delete ed[k]); ed.fix = false;
+      ch.overrideOverlay({ id, points: [{ timestamp: L.t1, value: L.v1 }, { timestamp: L.t2, value: L.v2 }] }); save();
     }
     { let t = 0; const go = () => { clearTimeout(t); t = setTimeout(fixSync, 140); }; ["onVisibleRangeChange", "onZoom", "onScroll"].forEach(n => { try { ch.subscribeAction(n, go); } catch (e) { /* sin ese aviso */ } }); box.addEventListener("pointerdown", fixSync, true); }
     function save() {
@@ -2288,7 +2295,7 @@
     function undo() { if (st.hist.length < 2) return; st.fut.push(st.hist.pop()); const l = JSON.parse(st.hist[st.hist.length - 1]); build(l); persist(l); hideFloat(); }
     function redo() { if (!st.fut.length) return; const j = st.fut.pop(); st.hist.push(j); const l = JSON.parse(j); build(l); persist(l); hideFloat(); }
     function newStyle(name, factory) {
-      const ed = { color: factory ? pal().cob : curColor(), width: 1.5, dash: "solid" };
+      const ed = { color: factory ? pal().cob : curColor(), width: 1.5, dash: "solid" }; if (!FIXNO.test(name)) ed.fix = true; // como lo pidió el dueño: nada crece ni encoge con el zoom
       if (name === "tkText") { ed.text = "Texto"; ed.size = 16; }
       if (name === "tkCallout") { ed.text = "Nota"; ed.size = 13; }
       if (name === "tkNote") { ed.text = "Nota"; ed.size = 13; }
@@ -2518,7 +2525,7 @@
        lo escrito, el nombre, la imagen, el trazo a mano y el lado de la posición. Al ponerla, el dibujo queda idéntico al guardado. */
     /* como TradingView, la plantilla guarda también el texto escrito (un rectángulo «Zona de compra» se copia con su texto).
        No guarda el nombre, la imagen, el trazo a mano ni el lado de la posición. v: 2 = ya guarda el texto */
-    const TPL_SKIP = ["title", "img", "pts", "side", "sim", "result", "fxo", "fxs", "fxq"];
+    const TPL_SKIP = ["title", "img", "pts", "side", "sim", "result", "fxo", "fxs", "fxq", "fx0"];
     const pickStyle = ed => { const r = {}; Object.keys(ed || {}).forEach(k => { if (!TPL_SKIP.includes(k) && ed[k] !== undefined) r[k] = ed[k]; }); return JSON.parse(JSON.stringify(r)); };
     const tplOf = id => { const o = getOv(id); if (!o) return null; const t = { v: 2, ed: pickStyle(o.extendData) }, v = (st.tfsById || {})[id]; if (v && v.length) t.tfs = v.slice(); return t; };
     /* como TradingView: cada herramienta recuerda el último estilo que usaste y los dibujos nuevos salen así */
@@ -3684,7 +3691,7 @@
     me.hk = HK;
     me.X = { posInfo, tfOff, st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
-      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, canFix, isFix, fixSync, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
+      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, canFix, isFix, fixSync, anchor, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));
     load(); applyInd(); applyScale(); setTimeout(applyRight, 600); restore(); cfgSync(); renderFav(); applyCursor(); renderTfq();
     if (ls.get("tk-notools", false)) el.querySelector(".gx").classList.add("notools");

@@ -57,6 +57,14 @@ async function load(): Promise<Ev[]> {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  // comprobar la lectura de los organismos con noticias ya pasadas (solo con el secreto del servidor; no guarda nada)
+  const cron = req.headers.get("x-cron");
+  if (cron) {
+    const { data } = await sb.from("app_secrets").select("v").eq("k", "cron").maybeSingle(); if (!data?.v || cron !== data.v) return new Response("no", { status: 401 });
+    const log: string[] = [], { prueba } = await req.json();
+    const r = await addReal(prueba, { read: async () => ({}), save: async () => {}, claim: async () => true }, { log: (s) => log.push(s) });
+    return new Response(JSON.stringify({ r: r.map((e) => [e.title, e.actual || null]), log }), { headers: { "Content-Type": "application/json" } });
+  }
   try {
     const events = await withReal(await load());
     return new Response(JSON.stringify({ events, at: cache ? cache.t : Date.now() }), { headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=60" } });

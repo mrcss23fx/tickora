@@ -13,7 +13,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     const ids = () => page.evaluate(() => TkChart.current.X.ch.getOverlays({ groupId: "draw" }).map(o => o.id));
     const drawRect = async (fx, fy) => { await page.evaluate(() => { const X = TkChart.current.X; X.hideFloat(); X.st.sel = null; X.setTool("tkRect"); }); await wait(60); for (const [ax, ay] of [[fx, fy], [fx + .12, fy + .15]]) { await page.mouse.move(box.x + box.w * ax, box.y + box.h * ay, { steps: 2 }); await page.mouse.click(box.x + box.w * ax, box.y + box.h * ay); await wait(90); } await wait(150); const a = await ids(); return a[a.length - 1]; };
     const ed = id => page.evaluate(id => Object.assign({}, TkChart.current.X.getOv(id).extendData), id);
-    const diff = (A, B) => { const ks = new Set([...Object.keys(A), ...Object.keys(B)]), d = []; ks.forEach(k => { if (JSON.stringify(A[k]) !== JSON.stringify(B[k])) d.push(k + ":" + JSON.stringify(A[k]) + "≠" + JSON.stringify(B[k])); }); return d; };
+    const diff = (A, B) => { const ks = new Set([...Object.keys(A), ...Object.keys(B)]), d = []; ks.forEach(k => { if (!/^fx/.test(k) /* medidas del dibujo, no su estilo */ && JSON.stringify(A[k]) !== JSON.stringify(B[k])) d.push(k + ":" + JSON.stringify(A[k]) + "≠" + JSON.stringify(B[k])); }); return d; };
     const sel = id => page.evaluate(id => { const X = TkChart.current.X; X.st.sel = id; X.showFloat(id, true); }, id);
     const barMenu = async () => { await page.evaluate(() => document.querySelector('.tvb [data-tv="tpl"]').click()); await wait(150); return page.evaluate(() => [...document.querySelectorAll(".gx-pop .gx-mi span")].map(s => s.textContent)); };
     // 1. personalizar el rectángulo en su ventana: color, relleno, texto en el centro

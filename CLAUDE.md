@@ -68,7 +68,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
     - Los de cada dibujo (`paintBody` en `grafico5.js`) van en tarjetas (`CARD`) y siempre en este orden: líneas o borde, niveles, relleno, forma, etiquetas y medidas. Pestañas: Aspecto, Texto, Precio y hora, Dónde se ve; la posición lleva Entrada y Carteles. La muestra de arriba la pinta `TK_DIB.sample` (`hoja-dib.js`).
     - Un ajuste va en un solo sitio. Prueba: `pruebas/t-orden.js`.
   - Dibujar de un gesto (apretar, estirar y soltar) y a toques sueltos: mira `prog()` y `send()` en `grafico.js`. Prueba: `pruebas/t-gesto.js`.
-  - «Mantener el tamaño» (`extendData.fix`): `fixC` lo pinta y `fixSync` lo mide. Las zonas y líneas van pegadas a su precio y hora salvo que se marque; las imágenes y leyendas ya vienen fijas (`FIXDEF`). Prueba: `pruebas/t-tamano.js`.
+  - «Mantener el tamaño» (`extendData.fix`): `fixC` lo pinta y `fixSync` lo mide. Los dibujos nuevos vienen con él marcado (`newStyle`): lo eligió el dueño el 30-dic-2026, también para cuadrados y líneas. Los anteriores siguen pegados a su precio y hora. `fx0` guarda dónde se pusieron y al desmarcarlo vuelven ahí. Una línea con alerta se queda pegada a sus precios (`anchor`). No lo llevan las posiciones ni lo que mide precios o velas (`FIXNO`). Prueba: `pruebas/t-tamano.js`.
 - **Noticias** (desde el 30-dic-2026). El dueño la quiere parecida al calendario que ya usa la mayoría (mismo orden: calendario y periodos a la izquierda, tabla por días a la derecha), con el aspecto de Tickora.
   - `noticias.js`: la página `#noticias`. Estilos `.nx-`. La columna «Real» sale en las semanas que trae el calendario.
   - `noticias-datos.js` (`tests/noticias.test.js`): fechas y horas oficiales de las noticias fuertes, de 2015 a 2027, sacadas de los organismos que las publican (BLS, BEA, Census, Fed, BCE y Banco de Inglaterra). No llevan previsión ni resultado. Cada año hay que añadir las del siguiente. No copies datos de Forex Factory: sus condiciones lo prohíben.
@@ -102,6 +102,10 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
    git -c push.negotiate=true push -q origin main
    ```
 4. Comprueba `gh api "repos/mrcss23fx/tickora/actions/runs?head_sha=<sha>"`: «Tests» y «pages build and deployment» deben salir `success`.
+
+### Función `noticias` (Supabase)
+- Desplegada igual que `velas`: un `index.ts` de una línea que importa `supabase/functions/noticias/index.ts` de un commit concreto. Para publicarla: sube el commit, cambia el hash y despliega con `verify_jwt: true`.
+- Para comprobar los organismos: `net.http_post` con `x-cron` y `{"prueba": [noticias ya pasadas]}`; responde lo leído y no guarda nada.
 
 ### Función `velas` (Supabase)
 - Su `index.ts` solo importa `servidor.ts` desde `raw.githubusercontent.com/mrcss23fx/tickora/<commit>/supabase/functions/velas/servidor.ts`.
