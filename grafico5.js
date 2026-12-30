@@ -198,7 +198,7 @@
       else { ch.overrideOverlay({ id: o.id, extendData: Object.assign({}, o.extendData || {}, obj) }); X.save(); }
     }
     /* vista previa sin guardar (en la ventana de configuración) */
-    function preview(id, obj) { const o = X.getOv(id); if (!o) return; ch.overrideOverlay({ id, extendData: Object.assign({}, o.extendData || {}, obj) }); }
+    function preview(id, obj) { const o = X.getOv(id); if (!o) return; pvSoon(); ch.overrideOverlay({ id, extendData: Object.assign({}, o.extendData || {}, obj) }); }
 
     /* ---------- la barra ---------- */
     F.classList.add("tvon");
@@ -320,17 +320,28 @@
       const o = X.getOv(id); if (!o) return;
       if (cur && cur.id !== id) cancel(true);
       if (!cur) cur = { id, snap: { ed: JSON.parse(JSON.stringify(o.extendData || {})), pts: o.points.map(p => ({ timestamp: p.timestamp, value: p.value })), tfs: ((st.tfsById || {})[id] || []).slice(), vis: o.visible !== false } };
-      const n = o.name, tabs = (n === "tkPos" ? [["in", "Entradas"], ["st", "Estilo"], ["vi", "Visibilidad"]] : [["st", "Estilo"]].concat((X.allText || (hasText(n) && !isFib(n))) && n !== "tkEmoji" ? [["tx", "Texto"]] : []).concat([["co", "Coordenadas"], ["vi", "Visibilidad"]])).filter(t => !X.skipTabs || !X.skipTabs().includes(t[0])); // en la hoja en blanco no hay marcos de tiempo
+      const n = o.name, onlyTx = noLine(n) && X.TEXTABLE.includes(n) && n !== "tkEmoji", tx = (X.allText || (hasText(n) && !isFib(n))) && n !== "tkEmoji";
+      const tabs = (n === "tkPos" ? [["in", "Entrada"], ["st", "Aspecto"], ["lb", "Carteles"], ["vi", "Dónde se ve"]] : (onlyTx ? [] : [["st", "Aspecto"]]).concat(tx ? [["tx", "Texto"]] : [], [["co", "Precio y hora"], ["vi", "Dónde se ve"]])).filter(t => !X.skipTabs || !X.skipTabs().includes(t[0])); // en la hoja en blanco no hay marcos de tiempo
       cur.tab = tab && tabs.some(t => t[0] === tab) ? tab : (cur.tab && tabs.some(t => t[0] === cur.tab) ? cur.tab : tabs[0][0]);
       X.openModal(`<div class="tvd">
         <div class="tvd-h"><h3 class="tvd-t"><span data-tvname>${esc(NAME(o))}</span><button type="button" class="tvd-ren" data-tvren title="Cambiar el nombre" aria-label="Cambiar el nombre">${ic("edit", 17)}</button></h3><button type="button" class="tvd-x" data-tvx aria-label="Cerrar">${ic("x", 20)}</button></div>
+        <div class="tvd-pv" data-pv hidden aria-hidden="true"></div>
         <div class="tvd-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === cur.tab}">${l}</button>`).join("")}</div>
         <div class="tvd-b" data-body></div>
         <div class="tvd-f"><button type="button" class="tvd-tplb" data-tvtpl>Plantilla ${ic("chev", 15)}</button><span class="tvd-sp"></span><button type="button" class="tvd-cn" data-tvcancel>Cancelar</button><button type="button" class="tvd-ok" data-tvok>Aceptar</button></div>
         <div class="tvd-pop" hidden></div></div>`, bind);
       DLG.classList.add("tvdlg");
-      paintBody();
+      paintBody(); paintPv();
     }
+    /* la muestra de arriba: el mismo dibujo con lo que vas cambiando */
+    function paintPv() {
+      const P = DLG.querySelector("[data-pv]"), o = cur && X.getOv(cur.id); if (!P || !o || !window.TK_DIB) return;
+      let h = ""; try { h = X.sample ? X.sample() : window.TK_DIB.sample(o, { digits: D.digits, tf: st.tf, sym: st.sym, dark: document.documentElement.dataset.theme !== "light", bars: ch.getDataList() }); } catch (e) { h = ""; }
+      P.hidden = !h; P.innerHTML = h || "";
+    }
+    const pvSoon = () => { cancelAnimationFrame(pvSoon.f); pvSoon.f = requestAnimationFrame(paintPv); };
+    /* una tarjeta con su título; si no tiene nada dentro, no sale */
+    const CARD = (t, h, note) => h ? `<section class="tvd-card">${t ? `<h4>${t}</h4>` : ""}${note ? `<div class="tvd-note">${note}</div>` : ""}${h}</section>` : "";
     function body() { return DLG.querySelector("[data-body]"); }
     function paintBody() {
       const o = cur && X.getOv(cur.id); if (!o) return;
@@ -343,146 +354,105 @@
         const tk = v => Math.round(Math.abs(v - e) / step), num = (attr, v, w2, st2) => `<input type="number" class="tvd-num" style="width:${w2 || 130}px" step="${st2 || "any"}" ${attr} value="${v}">`;
         const PI = X.posInfo(ed, ch, e, P[1].value, P[2] ? P[2].value : null), B = PI.B, TA = window.TKAPP, C = TA && TA.posContract && PI.sym ? TA.posContract(PI.sym) : null;
         const CURS = ["USD", "EUR", "GBP", "CHF", "JPY", "CAD", "AUD", "NZD"]; if (!CURS.includes(PI.cur)) CURS.unshift(PI.cur);
-        h += `<div class="tvd-note">Se toma de ${B.src === "cuenta" ? "tu cuenta (saldo, divisa y riesgo de tu plan)" : B.src === "reto" ? "tu reto de práctica" : "tu cuenta de práctica"}. Si cambias algo aquí, vale solo para esta posición.</div>`;
-        h += ROW("Tamaño de la cuenta", num('data-k="acc"', ed.acc || B.bal || 10000));
-        h += ROW("Divisa de la cuenta", SEL_("accCur", PI.cur, CURS.map(c => [c, c])));
-        h += ROW("Riesgo", num('data-k="risk"', ed.risk == null ? (B.riskPct != null ? B.riskPct : 1) : ed.risk, 90) + SEL_("riskU", ed.riskU || "%", [["%", "%"], ["$", "Importe"]], ' style="min-width:96px"'));
-        h += ROW(C && C.k === "futuro" ? "Dinero por punto y contrato (USD)" : C && C.k === "acción" ? "Unidades por acción" : "Unidades por lote", `<input type="number" class="tvd-num" style="width:130px" step="any" min="0" data-k="lot" value="${ed.lot || ""}" placeholder="${C ? C.c : 1}">`);
-        h += `<div class="tvd-psum" aria-live="polite">${posSum(cur.id)}</div>`;
-        h += ROW("Precio de entrada", num('data-pp="0"', (+e).toFixed(dg), 130, step));
-        h += `<div class="tvd-sub">Nivel de beneficio</div>` + ROW("Ticks", num('data-tk="2"', P[2] ? tk(P[2].value) : "", 110, 1)) + ROW("Precio", num('data-pp="2"', P[2] ? (+P[2].value).toFixed(dg) : "", 130, step));
-        h += `<div class="tvd-sub">Nivel de stop</div>` + ROW("Ticks", num('data-tk="1"', tk(P[1].value), 110, 1)) + ROW("Precio", num('data-pp="1"', (+P[1].value).toFixed(dg), 130, step));
-        h += `<div class="tvd-note">${buy ? "Posición larga (compra)" : "Posición corta (venta)"}. El riesgo es lo que pierdes si toca el stop; la cantidad sale de ahí.</div>`;
+        h += CARD("Precios", ROW("Entrada", num('data-pp="0"', (+e).toFixed(dg), 130, step))
+          + ROW("Objetivo", `<label class="tvd-tk">${num('data-tk="2" aria-label="Ticks hasta el objetivo"', P[2] ? tk(P[2].value) : "", 84, 1)}<span>ticks</span></label>` + num('data-pp="2" aria-label="Precio del objetivo"', P[2] ? (+P[2].value).toFixed(dg) : "", 130, step))
+          + ROW("Stop", `<label class="tvd-tk">${num('data-tk="1" aria-label="Ticks hasta el stop"', tk(P[1].value), 84, 1)}<span>ticks</span></label>` + num('data-pp="1" aria-label="Precio del stop"', (+P[1].value).toFixed(dg), 130, step)));
+        h += CARD("Cuenta y riesgo", ROW("Riesgo", num('data-k="risk"', ed.risk == null ? (B.riskPct != null ? B.riskPct : 1) : ed.risk, 90) + SEL_("riskU", ed.riskU || "%", [["%", "%"], ["$", "Importe"]], ' style="min-width:96px"'))
+          + ROW("Tamaño de la cuenta", num('data-k="acc"', ed.acc || B.bal || 10000, 116) + SEL_("accCur", PI.cur, CURS.map(c => [c, c]), ' style="min-width:80px" aria-label="Divisa de la cuenta"'))
+          + ROW(C && C.k === "futuro" ? "Dinero por punto y contrato (USD)" : C && C.k === "acción" ? "Unidades por acción" : "Unidades por lote", `<input type="number" class="tvd-num" style="width:130px" step="any" min="0" data-k="lot" value="${ed.lot || ""}" placeholder="${C ? C.c : 1}">`)
+          + `<div class="tvd-psum" aria-live="polite">${posSum(cur.id)}</div>`, `Se toma de ${B.src === "cuenta" ? "tu cuenta (saldo, divisa y riesgo de tu plan)" : B.src === "reto" ? "tu reto de práctica" : "tu cuenta de práctica"}. Si cambias algo aquí, vale solo para esta posición.`);
       } else if (cur.tab === "st" && n === "tkPos") {
-        const buy0 = ed.side !== "sell";
-        const cb = (attr, col, label) => `<button type="button" class="tvd-csw" ${attr} style="background:${esc(col)}" aria-label="${label}"></button>`;
-        h += ROW("Línea de entrada", cb('data-pcol="lnC"', ed.lnC || "#8a93a8", "Color de la línea de entrada"));
-        h += ROW("Fondo del objetivo", cb('data-pcol="tpC"', ed.tpC || "#2f9e6e", "Color del objetivo") + `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="tpOp" value="${ed.tpOp == null ? 20 : ed.tpOp}" aria-label="Opacidad del objetivo"><b>${ed.tpOp == null ? 20 : ed.tpOp} %</b></span>`);
-        h += ROW("Fondo del stop", cb('data-pcol="slC"', ed.slC || "#e5484d", "Color del stop") + `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="slOp" value="${ed.slOp == null ? 20 : ed.slOp}" aria-label="Opacidad del stop"><b>${ed.slOp == null ? 20 : ed.slOp} %</b></span>`);
-        h += ROW("Texto", cb('data-pcol="tcolor"', ed.tcolor || inkCol(), "Color del texto") + SEL_("fs", ed.fs || 11, [10, 11, 12, 13, 14, 16].map(z => [z, z])));
-        h += ROW(CHK("shade", ed.shade !== false, "Oscurecer el recorrido del precio"), SEL_("shadeZ", ed.shadeZ || "front", [["front", "Delante de las velas"], ["back", "Detrás de las velas"]]));
-        h += `<div class="tvd-sub">Carteles</div>`;
-        h += ROW(CHK("lab", ed.lab !== false, "Mostrar los carteles"), "");
-        h += ROW(CHK("statsAlw", ed.statsAlw !== false, "Siempre (si no, solo al elegir la posición)"), "");
-        h += ROW(CHK("compact", !!ed.compact, "Compactos"), "");
-        h += ROW(CHK("onlyMoney", !!ed.onlyMoney, "Solo el dinero (sin entrada ni precios)"), "");
-        const on2 = k => ed[k] !== false, C2 = (k, l) => `<label class="tvd-chk tvd-mini"><input type="checkbox" data-k="${k}" ${on2(k) ? "checked" : ""}><span>${l}</span></label>`;
-        h += ROW(C2("labTp", "Objetivo"), C2("labSl", "Stop") + C2("labC", "Centro"));
-        const CB = (k, label, def) => `<span class="tvd-pc"><span class="tvd-pcl">${label}</span>${cb(`data-pcol="${k}"`, ed[k] || def, label)}</span>`;
-        const CART = (k, title, bg, bd, tx, bdOn) => `<div class="tvd-row tvd-rtx"><span class="tvd-l">${title}</span><span class="tvd-c">${CB(k + "Bg", "Fondo", bg)}<label class="tvd-chk tvd-mini"><input type="checkbox" data-k="${k}BdOn" ${(ed[k + "BdOn"] == null ? bdOn : ed[k + "BdOn"]) ? "checked" : ""}><span>Borde</span></label>${cb(`data-pcol="${k}Bd"`, ed[k + "Bd"] || bd, "Color del borde")}${CB(k + "Tx", "Texto", tx)}</span></div>`;
-        h += `<div class="tvd-sub">Colores de los carteles</div>`;
-        h += CART("tp", "Objetivo", ed.tpC || "#2f9e6e", "#ffffff", "#ffffff", false) + CART("sl", "Stop", ed.slC || "#e5484d", "#ffffff", "#ffffff", false) + CART("c", "Centro", (getComputedStyle(document.documentElement).getPropertyValue("--card") || "").trim() || "#1b2130", ed.lnC || "#8a93a8", ed.tcolor || inkCol(), true);
-        h += `<div class="tvd-note">En los carteles del objetivo y del stop:</div><div class="tvd-chks">${C2("lbDist", "Distancia")}${C2("lbPct", "Porcentaje")}${C2("lbR", "R")}${C2("lbAmt", "Dinero que ganas o pierdes")}</div>`;
-        h += `<div class="tvd-note">En el cartel del centro:</div><div class="tvd-chks">${C2("lbSide", "Compra o venta")}${C2("lbEntry", "Entrada")}${C2("lbQty", "Lotes")}${C2("lbRR", "Riesgo/beneficio")}${C2("lbPnl", "Resultado")}</div>`;
-        const TX = (k, ph, lab, max) => ROW(lab, `<input type="text" class="tvd-num tvd-txi" data-k="${k}" maxlength="${max || 30}" placeholder="${esc(ph)}" value="${esc(ed[k] == null ? "" : ed[k])}" aria-label="${esc(lab)}">`).replace('class="tvd-row"', 'class="tvd-row tvd-rtx"');
-        h += `<div class="tvd-sub">Textos de los carteles</div><div class="tvd-note">Escribe lo que quieras que ponga cada cartel. Si lo dejas vacío, sale el de siempre.</div>`;
-        h += TX(buy0 ? "nmBuy" : "nmSell", buy0 ? "COMPRA" : "VENTA", buy0 ? "En vez de «COMPRA»" : "En vez de «VENTA»");
-        h += TX("nmTp", "Objetivo", "En vez de «Objetivo»") + TX("nmSl", "Stop", "En vez de «Stop»");
-        h += TX("text", "Por ejemplo: ruptura de Londres", "Nota en el centro", 80);
+        const cb = (attr, col, label) => `<button type="button" class="tvd-csw" ${attr} style="background:${esc(col)}" aria-label="${label}"></button>`, rng = (k, v, l) => `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="${k}" value="${v}" aria-label="${l}"><b>${v} %</b></span>`;
+        h += CARD("Colores", ROW("Objetivo", cb('data-pcol="tpC"', ed.tpC || "#2f9e6e", "Color del objetivo") + rng("tpOp", ed.tpOp == null ? 20 : ed.tpOp, "Intensidad del objetivo"))
+          + ROW("Stop", cb('data-pcol="slC"', ed.slC || "#e5484d", "Color del stop") + rng("slOp", ed.slOp == null ? 20 : ed.slOp, "Intensidad del stop"))
+          + ROW("Línea de entrada", cb('data-pcol="lnC"', ed.lnC || "#8a93a8", "Color de la línea de entrada")));
+        h += CARD("Recorrido del precio", ROW(CHK("shade", ed.shade !== false, "Oscurecerlo"), SEL_("shadeZ", ed.shadeZ || "front", [["front", "Delante de las velas"], ["back", "Detrás de las velas"]])));
+      } else if (cur.tab === "lb") {
+        /* los tres carteles, de uno en uno: qué pone y sus colores */
+        const buy0 = ed.side !== "sell", k = cur.lb || (cur.lb = "tp"), K = { tp: ["Objetivo", "labTp", "nmTp"], sl: ["Stop", "labSl", "nmSl"], c: ["Centro", "labC", buy0 ? "nmBuy" : "nmSell"] }[k], on2 = q => ed[q] !== false;
+        const cb = (q, col, label) => `<button type="button" class="tvd-csw" data-pcol="${q}" style="background:${esc(col)}" aria-label="${label}"></button>`;
+        const CH = L => `<div class="tvd-chips">${L.map(([q, l]) => `<label class="tvd-chip"><input type="checkbox" data-k="${q}" ${on2(q) ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>`;
+        const TX = (q, ph, lab, max) => `<label class="tvd-fld"><span>${lab}</span><input type="text" class="tvd-num" data-k="${q}" maxlength="${max || 30}" placeholder="${esc(ph)}" value="${esc(ed[q] == null ? "" : ed[q])}"></label>`;
+        const cBg = (getComputedStyle(document.documentElement).getPropertyValue("--card") || "").trim() || "#1b2130", df = { tp: [ed.tpC || "#2f9e6e", "#ffffff", "#ffffff", false], sl: [ed.slC || "#e5484d", "#ffffff", "#ffffff", false], c: [cBg, ed.lnC || "#8a93a8", ed.tcolor || inkCol(), true] }[k];
+        h += CARD("Los tres a la vez", ROW(CHK("lab", ed.lab !== false, "Mostrar los carteles"), "") + ROW(CHK("statsAlw", ed.statsAlw !== false, "Siempre (si no, solo al elegir la posición)"), "") + ROW(CHK("compact", !!ed.compact, "Más cortos"), "") + ROW(CHK("onlyMoney", !!ed.onlyMoney, "Solo el dinero"), "")
+          + ROW("Letra", cb("tcolor", ed.tcolor || inkCol(), "Color de la letra") + SEL_("fs", ed.fs || 11, [10, 11, 12, 13, 14, 16].map(z => [z, z]))));
+        h += `<div class="tvd-seg" role="group" aria-label="Qué cartel cambias">${[["tp", "Objetivo"], ["sl", "Stop"], ["c", "Centro"]].map(([q, l]) => `<button type="button" data-lbk="${q}" aria-pressed="${q === k}">${l}</button>`).join("")}</div>`;
+        h += CARD("Qué pone", ROW(CHK(K[1], on2(K[1]), "Mostrar este cartel"), "") + CH(k === "c" ? [["lbSide", "Compra o venta"], ["lbEntry", "Entrada"], ["lbQty", "Lotes"], ["lbRR", "Riesgo/beneficio"], ["lbPnl", "Resultado"]] : [["lbDist", "Distancia"], ["lbPct", "Porcentaje"], ["lbR", "R"], ["lbAmt", "Dinero"]])
+          + (k === "c" ? "" : `<div class="tvd-note">Lo que marques vale para el del objetivo y el del stop.</div>`)
+          + TX(K[2], k === "c" ? (buy0 ? "COMPRA" : "VENTA") : K[0], `Tu nombre en vez de «${k === "c" ? (buy0 ? "COMPRA" : "VENTA") : K[0]}»`) + (k === "c" ? TX("text", "Por ejemplo: ruptura de Londres", "Tu nota", 80) : ""));
+        h += CARD("Colores de este cartel", ROW("Fondo", cb(k + "Bg", ed[k + "Bg"] || df[0], "Fondo")) + ROW(CHK(k + "BdOn", ed[k + "BdOn"] == null ? df[3] : ed[k + "BdOn"], "Borde"), cb(k + "Bd", ed[k + "Bd"] || df[1], "Color del borde")) + ROW("Letra", cb(k + "Tx", ed[k + "Tx"] || df[2], "Color de la letra")));
       } else if (cur.tab === "st") {
-        const lvGrid = (key, title) => { const lv = lvRaw(ed, n, key); return (title ? `<div class="tvd-sub">${title}</div>` : "") + `<div class="tvd-lv" data-lk="${key}">${lv.map((x, i) => `<div class="tvd-lvr"><input type="checkbox" data-lvon="${i}" ${x[1] ? "checked" : ""} aria-label="Ver el nivel ${esc(x[0])}"><input type="${typeof x[0] === "string" ? "text" : "number"}" step="0.001" class="tvd-num" data-lvv="${i}" value="${esc(x[0])}" aria-label="Valor del nivel"><button type="button" class="tvd-csw" data-lvc="${i}" style="background:${esc(x[2])}" aria-label="Color del nivel ${esc(x[0])}"></button></div>`).join("")}</div>`; };
-        const EXT = (def) => ROW("Ampliar", SEL_("ext", ed.ext || def || "none", [["none", "No ampliar"], ["left", "Ampliar a la izquierda"], ["right", "Ampliar a la derecha"], ["both", "Ampliar a ambos lados"]]));
-        const EXT2 = () => ROW(CHK("extL", !!ed.extL, "Ampliar a la izquierda"), "") + ROW(CHK("extR", !!ed.extR, "Ampliar a la derecha"), "");
+        const lvGrid = (key, title, more) => { const lv = lvRaw(ed, n, key); const off = lv.filter(x => !x[1]).length, all = lv.length <= 8 || !off || cur.allLv; return CARD(title || "Niveles", `<div class="tvd-lv" data-lk="${key}">${lv.map((x, i) => !all && !x[1] ? "" : `<div class="tvd-lvr"><input type="checkbox" data-lvon="${i}" ${x[1] ? "checked" : ""} aria-label="Ver el nivel ${esc(x[0])}"><input type="${typeof x[0] === "string" ? "text" : "number"}" step="0.001" class="tvd-num" data-lvv="${i}" value="${esc(x[0])}" aria-label="Valor del nivel"><button type="button" class="tvd-csw" data-lvc="${i}" style="background:${esc(x[2])}" aria-label="Color del nivel ${esc(x[0])}"></button></div>`).join("")}</div>` + (lv.length > 8 && off ? `<button type="button" class="tvd-more" data-alllv>${all ? "Ver solo los que uso" : `Ver los otros ${off} niveles`}</button>` : "") + (more || "")); };
+        const EXT = (def) => ROW("Alargar", SEL_("ext", ed.ext || def || "none", [["none", "No"], ["left", "A la izquierda"], ["right", "A la derecha"], ["both", "A los dos lados"]]));
+        const EXT2 = () => ROW(CHK("extL", !!ed.extL, "Alargar a la izquierda"), "") + ROW(CHK("extR", !!ed.extR, "Alargar a la derecha"), "");
         const L2 = (p, label, defC, defW, defD, onKey, onDef) => ROW(onKey ? CHK(onKey, ed[onKey] == null ? onDef : !!ed[onKey], label) : label, lineBtn(p, ed[p + "C"] || defC, ed[p + "W"] || defW, ed[p + "D"] || defD, label));
-        const ONE = () => ROW(CHK("one", !!ed.one, "Utilizar un color"), `<button type="button" class="tvd-csw" data-oc style="background:${esc(ed.oneC || s.color)}" aria-label="Color único"></button>`);
-        const BG = (def) => ROW(CHK("bgOn", ed.bgOn == null ? def !== false : ed.bgOn !== false, "Fondo"), `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="bgOp" value="${ed.bgOp == null ? 15 : ed.bgOp}" aria-label="Opacidad del fondo"><b>${ed.bgOp == null ? 15 : ed.bgOp} %</b></span>`);
+        const ONE = () => ROW(CHK("one", !!ed.one, "Todos del mismo color"), `<button type="button" class="tvd-csw" data-oc style="background:${esc(ed.oneC || s.color)}" aria-label="Color único"></button>`);
+        const BG = (def) => ROW(CHK("bgOn", ed.bgOn == null ? def !== false : ed.bgOn !== false, "Mostrar"), `<span class="tvd-rng"><input type="range" min="0" max="100" data-k="bgOp" value="${ed.bgOp == null ? 15 : ed.bgOp}" aria-label="Opacidad del fondo"><b>${ed.bgOp == null ? 15 : ed.bgOp} %</b></span>`);
         const FILL = () => ROW(CHK("fill", s.fill, "Fondo"), `<button type="button" class="tvd-csw" data-fcsw style="background:${esc(s.fc || s.color)}" aria-label="Color de fondo"></button><span class="tvd-rng"><input type="range" min="0" max="100" data-k="fop" value="${s.fop}" aria-label="Opacidad del fondo"><b>${s.fop} %</b></span>`);
         const LBLS = (prcDef) => ROW(CHK("lvOn", ed.lvOn !== false, "Niveles"), SEL_("lvMode", ed.lvMode || "v", [["v", "Valores"], ["p", "Porcentajes"]])) + ROW(CHK("prc", ed.prc == null ? !!prcDef : !!ed.prc, "Precios"), "");
-        const FS = () => ROW("Tamaño de la fuente", SEL_("fs", ed.fs || (isFib(n) ? 12 : 11), [10, 11, 12, 14, 16, 20, 24].map(z => [z, z])));
+        const FS = () => ROW("Tamaño", SEL_("fs", ed.fs || (isFib(n) ? 12 : 11), [10, 11, 12, 14, 16, 20, 24].map(z => [z, z])));
         const MAIN = (lab) => ROW(lab || "Línea", lineBtn("ln", s.color, s.width, s.dash, "Estilo de la línea"));
+        const LABP = (v) => ROW("Posición", SEL_("labH", ed.labH || "left", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]], ' style="min-width:104px"') + SEL_("labV", ed.labV || "middle", [["top", "Arriba"], ["middle", "En el medio"], ["bottom", "Abajo"]], ' style="min-width:104px"')), one = (k, l, on) => ROW(CHK(k, on, l), "");
+        const TR = () => ROW(CHK("trOn", ed.trOn !== false, "Línea de tendencia"), lineBtn("tr", ed.trC || "#8a93a8", ed.trW || 1, ed.trD || "dashed", "Estilo de la línea de tendencia")), LV = l => ROW(l, lineBtn("lv", ed.one ? (ed.oneC || s.color) : "#8a93a8", ed.lvW || 1, ed.lvD || "solid", "Estilo de los niveles"));
+        /* siempre en este orden: líneas o borde · niveles · relleno · forma · etiquetas · medidas */
         if (isFib(n)) {
-          h += ROW(CHK("trOn", ed.trOn !== false, "Línea de tendencia"), lineBtn("tr", ed.trC || "#8a93a8", ed.trW || 1, ed.trD || "dashed", "Estilo de la línea de tendencia"));
-          h += ROW("Línea de niveles", lineBtn("lv", ed.one ? (ed.oneC || s.color) : "#8a93a8", ed.lvW || 1, ed.lvD || "solid", "Estilo de los niveles"));
-          h += EXT();
-          h += lvGrid("lv");
-          h += ONE() + BG() + ROW(CHK("rev", !!ed.rev, "Revertir"), "");
-          h += ROW(CHK("prc", ed.prc !== false, "Precios"), "");
-          h += ROW(CHK("lvOn", ed.lvOn !== false, "Niveles"), SEL_("lvMode", ed.lvMode || "v", [["v", "Valores"], ["p", "Porcentajes"]]));
-          h += ROW("Etiquetas", SEL_("labH", ed.labH || "left", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]]) + SEL_("labV", ed.labV || "middle", [["top", "Arriba"], ["middle", "En el medio"], ["bottom", "Abajo"]]));
-          h += FS();
-          h += ROW(CHK("log", !!ed.log, "Niveles de Fibonacci en escala logarítmica"), "");
+          h += CARD("Líneas", LV("Niveles") + TR());
+          h += lvGrid("lv", "Niveles", ONE() + one("rev", "Darles la vuelta", !!ed.rev) + one("log", "En escala logarítmica", !!ed.log));
+          h += CARD("Relleno", BG()) + CARD("Forma", EXT());
+          h += CARD("Etiquetas", LBLS(true) + LABP() + FS());
         } else if (isLvT(n)) {
-          const fork = n in FORKS, gbox = n === "tkGannBox", gfan = n === "tkGannFan", ffan = n === "tkFibFan";
-          if (fork) { h += ROW("Estilo", SEL_("kind", ed.kind || FORKS[n], [["std", "Original"], ["schiff", "Schiff"], ["mschiff", "Schiff modificado"], ["inside", "Interior"]])); }
-          if (fork || n === "tkPitchfan") h += L2("md", "Línea mediana", s.color, s.width, "solid");
-          if (/^tkFib(Ext|Time|TrendTime|Circles|Arcs)$/.test(n)) h += ROW(CHK("trOn", ed.trOn !== false, "Línea de tendencia"), lineBtn("tr", ed.trC || "#8a93a8", ed.trW || 1, ed.trD || "dashed", "Estilo de la línea de tendencia"));
-          if (n === "tkFibWedge" || gbox) h += MAIN(gbox ? "Borde" : "Línea");
-          h += ROW(gfan ? "Líneas" : "Línea de niveles", lineBtn("lv", ed.one ? (ed.oneC || s.color) : "#8a93a8", ed.lvW || 1, ed.lvD || "solid", "Estilo de los niveles"));
-          if (n === "tkFibExt") h += EXT();
-          if (n === "tkFibChannel") h += EXT2();
-          if (fork) h += ROW(CHK("extB", !!ed.extB, "Ampliar las líneas hacia atrás"), "");
-          h += lvGrid("lv", ffan || gbox ? "Niveles de precio" : gfan ? "Ángulos" : "");
-          if (ffan || gbox) h += lvGrid("lv2", "Niveles de tiempo");
-          h += ONE() + BG(!/^tkFibTime$/.test(n));
-          if (ffan) h += ROW(CHK("grid", ed.grid !== false, "Cuadrícula"), "") + ROW(CHK("rev", !!ed.rev, "Revertir"), "");
-          if (gbox) h += ROW(CHK("ang", ed.ang !== false, "Ángulos"), "") + ROW(CHK("rev", !!ed.rev, "Revertir"), "") + `<div class="tvd-sub">Etiquetas</div>` + ROW(CHK("labL", ed.labL !== false, "Izquierda"), CHK("labR", !!ed.labR, "Derecha")) + ROW(CHK("labT", ed.labT !== false, "Arriba"), CHK("labB", !!ed.labB, "Abajo"));
-          if (n === "tkFibArcs") h += ROW(CHK("full", !!ed.full, "Círculo completo"), "");
-          if (gfan) h += ROW(CHK("lvOn", ed.lvOn !== false, "Etiquetas"), "");
-          if (/^tkFib/.test(n) && !ffan) h += LBLS(n === "tkFibExt");
-          if (ffan) h += ROW(CHK("lvOn", ed.lvOn !== false, "Niveles"), SEL_("lvMode", ed.lvMode || "v", [["v", "Valores"], ["p", "Porcentajes"]]));
-          if (n === "tkFibExt") h += ROW("Etiquetas", SEL_("labH", ed.labH || "left", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]]) + SEL_("labV", ed.labV || "middle", [["top", "Arriba"], ["middle", "En el medio"], ["bottom", "Abajo"]]));
-          if (/^tkFib(Time|TrendTime)$/.test(n)) h += ROW("Etiquetas", SEL_("labV", ed.labV || "bottom", [["top", "Arriba"], ["bottom", "Abajo"]]));
-          if (!fork && n !== "tkPitchfan") h += FS();
+          const fork = n in FORKS, gbox = n === "tkGannBox", gfan = n === "tkGannFan", ffan = n === "tkFibFan", fib = /^tkFib/.test(n);
+          h += CARD("Líneas", (fork || n === "tkPitchfan" ? L2("md", "Mediana", s.color, s.width, "solid") : "") + (n === "tkFibWedge" || gbox ? MAIN(gbox ? "Borde" : "Línea") : "") + LV(gfan ? "Ángulos" : "Niveles")
+            + (/^tkFib(Ext|Time|TrendTime|Circles|Arcs)$/.test(n) ? TR() : "") + (ffan ? one("grid", "Cuadrícula", ed.grid !== false) : "") + (gbox ? one("ang", "Ángulos", ed.ang !== false) : ""));
+          h += lvGrid("lv", ffan || gbox ? "Niveles de precio" : gfan ? "Ángulos" : "", ffan || gbox ? "" : ONE());
+          if (ffan || gbox) h += lvGrid("lv2", "Niveles de tiempo", ONE());
+          h += CARD("Relleno", BG(!/^tkFibTime$/.test(n)));
+          h += CARD("Forma", (fork ? ROW("Tipo", SEL_("kind", ed.kind || FORKS[n], [["std", "Original"], ["schiff", "Schiff"], ["mschiff", "Schiff modificado"], ["inside", "Interior"]])) + one("extB", "Alargar las líneas hacia atrás", !!ed.extB) : "") + (n === "tkFibExt" ? EXT() : "") + (n === "tkFibChannel" ? EXT2() : "") + (ffan || gbox ? one("rev", "Darle la vuelta", !!ed.rev) : "") + (n === "tkFibArcs" ? one("full", "Círculo completo", !!ed.full) : ""));
+          h += CARD("Etiquetas", (gbox ? `<div class="tvd-chips">${[["labL", "Izquierda", ed.labL !== false], ["labR", "Derecha", !!ed.labR], ["labT", "Arriba", ed.labT !== false], ["labB", "Abajo", !!ed.labB]].map(([k, l, on]) => `<label class="tvd-chip"><input type="checkbox" data-k="${k}" ${on ? "checked" : ""}><span>${l}</span></label>`).join("")}</div>` : "")
+            + (gfan ? one("lvOn", "Mostrar", ed.lvOn !== false) : "") + (fib && !ffan ? LBLS(n === "tkFibExt") : "") + (ffan ? ROW(CHK("lvOn", ed.lvOn !== false, "Niveles"), SEL_("lvMode", ed.lvMode || "v", [["v", "Valores"], ["p", "Porcentajes"]])) : "") + (n === "tkFibExt" ? LABP() : "")
+            + (/^tkFib(Time|TrendTime)$/.test(n) ? ROW("Posición", SEL_("labV", ed.labV || "bottom", [["top", "Arriba"], ["bottom", "Abajo"]])) : "") + (!fork && n !== "tkPitchfan" ? FS() : ""));
         } else {
-          const lab = X.FILLABLE.includes(n) || n === "tkRect" ? "Borde" : "Línea";
+          const bord = X.FILLABLE.includes(n) || n === "tkRect", num5 = (k, v, l, min) => `<input type="number" class="tvd-num" style="width:90px" step="0.1"${min ? ` min="${min}"` : ""} data-k="${k}" value="${v}" aria-label="${l}">`;
           const chan = /^(parallelStraightLine|tkFlatTB|tkDisjoint)$/.test(n), pat = /^tk(XABCD|Cypher|ABCD|HS|TriPat|ThreeDrives|Ew5|EwABC|EwTri|EwWXY|EwWXYXZ)$/.test(n);
           if (n === "tkRegression") {
-            h += L2("bl", "Línea base", s.color, s.width, "dashed") + L2("ul", "Línea superior", s.color, s.width, "solid") + L2("dl", "Línea inferior", s.color, s.width, "solid");
-            h += ROW(CHK("useU", ed.useU !== false, "Desviación superior"), `<input type="number" class="tvd-num" style="width:90px" step="0.1" data-k="udev" value="${ed.udev == null ? 2 : ed.udev}" aria-label="Desviación superior">`);
-            h += ROW(CHK("useL", ed.useL !== false, "Desviación inferior"), `<input type="number" class="tvd-num" style="width:90px" step="0.1" data-k="ldev" value="${ed.ldev == null ? 2 : ed.ldev}" aria-label="Desviación inferior">`);
-            h += ROW(CHK("extR", !!ed.extR, "Ampliar las líneas"), "") + ROW(CHK("pear", ed.pear !== false, "Coeficiente de Pearson"), "") + FILL();
+            h += CARD("Líneas", L2("ul", "Superior", s.color, s.width, "solid") + L2("bl", "Base", s.color, s.width, "dashed") + L2("dl", "Inferior", s.color, s.width, "solid")) + CARD("Relleno", FILL());
+            h += CARD("Forma", ROW(CHK("useU", ed.useU !== false, "Desviación hacia arriba"), num5("udev", ed.udev == null ? 2 : ed.udev, "Desviación superior")) + ROW(CHK("useL", ed.useL !== false, "Desviación hacia abajo"), num5("ldev", ed.ldev == null ? 2 : ed.ldev, "Desviación inferior")) + one("extR", "Alargar las líneas", !!ed.extR)) + CARD("Etiquetas", one("pear", "Coeficiente de Pearson", ed.pear !== false));
           } else {
-            if (!noLine(n)) h += ROW(lab === "Borde" ? CHK("bd", ed.bd !== false, "Borde") : lab, lineBtn("ln", s.color, s.width, s.dash, "Estilo de la línea") + (isTrend(n) ? endSel("endL", ed.endL || "n", true) + endSel("endR", ed.endR || "n", false) : ""));
-            if (X.FILLABLE.includes(n) || chan || pat || /^tk(PriceRange|DateRange|Measure|TimeCycles|Arc)$/.test(n)) h += FILL();
-            if (n === "tkAvwap") {
-              h += ROW("Fuente", SEL_("src", ed.src || "hlc3", [["hlc3", "(máximo + mínimo + cierre) / 3"], ["close", "Cierre"], ["hl2", "(máximo + mínimo) / 2"], ["ohlc4", "(apertura + máximo + mínimo + cierre) / 4"]]));
-              h += `<div class="tvd-sub">Bandas</div>` + [1, 2, 3].map(k => ROW(CHK("b" + k, !!ed["b" + k], "Banda " + k), `<input type="number" class="tvd-num" style="width:90px" step="0.1" min="0.1" data-k="b${k}m" value="${ed["b" + k + "m"] || k}" aria-label="Multiplicador de la banda ${k}">`)).join("");
-              h += ROW(CHK("bfill", ed.bfill !== false, "Fondo de las bandas"), "") + ROW(CHK("lab", ed.lab !== false, "Etiqueta"), "");
-            }
-            if (n === "parallelStraightLine") h += L2("ml", "Línea media", s.color, 1, "dashed", "mlOn", true);
-            if (chan) h += EXT2();
-            if (n === "tkRect") h += EXT2() + L2("ml", "Línea media", s.color, 1, "dashed", "mlOn", false);
-            if (/^(horizontalStraightLine|horizontalRayLine|tkCross)$/.test(n)) h += ROW(CHK("plab", ed.plab !== false, "Etiqueta de precio"), "");
-            if (/^(verticalStraightLine|tkCross)$/.test(n)) h += ROW(CHK("tlab", ed.tlab !== false, "Etiqueta de tiempo"), "");
-            if (n === "tkAngle") h += ROW(CHK("angOn", ed.angOn !== false, "Mostrar el ángulo"), "");
-            if (pat) h += ROW("Tamaño de las etiquetas", SEL_("size", ed.size || 12, [10, 11, 12, 14, 16, 20].map(z => [z, z])));
-          }
-          if (isTrend(n)) {
+            h += CARD(bord ? "Borde" : "Línea", (noLine(n) ? ROW("Color", `<button type="button" class="tvd-csw" data-mainc style="background:${esc(s.color)}" aria-label="Color"></button>`) : ROW(bord ? CHK("bd", ed.bd !== false, "Mostrar") : "Color y grosor", lineBtn("ln", s.color, s.width, s.dash, "Color, grosor y tipo de línea")))
+              + (isTrend(n) ? ROW("Puntas", endSel("endL", ed.endL || "n", true) + endSel("endR", ed.endR || "n", false)) : ""));
+            if (n === "tkAvwap") h += CARD("Cálculo", ROW("Precio que usa", SEL_("src", ed.src || "hlc3", [["hlc3", "(máximo + mínimo + cierre) / 3"], ["close", "Cierre"], ["hl2", "(máximo + mínimo) / 2"], ["ohlc4", "(apertura + máximo + mínimo + cierre) / 4"]])))
+              + CARD("Bandas", [1, 2, 3].map(k => ROW(CHK("b" + k, !!ed["b" + k], "Banda " + k), num5(`b${k}m`, ed["b" + k + "m"] || k, "Multiplicador de la banda " + k, .1))).join("") + one("bfill", "Relleno", ed.bfill !== false));
+            if (bord || chan || pat || /^tk(PriceRange|DateRange|Measure|TimeCycles|Arc)$/.test(n)) h += CARD("Relleno", FILL().replace("<span>Fondo</span>", "<span>Mostrar</span>"));
             const def = n === "rayLine" ? ((o.points[1] && o.points[0] && o.points[1].timestamp >= o.points[0].timestamp) ? "right" : "left") : n === "straightLine" ? "both" : "none";
-            h += ROW("Ampliar", SEL_("ext", ed.ext && ed.ext !== "ray" ? ed.ext : def, [["none", "No ampliar"], ["left", "Ampliar a la izquierda"], ["right", "Ampliar a la derecha"], ["both", "Ampliar a ambos lados"]]));
-            h += ROW(CHK("mid", !!ed.mid, "Punto medio"), "");
-            h += ROW(CHK("plab", !!ed.plab, "Etiquetas de precios"), "");
-            h += `<div class="tvd-sub">Información</div>`;
-            h += ROW("Estadísticas", SEL_("stats", ed.stats || (n === "tkInfoLine" ? "values" : "hidden"), [["hidden", "Oculto"], ["compact", "Compacto"], ["values", "Valores"]]));
-            h += ROW("Posición de las estadísticas", SEL_("statsPos", ed.statsPos || "right", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]]));
-            h += ROW(CHK("statsAlw", ed.statsAlw == null ? n === "tkInfoLine" : !!ed.statsAlw, "Mostrar las estadísticas siempre"), "");
+            h += CARD("Forma", (isTrend(n) ? ROW("Alargar", SEL_("ext", ed.ext && ed.ext !== "ray" ? ed.ext : def, [["none", "No"], ["left", "A la izquierda"], ["right", "A la derecha"], ["both", "A los dos lados"]])) + one("mid", "Punto en el medio", !!ed.mid) : "")
+              + (chan || n === "tkRect" ? EXT2() : "") + (n === "parallelStraightLine" || n === "tkRect" ? L2("ml", "Línea en el medio", s.color, 1, "dashed", "mlOn", n !== "tkRect") : ""));
+            h += CARD("Etiquetas", (isTrend(n) ? one("plab", "Precio en las puntas", !!ed.plab) : "") + (/^(horizontalStraightLine|horizontalRayLine|tkCross)$/.test(n) ? one("plab", "Precio", ed.plab !== false) : "") + (/^(verticalStraightLine|tkCross)$/.test(n) ? one("tlab", "Hora", ed.tlab !== false) : "")
+              + (n === "tkAngle" ? one("angOn", "Ángulo", ed.angOn !== false) : "") + (n === "tkAvwap" ? one("lab", "Mostrar", ed.lab !== false) : "") + (pat ? ROW("Tamaño", SEL_("size", ed.size || 12, [10, 11, 12, 14, 16, 20].map(z => [z, z]))) : ""));
+            if (isTrend(n)) h += CARD("Medidas", ROW("Mostrar", SEL_("stats", ed.stats || (n === "tkInfoLine" ? "values" : "hidden"), [["hidden", "Nada"], ["compact", "En una línea"], ["values", "Completas"]])) + ROW("Posición", SEL_("statsPos", ed.statsPos || "right", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]])) + one("statsAlw", "Siempre (si no, solo al elegir la línea)", ed.statsAlw == null ? n === "tkInfoLine" : !!ed.statsAlw), "Cuánto ha subido o bajado, en cuántas velas y con qué ángulo.");
           }
-          if (X.TEXTABLE.includes(n) && n !== "tkEmoji" && n !== "tkImage") {
-            h += ROW("Color", `<button type="button" class="tvd-csw" data-mainc style="background:${esc(s.color)}" aria-label="Color"></button>`);
-            h += ROW(CHK("tbgOn", !!ed.tbg && ed.tbg !== "none", "Fondo del texto"), `<button type="button" class="tvd-csw" data-tbg style="background:${esc(ed.tbg && ed.tbg !== "none" ? ed.tbg : s.color)}" aria-label="Fondo del texto"></button>`);
-            h += ROW(CHK("tbdOn", !!ed.tbd && ed.tbd !== "none", "Borde del texto"), `<button type="button" class="tvd-csw" data-tbd style="background:${esc(ed.tbd && ed.tbd !== "none" ? ed.tbd : s.color)}" aria-label="Borde del texto"></button>`);
-          } else if (noLine(n)) h += ROW("Color", `<button type="button" class="tvd-csw" data-mainc style="background:${esc(s.color)}" aria-label="Color"></button>`);
         }
+        if (X.canFix && X.canFix(o)) h += CARD("Al ampliar o cambiar de temporalidad", ROW(CHK("fix", X.isFix(o), "Mantener el tamaño"), ""), X.isFix(o) ? "No crece ni encoge, pero ya no marca siempre los mismos precios y horas: solo su primer punto se queda en su sitio." : "Ahora está pegado a sus precios y horas, y crece o encoge con el gráfico.");
       } else if (cur.tab === "tx") {
         const sizes = [10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40]; if (!sizes.includes(s.size)) sizes.push(s.size); sizes.sort((p, q) => p - q);
         const line = X.LINE_TEXT.includes(n) || isTrend(n), over = X.allText && !hasText(n) && !X.closedShape(n);
-        h += `<div class="tvd-trow"><button type="button" class="tvd-csw" data-tcsw style="background:${esc(s.tcolor || s.color)}" aria-label="Color del texto"></button>${SEL_("size", s.size, sizes.map(z => [z, z]))}<button type="button" class="tvd-tb" data-bi="bold" aria-pressed="${s.bold}" aria-label="Negrita"><b>N</b></button><button type="button" class="tvd-tb" data-bi="italic" aria-pressed="${s.italic}" aria-label="Cursiva"><i>K</i></button></div>`;
-        h += `<textarea class="tvd-ta" data-k="text" rows="4" maxlength="500" placeholder="Añadir texto">${esc(s.text)}</textarea>`;
-        h += ROW("Alineación del texto", SEL_("tv", s.tv || (line || over ? "t" : "m"), line ? [["t", "Encima de la línea"], ["m", "En la línea"], ["b", "Debajo de la línea"]] : n === "tkRect" ? [["to", "Encima, por fuera"], ["t", "Arriba, por dentro"], ["m", "En el medio"], ["b", "Abajo, por dentro"], ["bo", "Debajo, por fuera"]] : [["t", "Arriba"], ["m", "Centro"], ["b", "Abajo"]]) + SEL_("th", s.th || "c", [["l", "Izquierda"], ["c", "Centro"], ["r", "Derecha"]]));
+        const w0 = `<div class="tvd-trow"><button type="button" class="tvd-csw" data-tcsw style="background:${esc(s.tcolor || s.color)}" aria-label="Color del texto"></button>${SEL_("size", s.size, sizes.map(z => [z, z]))}<button type="button" class="tvd-tb" data-bi="bold" aria-pressed="${s.bold}" aria-label="Negrita"><b>N</b></button><button type="button" class="tvd-tb" data-bi="italic" aria-pressed="${s.italic}" aria-label="Cursiva"><i>K</i></button></div>`;
+        h += CARD("Texto", `<textarea class="tvd-ta" data-k="text" rows="4" maxlength="500" placeholder="Escribe aquí">${esc(s.text)}</textarea>` + w0);
+        const sws = (k, l, on, col) => ROW(CHK(k + "On", on, l), `<button type="button" class="tvd-csw" data-${k} style="background:${esc(col)}" aria-label="${l} del texto"></button>`), st0 = X.TEXTABLE.includes(n) && n !== "tkImage";
+        if (st0) h += CARD("Fondo y borde", (n === "tkPriceLabel" ? ROW("Color de la etiqueta", `<button type="button" class="tvd-csw" data-mainc style="background:${esc(s.color)}" aria-label="Color"></button>`) : "") + sws("tbg", "Fondo", !!ed.tbg && ed.tbg !== "none", ed.tbg && ed.tbg !== "none" ? ed.tbg : s.color) + sws("tbd", "Borde", !!ed.tbd && ed.tbd !== "none", ed.tbd && ed.tbd !== "none" ? ed.tbd : s.color));
+        h += CARD("Posición", ROW("Dónde va", SEL_("tv", s.tv || (line || over ? "t" : "m"), line ? [["t", "Encima de la línea"], ["m", "En la línea"], ["b", "Debajo de la línea"]] : n === "tkRect" ? [["to", "Encima, por fuera"], ["t", "Arriba, por dentro"], ["m", "En el medio"], ["b", "Abajo, por dentro"], ["bo", "Debajo, por fuera"]] : [["t", "Arriba"], ["m", "Centro"], ["b", "Abajo"]]) + SEL_("th", s.th || "c", [["l", "Izquierda"], ["c", "Centro"], ["r", "Derecha"]])));
       } else if (cur.tab === "co") {
         const dg = Math.max(0, Math.min(8, D.digits)), step = dg ? "0." + "0".repeat(dg - 1) + "1" : "1";
         const PN = n === "tkPos" ? ["Entrada", "Stop", "Objetivo"] : null;
-        h += (o.points || []).map((p, i) => `<div class="tvd-sub">${PN && PN[i] ? PN[i] : "Punto " + (i + 1)}</div>${ROW("Precio", `<input type="number" class="tvd-num tvd-w" step="${step}" data-pv="${i}" value="${p.value == null ? "" : (+p.value).toFixed(dg)}" aria-label="Precio del punto ${i + 1}">`)}${ROW("Fecha y hora", `<input type="datetime-local" class="tvd-num tvd-w" data-pt="${i}" value="${dtLocal(p.timestamp)}" aria-label="Fecha del punto ${i + 1}">`)}`).join("");
+        h += (o.points || []).map((p, i) => CARD(PN && PN[i] ? PN[i] : (o.points.length > 1 ? "Punto " + (i + 1) : "Punto"), `${ROW("Precio", `<input type="number" class="tvd-num tvd-w" step="${step}" data-pv="${i}" value="${p.value == null ? "" : (+p.value).toFixed(dg)}" aria-label="Precio del punto ${i + 1}">`)}${ROW("Fecha y hora", `<input type="datetime-local" class="tvd-num tvd-w" data-pt="${i}" value="${dtLocal(p.timestamp)}" aria-label="Fecha del punto ${i + 1}">`)}`)).join("");
       } else if (cur.tab === "vi") {
         const on = (st.tfsById || {})[cur.id] || [], all = !on.length;
-        h += ROW(CHK("zb", !!ed.zb, "Detrás de las velas"), "");
-        h += `<div class="tvd-note">En qué marcos de tiempo se ve este dibujo.</div>`;
-        h += tfGroups().map(g => {
+        h += CARD("Capa", ROW(CHK("zb", !!ed.zb, "Detrás de las velas"), ""));
+        h += CARD("En qué marcos se ve", tfGroups().map(g => {
           const sel2 = all ? g.tfs : g.tfs.filter(t => on.includes(t)), nums = g.tfs.map(tfNum);
           const lo = sel2.length ? Math.min(...sel2.map(tfNum)) : nums[0], hi = sel2.length ? Math.max(...sel2.map(tfNum)) : nums[nums.length - 1];
           const opt = v => nums.map(x => `<option value="${x}" ${x === v ? "selected" : ""}>${x}</option>`).join("");
           return `<div class="tvd-row tvd-vis"><label class="tvd-chk"><input type="checkbox" data-vg="${g.k}" ${sel2.length ? "checked" : ""}><span>${g.l}</span></label><span class="tvd-c">${nums.length > 1 ? `<select class="xsel tvd-sel tvd-s2" data-vlo="${g.k}" aria-label="Desde">${opt(lo)}</select><span class="tvd-dash">—</span><select class="xsel tvd-sel tvd-s2" data-vhi="${g.k}" aria-label="Hasta">${opt(hi)}</select>` : ""}</span></div>`;
-        }).join("");
+        }).join(""));
       }
       B.innerHTML = h;
     }
@@ -527,7 +497,9 @@
         const o = cur && X.getOv(cur.id); if (!o) return;
         const ed = o.extendData || {}, s = D.sty(o);
         const b = t.closest("button"); if (!b) return;
-        if (b.dataset.tab) { cur.tab = b.dataset.tab; paintBody(); return; }
+        if (b.dataset.tab) { cur.tab = b.dataset.tab; paintBody(); body().scrollTop = 0; return; }
+        if (b.dataset.lbk) { cur.lb = b.dataset.lbk; const t0 = body().scrollTop; paintBody(); body().scrollTop = t0; const f = DLG.querySelector(`[data-lbk="${cur.lb}"]`); if (f) f.focus({ preventScroll: true }); return; }
+        if (b.hasAttribute("data-alllv")) { cur.allLv = !cur.allLv; const t0 = body().scrollTop; paintBody(); body().scrollTop = t0; return; }
         if (b.hasAttribute("data-tvx") || b.hasAttribute("data-tvcancel")) { cancel(); return; }
         if (b.hasAttribute("data-tvok")) { ok(); return; }
         if (b.hasAttribute("data-tvren")) {
@@ -548,7 +520,7 @@
         if (b.dataset.pcol) { const k = b.dataset.pcol; lineEditor(b, ed[k] || rgbHex(b.style.background) || (k === "tpC" ? "#2f9e6e" : k === "slC" ? "#e5484d" : "#8a93a8"), null, null, null, v => { if (!v.c) return; const up = { [k]: v.c }; if (/Bd$/.test(k)) { up[k + "On"] = true; const c1 = DLG.querySelector(`[data-k="${k}On"]`); if (c1) c1.checked = true; } preview(cur.id, up); b.style.background = v.c; }); return; }
         if (b.hasAttribute("data-tbg") || b.hasAttribute("data-tbd")) { const k = b.hasAttribute("data-tbg") ? "tbg" : "tbd"; lineEditor(b, ed[k] && ed[k] !== "none" ? ed[k] : s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { [k]: v.c }); b.style.background = v.c; const c1 = DLG.querySelector(`[data-k="${k}On"]`); if (c1) c1.checked = true; }); return; }
         if (b.hasAttribute("data-oc")) { lineEditor(b, ed.oneC || s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { one: true, oneC: v.c }); b.style.background = v.c; const c1 = DLG.querySelector('[data-k="one"]'); if (c1) c1.checked = true; }); return; }
-        if (b.hasAttribute("data-tcsw")) { lineEditor(b, s.tcolor || s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { tcolor: v.c }); b.style.background = v.c; }); return; }
+        if (b.hasAttribute("data-tcsw")) { lineEditor(b, s.tcolor || s.color, null, null, o.name === "tkText" ? s.op : null, v => { if (v.op != null) preview(cur.id, { op: v.op }); if (!v.c) return; preview(cur.id, { tcolor: v.c }); b.style.background = v.c; }); return; }
         if (b.hasAttribute("data-fcsw")) { lineEditor(b, s.fc || s.color, null, null, null, v => { if (!v.c) return; preview(cur.id, { fc: v.c, fill: true }); b.style.background = v.c; const c1 = DLG.querySelector('[data-k="fill"]'); if (c1) c1.checked = true; }); return; }
         if (b.hasAttribute("data-mainc")) { lineEditor(b, s.color, null, null, s.op, v => { if (v.c) { preview(cur.id, { color: v.c }); b.style.background = v.c; } if (v.op != null) preview(cur.id, { op: v.op }); }); return; }
         if (b.dataset.end) { const k = b.dataset.end, v = (ed[k] || "n") === "a" ? "n" : "a"; preview(cur.id, { [k]: v }); b.outerHTML = endSel(k, v, k === "endL"); return; }
@@ -564,6 +536,7 @@
           { const ps = DLG.querySelector(".tvd-psum"); if (ps) ps.innerHTML = posSum(cur.id); }
           if (t.type === "range" && t.nextElementSibling) t.nextElementSibling.textContent = t.value + " %";
           if (k === "one") repaintLb();
+          if (k === "fix") { X.fixSync && X.fixSync(); const t0 = body().scrollTop; paintBody(); body().scrollTop = t0; const f = DLG.querySelector('[data-k="fix"]'); if (f) f.focus({ preventScroll: true }); }
           return;
         }
         if (t.dataset.lvon != null || t.dataset.lvv != null) {
@@ -578,7 +551,7 @@
           const P = o.points.map(q => ({ timestamp: q.timestamp, value: q.value })), dg = Math.max(0, Math.min(8, D.digits)), step = Math.pow(10, -dg), buy = (o.extendData || {}).side !== "sell";
           if (t.dataset.pp != null) { const i = +t.dataset.pp, v = parseFloat(t.value); if (!isFinite(v) || !P[i]) return; P[i].value = v; if (i === 0 && P[3]) P[3].value = v; }
           else { const i = +t.dataset.tk, n2 = parseFloat(t.value); if (!isFinite(n2) || !P[i]) return; const up = i === 2 ? buy : !buy; P[i].value = +(P[0].value + (up ? 1 : -1) * n2 * step).toFixed(dg); }
-          ch.overrideOverlay({ id: cur.id, points: P });
+          ch.overrideOverlay({ id: cur.id, points: P }); pvSoon();
           { const ps = DLG.querySelector(".tvd-psum"); if (ps) setTimeout(() => { ps.innerHTML = posSum(cur.id); }, 0); }
           const e = P[0].value;
           [1, 2].forEach(i => { if (!P[i]) return; const a = DLG.querySelector(`[data-pp="${i}"]`), b2 = DLG.querySelector(`[data-tk="${i}"]`); if (a && a !== t) a.value = (+P[i].value).toFixed(dg); if (b2 && b2 !== t) b2.value = Math.round(Math.abs(P[i].value - e) / step); });
@@ -610,8 +583,8 @@
         async e => {
           const b = e.target.closest("button"); if (!b || !cur) return; const id = cur.id;
           if (b.hasAttribute("data-tps")) { closeDlgPop(); const nm = await X.tplSaveAs(id); if (nm) say(`Plantilla «${nm}» guardada.`); return; }
-          if (b.hasAttribute("data-tpd")) { X.tplFactory(id, false); cur.tplUsed = false; closeDlgPop(); paintBody(); return; }
-          if (b.dataset.tpa) { X.tplApply(id, T.list[+b.dataset.tpa], false); cur.tplUsed = true; closeDlgPop(); paintBody(); return; }
+          if (b.hasAttribute("data-tpd")) { X.tplFactory(id, false); cur.tplUsed = false; closeDlgPop(); paintBody(); pvSoon(); return; }
+          if (b.dataset.tpa) { X.tplApply(id, T.list[+b.dataset.tpa], false); cur.tplUsed = true; closeDlgPop(); paintBody(); pvSoon(); return; }
           if (b.dataset.tpdel) { const x = T.list[+b.dataset.tpdel]; closeDlgPop(); if (!x || !(await tkConfirm(`¿Eliminar la plantilla de dibujo «${x.n}»?`, { ok: "Eliminar", danger: true }))) return; const i = T.list.indexOf(x); if (i >= 0) T.list.splice(i, 1); X.tplPush(); }
         });
     }

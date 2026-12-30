@@ -63,6 +63,12 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - `grafico3.js`: franja del eje y barra de abajo.
   - `grafico4.js`: MT5.
   - `grafico5.js`: ajustes de dibujos y cursores.
+  - **Ajustes ordenados por partes** (el dueño eligió este orden el 30-dic-2026; no vuelvas a hacer listas largas):
+    - Los del gráfico (`modalSettings` en `grafico.js`) van en ocho apartados (`TABS`) y dentro en tarjetas (`card(título, filas, palabras)`). El buscador mira en todos: a un ajuste nuevo ponle palabras por las que alguien lo buscaría. En el móvil sale primero la lista. `modalSettings(false, "escalas")` abre un apartado.
+    - Los de cada dibujo (`paintBody` en `grafico5.js`) van en tarjetas (`CARD`) y siempre en este orden: líneas o borde, niveles, relleno, forma, etiquetas y medidas. Pestañas: Aspecto, Texto, Precio y hora, Dónde se ve; la posición lleva Entrada y Carteles. La muestra de arriba la pinta `TK_DIB.sample` (`hoja-dib.js`).
+    - Un ajuste va en un solo sitio. Prueba: `pruebas/t-orden.js`.
+  - Dibujar de un gesto (apretar, estirar y soltar) y a toques sueltos: mira `prog()` y `send()` en `grafico.js`. Prueba: `pruebas/t-gesto.js`.
+  - «Mantener el tamaño» (`extendData.fix`): `fixC` lo pinta y `fixSync` lo mide. Las zonas y líneas van pegadas a su precio y hora salvo que se marque; las imágenes y leyendas ya vienen fijas (`FIXDEF`). Prueba: `pruebas/t-tamano.js`.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
 - `mt5/`: programa puente `Tickora.mq5` (2.21) e instaladores.
 - `supabase/functions/velas/servidor.ts`: velas públicas (Dukascopy y Yahoo).

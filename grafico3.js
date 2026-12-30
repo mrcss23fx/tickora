@@ -651,7 +651,7 @@
         { t: "Invertir la escala", k: ALT + " I", on: !!CFG.inv, f: invert },
         { t: CFG.pos === "left" ? "Llevar la escala a la derecha" : "Llevar la escala a la izquierda", ic: "scale", f: () => { CFG.pos = CFG.pos === "left" ? "right" : "left"; X.cfgSave(); X.restyleAll(); repaintAll(); dwPaint(); } },
         "-",
-        { t: "Ajustes de la escala…", ic: "gear", f: () => X.modalSettings() }
+        { t: "Ajustes de la escala…", ic: "gear", f: () => X.modalSettings(false, "escalas") }
       ], cx, cy, { label: "Menú de la escala de precios" });
     }
     function zOrder(id, how) {
