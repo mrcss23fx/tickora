@@ -1134,7 +1134,7 @@
     [/auction|bond/i, "Una subasta de deuda del Estado.", "Puede mover los tipos y, con ellos, la divisa."],
     [/holiday/i, "Día festivo en ese país.", "Hay menos dinero moviéndose: el mercado puede ir lento o dar saltos raros."]
   ];
-  const explain = e => { const x = EXPL.find(([r]) => r.test(e.title || "")); return x ? [x[1], x[2]] : [e.impact === "High" ? "Una noticia de impacto alto." : "Una noticia económica.", e.impact === "High" ? "Puede mover con fuerza la divisa del país y lo que se cruza con ella." : "Normalmente mueve poco."]; };
+  const explain = e => { if (e.x) return e.x; const x = EXPL.find(([r]) => r.test(e.title || "")); return x ? [x[1], x[2]] : [e.impact === "High" ? "Una noticia de impacto alto." : "Una noticia económica.", e.impact === "High" ? "Puede mover con fuerza la divisa del país y lo que se cruza con ella." : "Normalmente mueve poco."]; };
   window.tkNewsExplain = explain; window.tkNewsSurprise = surprise; // el gráfico las usa al tocar una noticia de la franja
   const IDX = { USD: /NAS|US30|US100|US500|SPX|SP500|USTEC|DJ|DOW|XAU|XAG|GOLD|SILVER|WTI|USOIL|OIL|BRENT|BTC|ETH|CRYPTO/, EUR: /GER|DE30|DE40|DAX|EU50|STOXX|FRA40|ESP35|IT40/, GBP: /UK100|FTSE/, JPY: /JP225|JPN225|NIK/, AUD: /AUS200/, CNY: /CHINA|HK50|CN50/, CHF: /SWI20|SMI/ };
   const affects = (sym, cur) => { const s = String(sym || "").toUpperCase(); return !!cur && (s.includes(cur) || (IDX[cur] && IDX[cur].test(s))); };
@@ -1163,88 +1163,8 @@
     return { a, b, M, free };
   }
   const mm = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
-  function youCards() {
-    const E = (S.news && S.news.events) || [], Zt = zonesToday(), now = minOfDate(Date.now()), p = S.plan || {};
-    // 1. hoy en tu horario
-    let c1;
-    if (!Zt) c1 = `<div class="nyc"><span class="nyk">Hoy en tu horario</span><b>Sin horario</b><small>Pon tu horario en <a href="#plan">Mi plan</a> y te diré cuándo apartarte.</small></div>`;
-    else { const W = Zt.b - Zt.a, x = m => ((m - Zt.a) / W * 100).toFixed(2), freeMin = Zt.free.reduce((s, f) => s + f[1] - f[0], 0);
-      c1 = `<div class="nyc"><span class="nyk">Hoy en tu horario</span><b>${Zt.M.length ? (Zt.M.length === 1 ? "1 zona a evitar" : Zt.M.length + " zonas a evitar") : "Horario limpio"}</b>
-        ${window.tkBar ? window.tkBar({ a: Zt.a, b: Zt.b, now, zones: Zt.M.map(z => [z[0], z[1], mm(Math.round((z[0] + z[1]) / 2)) + " " + z[2].map(e => e.country).filter((v, i, s) => s.indexOf(v) === i).join(", ")]) }) : ""}
-        <small>${Zt.M.length ? Zt.M.map(z => `No entres de <b>${mm(z[0])} a ${mm(z[1])}</b> (${esc(z[2].map(e => e.country).filter((v, i, s) => s.indexOf(v) === i).join(", "))})`).join(" · ") + ` · Te quedan ${Math.floor(freeMin / 60) ? Math.floor(freeMin / 60) + " h " : ""}${freeMin % 60} min limpios.` : "Ninguna noticia fuerte cae en tu horario hoy."}</small></div>`; }
-    // 2. tu semana
-    const t0 = new Date(); t0.setHours(12, 0, 0, 0); const wd = (t0.getDay() + 6) % 7; const days = [];
-    for (let i = 0; i < 5; i++) { const d = new Date(t0); d.setDate(d.getDate() - wd + i + (wd > 4 ? 7 : 0)); days.push(d); }
-    const dd = days.map(d => { const k = dayKey(d), L = E.filter(e => e.impact === "High" && dayKey(e.ts) === k && newsMineE(e)); return { d, k, all: L.length, mineN: L.filter(e => inPlan(e.ts)).length }; });
-    const mx = Math.max(1, ...dd.map(x => x.all)), tk = dayKey(Date.now()), tot = dd.reduce((s, x) => s + x.mineN, 0);
-    const c2 = `<div class="nyc"><span class="nyk">${wd > 4 ? "La semana que viene" : "Tu semana"}</span><b>${tot ? tot + (tot === 1 ? " fuerte en tu horario" : " fuertes en tu horario") : "Semana limpia en tu horario"}</b>
-      <div class="nyw">${dd.map(x => `<div class="${x.k === tk ? "on" : ""}${x.k < tk ? " past" : ""}"><span class="c"><i style="height:${(x.all / mx * 100).toFixed(0)}%"></i><i class="m" style="height:${(x.mineN / mx * 100).toFixed(0)}%"></i></span><small>${x.d.toLocaleDateString("es-ES", { weekday: "short" }).replace(".", "")}</small><b>${x.mineN || ""}</b></div>`).join("")}</div>
-      <small><i class="nyl m"></i> en tu horario <i class="nyl"></i> fuera</small></div>`;
-    // 3. tú y las noticias
-    const Y = youVsNews(), mS = mySyms();
-    const c3 = Y && Y.near >= 3 ? `<div class="nyc"><span class="nyk">Tú y las noticias</span><b>${Y.pn < Y.pr - 5 ? "Las noticias te sacan del plan" : Y.pn > Y.pr + 5 ? "Con noticias te controlas bien" : "Igual con y sin noticias"}</b>
-        <div class="nyv"><span>Cerca de una noticia fuerte</span><span class="br n"><i style="width:${Y.pn}%"></i></span><em>${Y.pn} %</em></div>
-        <div class="nyv"><span>El resto del tiempo</span><span class="br"><i style="width:${Y.pr ?? 0}%"></i></span><em>${Y.pr ?? "—"} %</em></div>
-        <small>Operaciones dentro de tu plan · ${Y.near} cerca de noticias (±15 min) y ${Y.rest} sin ellas.</small></div>`
-      : `<div class="nyc"><span class="nyk">Tú y las noticias</span><b>Aprendiendo de ti</b><small>Tickora guarda cada noticia fuerte y la cruza con tus operaciones. Cuando tengas 3 o más cerca de una noticia (±15 min), verás si te sacan del plan.${Y ? ` Llevas ${Y.near}.` : ""}</small>${mS.length ? `<small class="nym">Tus mercados: ${mS.slice(0, 5).map(s => `<span>${esc(s)}</span>`).join("")}</small>` : ""}</div>`;
-    return `<div class="nyou">${c1}${c2}${c3}</div>`;
-  }
-  function nf() { return S.nf || (S.nf = { q: "", imp: { High: true, Medium: true, Low: true, Holiday: false }, cur: [], day: "week", mine: false, page: 0, per: lsGet("tk-nper", 25) }); }
-  function filtered() {
-    const f = nf(), E = (S.news && S.news.events) || [], q = norm(f.q), today = dK(Date.now()), tomorrow = dK(Date.now() + 864e5), wk = wkOf(today);
-    const dayOk = e => { const k = dK(e.ts); return f.day === "all" ? true : f.day === "today" ? k === today : f.day === "tomorrow" ? k === tomorrow : f.day === "next" ? wkOf(k) > wk : wkOf(k) === wk; };
-    return E.filter(e => f.imp[e.impact] !== false && (IMP[e.impact] ? f.imp[e.impact] : true) && (!f.cur.length || f.cur.includes(e.country)) && (!q || norm(e.title + " " + e.country).includes(q)) && dayOk(e) && (!f.mine || inPlan(e.ts)));
-  }
-  function tableHtml(L) {
-    if (!L.length) return empty(S.news && S.news.err ? "No se pudo cargar el calendario" : "No hay noticias con estos filtros", S.news && S.news.err ? "Vuelve a intentarlo en un momento." : "Prueba a activar más niveles de impacto o divisas.");
-    const f = nf(), now = Date.now(), next = L.find(e => e.ts > now), pages = Math.max(1, Math.ceil(L.length / f.per)); if (f.page >= pages) f.page = pages - 1; let lastDay = "";
-    const P = L.slice(f.page * f.per, (f.page + 1) * f.per);
-    return `<div class="xtablewrap"><table class="xtable ntable"><thead><tr class="xgrp"><th colspan="5"><span>Información del evento</span></th><th colspan="3"><span>Publicación</span></th><th colspan="1"><span>Comparación</span></th><th colspan="2"><span>Nota</span></th></tr><tr><th>Día</th><th>Hora</th><th>Divisa</th><th>Impacto</th><th>Evento</th><th>Real</th><th>Previsión</th><th>Anterior</th><th>Sorpresa</th><th>Sesión</th><th></th></tr></thead><tbody>
-      ${P.map(e => { const d = dK(e.ts), first = d !== lastDay; lastDay = d; const past = e.ts < now - 30 * 6e4, isNext = next && e === next;
-        return `<tr class="${past ? "past" : ""} ${isNext ? "next" : ""} ${first ? "dayfirst" : ""}"><td>${first ? `<b>${new Date(e.ts).toLocaleDateString("es-ES", { weekday: "short", timeZone: tz() })}</b><div class="small muted">${new Date(e.ts).toLocaleDateString("es-ES", { day: "numeric", month: "short", timeZone: tz() })}</div>` : ""}</td>
-          <td class="mono">${/T00:00:00/.test(e.date) && e.impact === "Holiday" ? "Todo el día" : hm(e.ts)}</td><td><span class="nflag">${FLAG[e.country] || "🏳️"}</span> ${esc(e.country)}</td><td>${impBadge(e.impact)}</td>
-          <td><button type="button" class="nxb" data-nx aria-expanded="false"><b>${esc(e.title)}</b><span class="nxc"><svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4l2.5 2.5L7.5 4"/></svg></span></button>${isNext ? ` <span class="xtag">Próxima · ${until(e.ts)}</span>` : ""}</td><td class="mono">${esc(e.actual || "—")}</td><td class="mono">${esc(e.forecast || "—")}</td><td class="mono">${esc(e.previous || "—")}</td><td class="mono">${esc(surprise(e))}</td><td class="small">${e.impact === "Holiday" ? "—" : sessionOf(e.ts)}</td>
-          <td>${(() => { const ms = e.impact === "High" || e.impact === "Medium" ? mine(e) : []; return ms.length ? `<span class="naff" title="Mueve mercados que operas">${ms.slice(0, 2).map(esc).join(" · ")}</span>` : ""; })()}${inPlan(e.ts) ? `<span class="nmine" title="Cae dentro de tu horario de operativa">${I(IC.clock, 14)} Tu horario</span>` : ""}</td></tr>${(() => { const [q, mv] = explain(e), ms = mine(e), z = e.impact === "High" && inPlan(e.ts) ? [Math.max(0, minOfDate(e.ts) - 15), minOfDate(e.ts) + 15] : null; return `<tr class="nxrow" hidden><td colspan="11"><div class="nxd"><div><span>Qué es</span><p>${q}</p></div><div><span>Qué suele pasar</span><p>${mv}</p></div><div><span>Tus mercados</span><p>${ms.length ? ms.slice(0, 4).map(x => `<em>${esc(x)}</em>`).join(" ") : "No afecta a lo que sueles operar."}</p></div>${z ? `<div class="z"><span>Tu zona sin operar</span><p><b>${mm(z[0])} – ${mm(z[1])}</b> · si ya estás dentro, no muevas el stop.</p></div>` : ""}</div></td></tr>`; })()}`; }).join("")}</tbody></table></div>
-      <div class="xfoot"><span class="muted small">Mostrando ${L.length ? f.page * f.per + 1 : 0}–${Math.min(L.length, (f.page + 1) * f.per)} de ${L.length} eventos</span>
-        <div class="xpager"><button type="button" class="xpb" data-npage="-1" ${f.page ? "" : "disabled"} aria-label="Página anterior">${I(IC.left, 16, 2)}</button><span class="xpn">${f.page + 1} / ${pages}</span><button type="button" class="xpb" data-npage="1" ${f.page < pages - 1 ? "" : "disabled"} aria-label="Página siguiente">${I(IC.right, 16, 2)}</button></div>
-        <label class="small muted">Por página <select class="xsel" id="nPer">${[10, 25, 50, 100].map(n => `<option ${n === f.per ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>`;
-  }
-  V.noticias = {
-    view() {
-      if (!S.news || Date.now() - S.news.got > 20 * 60 * 1000) loadNews().then(() => { if (location.hash.startsWith("#noticias")) { S.lastView = null; render(); } });
-      const f = nf(), E = (S.news && S.news.events) || [], today = dK(Date.now()), L = filtered();
-      const todayE = E.filter(e => dK(e.ts) === today), hiToday = todayE.filter(e => e.impact === "High"), nextHi = E.find(e => e.impact === "High" && e.ts > Date.now());
-      const curs = Array.from(new Set(E.map(e => e.country))).filter(Boolean).sort();
-      return `<div class="stack" style="gap:18px">
-        <div class="xhead"><div><h1>Calendario económico</h1><div class="small muted">Noticias de esta semana y la siguiente · horas en ${esc(tz() ? TZS.find(x => x[0] === tz())[1] : (TZ.split("/").pop() || "tu zona").replace("_", " "))}</div></div>
-          <div class="row" style="gap:8px"><label class="xtz">${I(IC.clock, 15)}<select class="xsel" id="nTz" aria-label="Zona horaria">${TZS.map(([k, l]) => `<option value="${k}" ${(tz() || "") === k ? "selected" : ""}>${k ? "Horas de " + l : "Tu hora (" + esc((TZ.split("/").pop() || "local").replace("_", " ")) + ")"}</option>`).join("")}</select></label><button type="button" class="btn2" id="nRef" style="height:38px">Actualizar</button></div></div>
-        ${S.news ? youCards() : ""}
-        ${hiToday.some(e => inPlan(e.ts) && e.ts > Date.now() - 30 * 6e4) ? `<div class="callout">${I(IC.clock, 18)}<div><b>Hay noticias de alto impacto dentro de tu horario.</b> Evita entrar 15 minutos antes y después: el precio puede saltar tu stop sin respetar el análisis.</div></div>` : ""}
-        <div class="card xcard"><div class="xtools">
-          <label class="xsearch">${I(IC.search, 16)}<input id="nQ" placeholder="Buscar eventos…" value="${esc(f.q)}" aria-label="Buscar eventos"></label>
-          <div class="xfil">
-            <div class="pseg" role="group" aria-label="Día">${[["today", "Hoy"], ["tomorrow", "Mañana"], ["week", "Esta semana"], ["next", "Próxima"], ["all", "Todo"]].map(([k, l]) => `<button type="button" data-nday="${k}" aria-pressed="${f.day === k}">${l}</button>`).join("")}</div>
-            <div class="pills" role="group" aria-label="Impacto">${Object.entries(IMP).map(([k, [l]]) => `<button type="button" data-nimp="${k}" aria-pressed="${!!f.imp[k]}">${l}</button>`).join("")}</div>
-            <button type="button" class="chipb" data-nmine aria-pressed="${f.mine}">${I(IC.clock, 13)} Solo en mi horario</button>
-          </div></div>
-          <div class="pills ncurs" role="group" aria-label="Divisas">${curs.map(c => `<button type="button" data-ncur="${esc(c)}" aria-pressed="${f.cur.includes(c)}">${FLAG[c] || ""} ${esc(c)}</button>`).join("")}${f.cur.length ? `<button type="button" class="link small" data-ncur="">Todas</button>` : ""}</div>
-          <div id="nTable">${S.news ? tableHtml(L) : `<div class="small muted" style="padding:16px">Cargando calendario…</div>`}</div>
-          <div class="small muted" style="margin-top:10px">Fuente: calendario económico semanal público. Los datos «Real» aparecen cuando se publican.</div></div>
-      </div>`;
-    },
-    bind() {
-      const f = nf(), re = () => { S.lastView = null; render(); };
-      const bindT = () => { $$("[data-nx]").forEach(b => b.onclick = () => { const r = b.closest("tr").nextElementSibling; if (r && r.classList.contains("nxrow")) { r.hidden = !r.hidden; b.setAttribute("aria-expanded", String(!r.hidden)); b.closest("tr").classList.toggle("nxo", !r.hidden); } }); $$("[data-npage]").forEach(b => b.onclick = () => { f.page += +b.dataset.npage; $("#nTable").innerHTML = tableHtml(filtered()); bindT(); }); const pp = $("#nPer"); if (pp) pp.onchange = () => { f.per = +pp.value; f.page = 0; lsSet("tk-nper", f.per); $("#nTable").innerHTML = tableHtml(filtered()); bindT(); }; };
-      bindT();
-      $("#nTz").onchange = e => { lsSet("tk-ntz", e.target.value); re(); };
-      const q = $("#nQ"); q.oninput = () => { f.q = q.value; f.page = 0; $("#nTable").innerHTML = tableHtml(filtered()); bindT(); };
-      $$("[data-nday]").forEach(b => b.onclick = () => { f.day = b.dataset.nday; f.page = 0; re(); });
-      $$("[data-nimp]").forEach(b => b.onclick = () => { f.imp[b.dataset.nimp] = !f.imp[b.dataset.nimp]; re(); });
-      $$("[data-ncur]").forEach(b => b.onclick = () => { const c = b.dataset.ncur; if (!c) f.cur = []; else f.cur = f.cur.includes(c) ? f.cur.filter(x => x !== c) : f.cur.concat([c]); re(); });
-      const m = $("[data-nmine]"); m.onclick = () => { f.mine = !f.mine; re(); };
-      $("#nRef").onclick = () => loadNews(true).then(re);
-    }
-  };
+  /* la página Noticias la pinta noticias.js; aquí quedan la carga y las cuentas que comparten las demás páginas */
+  window.TK_NWS = { load: loadNews, TZS, tz, TZ, hm, dK, inPlan, until, explain, mine, youVsNews, zonesToday, mm, affects };
   /* aviso en Hoy */
   window.tkNewsToday = function () {
     if (!S.news) { loadNews().then(() => { if (!location.hash || location.hash === "#hoy") { S.lastView = null; render(); } }); return ""; }

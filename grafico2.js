@@ -50,6 +50,7 @@
       const id = e.ts + "|" + e.country + "|" + String(e.title || "").toLowerCase(); if (seen.has(id)) return; seen.add(id); out.push(e); };
     try { ((N && N.events) || []).forEach(push); } catch (e) { /* sin noticias */ }
     try { H.forEach(x => push(Array.isArray(x) ? { ts: x[0], country: x[1], title: x[2], impact: "High" } : Object.assign({ impact: "High" }, x, { country: x.country || x.c, title: x.title || x.t }))); } catch (e) { /* sin historial */ }
+    if (window.TK_NDAT) { const at = new Set(out.map(e => e.ts + e.country)); TK_NDAT.merge((N && N.events) || []).forEach(e => { if (e.of && !at.has(e.ts + e.country)) push(e); }); } // días que no trae el calendario de la semana: fechas oficiales
     out.sort((a, b) => a.ts - b.ts); NWC.k = key; NWC.v = out; return out;
   }
   KC.registerOverlay({

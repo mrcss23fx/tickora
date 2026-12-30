@@ -287,10 +287,11 @@
       afterLoad(done);
       try { ch.scrollToRealTime(); } catch (e) { /* nada */ }
       const changed = tf !== st.tf;
-      if (changed) { X.setTf(tf); if (st.tf !== tf) { afterLoad(null); return; } }
+      if (changed) { X.setTf(tf, ts); if (st.tf !== tf) { afterLoad(null); return; } }
       st.anchor = ts;
       if (!changed) ch.resetData();
     }
+    HK.goDate = goDate; // lo usa el desplegable de noticias (noticias-grafico.js)
     function goRange(a, b) {
       if (X.R.on) { say("En práctica, elige la fecha con «Otra fecha»."); return; }
       if (b < a) { const t = a; a = b; b = t; }
