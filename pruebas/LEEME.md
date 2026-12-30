@@ -31,6 +31,8 @@
   - `t-seldel` da 2 avisos que ya estaban: tridente de Schiff y VWAP anclado.
 - `proxytest.ts` y `proxy-e2e.ts`: pruebas de Deno del servidor de velas (`supabase/functions/velas/servidor.ts`), con `deno run -A`.
 
+- `t-precios.js`: los precios al instante con fuentes falsas (rellena lo que falta, mueve la vela, la mecha, futuros, lista y qué pasa si se caen). `MOB=1`. En las demás pruebas `harness.js` quita `precios.js`; para usarlo, `open({ precios: true })`.
+
 Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el repositorio es público.
 - `t-ajustes.js`: el fondo y los ajustes viajan con la cuenta a otra dirección de la web, y no se pisan en un navegador que ya se usaba.
 - `t-orden.js` (`m` para el móvil): los ajustes por partes, el buscador, «Dejar como venía», Cancelar y las ventanas de cada dibujo.

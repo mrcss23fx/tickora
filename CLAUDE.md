@@ -76,6 +76,12 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - La semana en curso viene de la función `noticias` de Supabase; `TK_NDAT.merge` usa esa donde la hay y las oficiales en los demás días.
   - **Resultado («Real»)**: `supabase/functions/noticias/real.ts` (`tests/real.test.js`) lo lee del organismo que lo publica, solo en las principales de EE. UU. (lista en `RULES`), y lo guarda en `public.news_real`. Si algo no cuadra, se queda vacío: nunca un número dudoso. BLS deja 25 preguntas al día sin clave; con una clave gratuita en `app_secrets` (`k = 'bls'`), más. No uses FRED (sus condiciones prohíben copiarlo) ni resultados de ISM, ADP o Conference Board, que son privados.
   - `noticias-grafico.js`: el desplegable «Noticias» del gráfico (`.nwd-`): elegir día, ir a la vela y reproducir desde 15 minutos antes. En la reproducción no enseña resultados de noticias que aún no han pasado.
+- **Precios al instante** (desde el 30-dic-2026). Dukascopy llega a ir 10 minutos tarde (las acciones, 15) y Yahoo da los futuros 10 minutos tarde. Las velas siguen saliendo de ahí; lo último, de fuentes públicas rápidas a las que se conecta el navegador.
+  - `precios-motor.js` (solo cuentas, `tests/precios.test.js`): de dónde sale cada mercado (`feedOf`, con reserva), horarios, el «nivel» (se comparan los mismos minutos en las dos fuentes y se multiplica) y el relleno de lo que falta. Cada año hay que añadir las fiestas de la bolsa de EE. UU. (`NOSTK`).
+  - `precios.js`: conexiones a Kraken, Binance, Hyperliquid y Gate, una por fuente. `publico()` de `grafico.js` y la lista (`wlLive` en `index.html`) lo usan; si falla, vuelve al precio de siempre (función `vivo`). Prueba: `pruebas/t-precios.js`.
+  - Los futuros son un cálculo a partir del contado y se dice («calculado con»): el precio oficial al instante es de pago. No lo presentes como el de la bolsa.
+  - Sin fuente rápida: IBEX, CAC, Euro Stoxx, DXY, VIX, dólar neozelandés y divisas raras, acciones europeas, café, cacao… Antes de añadir una, mide su diferencia con 1.000 velas de 1 minuto.
+  - La función `alertas` usa el mismo motor (`fresh` en `nucleo.ts`). El analizador no.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
 - `mt5/`: programa puente `Tickora.mq5` (2.21) e instaladores.
 - `supabase/functions/velas/servidor.ts`: velas públicas (Dukascopy y Yahoo).

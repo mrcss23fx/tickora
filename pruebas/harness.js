@@ -89,7 +89,7 @@ function fontCss() {
 @font-face{font-family:"Instrument Serif";font-style:italic;font-weight:400;src:url(${u("@fontsource/instrument-serif", "instrument-serif-latin-400-italic.woff2")}) format("woff2")}`;
 }
 
-async function open({ mobile = false, hash = "#analizar", root = "http://localhost:8123/", ls = {}, w, h, init } = {}) {
+async function open({ mobile = false, hash = "#analizar", root = "http://localhost:8123/", ls = {}, w, h, init, precios } = {}) {
   const browser = await chromium.launch({ executablePath: fs.existsSync("/usr/bin/google-chrome") ? "/usr/bin/google-chrome" : undefined, args: ["--no-sandbox"] });
   const ctx = await browser.newContext(mobile
     ? { viewport: { width: w || 390, height: h || 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: "es-ES", timezoneId: "Europe/Madrid" }
@@ -100,6 +100,8 @@ async function open({ mobile = false, hash = "#analizar", root = "http://localho
   if (init) await ctx.addInitScript(init); // código de prueba antes de que cargue la app (p. ej. ticks o WebSocket falsos)
   await ctx.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@*/dist/umd/supabase.js", r => r.fulfill({ path: path.join(NM, "@supabase/supabase-js/dist/umd/supabase.js"), contentType: "application/javascript" }));
   await ctx.route("https://cdn.jsdelivr.net/npm/klinecharts@*/dist/umd/klinecharts.min.js", r => r.fulfill({ path: path.join(NM, "klinecharts/dist/umd/klinecharts.min.js"), contentType: "application/javascript" }));
+  if (!precios) await ctx.route(/\/precios\.js(\?|$)/, r => r.fulfill({ body: "", contentType: "application/javascript" })); // sin fuentes rápidas, salvo en t-precios.js
+  await ctx.route(/^https:\/\/[^/]*(kraken\.com|hyperliquid\.xyz|gateio\.ws)\//, r => r.fulfill({ status: 503, body: "{}" }));
   await ctx.route("https://fonts.googleapis.com/**", r => r.fulfill({ body: fontCss(), contentType: "text/css" }));
   await ctx.route("http://fonts.local/**", r => { const p = new URL(r.request().url()).pathname.slice(1); r.fulfill({ path: path.join(NM, decodeURIComponent(p)), contentType: "font/woff2" }); });
   await ctx.route(/^https:\/\/(?!localhost)[^/]*(binance|yahoo|dukascopy|forexfactory|nfs\.faireconomy)[^/]*\//, r => r.fulfill({ status: 503, body: "{}" }));

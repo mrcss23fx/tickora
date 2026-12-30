@@ -197,6 +197,7 @@
       if (p.id === "spread") return "Spread · fórmula entre mercados";
       if (/binance/i.test(p.id || p.label || "")) return "Binance · en vivo";
       if (/mt5/i.test(p.id || "") || /MT5/.test(p.label || "")) return "Tu MT5 · en vivo";
+      if (p.fast) return "En vivo · " + p.fast;
       return p.delayed ? "Precio público · 10–15 min de retraso" : p.live ? "Precio público · en vivo" : "Precio público · al momento";
     }
     function indLabel(x) { if (window.TkInd && TkInd.has(x.n)) return TkInd.label(x); const meta = U.IND_BY[x.n]; return (meta ? meta[1] : x.n) + ((U.CFG || {}).lgIp !== false && x.p && x.p.length ? " " + x.p.join(", ") : ""); }
