@@ -356,7 +356,6 @@
           const { error } = await q;
           if (error) { f.probe = `<p>No se pudo guardar: ${esc(error.message)}</p>`; b.disabled = false; keep(paint); return; }
           X.closeModal(); X.hint(edit ? "Alerta guardada." : "Alerta creada. Se comprueba cada minuto en el servidor, aunque cierres Tickora."); setTimeout(() => X.hint(""), 3500);
-          if (ln && !edit && ln.points.length > 1 && conds.some(c => [c.a, c.b, c.b2].some(z => z && z.k === "line")) && X.anchor) X.anchor(ln.id, extra[0][2]); // la línea se queda pegada a los precios de su alerta
           loadAlerts(true); if (notify.push) window.tkPushOffer && window.tkPushOffer();
         }
       };
