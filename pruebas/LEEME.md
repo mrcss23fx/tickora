@@ -33,3 +33,6 @@
 
 Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el repositorio es público.
 - `t-ajustes.js`: el fondo y los ajustes viajan con la cuenta a otra dirección de la web, y no se pisan en un navegador que ya se usaba.
+- `t-orden.js` (`m` para el móvil): los ajustes por partes, el buscador, «Dejar como venía», Cancelar y las ventanas de cada dibujo.
+- `t-gesto.js`: dibujar apretando, estirando y soltando, con el dedo y con el ratón, y a toques sueltos.
+- `t-tamano.js`: «Mantener el tamaño» al ampliar y al cambiar de temporalidad; lo demás sigue en sus precios y horas.

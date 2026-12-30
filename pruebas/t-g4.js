@@ -23,22 +23,22 @@ const log = (...a) => console.log(...a);
   // ajustes
   await page.click('[data-act="settings"]'); await page.waitForTimeout(300);
   log("apartados:", await page.$$eval(".gx-stabs button", b => b.map(x => x.textContent.trim()).join(" | ")));
-  for (const t of ["simbolo", "estado", "escalas", "lienzo", "trading", "alertas", "eventos"]) {
+  for (const t of ["velas", "fondo", "escalas", "datos", "operar", "plan", "alertas", "zoom"]) {
     await page.click(`[data-stab="${t}"]`); await page.waitForTimeout(150);
-    const rows = await page.$$eval(".gx-sbody .gx-srow, .gx-sbody .gx-ssec", r => r.map(x => x.classList.contains("gx-ssec") ? "§" + x.textContent.trim() : x.querySelector(".gx-sl").textContent.trim()).join(" · "));
+    const rows = await page.$$eval(".gx-sbody .gx-srow, .gx-sbody .gx-card h4", r => r.map(x => x.tagName === "H4" ? "§" + x.textContent.trim() : (x.querySelector(".gx-sl") || x).textContent.trim()).join(" · "));
     log(`  ${t}:`, rows.slice(0, 420));
     await page.screenshot({ path: `g4-aj-${t}.png` });
   }
   // cambiar opciones
   const setChk = async (k, v) => page.evaluate(([k, v]) => { const i = document.querySelector(`.gx-dlg [data-cfg="${k}"]`); if (!i) return "no"; if (i.type === "checkbox") i.checked = v; else i.value = v; i.dispatchEvent(new Event("change", { bubbles: true })); return "ok"; }, [k, v]);
-  await page.click('[data-stab="estado"]'); await page.waitForTimeout(100);
+  await page.click('[data-stab="datos"]'); await page.waitForTimeout(100);
   log("cambios estado:", await setChk("lgVol", true), await setChk("lgDay", true), await setChk("lgTitle", "both"), await setChk("lgBg", true));
   await page.click('[data-stab="escalas"]'); await page.waitForTimeout(100);
   log("cambios escalas:", await setChk("prevDay", "both"), await setChk("xDate", "dmYN"), await setChk("xH12", "true"));
-  await page.click('[data-stab="lienzo"]'); await page.waitForTimeout(100);
-  log("cambios lienzo:", await setChk("navBtns", "always"), await setChk("gridColV", "#ff00aa"));
-  await page.click('[data-stab="eventos"]'); await page.waitForTimeout(100);
-  log("cambios eventos:", await setChk("sessBreak", true));
+  await page.click('[data-stab="zoom"]'); await page.waitForTimeout(100);
+  log("cambios zoom:", await setChk("navBtns", "always"));
+  await page.click('[data-stab="fondo"]'); await page.waitForTimeout(100);
+  log("cambios fondo:", await setChk("gridColV", "#ff00aa"), await setChk("sessBreak", true));
   await page.click(".gx-dlg [data-ok]"); await page.waitForTimeout(500);
   log("leyenda:", await page.$eval(".gx-lg0", e => e.innerText.replace(/\s+/g, " ")), "· fondo:", await page.$eval(".gx-lg", e => e.classList.contains("bg")));
   log("capas:", await page.evaluate(() => ["TKPDC", "TKBRK", "TKSESS", "TKEXEC"].map(n => n + ":" + TkChart.current.X.ch.getIndicators({ name: n }).length).join(" ")));
@@ -57,7 +57,7 @@ const log = (...a) => console.log(...a);
   await page.screenshot({ path: "g4-grafico.png" });
   // cancelar deshace
   await page.click('[data-act="settings"]'); await page.waitForTimeout(250);
-  await page.click('[data-stab="estado"]'); await page.waitForTimeout(100);
+  await page.click('[data-stab="datos"]'); await page.waitForTimeout(100);
   await setChk("lgOhlc", false); await page.waitForTimeout(150);
   const mid = await page.evaluate(() => TkChart.U.CFG.lgOhlc);
   await page.click(".gx-dlg [data-cancel]"); await page.waitForTimeout(250);

@@ -1296,7 +1296,7 @@
       e => { if (e.target.matches("[data-cc]")) apply({ c: e.target.value.toUpperCase() }); if (e.target.matches("[data-op]")) { apply({ op: +e.target.value }); e.target.nextElementSibling.textContent = e.target.value + " %"; } });
     X.openModal(`<div class="tvd tvi">
       <div class="tvd-h"><h3 class="tvd-t"><span>${esc(S.dlg || S.name)}</span></h3><button type="button" class="tvd-x" data-x aria-label="Cerrar">×</button></div>
-      <div class="tvd-tabs" role="tablist">${[["in", "Entradas de datos"], ["st", "Estilo"], ["vi", "Visibilidad"]].map(([q, l]) => `<button type="button" role="tab" data-tab="${q}" aria-selected="${q === tab}">${l}</button>`).join("")}</div>
+      <div class="tvd-tabs" role="tablist">${[["in", "Cálculo"], ["st", "Aspecto"], ["vi", "Dónde se ve"]].map(([q, l]) => `<button type="button" role="tab" data-tab="${q}" aria-selected="${q === tab}">${l}</button>`).join("")}</div>
       <div class="tvd-b" data-body></div>
       <div class="tvd-f"><button type="button" class="tvd-tplb" data-defs>Predeterminados ⌄</button><span class="tvd-sp"></span><button type="button" class="tvd-cn" data-x>Cancelar</button><button type="button" class="tvd-ok" data-ok>Aceptar</button></div>
       <div class="tvd-pop" hidden></div></div>`, () => {

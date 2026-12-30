@@ -27,7 +27,7 @@ const ok = (n, c, x) => { console.log((c ? "OK  " : "MAL ") + n + (c || x === un
     await page.evaluate(() => TkInd.dialog(TkChart.current.X, 0, () => {})); await page.waitForTimeout(300);
     const d1 = await page.evaluate(() => ({ t: document.querySelector(".tvi .tvd-t").textContent, tabs: [...document.querySelectorAll(".tvi [data-tab]")].map(b => b.textContent), rows: [...document.querySelectorAll(".tvi [data-body] .tvd-row,.tvi [data-body] .tvd-sub")].map(e => e.textContent.trim().replace(/\s+/g, " ")) }));
     ok(tag + ": título «PSAR»", d1.t === "PSAR", d1.t);
-    ok(tag + ": pestañas", d1.tabs.join("|") === "Entradas de datos|Estilo|Visibilidad", d1.tabs);
+    ok(tag + ": pestañas", d1.tabs.join("|") === "Cálculo|Aspecto|Dónde se ve", d1.tabs);
     ok(tag + ": entradas como TradingView", d1.rows.join("|") === "Calculation|Start|Increment|Maximum|Visuals|Point Width|Show Buy/Sell Labels|Highlight Start Points|Highlight State", d1.rows);
     await page.screenshot({ path: `/tmp/psar-in-${tag}.png` });
     await page.click('.tvi [data-tab="st"]'); await page.waitForTimeout(200);
