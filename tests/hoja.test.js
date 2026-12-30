@@ -43,3 +43,19 @@ test("color de la hoja: cualquiera, y lo escrito siempre se lee encima", () => {
   assert.equal(H.clean({ paper: "#12ab34" }).paper, "#12ab34"); for (const p of ["red;x", "constructor", "#12345", 7]) assert.equal(H.clean({ paper: p }).paper, "app");
 });
 test("lisa de entrada; los puntos de las primeras hojas se quitan y los elegidos ahora se quedan", () => { assert.equal(H.clean({}).bg, "liso"); assert.equal(H.clean({ v: 1, bg: "puntos" }).bg, "liso"); assert.equal(H.clean({ v: 1, bg: "rayas" }).bg, "rayas"); assert.equal(H.clean({ v: 2, bg: "puntos" }).bg, "puntos"); });
+
+/* guías, imán y alinear */
+const cj = (x, y, w, h) => ({ x, y, w, h }), rc = (x, y, w, h) => H.cleanItem({ t: "dib", n: "tkRect", p: [x, y, x + w, y + h], c: "tinta", e: {} });
+test("guías: se pega a la izquierda y deja la separación justa debajo", () => {
+  const k = H.snap(cj(103, 144 + H.GAP - 4, 50, 20), [cj(100, 100, 200, 40)], 7);
+  assert.equal(k.dx, -3); assert.equal(144 + H.GAP - 4 + k.dy, 140 + H.GAP); assert.ok(k.g.length >= 2);
+});
+test("guías: lejos de todo no mueve nada", () => { const k = H.snap(cj(400, 400, 50, 20), [cj(100, 100, 200, 40)], 7); assert.deepEqual([k.dx, k.dy, k.g.length], [0, 0, 0]); });
+test("alinear a la izquierda y repartir en columna", () => {
+  const L = [rc(0, 0, 100, 20), rc(30, 50, 60, 20), rc(10, 130, 80, 20)], a = H.align(L, "l"); assert.deepEqual(L.map((i, k) => i.p[0] + a[k][0]), [0, 0, 0]);
+  const c = H.align(L, "col"), y = L.map((i, k) => i.p[1] + c[k][1]); assert.ok(Math.abs((y[1] - y[0]) - (y[2] - y[1])) < 1e-6);
+});
+test("un dibujo del gráfico raro no entra al abrir la hoja", () => {
+  assert.equal(H.cleanItem({ t: "dib", n: "<img>", p: [0, 0, 1, 1] }), null); assert.equal(H.cleanItem({ t: "dib", n: "segment", p: [0, 0, 1] }), null); assert.equal(H.cleanItem({ t: "dib", n: "segment", p: [0, NaN, 1, 2] }), null);
+  const i = H.cleanItem({ t: "dib", n: "segment", p: [0, 0, 1, 1], c: "morado", e: { text: "hola", width: 3 } }); assert.equal(i.e.text, "hola"); assert.equal(i.e.width, 3);
+});

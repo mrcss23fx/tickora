@@ -219,8 +219,10 @@
   /* ¿el fondo del gráfico es oscuro? Con un fondo propio (Ajustes › Lienzo) manda ese color y no el tema de Tickora,
      así el texto de las escalas, la cruz, los dibujos y la leyenda se leen bien con cualquier fondo */
   const lumOf = c => { const m = /^#([0-9a-f]{6})$/i.exec(c || ""); if (!m) return null; const v = parseInt(m[1], 16); return 0.299 * (v >> 16) + 0.587 * ((v >> 8) & 255) + 0.114 * (v & 255); };
-  function CDK() { const a = lumOf(CFG.bg); if (a == null) return DARK; const b = CFG.bgMode === "grad" ? lumOf(CFG.bg2 || (DARK ? "#1d2333" : "#e9edf6")) : null; return (b == null ? a : (a + b) / 2) < 140; }
-  function pal() {
+  let PX = null; // la hoja en blanco pinta con estas mismas herramientas, pero con sus colores (hoja-dib.js)
+  function CDK() { if (PX) return PX.dark; const a = lumOf(CFG.bg); if (a == null) return DARK; const b = CFG.bgMode === "grad" ? lumOf(CFG.bg2 || (DARK ? "#1d2333" : "#e9edf6")) : null; return (b == null ? a : (a + b) / 2) < 140; }
+  function pal() { const p = pal0(); return PX ? Object.assign(p, PX.pal) : p; }
+  function pal0() {
     return CDK() ? { tinta: "#e9edf6", suave: "#8f9ab3", linea: "#232f4a", borde: "#33405f", card: "#141d33", cob: "#7b93ff", cobA: "rgba(123,147,255,.16)", stopA: "rgba(233,237,246,.10)", rot: "#fbe27a" }
       : { tinta: "#14213a", suave: "#556079", linea: "#e9edf3", borde: "#c9d1de", card: "#ffffff", cob: "#2443c7", cobA: "rgba(36,67,199,.12)", stopA: "rgba(20,33,58,.10)", rot: "#fbe27a" };
   }
@@ -555,7 +557,9 @@
       } catch (e) { /* si la librería cambia, la línea se queda sin texto */ }
     });
   })();
-  const fmtP = v => nf(v, CUR_DIGITS);
+  const fmtP = v => PX && PX.nop ? "—" : nf(v, CUR_DIGITS); // (en la hoja, sin gráfico debajo, no hay precio)
+  const hold = o => { const a = [CUR_DIGITS, CUR_TF, PX]; CUR_DIGITS = o.digits; CUR_TF = o.tf; PX = o; return () => { [CUR_DIGITS, CUR_TF, PX] = a; }; };
+  const useAs = (o, f) => { const r = hold(o); try { return f(); } finally { r(); } };
   /* texto dentro de una forma, en la posición elegida (arriba, centro, abajo · izquierda, centro, derecha) */
   const boxText = (x, y, w, h, s) => { const H = s.th || "c", Vv = s.tv || "m", p = 6;
     return { type: "text", ignoreEvent: true, attrs: { __oid: s.oid, x: H === "l" ? x + p : H === "r" ? x + w - p : x + w / 2, y: Vv === "to" ? y - 4 : Vv === "bo" ? y + h + 4 : Vv === "t" ? y + p : Vv === "b" ? y + h - p : y + h / 2, text: s.text, align: H === "l" ? "left" : H === "r" ? "right" : "center", baseline: Vv === "t" || Vv === "bo" ? "top" : Vv === "b" || Vv === "to" ? "bottom" : "middle" }, styles: textSt(s, { color: pal().tinta }) }; };
@@ -3657,5 +3661,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { hold, use: useAs, T: { GROUPS, TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, posInfo }, TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

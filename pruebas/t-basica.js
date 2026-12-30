@@ -10,7 +10,7 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   const mid = i => page.evaluate(i => { const b = TkHoja.box(TK_HOJA.live.items[i]), v = TK_HOJA.live.view, r = document.querySelector(".hj-stage").getBoundingClientRect(); return [r.left + (b.x + Math.min(b.w / 2, 60)) * v.Z + v.ox, r.top + (b.y + 14) * v.Z + v.oy]; }, i);
   const drag = async P => { const q = p => [B.x + B.width * p[0], B.y + B.height * p[1]]; await page.mouse.move(...q(P[0])); await page.mouse.down(); for (const p of P.slice(1)) await page.mouse.move(...q(p), { steps: 5 }); await page.mouse.up(); await W(60); };
   const inside = sel => page.$$eval(sel, L => L.length > 0 && L.every(e => { const r = e.getBoundingClientRect(); return r.width > 20 && r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0 && r.bottom <= innerHeight + 1; }));
-  ok("todas las herramientas están a la vista", await inside(".hj-tools button") && (await page.$$(".hj-tools button")).length === 6);
+  ok("todas las herramientas están a la vista", await inside(".hj-tools button") && (await page.$$(".hj-tools button")).length === 7);
   if (MOB) await page.click("[data-go=write]"); // en el móvil hace falta tocar para que salga el teclado
   await K.type("Plan de hoy"); ok("teclear ya es escribir, sin perder la primera letra", (await ed()) && (await ed().then(e => e.inputValue())) === "Plan de hoy"); ok("mientras escribes no hay avisos encima", !(await page.isVisible(".hj-hint")));
   await K.press("Enter"); await K.type("- Espero la vuelta al nivel"); ok("el guion se vuelve punto al momento", (await ed().then(e => e.inputValue())).includes("\n• Espero"));
@@ -23,7 +23,7 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   await page.click("[data-pen=hl]"); await drag([[.2, .6], [.6, .6]]); ok("marcador, al lado del lápiz", (await last()).hl === 1); await shot("4-dibujo");
   await page.click("[data-t=sel]"); await tap(.4, .6); await page.click('.hj-act [data-o="del"]'); await W(80); ok("borrar lo elegido", !(await items()).some(i => i.hl)); await page.click('[data-a="undo"]'); ok("deshacer", (await items()).some(i => i.hl));
   if (!MOB) { const n = (await items()).length; await K.press("Escape"); await K.type("Debajo"); await K.press("Escape"); await W(80); const L = await items(), b = await page.evaluate(() => TK_HOJA.live.items.map(TkHoja.box)); ok("teclear otra vez escribe debajo, sin pisar nada", L.length === n + 1 && b.slice(0, -1).every(q => q.x > b.at(-1).x + b.at(-1).w || q.y + q.h <= b.at(-1).y + 1), b); }
-  await page.click("[data-t=more]"); await W(120); ok("en «Añadir» está todo lo demás", (await page.$$(".hj-pop [data-t=img], .hj-pop [data-t=chart], .hj-pop [data-p=note], .hj-pop [data-p=lvl]")).length === 4); await shot("5-anadir");
+  await page.click("[data-t=more]"); await W(120); ok("en «Añadir» está todo lo demás", (await page.$$(".hj-pop [data-t=img], .hj-pop [data-t=chart], .hj-pop [data-p=note], .hj-pop [data-p=cup]")).length === 4); await shot("5-anadir");
   await page.click(".hj-back"); await page.waitForSelector(".nt-c .hj-th"); await W(300); await shot("6-lista"); ok("la hoja está en la lista", (await page.$$(".nt-c a")).length === 1);
   const E = errors.filter(e => !/TUNNEL|WebSocket|Failed to load|ERR_|frankfurter|503/.test(e)); ok("sin errores", !E.length, E.slice(0, 3));
   await browser.close(); console.log(bad ? "HAY FALLOS" : "TODO BIEN"); process.exit(bad ? 1 : 0);
