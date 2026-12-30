@@ -4,12 +4,15 @@ const mk = (t0, n, f) => Array.from({ length: n }, (_, i) => { const p = f(i); r
 test("cada mercado sale de su fuente y los que no la tienen se quedan como estaban", () => {
   assert.strictEqual(T.feedOf("XAUUSD").alts[0][0][1], "XAUUSDT"); assert.strictEqual(T.feedOf("NQ1!").fut, true); assert.strictEqual(T.feedOf("TSLA.US").cat, "stk");
   assert.deepStrictEqual(T.feedOf("GBPJPY").alts[0], [["kr", "GBP/USD", 1], ["bi", "USDJPYUSDC", 1]]); assert.deepStrictEqual(T.feedOf("6J1!").alts[0], [["bi", "USDJPYUSDC", -1]]);
-  ["GER40", "US30", "YM1!", "SAN.ES", "NZDUSD", "BTCUSD", "EURUSD/GBPUSD", "", null].forEach(s => assert.strictEqual(T.feedOf(s), null, String(s))); });
+  ["SPA35", "VIX", "SAN.ES", "NZDUSD", "BTCUSD", "EURUSD/GBPUSD", "", null].forEach(s => assert.strictEqual(T.feedOf(s), null, String(s))); });
 test("horarios de Nueva York, con cambio de hora, pausa y fiestas", () => {
   assert.ok(T.isOpen("stk", at("2026-12-30T14:30Z"))); assert.ok(!T.isOpen("stk", at("2026-12-30T14:29Z"))); assert.ok(!T.isOpen("stk", at("2026-12-30T21:00Z")));
   assert.ok(T.isOpen("stk", at("2027-06-30T13:30Z"))); assert.ok(!T.isOpen("stk", at("2027-01-01T16:00Z")));
   assert.ok(!T.isOpen("fx", at("2027-01-02T12:00Z"))); assert.ok(!T.isOpen("fx", at("2027-01-03T21:59Z"))); assert.ok(T.isOpen("fx", at("2027-01-03T22:00Z")));
-  assert.ok(!T.isOpen("cme", at("2027-01-03T22:30Z"))); assert.ok(!T.isOpen("cme", at("2027-01-05T22:30Z"))); assert.ok(T.isOpen("cme", at("2027-01-05T23:00Z"))); });
+  assert.ok(!T.isOpen("cme", at("2027-01-03T22:30Z"))); assert.ok(!T.isOpen("cme", at("2027-01-05T22:30Z"))); assert.ok(T.isOpen("cme", at("2027-01-05T23:00Z")));
+  assert.ok(T.isOpen("idx", at("2026-12-17T21:14Z"))); assert.ok(!T.isOpen("idx", at("2026-12-17T21:15Z"))); assert.ok(!T.isOpen("idx", at("2026-07-16T20:15Z"))); assert.ok(T.isOpen("idx", at("2026-07-16T22:00Z"))); assert.ok(!T.isOpen("brn", at("2026-12-17T23:30Z")));
+  assert.ok(!T.isOpen("hk", at("2026-12-17T04:30Z"))); assert.ok(T.isOpen("hk", at("2026-12-17T16:59Z"))); assert.ok(!T.isOpen("au", at("2026-12-17T20:30Z"))); assert.ok(T.isOpen("au", at("2026-12-17T22:50Z"))); assert.ok(T.isOpen("au", at("2026-07-16T20:55Z"))); assert.ok(!T.isOpen("au", at("2026-07-16T23:40Z"))); });
+test("los índices que la fuente da en dólares se pasan a su moneda", () => { assert.deepStrictEqual(T.feedOf("GER40").alts[0], [["gt", "GER40_USDT", 1], ["kr", "EUR/USD", -1]]); assert.strictEqual(T.feedOf("GER40").cat, "idx"); assert.strictEqual(T.feedOf("YM1!").cat, "cme"); });
 test("sin velas nuevas con el mercado abierto se nota; el fin de semana no cuenta", () => {
   assert.strictEqual(T.openMin("fx", at("2027-01-08T22:00Z"), at("2027-01-10T22:00Z")), 0); assert.ok(T.openMin("fx", at("2027-01-05T10:00Z"), at("2027-01-05T11:00Z")) > 45); });
 test("dos patas: se multiplican, la del revés se invierte y el minuto sin operaciones sigue igual", () => {

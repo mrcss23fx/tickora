@@ -1764,7 +1764,7 @@
         if (aP) { // lo que falta hasta ahora mismo, con la fuente rápida
           await aP; const f = isSec(tf) ? null : V.fill(sym, bars.map(b => [b.timestamp, b.open, b.high, b.low, b.close, b.volume]), asof, kOf(tf), tf);
           if (f) { full = true; asof = f.asof; delayed = false; fast = (f.fut ? "calculado con " : "") + f.label; bars = f.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })); }
-          else if (!isSec(tf)) fast = "";
+          else if (!isSec(tf) && !V.live(sym)) fast = "";
         }
         if (!to && bars.length) snap[sym + "|" + tf] = { at: Date.now(), full, bar: Object.assign({}, bars[bars.length - 1]), asof, cnt: +data.cnt || 0, size: +data.rs || 0, digits: data.digits != null ? +data.digits : digits };
         return { bars, more: !!data.more, asof };

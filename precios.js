@@ -1,5 +1,5 @@
 /* Tickora · precios al instante, la parte de red (las cuentas están en precios-motor.js).
-   El navegador se conecta directamente a las fuentes públicas (Kraken, Binance y Hyperliquid): sin pasar por el servidor de
+   El navegador se conecta directamente a las fuentes públicas (Kraken, Binance, Hyperliquid y Gate): sin pasar por el servidor de
    Tickora, el precio tarda décimas de segundo y no importa cuánta gente mire. Una sola conexión por fuente para toda la app.
    Si una fuente se calla se usa la de reserva y, si tampoco, el precio público de siempre. Prueba: pruebas/t-precios.js. */
 (function () {
@@ -16,9 +16,11 @@
     bs: { url: "wss://data-stream.binance.vision/stream", sub: (c, on) => [{ method: on ? "SUBSCRIBE" : "UNSUBSCRIBE", params: c.map(x => x.toLowerCase() + "@miniTicker"), id: ++ID }], ping: { method: "LIST_SUBSCRIPTIONS", id: 1 },
       read: m => { const d = m.data; return d && d.e === "24hrMiniTicker" ? [[d.s, n(d.E), n(d.c), n(d.o)]] : null; } },
     hl: { url: "wss://api.hyperliquid.xyz/ws", sub: (c, on) => c.map(x => ({ method: on ? "subscribe" : "unsubscribe", subscription: { type: "bbo", coin: x } })), ping: { method: "ping" },
-      read: m => { const d = m.channel === "bbo" && m.data; return d && d.bbo && d.bbo[0] && d.bbo[1] ? [[d.coin, n(d.time), (n(d.bbo[0].px) + n(d.bbo[1].px)) / 2]] : null; } }
+      read: m => { const d = m.channel === "bbo" && m.data; return d && d.bbo && d.bbo[0] && d.bbo[1] ? [[d.coin, n(d.time), (n(d.bbo[0].px) + n(d.bbo[1].px)) / 2]] : null; } },
+    gt: { url: "wss://fx-ws.gateio.ws/v4/ws/usdt", sub: (c, on) => [{ time: Math.floor(Date.now() / 1000), channel: "futures.tickers", event: on ? "subscribe" : "unsubscribe", payload: c }], ping: { time: 0, channel: "futures.ping" },
+      read: m => m.channel === "futures.tickers" && m.event === "update" && Array.isArray(m.result) ? m.result.map(d => [d.contract, n(d.t) || n(m.time_ms) || Date.now(), n(d.index_price)]) : null }
   };
-  let ID = 1;
+  let ID = 1; const POKE = new Set(); // al darse por caída una fuente, cada mercado que la usa busca la de reserva al momento
   Object.keys(SRC).forEach(k => Object.assign(SRC[k], { subs: new Map(), ws: null, open: false, seen: 0, fails: 0, downTill: 0, re: null }));
   const isDown = k => SRC[k].downTill > Date.now(), send = (s, list) => { if (s.open) list.forEach(x => { try { s.ws.send(JSON.stringify(x)); } catch (e) { /* se vuelve a conectar sola */ } }); };
   function connect(k) {
@@ -31,7 +33,7 @@
     ws.onclose = () => { if (s.ws === ws) lost(k); };
   }
   function drop(k) { const s = SRC[k], w = s.ws; s.ws = null; s.open = false; if (w) { w.onclose = null; try { w.close(); } catch (e) { /* ya cerrada */ } } }
-  function lost(k) { const s = SRC[k]; drop(k); if (!s.subs.size) return; if (++s.fails >= 3) { s.downTill = Date.now() + 3 * 6e4; s.fails = 0; } clearTimeout(s.re); s.re = setTimeout(() => connect(k), Math.min(15000, 800 * Math.pow(2, s.fails)) + Math.random() * 400); }
+  function lost(k) { const s = SRC[k]; drop(k); if (!s.subs.size) return; if (++s.fails >= 3) { s.downTill = Date.now() + 3 * 6e4; s.fails = 0; POKE.forEach(f => setTimeout(f, 0)); } clearTimeout(s.re); s.re = setTimeout(() => connect(k), Math.min(15000, 800 * Math.pow(2, s.fails)) + Math.random() * 400); }
   function listen(k, code, fn) {
     const s = SRC[k]; let f = s.subs.get(code);
     if (!f) { f = { fns: new Set(), last: null }; s.subs.set(code, f); if (s.open) send(s, s.sub([code], true)); else connect(k); }
@@ -54,6 +56,7 @@
     if (k === "bt") return (await get(`https://fapi.binance.com/fapi/v1/klines?symbol=${code}&interval=1m&limit=${lim}${e}`)).map(row);
     if (k === "bi") return (await get(`https://fapi.binance.com/fapi/v1/indexPriceKlines?pair=${code}&interval=1m&limit=${lim}${e}`)).map(x => row(x.slice(0, 5)));
     if (k === "hl") { const to = end || Date.now(); return (await get("https://api.hyperliquid.xyz/info", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "candleSnapshot", req: { coin: code, interval: "1m", startTime: to - lim * 6e4, endTime: to } }) })).map(x => row([x.t, x.o, x.h, x.l, x.c, x.v])); }
+    if (k === "gt") { const to = Math.floor((end || Date.now()) / 1000); return (await get(`https://api.gateio.ws/api/v4/futures/usdt/candlesticks?contract=index_${code}&interval=1m&from=${to - lim * 60}&to=${to}`)).map(x => row([x.t * 1000, x.o, x.h, x.l, x.c, 0])); }
     if (k === "kr") { const d = await get(`https://api.kraken.com/0/public/OHLC?pair=${code.replace("/", "")}&interval=1`), a = d && d.result && Object.keys(d.result).filter(x => x !== "last").map(x => d.result[x])[0]; if (!a) throw new Error("kraken"); return a.map(x => row([x[0] * 1000, x[1], x[2], x[3], x[4], x[6]])); } // las últimas 720; no deja pedir más atrás
     return [];
   }
@@ -72,7 +75,7 @@
         const fast = T.combine(C, legs); let lv = T.level(ref, fast);
         if (!lv && now - refEnd > 36e5) lv = T.level(ref, T.combine(await Promise.all(legs.map(l => candles(l[0], l[1], end0))), legs)); // recién abierto: con las de la última sesión
         if (!lv || !fast.length || now - fast[fast.length - 1][0] > 10 * 6e4) { err = "sin nivel"; continue; }
-        return { ok: true, legs, lv, fast, refEnd, src: d.src };
+        return { ok: true, at: now, legs, lv, fast, refEnd, src: d.src };
       } catch (e) { err = String(e && e.message || e); }
     }
     return { ok: false, why: err };
@@ -80,8 +83,11 @@
   function anchor(sym, invoke, maxAge) {
     if (!T.feedOf(sym) || !invoke) return Promise.resolve({ ok: false, why: "sin fuente" });
     const c = A.get(sym), age = c ? Date.now() - c.t : 1e12; if (c && c.busy) return c.p;
-    if (c && c.v && age < (c.v.ok ? maxAge || 50000 : 30000) && !(c.v.ok && c.v.legs.some(l => isDown(l[0])))) return c.p;
-    const e = { t: Date.now(), v: null, busy: true }; e.p = make(sym, invoke).catch(() => ({ ok: false, why: "error" })).then(v => { e.v = v; e.t = Date.now(); e.busy = false; return v; });
+    if (c && c.v && age < (c.v.ok ? (c.v.old ? 15000 : maxAge || 50000) : /cerrado|fiesta/.test(c.v.why) ? 30000 : 8000) && !(c.v.ok && c.v.legs.some(l => isDown(l[0])))) return c.p;
+    const e = { t: Date.now(), v: null, busy: true }; e.p = make(sym, invoke).catch(() => ({ ok: false, why: "error" })).then(v => {
+      const p = c && c.v; // un fallo suelto no apaga lo que ya iba bien: el nivel de hace unos minutos sigue valiendo
+      if (!v.ok && p && p.ok && Date.now() - p.at < 20 * 6e4 && !/cerrado|fiesta/.test(v.why) && !p.legs.some(l => isDown(l[0]))) v = Object.assign({}, p, { old: true });
+      e.v = v; e.t = Date.now(); e.busy = false; return v; });
     A.set(sym, e); return e.p;
   }
   const live = sym => { const c = A.get(sym); return c && c.v && c.v.ok ? c.v : null; };
@@ -97,22 +103,23 @@
     const tick = i => (t, p) => { px[i] = p; lastIn = Date.now(); if (px.length < legs.length || px.some(x => !x)) return; const v = legs.reduce((a, l, j) => a * (l[2] > 0 ? px[j] : 1 / px[j]), 1);
       if (!buf) buf = { t, p: v, hi: v, lo: v }; else { buf.t = Math.max(buf.t, t); buf.p = v; buf.hi = Math.max(buf.hi, v); buf.lo = Math.min(buf.lo, v); } if (!bt) bt = setTimeout(flush, o.every || 60); };
     const unwire = () => { offs.forEach(f => f()); offs = []; legs = null; px = []; };
+    const poke = () => { if (legs && legs.some(l => isDown(l[0]))) check(); };
     const check = async () => {
-      if (!alive) return;
+      if (!alive) return; clearTimeout(tm);
       if (!document.hidden) {
         const v = await anchor(sym, invoke, o.maxAge); if (!alive) return;
         if (!v.ok) { unwire(); say(false); }
         else { if (JSON.stringify(legs) !== JSON.stringify(v.legs)) { unwire(); legs = v.legs; px = new Array(legs.length).fill(0); lastIn = Date.now(); legs.forEach((l, i) => offs.push(listen(l[0], l[1], tick(i)))); }
           say(!v.legs.some(l => isDown(l[0]))); }
       }
-      if (alive) tm = setTimeout(check, o.maxAge ? 60000 : 15000);
+      clearTimeout(tm); if (alive) tm = setTimeout(check, !up ? 9000 : o.maxAge ? 60000 : 15000);
     };
-    check();
-    return () => { alive = false; clearTimeout(tm); clearTimeout(bt); unwire(); };
+    POKE.add(poke); check();
+    return () => { alive = false; POKE.delete(poke); clearTimeout(tm); clearTimeout(bt); unwire(); };
   }
   /* completa las velas de «velas» hasta ahora mismo. Devuelve null si no se puede */
   function fill(sym, bars, asof, key, tf) {
-    const v = live(sym), F = T.feedOf(sym); if (!v || !F || !bars.length) return null; const now = Date.now(), end = Math.max(+asof || 0, v.refEnd);
+    const v = live(sym), F = T.feedOf(sym); if (!v || !F || !bars.length || v.old || Date.now() - v.at > 90000) return null; const now = Date.now(), end = Math.max(+asof || 0, v.refEnd);
     const out = T.complete(bars, v.fast, v.lv, end, now, F.cat, key, F.fut && tf === "1d"); return { bars: out, asof: Math.max(end, v.fast[v.fast.length - 1][0]), label: T.labelOf(v.legs), fut: F.fut };
   }
 
