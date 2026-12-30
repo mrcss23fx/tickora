@@ -131,7 +131,7 @@
   }
   function wd(p) { // como withDerived, pero la etiqueta, el retraso y el historial siguen vivos (son getters)
     const w = withDerived(p); if (w === p || !p) return w;
-    ["label", "delayed", "deep", "live"].forEach(k => { const d = Object.getOwnPropertyDescriptor(p, k); if (d && d.get) Object.defineProperty(w, k, { get: () => p[k], enumerable: true, configurable: true }); });
+    ["label", "delayed", "deep", "live", "fast"].forEach(k => { const d = Object.getOwnPropertyDescriptor(p, k); if (d && d.get) Object.defineProperty(w, k, { get: () => p[k], enumerable: true, configurable: true }); });
     return w;
   }
   function withDerived(p) {
@@ -1682,7 +1682,7 @@
       merge(bars, asof, flowing) {
         if (!alive) return;
         (bars || []).forEach(b => {
-          if (!cur || b.timestamp > cur.timestamp) { cur = Object.assign({}, b); if (asof > lastT) lastT = asof; dirty = true; }
+          if (!cur || b.timestamp > cur.timestamp) { if (cur) emit(); cur = Object.assign({}, b); if (asof > lastT) lastT = asof; dirty = true; }
           else if (b.timestamp === cur.timestamp) {
             cur.open = b.open; cur.high = Math.max(cur.high, b.high); cur.low = Math.min(cur.low, b.low);
             if (asof > lastT || !flowing) { cur.close = b.close; cur.volume = b.volume; if (asof > lastT) lastT = asof; } else cur.volume = Math.max(cur.volume || 0, b.volume || 0);
@@ -1741,24 +1741,32 @@
   }
   const PXT = {}, PXN = { "USATECH.IDX": "el Nasdaq 100 de contado", "USA500.IDX": "el S&P 500 de contado", "USA30.IDX": "el Dow Jones de contado", "USSC2000.IDX": "el Russell 2000 de contado", "JPN.IDX": "el Nikkei de contado", XAU: "el oro de contado", XAG: "la plata de contado", "XPT.CMD": "el platino de contado", "XPD.CMD": "el paladio de contado", "COPPER.CMD": "el cobre de contado", "LIGHT.CMD": "el petróleo WTI de contado", "BRENT.CMD": "el Brent de contado", "GAS.CMD": "el gas natural de contado", EUR: "el euro-dólar", GBP: "la libra-dólar", AUD: "el dólar australiano", NZD: "el dólar neozelandés", USD: "el cambio de contado", BTC: "el bitcoin de contado", ETH: "el ether de contado" };
   function publico(invoke, digits, live) {
-    let delayed = false, deep = false, flowAt = 0;
+    let delayed = false, deep = false, flowAt = 0, fast = ""; // fast: de dónde llega el precio al instante (precios.js)
+    const V = window.TkVivo, canV = (sym, tf) => !!V && V.has(sym) && !isTR(tf) && !(isSec(tf) && /!$/.test(sym)) && (!/!$/.test(sym) || tf === "1d" || (TF_MS[tf] || 0) < 864e5), kOf = tf => t => barKey(t, tf);
     const round = v => +(+v).toFixed(digits);
     const snap = {}; // mercado|marco → última vela de «velas» y hasta qué tick llega (asof)
     const p = {
       id: "publico", nativeFn: tf => isSec(tf) || isTR(tf), // segundos, ticks y rangos: los arma la función «velas» con los ticks de Dukascopy
       get live() { return Date.now() - flowAt < 8000; },
-      get label() { return delayed ? "Precio público · con retraso" : p.live ? "Precio público · en vivo" : "Precio público"; }, get delayed() { return delayed; }, get deep() { return deep; },
+      get fast() { return fast; },
+      get label() { return fast ? "En vivo · " + fast : delayed ? "Precio público · con retraso" : p.live ? "Precio público · en vivo" : "Precio público"; }, get delayed() { return delayed; }, get deep() { return deep; },
       async bars(sym, tf, to, last) {
         if ((isSec(tf) || isTR(tf)) && /!$/.test(sym)) throw new Error("no disponible: los futuros de la fuente pública no tienen ticks");
+        const aP = !to && canV(sym, tf) ? Promise.race([V.anchor(sym, invoke), new Promise(z => setTimeout(z, last ? 6000 : 2500))]) : null; // a la vez que las velas, el nivel de la fuente rápida
         const { data, error } = await invoke("velas", { sym, tf, to: to ? Math.floor(to / 1000) - 1 : undefined, toMs: to && isTR(tf) ? to - 1 : undefined, last: last ? 1 : undefined });
         if (error || !data || data.error) throw new Error((data && data.error) || (error && error.message) || "sin datos");
         delayed = !!data.delayed; deep = !!data.deep; if (data.digits != null && window.TkMarkets) TkMarkets.learn(sym, data.digits);
         if (data.proxy && !PXT[sym + "|" + tf]) { PXT[sym + "|" + tf] = 1; // futuro antiguo en minutos: se dice una vez de dónde salen las velas
           const nm = PXN[String(data.proxy).split("/")[0]] || data.proxy;
           try { window.toast && window.toast(`Velas antiguas de ${sym} en ${tf}: Yahoo no las guarda, así que salen de ${nm}, con el mismo movimiento y llevadas cada día al cierre del futuro.`); } catch (e) { /* nada */ } }
-        const bars = tidyBars(data.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })), tf, data.src !== "dukascopy");
-        const asof = +data.asof || 0;
-        if (!to && bars.length) snap[sym + "|" + tf] = { bar: Object.assign({}, bars[bars.length - 1]), asof, cnt: +data.cnt || 0, size: +data.rs || 0, digits: data.digits != null ? +data.digits : digits };
+        let bars = tidyBars(data.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })), tf, data.src !== "dukascopy");
+        let asof = +data.asof || 0, full = false;
+        if (aP) { // lo que falta hasta ahora mismo, con la fuente rápida
+          await aP; const f = isSec(tf) ? null : V.fill(sym, bars.map(b => [b.timestamp, b.open, b.high, b.low, b.close, b.volume]), asof, kOf(tf), tf);
+          if (f) { full = true; asof = f.asof; delayed = false; fast = (f.fut ? "calculado con " : "") + f.label; bars = f.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })); }
+          else if (!isSec(tf)) fast = "";
+        }
+        if (!to && bars.length) snap[sym + "|" + tf] = { at: Date.now(), full, bar: Object.assign({}, bars[bars.length - 1]), asof, cnt: +data.cnt || 0, size: +data.rs || 0, digits: data.digits != null ? +data.digits : digits };
         return { bars, more: !!data.more, asof };
       },
       /* ticks sueltos desde un momento (para rellenar un corte de los ticks en vivo) */
@@ -1786,18 +1794,45 @@
         }
         const E = tickEngine(tf, cb, round), s0 = snap[sym + "|" + tf];
         if (s0) E.seed(s0.bar, s0.asof);
-        const unT = live && live.subscribe && !/!$/.test(sym) ? live.subscribe(sym, list => {
-          if (!alive || !Array.isArray(list) || !list.length) return;
-          const back = flowAt > 0 && !p.live; flowAt = Date.now(); E.ticks(list);
-          if (back) { clearTimeout(t); t = setTimeout(poll, 400); } // vuelven los ticks tras un corte (pestaña oculta, relevo…): se rellena el hueco
-        }) : null;
-        const poll = async () => {
-          if (!alive) return;
-          try { const r = await p.bars(sym, tf, null, true); if (alive) E.merge(r.bars.slice(-2), r.asof, p.live); } catch (e) { /* lo intenta otra vez */ }
-          if (alive) t = setTimeout(poll, p.live ? 60000 : 15000);
+        /* precio de siempre («vivo»): solo si no hay fuente rápida o si se ha caído */
+        let unT = null;
+        const slow = on => {
+          if (!on) { if (unT) { unT(); unT = null; } return; }
+          if (unT || !alive || !live || !live.subscribe || /!$/.test(sym)) return;
+          unT = live.subscribe(sym, list => {
+            if (!alive || !Array.isArray(list) || !list.length) return;
+            const back = flowAt > 0 && !p.live; flowAt = Date.now(); E.ticks(list);
+            if (back) { clearTimeout(t); t = setTimeout(poll, 400); } // vuelven los ticks tras un corte (pestaña oculta, relevo…): se rellena el hueco
+          });
         };
-        t = setTimeout(poll, 15000);
-        return () => { alive = false; clearTimeout(t); E.stop(); if (unT) unT(); };
+        /* fuente rápida: antes de mover la vela tiene que estar relleno el hueco hasta ahora (si no, faltarían velas) */
+        const useV = canV(sym, tf), dayFut = useV && /!$/.test(sym) && tf === "1d"; let up = false, whole = !!(s0 && s0.full && Date.now() - s0.at < 60000) || isSec(tf), dayBar = whole && s0 ? Object.assign({}, s0.bar) : null, lateT = null;
+        const now2 = () => { clearTimeout(t); t = setTimeout(poll, 50); };
+        const unV = useV ? V.subscribe(sym, invoke, list => {
+          if (!alive) return; if (flowAt > 0 && Date.now() - flowAt > 60000 && !isSec(tf)) { whole = false; now2(); } flowAt = Date.now(); // tras un corte largo se rellena primero
+          if (!whole) return;
+          if (!dayFut) { E.ticks(list); return; }
+          if (!dayBar || window.TkFast.ny(dayBar.timestamp).day !== window.TkFast.sessDay(Date.now())) return; // diaria de futuros: su hora no es la de las demás
+          list.forEach(x => { const v = round(x[1]); dayBar.close = v; dayBar.high = Math.max(dayBar.high, v); dayBar.low = Math.min(dayBar.low, v); }); cb(Object.assign({}, dayBar));
+        }, on => {
+          up = on; clearTimeout(lateT); slow(!on);
+          if (on) { if (isSec(tf)) fast = V.label(sym); if (!whole) now2(); } else { fast = ""; whole = isSec(tf); now2(); }
+        }) : null;
+        if (!useV) slow(true); else lateT = setTimeout(() => { if (!up) slow(true); }, 5000);
+        const poll = async () => {
+          if (!alive) return; clearTimeout(t);
+          try {
+            const r = await p.bars(sym, tf, null, true), sn = snap[sym + "|" + tf];
+            if (alive && r.bars.length) {
+              if (dayFut) { dayBar = Object.assign({}, r.bars[r.bars.length - 1]); cb(Object.assign({}, dayBar)); }
+              else { const c = E.cur, i = c ? r.bars.findIndex(b => b.timestamp >= c.timestamp) : -1; E.merge(r.bars.slice(i < 0 ? -2 : Math.min(Math.max(0, i - 1), r.bars.length - 2)), r.asof, p.live && whole); }
+              if (up && sn && sn.full) whole = true;
+            }
+          } catch (e) { /* lo intenta otra vez */ }
+          if (alive) { clearTimeout(t); t = setTimeout(poll, up && !whole ? 5000 : p.live ? 60000 : 15000); }
+        };
+        t = setTimeout(poll, useV && !whole ? 4000 : 15000);
+        return () => { alive = false; clearTimeout(t); clearTimeout(lateT); E.stop(); if (unT) unT(); if (unV) unV(); };
       }
     };
     return p;

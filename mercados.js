@@ -318,7 +318,7 @@
   function tagOf(m, extra) {
     if (extra) return extra;
     if (m.c === "cry") return "Cripto · Binance";
-    if (m.c === "fut") return "Futuro" + (m.ex ? " · " + m.ex : "") + " · 10 min de retraso";
+    if (m.c === "fut") return "Futuro" + (m.ex ? " · " + m.ex : "") + (window.TkVivo && TkVivo.has(m.s) ? " · en vivo, calculado" : " · 10 min de retraso");
     if (m.c === "otro") return "Tu bróker";
     return (CATN[m.c] || "Mercado") + (m.cc && CC[m.cc] ? " · " + CC[m.cc] : "");
   }
