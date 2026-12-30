@@ -71,10 +71,10 @@ export const RULES: Record<string, Rule> = {
 };
 
 /* de dónde se lee cada cosa ese día */
-export function where(src: Rule["src"], d: Day, blsKey?: string): { url: string; init?: RequestInit; json?: boolean } {
+export function where(src: Rule["src"], d: Day, blsKey?: string): { url: string; init?: RequestInit; json?: boolean; pdf?: boolean } {
   const k = `${d.y}${p2(d.m)}${p2(d.d)}`, pm = back(d, 1);
   if (src === "bls") return { url: `https://api.bls.gov/publicAPI/${blsKey ? "v2" : "v1"}/timeseries/data/`, json: true, init: { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seriesid: BLS_IDS, startyear: String(d.y - 2), endyear: String(d.y), ...(blsKey ? { registrationkey: blsKey } : {}) }) } };
-  if (src === "dol") return { url: `https://www.dol.gov/newsroom/releases/eta/eta${k}` };
+  if (src === "dol") return { url: `https://oui.doleta.gov/press/${d.y}/${p2(d.m)}${p2(d.d)}${String(d.y).slice(2)}.pdf`, pdf: true };
   if (src === "fed") return { url: `https://www.federalreserve.gov/newsevents/pressreleases/monetary${k}a.htm` };
   if (src === "pce") return { url: `https://www.bea.gov/news/${d.y}/personal-income-and-outlays-${MES[pm.m - 1].toLowerCase()}-${pm.y}` };
   if (src === "pib") return { url: "https://www.bea.gov/news/glance" };
@@ -87,7 +87,7 @@ export const evId = (e: Ev) => new Date(e.date).toISOString().slice(0, 16) + "|"
 export const every = (src: string, age: number) => (age < 30 * 6e4 ? (src === "bls" ? 5 : 2) : age < 6 * 36e5 ? (src === "bls" ? 60 : 20) : 360) * 6e4;
 
 /* pone «actual» en las noticias que ya han salido */
-export async function addReal(events: Ev[], store: Store, opt: { now?: number; fetch?: typeof fetch; blsKey?: string; log?: (s: string) => void } = {}): Promise<Ev[]> {
+export async function addReal(events: Ev[], store: Store, opt: { now?: number; fetch?: typeof fetch; blsKey?: string; pdf?: (b: ArrayBuffer) => Promise<string>; log?: (s: string) => void } = {}): Promise<Ev[]> {
   const now = opt.now ?? Date.now(), get = opt.fetch || fetch, log = opt.log || (() => {});
   const due = events.filter(e => e.country === "USD" && !e.actual && Object.hasOwn(RULES, e.title) && Date.parse(e.date) <= now && now - Date.parse(e.date) < 40 * 864e5);
   if (!due.length) return events;
@@ -102,7 +102,7 @@ export async function addReal(events: Ev[], store: Store, opt: { now?: number; f
         if (!await store.claim("try|" + (src === "bls" || src === "censo" || src === "pib" ? src : k), every(src, age))) return null;
         const r = await get(w.url, { ...w.init, headers: { "User-Agent": "Tickora/1.0 (calendario)", ...(w.init?.headers || {}) }, signal: AbortSignal.timeout(6000) });
         if (!r.ok) { log(`${src} ${r.status}`); await r.body?.cancel(); return null; }
-        return w.json ? await r.json() : await r.text();
+        return w.json ? await r.json() : w.pdf ? (opt.pdf ? await opt.pdf(await r.arrayBuffer()) : null) : await r.text();
       })());
       const raw = await shared.get(key); if (!raw) return;
       for (const e of list) { const v = RULES[e.title].get(raw, d); if (v) { val[evId(e)] = v; neu.push({ id: evId(e), val: v }); } else log(`${src}: sin dato para ${e.title}`); }

@@ -2,6 +2,7 @@
 // Lee el calendario semanal público en JSON y lo devuelve limpio, con caché de 20 minutos.
 // El resultado («Real») de las de EE. UU. lo añade real.ts desde los organismos oficiales y se guarda en public.news_real.
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { extractText, getDocumentProxy } from "npm:unpdf@1";
 import { addReal, type Ev, type Store } from "./real.ts";
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -25,11 +26,12 @@ const store: Store = {
     return !!(ins && ins.length);
   },
 };
+const pdf = async (b: ArrayBuffer) => (await extractText(await getDocumentProxy(new Uint8Array(b)), { mergePages: true })).text; // el paro semanal sale en PDF
 let blsKey: string | undefined, keyRead = false; // clave gratuita de BLS, opcional: app_secrets, k = "bls"
 async function withReal(events: Ev[]): Promise<Ev[]> {
   try {
     if (!keyRead) { const { data } = await sb.from("app_secrets").select("v").eq("k", "bls").maybeSingle(); blsKey = data?.v || undefined; keyRead = true; }
-    return await addReal(events, store, { blsKey, log: (s) => console.log(s) });
+    return await addReal(events, store, { blsKey, pdf, log: (s) => console.log(s) });
   } catch (e) { console.log("real: " + String(e)); return events; } // sin resultado, pero el calendario sale igual
 }
 let cache: { t: number; events: Ev[] } | null = null;
@@ -62,7 +64,7 @@ Deno.serve(async (req) => {
   if (cron) {
     const { data } = await sb.from("app_secrets").select("v").eq("k", "cron").maybeSingle(); if (!data?.v || cron !== data.v) return new Response("no", { status: 401 });
     const log: string[] = [], { prueba } = await req.json();
-    const r = await addReal(prueba, { read: async () => ({}), save: async () => {}, claim: async () => true }, { log: (s) => log.push(s) });
+    const r = await addReal(prueba, { read: async () => ({}), save: async () => {}, claim: async () => true }, { pdf, log: (s) => log.push(s) });
     return new Response(JSON.stringify({ r: r.map((e) => [e.title, e.actual || null]), log }), { headers: { "Content-Type": "application/json" } });
   }
   try {

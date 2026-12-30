@@ -30,4 +30,7 @@ test("pregunta una vez por organismo, guarda y no repite", async () => {
   const a = await R.addReal(E, store, { now, fetch: f }); assert.strictEqual(a[0].actual, "0.2%"); assert.ok(!a[1].actual && !a[2].actual && !a[3].actual); assert.strictEqual(n, 1);
   const b = await R.addReal(E, store, { now, fetch: f }); assert.strictEqual(b[0].actual, "0.2%"); assert.strictEqual(n, 1);
   const c = await R.addReal([ev("Unemployment Claims", "2026-12-10T08:30:00-05:00")], store, { now, fetch: async () => { throw new Error("caído"); } }); assert.ok(!c[0].actual); });
+test("el paro semanal se lee del PDF de ese día", async () => {
+  let u; const st = { read: async () => ({}), save: async () => {}, claim: async () => true }, a = await R.addReal([ev("Unemployment Claims", "2026-12-10T08:30:00-05:00")], st, { now: Date.parse("2026-12-10T13:31:00Z"), fetch: async x => { u = x; return new Response("%PDF"); }, pdf: async () => "Thursday, December 10, 2026 the advance figure for seasonally adjusted initial claims was 193,000, an" });
+  assert.strictEqual(a[0].actual, "193K"); assert.strictEqual(u, "https://oui.doleta.gov/press/2026/121026.pdf"); });
 test("no pasa de las 25 preguntas al día de BLS", () => { let t = 0, n = 0; while (t < 864e5) { n++; t += R.every("bls", t); } assert.ok(n <= 20, n); });
