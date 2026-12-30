@@ -17,7 +17,7 @@ const ok = (n, c, x) => { console.log((c ? "OK  " : "MAL ") + n + (c || x === un
     const nt = (document.querySelector(".nx-pl>div") || {}).innerText || "";
     location.hash = "#hoy"; await new Promise(r => setTimeout(r, 900));
     const ht = document.querySelector("main").innerText;
-    return { aff, my: A.myMarkets(), nt, nCad: /CAD|BOC|Canad/.test(nt), nUsd: /USD|FOMC|Fed/.test(nt), hCad: /CAD BOC/.test(ht), hUsd: /FOMC/.test(ht) };
+    return { aff, my: A.myMarkets(), nt, nCad: /\bCAD\b|BOC|Canad/.test(nt), nUsd: /\bUSD\b/.test(nt), hCad: /CAD BOC/.test(ht), hUsd: /FOMC/.test(ht) };
   });
   ok("regla de divisas", r.aff.join() === "XAUUSD|USD=true,XAUUSD|CAD=false,EURUSD|EUR=true,MNQ1!|USD=true,GER40|EUR=true,XAUUSD|AUD=false,GBPAUD|AUD=true", r.aff);
   ok("Noticias: «La próxima fuerte» es la de USD y no la de CAD para quien opera oro", !r.nCad && r.nUsd, r);
