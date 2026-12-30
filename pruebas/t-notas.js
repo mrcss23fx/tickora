@@ -16,12 +16,12 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   const W = ms => page.waitForTimeout(ms), shot = async (n, full) => { if (SHOT) await page.screenshot({ path: `${SHOT}/${n}-${MOB ? "movil" : "ordenador"}${THEME ? "-claro" : ""}.png`, fullPage: !!full }); };
   const names = () => page.$$eval(".nt-c a>b", L => L.map(x => x.textContent));
   const menu = async (id, k) => { await page.click(`[data-ntm=${id}]`); await page.click(`.nt-pop [data-k=${k}]`); await W(150); };
-  await page.waitForSelector("[data-ntnew]"); await W(500); await shot("notas-vacia"); ok("siete maneras de empezar, con su dibujo", (await page.$$("[data-ntnew]")).length === 7 && (await page.$$(".nt-new .hj-th")).length === 6); ok("sin hojas, invita a empezar", (await page.$$(".nt-c")).length === 0 && !(await page.$("#ntQ")));
+  await page.waitForSelector("[data-ntnew]"); await W(500); await shot("notas-vacia"); ok("sin hojas, invita a empezar", (await page.$$(".nt-c")).length === 1 && !!(await page.$(".nt-add")) && !(await page.$("#ntQ")));
   await page.evaluate(P => { const S = TKAPP.S; S.pages = P; S.pagesLoaded = true; S.lastView = null; TKAPP.render(); }, PAGES);
   await page.waitForSelector(".nt-c"); await W(500);
   ok("salen las hojas y no las páginas de texto", (await names()).join("|") === "Ruptura del martes|Niveles del oro|Lo que aprendí en la semana|Ideas sueltas", await names());
   ok("nada se sale de la pantalla", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); await shot("notas");
-  await menu("h3", "pin"); ok("fijar la sube arriba", (await names())[0] === "Lo que aprendí en la semana" && /Fijada/.test(await page.textContent(".nt-c small")), await names());
+  await menu("h3", "pin"); ok("fijar la sube arriba", (await names())[0] === "Lo que aprendí en la semana" && /Fijada/.test(await page.textContent(".nt-c a small")), await names());
   await menu("h2", "name"); await page.keyboard.type("Oro: niveles"); await page.keyboard.press("Enter"); await W(150); ok("cambiar nombre", (await names()).includes("Oro: niveles"), await names());
   await menu("h1", "copy"); ok("duplicar", (await names()).includes("Ruptura del martes (copia)"), await names());
   await page.click("[data-ntm=h2]"); await shot("notas-opciones"); await page.keyboard.press("Escape"); ok("Escape cierra las opciones", !(await page.$(".nt-pop")));
@@ -30,6 +30,7 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   for (const [k, t] of [["dia", "Antes de empezar"], ["semana", "Repaso del"], ["libro", "Tu historia"], ["textos", "Chequeo antiguo"]]) { await page.evaluate(k => { location.hash = "#diario/" + k; }, k); await W(500); ok(`lo de antes: ${k}`, (await page.textContent("#main")).includes(t) && !!(await page.$(".nt-back"))); }
   await page.click("[data-djtab=hoy]"); await W(300); ok("las pestañas de antes siguen funcionando", /#diario\/dia$/.test(page.url())); await page.click(".nt-back"); await W(300);
   const its = () => page.evaluate(() => TK_HOJA.live.items);
+  await page.evaluate(() => { TK_NOTAS.on = TkKits.LIST.map(x => x[0]); location.hash = "#hoy"; }); await W(300); // las preparadas están guardadas hasta que les toque: se enseñan solo para probarlas
   const start = async k => { await page.evaluate(() => { location.hash = "#diario"; }); await page.waitForSelector("[data-ntnew]"); await W(250); await page.click(`[data-ntnew="${k}"]`); await page.waitForSelector(".hj-stage"); await W(500); };
   const tapOn = async re => { // toca el principio del primer texto que encaje
     const q = await page.evaluate(s => { const r = new RegExp(s), i = TK_HOJA.live.items.find(x => x.t === "text" && r.test(x.v || x.ph)), v = TK_HOJA.live.view, b = document.querySelector(".hj-stage").getBoundingClientRect(); return [b.left + (i.x + 7) * v.Z + v.ox, b.top + (i.y + 9) * v.Z + v.oy]; }, re);
@@ -47,7 +48,7 @@ let bad = 0; const ok = (n, c, x) => { console.log(c ? "OK" : "NO", n, c ? "" : 
   await start("trade"); await W(400); ok("sin operaciones, ofrece un gráfico", (await page.$$(".xmodal")).length === 1); await page.keyboard.press("Escape"); await W(150);
   await page.evaluate(() => { location.hash = "#diario"; }); await W(400); const n0 = (await names()).length;
   await start(""); await shot("notas-en-blanco"); await page.click(".hj-back"); await page.waitForSelector("[data-ntnew]"); await W(300); ok("una hoja en blanco sin tocar no se queda guardada", (await names()).length === n0, await names());
-  await start(""); await page.click('.hj-empty [data-go="check"]'); await page.keyboard.type("Uno"); await page.keyboard.press("Enter"); await page.keyboard.type("Dos"); await page.keyboard.press("Enter"); await page.keyboard.press("Escape"); await W(150);
+  await start(""); await page.keyboard.type("[] Uno"); await page.keyboard.press("Enter"); await page.keyboard.type("Dos"); await page.keyboard.press("Enter"); await page.keyboard.press("Escape"); await W(150);
   ok("la lista sigue sola", (await its())[0].v.split("\n").join("|") === "☐ Uno|☐ Dos", (await its())[0]);
   await page.click(".hj-back"); await page.waitForSelector("[data-ntnew]"); await W(300);
   const n = (await names()).length; await menu("h4", "del"); await W(200); await page.getByRole("button", { name: "Borrar", exact: true }).last().click(); await W(300); ok("quitar una hoja pregunta antes", (await names()).length === n - 1, await names());

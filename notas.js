@@ -4,6 +4,8 @@
 (function () {
   "use strict";
   const A = window.TKAPP, V = window.TK_VIEWS, D = window.TK_DIARIO; if (!A || !V || !D || !window.TK_HOJA) return;
+  /* hojas preparadas (hoja-kits.js) que se enseñan: el dueño quiere perfeccionarlas y añadirlas de una en una. Ahora, ninguna */
+  const N = window.TK_NOTAS = { on: [] };
   const { S, sb, esc, toast, render } = A, DI0 = V.diario;
   const OLD = { dia: "hoy", semana: "semana", libro: "libro", textos: "cuaderno" };
   const ic = (d, s = 18) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
@@ -22,14 +24,15 @@
   /* las hojas ya empezadas, con su dibujo de verdad en miniatura */
   function starts() {
     const o = window.TK_HOJA.kitOpts(false);
-    return TkKits.LIST.map(([k, t, d]) => `<button type="button" data-ntnew="${k}">${window.TK_HOJA.thumb({ hoja: { v: 2, it: TkKits.cover(k, o) } })}<b>${t}</b><small>${d}</small></button>`).join("");
+    return TkKits.LIST.filter(x => N.on.includes(x[0])).map(([k, t, d]) => `<button type="button" data-ntnew="${k}">${window.TK_HOJA.thumb({ hoja: { v: 2, it: TkKits.cover(k, o) } })}<b>${t}</b><small>${d}</small></button>`).join("");
   }
   function list() {
     const q = norm(S.ntQ).trim(), hit = p => norm((p.title || "") + " " + plain(p)).includes(q), L = hojas().filter(p => !q || hit(p)), TX = q ? textos().filter(p => !p.isTpl && hit(p)) : [];
     if (!S.pagesLoaded) return `<div class="small muted" aria-busy="true">Cargando tus hojas…</div>`;
     if (q && !L.length && !TX.length) return `<p class="small muted">Nada coincide con «${esc(S.ntQ)}».</p>`;
-    if (!L.length && !TX.length) return `<section class="nt-s"><h2>Mis hojas</h2><p class="nt-no">Aquí se guardan solas las hojas que hagas. Empieza por cualquiera de arriba.</p></section>`;
-    return (L.length ? `<section class="nt-s"><h2>Mis hojas</h2><div class="nt-g">${L.filter(p => p.pin).concat(L.filter(p => !p.pin)).map(card).join("")}</div></section>` : "")
+    const add = `<button type="button" class="nt-c nt-add" data-ntnew=""><span>${ic(PLUS, 34)}</span><b>Nueva hoja</b><small>En blanco</small></button>`;
+    if (!q && !L.length) return `<div class="nt-g">${add}<p class="nt-no">Aquí verás tus hojas. Se guardan solas.</p></div>`;
+    return (L.length ? `<section class="nt-s"><div class="nt-g">${q ? "" : add}${L.filter(p => p.pin).concat(L.filter(p => !p.pin)).map(card).join("")}</div></section>` : "")
       + (TX.length ? `<section class="nt-s"><h2>En tus páginas de texto</h2><div class="pggrid">${TX.map(D.pageCard).join("")}</div></section>` : "");
   }
   function view(r) {
@@ -39,7 +42,7 @@
     const n = hojas().length, nt = textos().length;
     const old = [["dia", "Día a día", "Por qué entraste en cada operación"], ["semana", "Repaso de la semana", "Lo que escribiste, junto"], ["libro", "Tu libro", "Tu historia, que se escribe sola"], ["textos", "Páginas de texto y plantillas", S.pagesLoaded && nt ? `${nt} ${nt === 1 ? "guardada" : "guardadas"}` : "Con preguntas ya puestas"]];
     return `<div class="stack nt" style="gap:22px"><div class="xhead"><div><h1>Tus <em>hojas</em></h1><div class="small muted">Tu cuaderno: escribe, dibuja y analiza el gráfico en una hoja en blanco</div></div>${n > 3 || S.ntQ ? `<label class="nt-q">${ic(LUPA, 16)}<input id="ntQ" type="search" placeholder="Buscar en tus hojas" value="${esc(S.ntQ || "")}" aria-label="Buscar en tus hojas"></label>` : ""}</div>
-      <section class="nt-s"><h2>Empezar una hoja</h2><div class="nt-new"><button type="button" class="nt-n1" data-ntnew=""><span class="hj-thw">${ic(PLUS, 34)}</span><b>En blanco</b><small>Vacía, a tu manera</small></button>${starts()}</div></section>
+      ${N.on.length ? `<section class="nt-s"><h2>Hojas ya empezadas</h2><div class="nt-new">${starts()}</div></section>` : ""}
       <div id="ntL" class="nt-l">${list()}</div>
       <details class="nt-old"${S.ntOld ? " open" : ""}><summary>${ic(GO, 16)}<span><b>Lo de antes</b><small>Tus notas anteriores siguen aquí, no se ha borrado nada</small></span></summary><div class="nt-og">${old.map(([k, t, d]) => `<a href="#diario/${k}"><b>${t}</b><small>${d}</small></a>`).join("")}</div></details></div>`;
   }
@@ -86,16 +89,15 @@
     let done = false; const end = ok => { if (done) return; done = true; const v = inp.value.trim(); inp.remove(); b.style.visibility = ""; if (ok && v !== (p.title || "")) put(p, { title: v }); };
     inp.onblur = () => end(true); inp.onkeydown = e => { if (e.key === "Enter") end(true); else if (e.key === "Escape") end(false); };
   }
-  function bindList() { document.querySelectorAll("[data-ntm]").forEach(b => { b.onclick = () => { const p = (S.pages || []).find(x => x.id === b.dataset.ntm); if (p) openMenu(b, p); }; }); }
+  function bindList() { document.querySelectorAll("[data-ntnew]").forEach(b => { b.onclick = () => { b.disabled = true; create(b.dataset.ntnew); }; }); document.querySelectorAll("[data-ntm]").forEach(b => { b.onclick = () => { const p = (S.pages || []).find(x => x.id === b.dataset.ntm); if (p) openMenu(b, p); }; }); }
   function bind(r) {
     if (r && OLD[r.id]) { DI0.bind({ view: "diario" }); document.querySelectorAll("[data-djtab]").forEach(b => { b.onclick = () => { location.hash = "#diario/" + Object.keys(OLD).find(k => OLD[k] === b.dataset.djtab); }; }); return; }
     if (r && r.id) return DI0.bind(r);
     S.pgRead = false;
-    document.querySelectorAll("[data-ntnew]").forEach(b => { b.onclick = () => { b.disabled = true; create(b.dataset.ntnew); }; });
     const q = document.getElementById("ntQ"); if (q) q.oninput = () => { S.ntQ = q.value; document.getElementById("ntL").innerHTML = list(); bindList(); };
     const d = document.querySelector(".nt-old"); if (d) d.ontoggle = () => { S.ntOld = d.open; };
     bindList();
   }
   V.diario = { view, bind };
-  window.TK_NOTAS = { create };
+  N.create = create;
 })();

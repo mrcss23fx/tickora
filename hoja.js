@@ -12,13 +12,13 @@
     hl: '<path d="M6 11l6.5-7 4 3.7-6.6 6.8H7.6L6 13z"/><path d="M6.6 13.8L4 16.5h4"/><path d="M11 17h6"/>', era: '<path d="M8 16.5l-4.3-4.3a1.4 1.4 0 010-2l6.4-6.4a1.4 1.4 0 012 0l4 4a1.4 1.4 0 010 2l-6.6 6.7z"/><path d="M7 7l6.3 6.3M8 16.5h8.5"/>',
     text: '<path d="M4 6V4h12v2M10 4v12.5M7.5 16.5h5"/>', shape: '<rect x="3" y="3" width="8.5" height="8.5" rx="1.5"/><circle cx="12.8" cy="12.8" r="4.2"/>',
     els: '<path d="M6 3v2.5M6 13v4M14 3v4M14 14.5V17"/><rect x="4" y="5.5" width="4" height="7.5" rx="1"/><rect x="12" y="7" width="4" height="7.5" rx="1" fill="currentColor"/>', chart: '<path d="M3 3v14h14"/><path d="M6 12.5l3-4 2.5 2.2L16 5.5"/>', lista: '<rect x="3" y="3" width="5.500" height="5.500" rx="1.500"/><rect x="3" y="11.500" width="5.500" height="5.500" rx="1.500"/><path d="M11.500 5.800H17M11.500 14.200H17M4.500 5.800l1 1 1.800-2.200"/>', img: '<rect x="3" y="4" width="14" height="12" rx="2"/><circle cx="7.3" cy="8.2" r="1.3"/><path d="M4 14.5l4-3.6 2.6 2.2 2.6-2.8 3.4 3.6"/>',
-    undo: '<path d="M7 4L3.5 7.5 7 11"/><path d="M3.5 7.5H12a4.5 4.5 0 010 9H8"/>', redo: '<path d="M13 4l3.5 3.5L13 11"/><path d="M16.5 7.5H8a4.5 4.5 0 000 9h4"/>', more: '<path d="M4.5 10h0M10 10h0M15.5 10h0" stroke-width="2.6"/>', back: '<path d="M12.5 4.5L7 10l5.5 5.5"/>',
+    more2: '<path d="M10 4v12M4 10h12"/>', undo: '<path d="M7 4L3.5 7.5 7 11"/><path d="M3.5 7.5H12a4.5 4.5 0 010 9H8"/>', redo: '<path d="M13 4l3.5 3.5L13 11"/><path d="M16.5 7.5H8a4.5 4.5 0 000 9h4"/>', more: '<path d="M4.5 10h0M10 10h0M15.5 10h0" stroke-width="2.6"/>', back: '<path d="M12.5 4.5L7 10l5.5 5.5"/>',
     full: '<path d="M3 7V3h4M17 7V3h-4M3 13v4h4M17 13v4h-4"/>', small: '<path d="M7 3v4H3M13 3v4h4M7 17v-4H3M13 17v-4h4"/>', hand: '<path d="M6 10V5.2a1.2 1.2 0 012.4 0V9 3.9a1.2 1.2 0 012.4 0V9 4.8a1.2 1.2 0 012.4 0V10 7a1.2 1.2 0 012.3 0v5a5 5 0 01-5 5h-1a5 5 0 01-4-2l-3-4.4a1.2 1.2 0 012-1.3z"/>',
     dup: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V4.5A1.5 1.5 0 0011.5 3h-7A1.5 1.5 0 003 4.5v7A1.5 1.5 0 004.5 13H7"/>', del: '<path d="M4 6h12M8 6V4h4v2M5.5 6l.8 10.5h7.4L14.5 6"/>', name: '<path d="M3 5.5h8l5.5 4.5L11 14.5H3z"/>', flip: '<path d="M6 16V4M3 7l3-3 3 3M14 4v12M11 13l3 3 3-3"/>', order: '<rect x="3" y="3" width="9" height="9" rx="1.5" fill="currentColor" fill-opacity=".35"/><rect x="8" y="8" width="9" height="9" rx="1.5"/>',
     paper: '<path d="M10 2.8a7.2 7.2 0 1 0 0 14.4c1 0 1.5-.6 1.5-1.4 0-.9-.7-1.2-.7-2 0-.7.6-1.3 1.4-1.3h1.6a3.4 3.4 0 0 0 3.4-3.4c0-3.600-3.200-6.300-7.200-6.300z"/><path d="M6.500 10h0M8 6.500h0M12 6.300h0" stroke-width="2.400"/>',
     fit: '<path d="M3 7V4a1 1 0 011-1h3M13 3h3a1 1 0 011 1v3M17 13v3a1 1 0 01-1 1h-3M7 17H4a1 1 0 01-1-1v-3"/><circle cx="10" cy="10" r="2"/>', check: '<path d="M4.5 10.5l3.5 3.5 7.5-8"/>', down: '<path d="M10 3v10M6 9l4 4 4-4M4 17h12"/>', day: '<rect x="3" y="4.5" width="14" height="12.5" rx="2"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4"/>', x: '<path d="M5 5l10 10M15 5L5 15"/>'
   };
-  const TOOLS = [["sel", "Elegir", "Elegir y mover (V)"], ["pen", "Lápiz", "Lápiz (L)"], ["hl", "Marcador", "Marcador (M)"], ["era", "Borrar", "Borrar dibujos (B). Los gráficos y las imágenes se quitan eligiéndolos"], ["text", "Texto", "Texto (T)"], ["shape", "Formas", "Líneas, flechas, rectángulos y círculos"], ["els", "Elementos", "Velas, niveles, operaciones y etiquetas"], ["chart", "Gráfico", "Traer un gráfico de verdad"], ["img", "Imagen", "Añadir una imagen (o pégala con Ctrl+V)"]];
+  const TOOLS = [["sel", "Elegir", "Elegir y mover"], ["pen", "Lápiz", "Lápiz y marcador"], ["era", "Goma", "Borrar dibujos y textos. Los gráficos y las imágenes se quitan eligiéndolos"], ["text", "Texto", "Escribir. También puedes teclear sin más o hacer doble clic en un hueco"], ["shape", "Formas", "Líneas, flechas, rectángulos y círculos"], ["more", "Añadir", "Imagen, gráfico, notas, listas, velas y niveles"]];
   /* cada elemento: [clave, nombre, dibujo de muestra 44×30] */
   const SHAPES = [["line", "Línea", '<path d="M6 25L38 5"/>'], ["arrow", "Flecha", '<path d="M6 25L38 5M28 5h10v10"/>'], ["rect", "Rectángulo", '<rect x="7" y="5" width="30" height="20" rx="3"/>'], ["oval", "Círculo", '<ellipse cx="22" cy="15" rx="15" ry="10.5"/>']];
   const ELS = [
@@ -61,15 +61,15 @@
         <button type="button" class="hj-b hj-pb" data-a="paper" title="Color y fondo de la hoja" aria-label="Fondo de la hoja" aria-haspopup="true">${I(IC.paper)}<span>Fondo</span></button>
         <button type="button" class="hj-b hj-pc" data-a="full" title="Pantalla completa" aria-label="Pantalla completa">${I(IC.full)}</button>
         <button type="button" class="hj-b" data-a="menu" title="Más opciones" aria-label="Más opciones" aria-haspopup="true">${I(IC.more)}</button></header>
-      <div class="hj-body"><nav class="hj-tools" role="toolbar" aria-label="Herramientas">${TOOLS.map(([k, l, t]) => `<button type="button" data-t="${k}" title="${esc(t)}" aria-label="${esc(l)}">${I(IC[k], 21)}<span>${l}</span></button>`).join("")}</nav>
+      <div class="hj-body"><nav class="hj-tools" role="toolbar" aria-label="Herramientas">${TOOLS.map(([k, l, t]) => `<button type="button" data-t="${k}" title="${esc(t)}" aria-label="${esc(l)}">${I(k === "more" ? IC.more2 : IC[k], 21)}<span>${l}</span></button>`).join("")}</nav>
         <div class="hj-stage" tabindex="0" role="application" aria-label="Hoja en blanco"><svg class="hj-svg"><g class="hj-w"><g class="hj-it"></g><g class="hj-tmp"></g></g><g class="hj-ui"></g></svg>
-          <div class="hj-empty"><b>¿Por dónde empiezas?</b><span>Toca una opción o dibuja directamente en la hoja.</span>
-            <div class="hj-st">${[["write", "text", "Escribir"], ["draw", "pen", "Dibujar"], ["chart", "chart", "Un gráfico"], ["trade", "els", "Una operación"], ["photo", "img", "Una foto"], ["check", "lista", "Una lista"]].map(([k, i, l]) => `<button type="button" data-go="${k}">${I(IC[i], 22)}<span>${l}</span></button>`).join("")}</div>
-            <span>O con la hoja ya preparada</span><div class="hj-st2">${[["plan", "Plan del día"], ["semana", "Repaso de la semana"], ["patron", "Guardar un patrón"], ["ejemplo", "Ver un ejemplo"]].map(([k, l]) => `<button type="button" data-kit="${k}">${l}</button>`).join("")}</div></div>
-          <div class="hj-opt" role="toolbar" aria-label="Opciones" hidden></div><div class="hj-hint" role="status" hidden></div>
-          <div class="hj-zoom"><button type="button" data-a="hand" title="Mover la hoja (H). También con la barra espaciadora o con dos dedos" aria-label="Mover la hoja">${I(IC.hand, 18)}</button><button type="button" data-a="zo" aria-label="Alejar">−</button><button type="button" data-a="z1" class="hj-pct" title="Tamaño normal" aria-label="Tamaño normal">100 %</button><button type="button" data-a="zi" aria-label="Acercar">+</button><button type="button" data-a="fit" title="Ver toda la hoja" aria-label="Ver toda la hoja">${I(IC.fit, 18)}</button></div></div></div>
+          <div class="hj-empty"><b>Tu hoja en blanco</b><span>Empieza a escribir o a dibujar, sin más. O elige:</span>
+            <div class="hj-st">${[["write", "text", "Escribir"], ["draw", "pen", "Dibujar"], ["photo", "img", "Imagen"], ["chart", "chart", "Gráfico"]].map(([k, i, l]) => `<button type="button" data-go="${k}">${I(IC[i], 22)}<span>${l}</span></button>`).join("")}</div>
+            </div>
+          <div class="hj-opt" role="toolbar" aria-label="Opciones" hidden></div><div class="hj-act" role="toolbar" aria-label="Lo elegido" hidden></div><div class="hj-hint" role="status" hidden></div>
+          <div class="hj-zoom"><button type="button" data-a="hand" title="Mover la hoja. También con la barra espaciadora o con dos dedos" aria-label="Mover la hoja">${I(IC.hand, 18)}</button><button type="button" data-a="zo" aria-label="Alejar">−</button><button type="button" data-a="z1" class="hj-pct" title="Tamaño normal" aria-label="Tamaño normal">100 %</button><button type="button" data-a="zi" aria-label="Acercar">+</button><button type="button" data-a="fit" title="Ver toda la hoja" aria-label="Ver toda la hoja">${I(IC.fit, 18)}</button></div></div></div>
       <input type="file" accept="image/*" hidden>`;
-    const $ = q => root.querySelector(q), stage = $(".hj-stage"), W = $(".hj-w"), GI = $(".hj-it"), TMP = $(".hj-tmp"), UI = $(".hj-ui"), OPT = $(".hj-opt"), HN = $(".hj-hint"), title = $(".hj-title"), saved = $(".hj-saved"), file = $("input[type=file]");
+    const $ = q => root.querySelector(q), stage = $(".hj-stage"), W = $(".hj-w"), GI = $(".hj-it"), TMP = $(".hj-tmp"), UI = $(".hj-ui"), OPT = $(".hj-opt"), ACT = $(".hj-act"), HN = $(".hj-hint"), title = $(".hj-title"), saved = $(".hj-saved"), file = $("input[type=file]");
     const NS = "http://www.w3.org/2000/svg", nodes = new Map();
 
     /* ---- guardar ---- */
@@ -99,8 +99,8 @@
     function paintUi() {
       sel = sel.filter(i => L.includes(i)); let s = ""; const b1 = sel.length === 1 && H.box(sel[0]), hr = b1 ? Math.max(8, Math.min(matchMedia("(pointer:coarse)").matches ? 17 : 11, sel[0].x1 != null ? 99 : Math.max(b1.w, b1.h) * Z / 5)) : 0; // en cosas pequeñas, que las asas no tapen lo de dentro
       sel.forEach(it => { const b = H.box(it), q = it.x1 != null ? 0 : 5; if (it.t !== "line" && it.t !== "arrow") s += `<rect class="hj-sb" x="${sx(b.x) - q}" y="${sy(b.y) - q}" width="${b.w * Z + 2 * q}" height="${b.h * Z + 2 * q}" rx="4"/>`; });
-      if (sel.length === 1 && !ed) H.handles(sel[0]).forEach(k => { s += `<g data-h="${k.k}" style="cursor:${k.cur}"><circle class="hj-hh" cx="${sx(k.x)}" cy="${sy(k.y)}" r="${hr}"/><circle class="hj-hd" cx="${sx(k.x)}" cy="${sy(k.y)}" r="5.5"/></g>`; });
-      UI.innerHTML = s;
+      if (sel.length === 1 && !ed) H.handles(sel[0]).forEach(k => { const m = /^([ns])([we])$|^tw$/.exec(k.k), X = sx(k.x) + (m ? (m[2] === "w" ? -6 : 6) : 0), Y = sy(k.y) + (m && m[1] ? (m[1] === "n" ? -6 : 6) : 0); s += `<g data-h="${k.k}" style="cursor:${k.cur}"><circle class="hj-hh" cx="${X}" cy="${Y}" r="${hr}"/><circle class="hj-hd" cx="${X}" cy="${Y}" r="5"/></g>`; }); // un poco por fuera, para no tapar las letras
+      UI.innerHTML = s; placeAct();
     }
     function view_() {
       W.setAttribute("transform", `translate(${ox} ${oy}) scale(${Z})`);
@@ -127,25 +127,33 @@
 
     /* ---- barra de opciones ---- */
     function opts() {
-      root.dataset.tool = tool; root.querySelectorAll("[data-t]").forEach(b => { const k = b.dataset.t; b.setAttribute("aria-pressed", String(k === tool || (k === "shape" && SHAPES.some(x => x[0] === tool)) || (k === "els" && !SHAPES.some(x => x[0] === tool) && (PLACE[tool] || tool === "sketch")))); });
+      root.dataset.tool = tool; root.querySelectorAll("[data-t]").forEach(b => { const k = b.dataset.t; b.setAttribute("aria-pressed", String(k === tool || (k === "shape" && SHAPES.some(x => x[0] === tool)) || (k === "pen" && tool === "hl") || (k === "more" && !SHAPES.some(x => x[0] === tool) && (PLACE[tool] || tool === "sketch")))); });
       $('[data-a="hand"]').setAttribute("aria-pressed", String(tool === "hand"));
       const O = sel.length ? sel : null, one = O && O.length === 1 ? O[0] : null, kind = { long: "pos", short: "pos", cup: "candle", cdn: "candle", title: "text", note: "text", check: "text" }[tool] || tool, has = M => O ? O.some(i => M[i.t]) : !!M[kind === "hl" ? "pen" : kind];
       const cur = O ? (O.find(i => HASC[i.t]) || {}).c : colOf(), isHl = O ? O.every(i => i.hl) : tool === "hl", WW = isHl ? HLW : WID, wOf = i => i[HASW[i.t]], cw = O ? wOf(O.find(i => HASW[i.t]) || {}) : WW[isHl ? st.hw : st.w];
-      let s = "";
+      let s = "", a = "";
+      if (!O && (tool === "pen" || tool === "hl")) s += `<span class="hj-ps">${[["pen", "Lápiz"], ["hl", "Marcador"]].map(([k, l]) => `<button type="button" data-pen="${k}" aria-pressed="${k === tool}" title="${l}" aria-label="${l}">${I(IC[k], 19)}</button>`).join("")}</span>`;
       if (has(HASC)) s += `<span class="hj-cs">${Object.keys(H.COL).map(k => `<button type="button" data-c="${k}" aria-pressed="${k === cur}" title="${H.NAMES[k]}" aria-label="${H.NAMES[k]}" style="--k:${th.col(k)}"></button>`).join("")}</span>`;
       if (has(HASW)) s += `<span class="hj-ws">${WW.map((w, i) => `<button type="button" data-w="${i}" aria-pressed="${w === cw}" aria-label="${["Fino", "Medio", "Grueso"][i]}" title="${["Fino", "Medio", "Grueso"][i]}"><i style="height:${[2, 4, 7][i]}px"></i></button>`).join("")}</span>`;
       if (O && O.every(i => i.t !== "pen" && HASW[i.t] || i.t === "lvl")) s += `<button type="button" data-o="dash" aria-pressed="${!!O[0].d}" title="Línea discontinua" aria-label="Línea discontinua">${I('<path d="M2 10h3.5M8.2 10h3.5M14.5 10H18"/>', 19, 2.2)}</button>`;
-      if (has({ text: 1 })) { const t = O && O.find(i => i.t === "text"), z = t ? t.s : SIZ[st.s][1]; s += `<span class="hj-ss">${SIZ.map(([l, v], i) => `<button type="button" data-s="${i}" aria-pressed="${v === z}" aria-label="Letra ${l}">${l}</button>`).join("")}</span><button type="button" data-o="bold" aria-pressed="${!!(t ? t.b : st.b)}" title="Negrita" aria-label="Negrita"><b>B</b></button><button type="button" data-o="note" aria-pressed="${!!(t ? t.n : st.n)}" title="Con fondo, como una nota adhesiva" aria-label="Con fondo">${I('<path d="M4 4h12v8l-4 4H4z"/><path d="M16 12h-4v4"/>', 18)}</button>`; }
+      if (has({ text: 1 })) { const t = O && O.find(i => i.t === "text"), z = t ? t.s : SIZ[st.s][1]; s += `<span class="hj-ss">${SIZ.map(([l, v], i) => `<button type="button" data-s="${i}" aria-pressed="${v === z}" aria-label="Letra ${["pequeña", "normal", "grande", "de título"][i]}" title="Letra ${["pequeña", "normal", "grande", "de título"][i]}" style="font-size:${[12, 15, 19, 23][i]}px">A</button>`).join("")}</span><button type="button" data-o="bold" aria-pressed="${!!(t ? t.b : st.b)}" title="Negrita" aria-label="Negrita"><b>B</b></button><button type="button" data-o="note" aria-pressed="${!!(t ? t.n : st.n)}" title="Con fondo, como una nota adhesiva" aria-label="Con fondo">${I('<path d="M4 4h12v8l-4 4H4z"/><path d="M16 12h-4v4"/>', 18)}</button>`; }
       if (O) {
-        if (one && (HASV[one.t] || one.t === "text")) s += `<button type="button" data-o="name" class="hj-tx">${I(one.t === "text" ? IC.pen : IC.name, 17)}<span>${one.t === "text" ? "Editar" : "Nombre"}</span></button>`;
-        if (one && one.t === "pos") s += `<button type="button" data-o="flip" class="hj-tx">${I(IC.flip, 17)}<span>${one.g < one.e ? "Pasar a venta" : "Pasar a compra"}</span></button>`;
-        s += `<button type="button" data-o="dup" title="Duplicar (Ctrl+D)" aria-label="Duplicar">${I(IC.dup, 18)}</button><button type="button" data-o="order" title="Enviar detrás" aria-label="Enviar detrás">${I(IC.order, 18)}</button><button type="button" data-o="del" title="Borrar (Supr)" aria-label="Borrar">${I(IC.del, 18)}</button>`;
+        if (one && (HASV[one.t] || one.t === "text")) a += `<button type="button" data-o="name" class="hj-tx">${I(one.t === "text" ? IC.pen : IC.name, 17)}<span>${one.t === "text" ? "Editar" : "Nombre"}</span></button>`;
+        if (one && one.t === "pos") a += `<button type="button" data-o="flip" class="hj-tx">${I(IC.flip, 17)}<span>${one.g < one.e ? "Pasar a venta" : "Pasar a compra"}</span></button>`;
+        a += `<button type="button" data-o="dup" title="Duplicar (Ctrl+D)" aria-label="Duplicar">${I(IC.dup, 18)}</button><button type="button" data-o="order" title="Enviar detrás" aria-label="Enviar detrás">${I(IC.order, 18)}</button><button type="button" data-o="del" title="Borrar (Supr)" aria-label="Borrar">${I(IC.del, 18)}</button>`;
       }
-      OPT.innerHTML = s; OPT.hidden = !s; const hint = sel.length ? "" : HINT[tool] || ""; HN.textContent = hint; HN.hidden = !hint;
+      OPT.innerHTML = s; OPT.hidden = !s; ACT.innerHTML = a; placeAct(); const hint = sel.length || ed ? "" : HINT[tool] || ""; HN.textContent = hint; HN.hidden = !hint;
+    }
+    /* lo que se puede hacer con lo elegido, siempre a su lado y siempre a la vista */
+    function placeAct() {
+      ACT.hidden = !sel.length || !!ed || !!act || !ACT.innerHTML; if (ACT.hidden) return;
+      const b = H.boxAll(sel), w = ACT.offsetWidth, k = ACT.offsetHeight, top = OPT.hidden ? 8 : OPT.offsetTop + OPT.offsetHeight + 8, SH = stage.clientHeight, a = sy(b.y) - k - 16, z = sy(b.y + b.h) + 16;
+      ACT.style.left = Math.max(8, Math.min(stage.clientWidth - w - 8, sx(b.x + b.w / 2) - w / 2)) + "px"; ACT.style.top = Math.max(top, a >= top ? Math.min(a, SH - k - 64) : Math.min(z, SH - k - 64)) + "px";
     }
     const colKey = () => tool === "hl" ? "hc" : tool === "pen" || tool === "text" || SHAPES.some(x => x[0] === tool) ? "c" : "ec", colOf = () => st[colKey()];
-    ["pointerdown", "mousedown"].forEach(t => OPT.addEventListener(t, e => { if (ed) e.preventDefault(); })); // cambiar el color sin dejar de escribir
-    OPT.addEventListener("click", e => {
+    ["pointerdown", "mousedown"].forEach(t => OPT.addEventListener(t, e => { if (ed) e.preventDefault(); })); ACT.addEventListener("click", e => onOpt(e)); // cambiar el color sin dejar de escribir
+    OPT.addEventListener("click", e => onOpt(e));
+    function onOpt(e) {
       const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
       if (ed && ed.it && (d.c || d.s || d.o === "bold" || d.o === "note")) { if (d.c) ed.it.c = st.c = d.c; if (d.s) { st.s = +d.s; ed.it.s = SIZ[d.s][1]; } if (d.o === "bold") ed.it.b = st.b = ed.it.b ? 0 : 1; if (d.o === "note") ed.it.n = st.n = ed.it.n ? 0 : 1; keepSt(); ed.place(); opts(); return; }
       if (d.c) { if (sel.length) change(i => HASC[i.t] ? Object.assign({}, i, { c: d.c }) : i); else { st[colKey()] = d.c; keepSt(); opts(); } }
@@ -156,7 +164,7 @@
       else if (d.o === "flip") change(H.flip); else if (d.o === "dup") dup(); else if (d.o === "del") remove();
       else if (d.o === "order") { const s = new Set(sel); commit(sel.concat(L.filter(i => !s.has(i)))); }
       else if (d.o === "name") edit(sel[0]);
-    });
+    }
 
     /* ---- escribir ---- */
     function edit(it, at) {
@@ -171,7 +179,8 @@
         ta.style.height = "auto"; ta.style.height = Math.max(cur.s * H.LH, cur.mh || 0, ta.scrollHeight) + "px";
       };
       const end = no => {
-        if (!ed) return; ed = null; ta.remove(); const v = ta.value.replace(/\s+$/, "").replace(/^[-*] /gm, "• ").replace(/^\[ ?\] ?/gm, "☐ ").replace(/^\[x\] ?/gim, "☑ ").replace(/(?:\n[☐☑•])+$/, ""); // «- » hace una lista y «[] » una casilla; el último renglón, si está vacío, sobra
+        if (!ed) return; ed = null; ta.remove(); if (kb && kb[1] === oy) { oy = kb[0]; view_(); } // al cerrar el teclado, la hoja vuelve a su sitio
+         const v = ta.value.replace(/\s+$/, "").replace(/^[-*] /gm, "• ").replace(/^\[ ?\] ?/gm, "☐ ").replace(/^\[x\] ?/gim, "☑ ").replace(/(?:\n[☐☑•])+$/, ""); // «- » hace una lista y «[] » una casilla; el último renglón, si está vacío, sobra
         if (it && nodes.get(it)) nodes.get(it).style.display = "";
         if (no) { paint(); return; }
         if (isT && !v.replace(/[☐☑•\s]/g, "")) { if (it && it.ph) { if (it.v) { const n = Object.assign({}, cur, { v: "" }); commit(swap(new Map([[it, n]]))); } else paint(); } else if (it) commit(L.filter(i => i !== it)); else paint(); opts(); return; }
@@ -179,14 +188,18 @@
         if (it) { if (JSON.stringify(n) === JSON.stringify(it)) { paint(); return; } const was = sel.includes(it), m = new Map([[it, n]]), o = H.box(it), dh = isT && it.ph ? H.box(n).h - o.h : 0; if (dh > 0) L.forEach(i => { const q = H.box(i); if (i !== it && q.y >= o.y + o.h - 2 && q.x < o.x + o.w && q.x + q.w > o.x) m.set(i, H.move(i, 0, dh)); }); commit(swap(m)); /* si la nota crece, lo de debajo baja */ if (was) sel = [n]; } else add([n]);
         paintUi(); opts();
       };
-      ed = { end, place, ta, it: isT ? cur : null }; stage.appendChild(ta); place(); paint(); if (isT) { ta.addEventListener("input", place); if (it) { tool = "text"; sel = []; paintUi(); opts(); } }
+      let kb = null; ed = { end, place, ta, it: isT ? cur : null }; stage.appendChild(ta); place(); paint(); if (isT) {
+        ta.addEventListener("input", () => { // «- » se vuelve punto y «[] » casilla al momento
+          const a = ta.selectionStart, s = ta.value.lastIndexOf("\n", a - 1) + 1, k = /^(?:[-*]|\[ ?\]) $/.exec(ta.value.slice(s, a)); if (k) ta.setRangeText(k[0][0] === "[" ? "☐ " : "• ", s, a, "end"); place();
+        });
+        tool = "text"; sel = []; paintUi(); opts(); }
       ta.addEventListener("keydown", e => { e.stopPropagation();
         if (isT && e.key === "Enter" && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.isComposing) { // la lista sigue sola; en un renglón vacío, se acaba
           const a = ta.selectionStart, s = ta.value.lastIndexOf("\n", a - 1) + 1, l = ta.value.slice(s, a), k = /^([☐☑•]|[-*]|\[ ?\])(?: |$)/.exec(l);
           if (k) { e.preventDefault(); if (l.length <= k[0].length) ta.setRangeText("", s, a, "end"); else ta.setRangeText("\n" + (k[1] === "☑" ? "☐" : k[1]) + " ", a, ta.selectionEnd, "end"); place(); return; }
         } if (e.key === "Escape" || (e.key === "Enter" && (!isT || e.ctrlKey || e.metaKey))) { e.preventDefault(); end(); if (tool === "text") setTool("sel"); stage.focus({ preventScroll: true }); } });
       ta.addEventListener("blur", () => setTimeout(() => { if (ed && ed.place === place && document.activeElement !== ta) { end(); if (tool === "text") setTool("sel"); } }, 0));
-      if (matchMedia("(pointer:coarse)").matches && isT && sy(cur.y) > stage.clientHeight * .35) { oy -= sy(cur.y) - stage.clientHeight * .22; view_(); } // que no lo tape el teclado
+      if (matchMedia("(pointer:coarse)").matches && isT && sy(cur.y) > stage.clientHeight * .35) { const was = oy; oy -= sy(cur.y) - stage.clientHeight * .22; kb = [was, oy]; view_(); } // que no lo tape el teclado
       ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length);
     }
 
@@ -210,11 +223,11 @@
     }
 
     /* ---- dedo, ratón y lápiz ---- */
-    const P = new Map(); let act = null, space = false, lastTap = 0;
+    const P = new Map(); let act = null, space = false, lastTap = 0, lastAt = { X: -99, Y: -99 };
     const loc = e => { const r = stage.getBoundingClientRect(); return { X: e.clientX - r.left, Y: e.clientY - r.top }; }, wor = q => ({ x: (q.X - ox) / Z, y: (q.Y - oy) / Z });
     const cancel = () => { TMP.innerHTML = ""; if (act && act.k === "drag") { act.nodes.forEach(([n]) => n.removeAttribute("transform")); GI.querySelectorAll("[data-ghost]").forEach(n => n.remove()); nodes.forEach(n => { n.style.display = ""; }); } if (act && act.gone) act.gone.forEach(i => { const n = nodes.get(i); if (n) n.style.opacity = ""; }); act = null; };
     stage.addEventListener("pointerdown", e => {
-      if (e.target.closest(".hj-opt,.hj-zoom,.hj-ed,.hj-empty button")) return;
+      if (e.target.closest(".hj-opt,.hj-act,.hj-zoom,.hj-ed,.hj-empty button")) return;
       closePop(); if (ed) { const wasNew = tool === "text"; ed.end(); if (wasNew) { setTool("sel"); return; } }
       e.preventDefault(); stage.focus({ preventScroll: true }); try { stage.setPointerCapture(e.pointerId); } catch (x) { /* ya se levantó */ }
       const q = loc(e), w = wor(q); P.set(e.pointerId, q); if (e.pointerType === "pen") penSeen = true;
@@ -228,14 +241,16 @@
       if (tool === "era") { act = { k: "era", gone: new Set(), w }; erase(w, tol); return; }
       if (tool === "text") { act = { k: "text", w, q }; return; }
       if (PLACE[tool]) { act = { k: "place", a: w, b: w, q, tap: true }; if (tool !== "tag") return; ghost(); return; }
-      const t = H.hit(L, w.x, w.y, tol), now = Date.now(), dbl = now - lastTap < 350 && act === null && sel.length === 1 && t === sel[0]; lastTap = now;
+      const t = H.hit(L, w.x, w.y, tol), now = Date.now(), quick = now - lastTap < 350 && act === null, dbl = quick && sel.length === 1 && t === sel[0], was = sel.length === 1 && sel[0] === t; lastTap = now;
+      if (!t && quick && !sel.length && Math.hypot(q.X - lastAt.X, q.Y - lastAt.Y) < 24) { act = { k: "none" }; lastTap = 0; setTimeout(() => { act = null; write(w); }, 0); return; } // doble toque en un hueco: escribir ahí
+      lastAt = q;
       if (dbl && t && (t.t === "text" || HASV[t.t])) { act = { k: "none" }; lastTap = 0; setTimeout(() => { act = null; edit(t); }, 0); return; }
       const hEl = e.target.closest("[data-h]");
       if (hEl && sel.length === 1) { act = { k: "size", hk: hEl.dataset.h, it: sel[0], n: null, a: w, rid: H.riders(L, sel[0]) }; return; }
       if (!t) { if (!e.shiftKey) { sel = []; } act = { k: "box", a: w, b: w, base: sel.slice(), touch: e.pointerType === "touch", q }; paintUi(); opts(); return; }
       if (e.shiftKey) sel = sel.includes(t) ? sel.filter(i => i !== t) : sel.concat([t]); else if (!sel.includes(t)) sel = [t];
       const mv = new Set(sel); sel.forEach(i => H.riders(L, i).forEach(r => mv.add(r))); // lo dibujado encima del gráfico va con él
-      act = { k: "drag", t, solo: !e.shiftKey, a: w, q, moved: false, its: L.filter(i => mv.has(i)), nodes: [], dx: 0, dy: 0 }; act.nodes = act.its.map(i => [nodes.get(i), i]); paintUi(); opts();
+      act = { k: "drag", t, was, solo: !e.shiftKey, a: w, q, moved: false, its: L.filter(i => mv.has(i)), nodes: [], dx: 0, dy: 0 }; act.nodes = act.its.map(i => [nodes.get(i), i]); paintUi(); opts();
     });
     function ink() {
       if (tool === "sketch") { const v = H.sketch(act.p); TMP.innerHTML = (v ? H.draw(v, th, L) : "") + `<path d="${H.penPath(act.p)}" fill="none" stroke="${th.col("gris")}" stroke-width="${1.5 / Z}" stroke-dasharray="${4 / Z} ${4 / Z}"/>`; act.v = v; return; }
@@ -258,7 +273,7 @@
         const all = [[act.it, act.n]].concat(act.rid.map((i, j) => [i, act.rn[j]])), m = new Map(all), L2 = swap(m); // se pinta en su sitio, sin tocar todavía la lista
         all.forEach(([o, n]) => { nodes.get(o).innerHTML = H.draw(n, th, L2); }); const s0 = sel, l0 = L; L = L2; sel = [act.n]; paintUi(); L = l0; sel = s0; return;
       }
-      if (act.k === "drag") { if (!act.moved && Math.hypot(q.X - act.q.X, q.Y - act.q.Y) < 5) return; act.moved = true; act.dx = w.x - act.a.x; act.dy = w.y - act.a.y; if (e.shiftKey) { if (Math.abs(act.dx) > Math.abs(act.dy)) act.dy = 0; else act.dx = 0; } act.nodes.forEach(([n]) => n.setAttribute("transform", `translate(${act.dx} ${act.dy})`)); UI.setAttribute("transform", `translate(${act.dx * Z} ${act.dy * Z})`); return; }
+      if (act.k === "drag") { if (!act.moved && Math.hypot(q.X - act.q.X, q.Y - act.q.Y) < 5) return; act.moved = true; ACT.hidden = true; act.dx = w.x - act.a.x; act.dy = w.y - act.a.y; if (e.shiftKey) { if (Math.abs(act.dx) > Math.abs(act.dy)) act.dy = 0; else act.dx = 0; } act.nodes.forEach(([n]) => n.setAttribute("transform", `translate(${act.dx} ${act.dy})`)); UI.setAttribute("transform", `translate(${act.dx * Z} ${act.dy * Z})`); return; }
       if (act.k === "box") { if (act.touch) { if (Math.hypot(q.X - act.q.X, q.Y - act.q.Y) > 6 || act.pan) { act.pan = true; ox += q.X - act.q.X; oy += q.Y - act.q.Y; act.q = q; view_(); } return; } // con el dedo, arrastrar en un hueco mueve la hoja
         act.b = w; const a = act.a, B = { x: Math.min(a.x, w.x), y: Math.min(a.y, w.y), w: Math.abs(a.x - w.x), h: Math.abs(a.y - w.y) }; sel = [...new Set(act.base.concat(L.filter(i => { const b = H.box(i); return b.x >= B.x && b.y >= B.y && b.x + b.w <= B.x + B.w && b.y + b.h <= B.y + B.h; })))]; paintUi(); UI.insertAdjacentHTML("beforeend", `<rect class="hj-mq" x="${sx(B.x)}" y="${sy(B.y)}" width="${B.w * Z}" height="${B.h * Z}"/>`); }
     });
@@ -272,13 +287,13 @@
       if (a.k === "text") { edit(null, a.w); return; }
       if (a.k === "place") { const k0 = tool, it = H.cleanItem(rnd(make(tool, a.a, a.b, a.tap))); if (it) { add([it]); choose([it]); if (NOTE[k0]) edit(it); } return; }
       if (a.k === "size") { if (a.n) { const m = new Map([[a.it, a.n]].concat(a.rid.map((i, j) => [i, a.rn[j]]))); sel = [a.n]; commit(swap(m)); } return; }
-      if (a.k === "drag") { a.nodes.forEach(([n]) => n.removeAttribute("transform")); if (a.moved) { const m = new Map(a.its.map(i => [i, H.move(i, a.dx, a.dy)])); sel = sel.map(i => m.get(i) || i); commit(swap(m)); } else if (a.solo && a.t.t === "text") { const w = wor(loc(e)), i = H.checkAt(a.t, w.x, w.y); if (i >= 0) { const n = H.toggle(a.t, i); sel = []; commit(swap(new Map([[a.t, n]]))); opts(); } else if (a.t.ph && !a.t.v) edit(a.t); } return; } // un toque marca la casilla o abre el hueco para escribir
+      if (a.k === "drag") { a.nodes.forEach(([n]) => n.removeAttribute("transform")); if (a.moved) { const m = new Map(a.its.map(i => [i, H.move(i, a.dx, a.dy)])); sel = sel.map(i => m.get(i) || i); commit(swap(m)); } else if (a.solo && a.t.t === "text") { const w = wor(loc(e)), i = H.checkAt(a.t, w.x, w.y); if (i >= 0) { const n = H.toggle(a.t, i); sel = []; commit(swap(new Map([[a.t, n]]))); opts(); } else if (a.was || (a.t.ph && !a.t.v)) edit(a.t); } return; } // un toque marca la casilla; en un texto ya elegido, o en un hueco por rellenar, abre para escribir
       if (a.k === "box") { paintUi(); opts(); }
     };
-    stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+    stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up); ["pointerup", "pointercancel"].forEach(t => stage.addEventListener(t, () => placeAct()));
     stage.addEventListener("wheel", e => { if (e.target.closest(".hj-ed")) return; e.preventDefault(); const q = loc(e), k = e.deltaMode === 1 ? 18 : 1; if (e.ctrlKey || e.metaKey) zoomAt(q.X, q.Y, Math.exp(-e.deltaY * k * .0045)); else { ox -= (e.shiftKey ? e.deltaY : e.deltaX) * k; oy -= (e.shiftKey ? 0 : e.deltaY) * k; view_(); } }, { passive: false });
     stage.addEventListener("touchend", () => { if (ed && document.activeElement !== ed.ta) ed.ta.focus({ preventScroll: true }); }); // iPhone: el teclado solo sale si se pide al levantar el dedo
-    ["touchstart", "gesturestart"].forEach(t => stage.addEventListener(t, e => { if (!e.target.closest(".hj-ed,.hj-opt,.hj-zoom,.hj-empty button")) e.preventDefault(); }, { passive: false })); // iPhone: ni lupa ni ampliar la página
+    ["touchstart", "gesturestart"].forEach(t => stage.addEventListener(t, e => { if (!e.target.closest(".hj-ed,.hj-opt,.hj-act,.hj-zoom,.hj-empty button")) e.preventDefault(); }, { passive: false })); // iPhone: ni lupa ni ampliar la página
 
     /* ---- paneles ---- */
     function closePop() { if (pop) { pop.remove(); pop = null; } }
@@ -286,10 +301,10 @@
     const tile = ([k, l, s]) => `<button type="button" data-p="${k}"><svg viewBox="0 0 44 30" aria-hidden="true">${s}</svg><span>${l}</span></button>`;
     root.addEventListener("click", e => {
       const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
-      if (d.go) go(d.go); else if (d.kit) kit(d.kit);
+      if (d.go) go(d.go); else if (d.pen) { skip = true; setTool(d.pen); }
       else if (d.t) {
         if (d.t === "shape") openPop("shape", b, `<div class="hj-g">${SHAPES.map(tile).join("")}</div>`);
-        else if (d.t === "els") openPop("els", b, ELS.map(([l, X]) => `<b class="hj-k">${l}</b><div class="hj-g">${X.map(tile).join("")}</div>`).join("") + `<b class="hj-k">Etiquetas</b><div class="hj-tg">${TAGS.map(t => `<button type="button" data-tag="${t}">${t}</button>`).join("")}</div>`);
+        else if (d.t === "more") openPop("more", b, `<div class="hj-big">${[["img", "Imagen"], ["chart", "Gráfico"]].map(([k, l]) => `<button type="button" data-t="${k}">${I(IC[k], 21)}<span>${l}</span></button>`).join("")}</div>` + ELS.map(([l, X]) => `<b class="hj-k">${l}</b><div class="hj-g">${X.map(tile).join("")}</div>`).join("") + `<b class="hj-k">Etiquetas</b><div class="hj-tg">${TAGS.map(t => `<button type="button" data-tag="${t}">${t}</button>`).join("")}</div>`);
         else if (d.t === "img") { closePop(); file.click(); } else if (d.t === "chart") { closePop(); if (ed) ed.end(); chartModal(); }
         else { skip = true; setTool(d.t); }
       } else if (d.p) setTool(d.p); else if (d.tag) { tagV = d.tag; setTool("tag"); }
@@ -352,7 +367,9 @@
       else if (k === "escape") { if (pop) closePop(); else if (sel.length || tool !== "sel") { sel = []; setTool("sel"); } else if (root.classList.contains("full")) full(false); }
       else if (k === "enter" && e.target === stage && sel.length === 1 && (sel[0].t === "text" || HASV[sel[0].t])) { e.preventDefault(); edit(sel[0]); }
       else if (/^arrow/.test(k) && sel.length) { e.preventDefault(); const s = e.shiftKey ? 10 : 1, mv = new Set(sel); sel.forEach(i => H.riders(L, i).forEach(r => mv.add(r))); const m = new Map([...mv].map(i => [i, H.move(i, k === "arrowleft" ? -s : k === "arrowright" ? s : 0, k === "arrowup" ? -s : k === "arrowdown" ? s : 0)])); sel = sel.map(i => m.get(i)); commit(swap(m)); }
-      else { const t = { v: "sel", l: "pen", m: "hl", b: "era", t: "text", h: "hand" }[k]; if (t) { e.preventDefault(); setTool(t); } }
+      else if ((k.length === 1 && k !== " ") || k === "dead") { // teclear es escribir: la letra cae en el texto que se abre
+        if (sel.length === 1 && sel[0].t === "text") edit(sel[0]); else write();
+      }
     };
     const onUp = e => { if (e.key === " ") { space = false; if (!act) root.classList.remove("grab"); } };
 
@@ -366,11 +383,22 @@
     function place(v) { const mob = stage.clientWidth < 700, w = mob ? 400 : 900, hh = mob ? 350 : 480, b = H.boxAll(L), c = center(); return Object.assign(v, b ? { x: Math.round(b.x), y: Math.round(b.y + b.h + 48) } : { x: Math.round(c.x - w / 2), y: Math.round(c.y - hh / 2) }, { w, h: hh, c: "tinta" }); }
     function show(its) { add(its); choose([its[0]]); const b = H.boxAll(its), r = stage.getBoundingClientRect(); Z = Math.min(1, (r.width - 32) / b.w, (r.height - 130) / b.h); ox = (r.width - b.w * Z) / 2 - b.x * Z; oy = (r.height - b.h * Z) / 2 - b.y * Z; view_(); }
     /* ---- empezar ---- */
-    function kit(k) { const o = kitOpts(stage.clientWidth < 700); if (!title.value.trim()) title.value = TkKits.title(k, o); add(TkKits.build(k, o)); tool = "sel"; start_(); opts(); }
+    /* escribir en un sitio o, si no se dice, debajo de lo último escrito */
+    function write(at) {
+      if (!at) {
+        const T = L.filter(i => i.t === "text"), m = stage.clientWidth < 700, s = SIZ[st.s][1];
+        if (!L.length) at = wor({ X: m ? 20 : stage.clientWidth * .2, Y: m ? 140 : stage.clientHeight * .24 });
+        else {
+          const all = H.boxAll(L), last = T.length ? T.reduce((a, b) => H.box(b).y + H.box(b).h > H.box(a).y + H.box(a).h ? b : a) : null, x = last ? last.x : all.x, w = 300;
+          let y = last ? H.box(last).y + H.box(last).h : all.y + all.h; L.forEach(i => { const b = H.box(i); if (b.x < x + w && b.x + b.w > x) y = Math.max(y, b.y + b.h); });
+          at = { x, y: y + s * 1.3 }; const Y = sy(at.y), X = sx(x); if (Y < 70 || Y > stage.clientHeight - 90) oy -= Y - stage.clientHeight * .4; if (X < 8 || X > stage.clientWidth - 160) ox -= X - 24; view_();
+        }
+      }
+      setTool("text"); edit(null, at);
+    }
     function go(k) {
-      if (k === "write") { const m = stage.clientWidth < 700; setTool("text"); edit(null, wor({ X: m ? 20 : stage.clientWidth * .2, Y: m ? 90 : stage.clientHeight * .24 })); }
+      if (k === "write") write();
       else if (k === "draw") { skip = true; setTool("pen"); } else if (k === "photo") file.click(); else if (k === "chart") chartModal("chart");
-      else if (k === "check") { const it = H.cleanItem(rnd(make("check", wor({ X: stage.clientWidth < 700 ? 24 : stage.clientWidth * .3, Y: stage.clientHeight * .24 }), { x: 0, y: 0 }, true))); add([it]); edit(it); }
       else if (k === "trade") trade();
     }
     async function trade(t) {
