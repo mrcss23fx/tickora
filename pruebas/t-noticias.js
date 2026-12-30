@@ -1,0 +1,30 @@
+// Desplegable «Noticias» del gráfico: días pasados, filtros, ir a la vela y reproducir. MOB=1 en móvil; SHOT=carpeta guarda capturas.
+const { open } = require("./harness"), MOB = !!process.env.MOB, SHOT = process.env.SHOT;
+const ok = (n, c, x) => { console.log((c ? "OK  " : "MAL ") + n + (c || x === undefined ? "" : " → " + JSON.stringify(x).slice(0, 400))); if (!c) process.exitCode = 1; };
+(async () => {
+  const { browser, page, errors } = await open({ mobile: MOB, hash: "#analizar", ls: { "tk-onb-done": 1 } });
+  await page.waitForFunction(() => window.TKAPP && TKAPP.S && document.querySelector(".gx-nwbtn"), null, { timeout: 20000 }); await page.waitForTimeout(2000);
+  const shot = n => SHOT && page.screenshot({ path: `${SHOT}/${n}-${MOB ? "movil" : "ordenador"}.png` });
+  const hoy = await page.evaluate(() => { const d = new Date(); d.setHours(15, 0, 0, 0); TKAPP.S.news = { got: Date.now(), err: false, events: [{ ts: +d, country: "USD", impact: "High", title: "CPI m/m", forecast: "0.3%", previous: "0.2%" }, { ts: +d, country: "CAD", impact: "High", title: "BOC Rate Statement" }] }; return 1; });
+  const txt = () => page.evaluate(() => { const p = document.querySelector(".nwd"); return p ? p.innerText : null; }), btn = () => page.evaluate(() => document.querySelector(".gx-nwbtn").click());
+  await btn(); let t = await txt(); ok("abre en hoy con el calendario de la semana", t && /CPI m\/m/.test(t) && !/BOC/.test(t), t);
+  await page.click('.nwd [data-mine="0"]'); t = await txt(); ok("«Todas» enseña las de otros mercados", /BOC/.test(t), t);
+  await page.click('.nwd [data-mine="1"]'); await page.fill(".nwd input[type=date]", "2025-01-15"); t = await txt(); ok("día pasado: el IPC del 15-ene-2025 a las 14:30", /14:30[\s\S]*Inflación de EE\. UU\./.test(t), t); await shot("desplegable");
+  const box = await page.evaluate(() => { const r = document.querySelector(".nwd").getBoundingClientRect(); return [r.left >= 0, r.right <= innerWidth + 1, r.bottom <= innerHeight + 1, document.querySelector(".nwd").scrollWidth <= document.querySelector(".nwd").clientWidth + 1]; }); ok("cabe en la pantalla", box.every(Boolean), box);
+  await page.click('.nwd [data-d="1"]'); await page.fill(".nwd input[type=date]", "2025-01-17"); await page.click('.nwd [data-d="1"]'); ok("la flecha se salta el fin de semana", await page.inputValue(".nwd input[type=date]") === "2025-01-20");
+  t = await txt(); ok("un día sin noticias lo dice", /No hay noticias que muevan/.test(t), t);
+  await page.click(".nwd .nwd-n button:last-child"); t = await txt(); ok("salta a la siguiente fuerte", /Enero|enero/.test(t) && /impacto alto/.test(t), t);
+  const y = await page.evaluate(() => { const T = Date.now(); const e = TK_NDAT.all().filter(x => x.country === "USD" && x.impact === "High" && x.ts < T - 6 * 864e5).pop(); return { d: TK_NDAT.dayOf(e.ts, "Europe/Madrid"), ts: e.ts }; });
+  await page.fill(".nwd input[type=date]", y.d); await page.click(`.nwd [data-go]`); await page.waitForTimeout(2500);
+  ok("«Ir a esa vela» cierra y lleva a la fecha", await page.evaluate(ts => { const i = document.querySelector(".nwd"); const c = klinecharts; return !i; }, y.ts));
+  const vis = ts => page.evaluate(t => { const v = TK_NWVIS(); return v && v[0] <= t && v[1] >= t - 864e5; }, ts); ok("la vela de la noticia está a la vista", await vis(y.ts));
+  await page.evaluate(() => document.querySelector(".gx-nwbtn").click()); await page.fill(".nwd input[type=date]", "2025-11-20"); await page.click(".nwd [data-go]"); await page.waitForTimeout(3500); ok("también en una fecha de hace un año", await vis(Date.UTC(2025, 10, 20, 13, 30)), await page.evaluate(() => TK_NWVIS()));
+  const mk = await page.evaluate(ts => TkG2.newsList("EURUSD").some(e => e.ts === ts), y.ts); ok("el gráfico marca las noticias pasadas", mk); await shot("vela");
+  await btn(); await page.fill(".nwd input[type=date]", y.d); const rp = +await page.getAttribute(".nwd [data-rp]", "data-rp"); await page.click(".nwd [data-rp]"); await page.waitForTimeout(4000);
+  const r = await page.evaluate(() => { const g = document.querySelector(".gx"); return { bt: g.classList.contains("bt"), when: (document.querySelector(".gx-btbadge span") || {}).textContent }; });
+  const esp = new Date(rp - 15 * 6e4).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Madrid" }); ok("la reproducción empieza 15 min antes", r.bt && String(r.when).includes(esp), { r, esp }); await shot("reproduccion");
+  await btn(); t = await txt(); ok("en reproducción abre en el día de la vela y no enseña resultados", /Día de la vela/.test(t) && !/Ir a esa vela/.test(t), t);
+  await page.keyboard.press("Escape"); ok("Escape cierra", await txt() === null);
+  const er = errors.filter(e => !/favicon|ERR_|Failed to load resource|WebSocket|503/.test(e)); ok("sin errores", !er.length, er);
+  await browser.close();
+})().catch(e => { console.error(e); process.exit(1); });

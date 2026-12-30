@@ -69,6 +69,12 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
     - Un ajuste va en un solo sitio. Prueba: `pruebas/t-orden.js`.
   - Dibujar de un gesto (apretar, estirar y soltar) y a toques sueltos: mira `prog()` y `send()` en `grafico.js`. Prueba: `pruebas/t-gesto.js`.
   - «Mantener el tamaño» (`extendData.fix`): `fixC` lo pinta y `fixSync` lo mide. Los dibujos nuevos vienen con él marcado (`newStyle`): lo eligió el dueño el 30-dic-2026, también para cuadrados y líneas. Los anteriores siguen pegados a su precio y hora. `fx0` guarda dónde se pusieron y al desmarcarlo vuelven ahí. Una línea con alerta se queda pegada a sus precios (`anchor`). No lo llevan las posiciones ni lo que mide precios o velas (`FIXNO`). Prueba: `pruebas/t-tamano.js`.
+- **Noticias** (desde el 30-dic-2026). El dueño la quiere parecida al calendario que ya usa la mayoría (mismo orden: calendario y periodos a la izquierda, tabla por días a la derecha), con el aspecto de Tickora.
+  - `noticias.js`: la página `#noticias`. Estilos `.nx-`. La columna «Real» sale en las semanas que trae el calendario.
+  - `noticias-datos.js` (`tests/noticias.test.js`): fechas y horas oficiales de las noticias fuertes, de 2015 a 2027, sacadas de los organismos que las publican (BLS, BEA, Census, Fed, BCE y Banco de Inglaterra). No llevan previsión ni resultado. Cada año hay que añadir las del siguiente. No copies datos de Forex Factory: sus condiciones lo prohíben.
+  - La semana en curso viene de la función `noticias` de Supabase; `TK_NDAT.merge` usa esa donde la hay y las oficiales en los demás días.
+  - **Resultado («Real»)**: `supabase/functions/noticias/real.ts` (`tests/real.test.js`) lo lee del organismo que lo publica, solo en las principales de EE. UU. (lista en `RULES`), y lo guarda en `public.news_real`. Si algo no cuadra, se queda vacío: nunca un número dudoso. BLS deja 25 preguntas al día sin clave; con una clave gratuita en `app_secrets` (`k = 'bls'`), más. No uses FRED (sus condiciones prohíben copiarlo) ni resultados de ISM, ADP o Conference Board, que son privados.
+  - `noticias-grafico.js`: el desplegable «Noticias» del gráfico (`.nwd-`): elegir día, ir a la vela y reproducir desde 15 minutos antes. En la reproducción no enseña resultados de noticias que aún no han pasado.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
 - `mt5/`: programa puente `Tickora.mq5` (2.21) e instaladores.
 - `supabase/functions/velas/servidor.ts`: velas públicas (Dukascopy y Yahoo).
@@ -96,6 +102,10 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
    git -c push.negotiate=true push -q origin main
    ```
 4. Comprueba `gh api "repos/mrcss23fx/tickora/actions/runs?head_sha=<sha>"`: «Tests» y «pages build and deployment» deben salir `success`.
+
+### Función `noticias` (Supabase)
+- Desplegada igual que `velas`: un `index.ts` de una línea que importa `supabase/functions/noticias/index.ts` de un commit concreto. Para publicarla: sube el commit, cambia el hash y despliega con `verify_jwt: true`.
+- Para comprobar los organismos: `net.http_post` con `x-cron` y `{"prueba": [noticias ya pasadas]}`; responde lo leído y no guarda nada.
 
 ### Función `velas` (Supabase)
 - Su `index.ts` solo importa `servidor.ts` desde `raw.githubusercontent.com/mrcss23fx/tickora/<commit>/supabase/functions/velas/servidor.ts`.

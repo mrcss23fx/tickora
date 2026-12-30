@@ -14,13 +14,13 @@ const ok = (n, c, x) => { console.log((c ? "OK  " : "MAL ") + n + (c || x === un
       { ts: at(23, 45), country: "USD", impact: "High", title: "Federal Funds Rate" }] };
     const aff = ["XAUUSD|USD", "XAUUSD|CAD", "EURUSD|EUR", "MNQ1!|USD", "GER40|EUR", "XAUUSD|AUD", "GBPAUD|AUD"].map(k => { const [s, c] = k.split("|"); return k + "=" + A.newsAffects(s, c); });
     location.hash = "#noticias"; await new Promise(r => setTimeout(r, 900));
-    const nt = document.querySelector("main").innerText;
+    const nt = (document.querySelector(".nx-pl>div") || {}).innerText || "";
     location.hash = "#hoy"; await new Promise(r => setTimeout(r, 900));
     const ht = document.querySelector("main").innerText;
-    return { aff, my: A.myMarkets(), nCad: /No entres[^·]*\(CAD\)/.test(nt), nUsd: /\(USD\)/.test(nt), hCad: /CAD BOC/.test(ht), hUsd: /FOMC/.test(ht) };
+    return { aff, my: A.myMarkets(), nt, nCad: /\bCAD\b|BOC|Canad/.test(nt), nUsd: /\bUSD\b/.test(nt), hCad: /CAD BOC/.test(ht), hUsd: /FOMC/.test(ht) };
   });
   ok("regla de divisas", r.aff.join() === "XAUUSD|USD=true,XAUUSD|CAD=false,EURUSD|EUR=true,MNQ1!|USD=true,GER40|EUR=true,XAUUSD|AUD=false,GBPAUD|AUD=true", r.aff);
-  ok("Noticias: zona a evitar solo de USD para quien opera oro", !r.nCad && r.nUsd, r);
+  ok("Noticias: «La próxima fuerte» es la de USD y no la de CAD para quien opera oro", !r.nCad && r.nUsd, r);
   ok("Hoy: sin la noticia de CAD, con la de USD", !r.hCad && r.hUsd, r);
   ok("sin errores", !errors.filter(e => !/favicon|ERR_|Failed to load resource|WebSocket|503/.test(e)).length, errors);
   await browser.close();

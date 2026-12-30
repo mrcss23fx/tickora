@@ -1971,7 +1971,7 @@
           if (prov !== st.prov) return;
           if (type === "init" && st.anchor && r.bars.length) {
             const need = st.anchor - (TF_MS[st.tf] || 3e5) * 60; let guard = 0;
-            while (r.more && r.bars.length && r.bars[0].timestamp > need && guard++ < 8) {
+            while (r.more && r.bars.length && r.bars[0].timestamp > need && guard++ < 18) {
               const o = await prov.bars(st.sym, st.tf, r.bars[0].timestamp); if (prov !== st.prov) return;
               const older = o.bars.filter(b => b.timestamp < r.bars[0].timestamp); if (!older.length) { r.more = false; break; }
               r.bars = older.concat(r.bars); r.more = o.more;
@@ -2798,12 +2798,12 @@
       try { ch.scrollToDataIndex(Math.min(L.length - 1, i + (a.left ? span - 1 : half)), 0); } catch (e) { /* sin desplazar */ }
       setTimeout(() => { try { st.anchorKeep = { ts: a.ts, left: !!a.left, tf: st.tf, vr: JSON.stringify(ch.getVisibleRange()) }; } catch (e) { /* nada */ } }, 60);
     }
-    function setTf(k) {
+    function setTf(k, to) { // to: hora a la que ir al cambiar de marco (si no, se queda donde estabas)
       if (k === st.tf) return;
       const no = tfOff(k); if (no) { hint(no); clearTimeout(st.noT); st.noT = setTimeout(() => { if ($(".gx-hint").textContent === no) hint(""); }, 7000); return; }
       if (R.on && !R.picking && (bar() || R.at)) { replayTf(k); return; } // en backtesting: cargamos solo las velas de esa fecha
       const was = R.on, keep = R.on && !R.picking && bar() ? bar().timestamp : null, hadPos = !!R.pos;
-      const anchor = R.on ? null : viewAnchor();
+      const anchor = R.on ? null : typeof to === "number" ? { ts: to } : viewAnchor();
       if (R.on) exitReplay();
       st.anchor = anchor ? anchor.ts : null;
       st.tf = k; CUR_TF = k; ls.set(TFK, k); opts.onTf && opts.onTf(k); $(".gx-tfname").textContent = TF_SHORT[k]; renderTfq(); applyTfVis();
