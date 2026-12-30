@@ -431,7 +431,6 @@
             if (isTrend(n)) h += CARD("Medidas", ROW("Mostrar", SEL_("stats", ed.stats || (n === "tkInfoLine" ? "values" : "hidden"), [["hidden", "Nada"], ["compact", "En una línea"], ["values", "Completas"]])) + ROW("Posición", SEL_("statsPos", ed.statsPos || "right", [["left", "Izquierda"], ["center", "Centro"], ["right", "Derecha"]])) + one("statsAlw", "Siempre (si no, solo al elegir la línea)", ed.statsAlw == null ? n === "tkInfoLine" : !!ed.statsAlw), "Cuánto ha subido o bajado, en cuántas velas y con qué ángulo.");
           }
         }
-        if (X.canFix && X.canFix(o)) h += CARD("Al ampliar o cambiar de temporalidad", ROW(CHK("fix", X.isFix(o), "Mantener el tamaño"), ""), X.isFix(o) ? "No crece ni encoge con el gráfico, pero solo su primer punto sigue en su precio y su hora. Si lo desmarcas, vuelve entero a donde lo pusiste." : "Ahora está pegado a sus precios y horas, y crece o encoge con el gráfico.");
       } else if (cur.tab === "tx") {
         const sizes = [10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40]; if (!sizes.includes(s.size)) sizes.push(s.size); sizes.sort((p, q) => p - q);
         const line = X.LINE_TEXT.includes(n) || isTrend(n), over = X.allText && !hasText(n) && !X.closedShape(n);
@@ -536,7 +535,6 @@
           { const ps = DLG.querySelector(".tvd-psum"); if (ps) ps.innerHTML = posSum(cur.id); }
           if (t.type === "range" && t.nextElementSibling) t.nextElementSibling.textContent = t.value + " %";
           if (k === "one") repaintLb();
-          if (k === "fix") { X.fixSync && X.fixSync(); const t0 = body().scrollTop; paintBody(); body().scrollTop = t0; const f = DLG.querySelector('[data-k="fix"]'); if (f) f.focus({ preventScroll: true }); }
           return;
         }
         if (t.dataset.lvon != null || t.dataset.lvv != null) {

@@ -8,7 +8,7 @@
   /* el texto de un dibujo es parte del dibujo (como en TradingView): pulsarlo lo elige y arrastrarlo lo mueve.
      La librería no deja pulsar figuras con ignoreEvent: en los dibujos (grupo «draw») se les quita a los textos. */
   if (KC && !KC.__tkTxClick) { const RO = KC.registerOverlay.bind(KC); KC.__tkTxClick = true;
-    KC.registerOverlay = t => { if (t && typeof t.createPointFigures === "function") { const f0 = t.createPointFigures; t = Object.assign({}, t, { createPointFigures: function (p) { const r = f0.call(this, p); try { const o = p && p.overlay; if (o && o.groupId === "draw" && r) [].concat(r).forEach(g => { if (g && g.ignoreEvent === true && (g.type === "text" || g.type === "tkRotText")) g.ignoreEvent = false; }); } catch (e) { /* tal cual */ } return r; } }); } return RO(t); }; }
+    KC.registerOverlay = t => { if (t && typeof t.createPointFigures === "function") { const f0 = t.createPointFigures; t = Object.assign({}, t, { createPointFigures: function (p) { const r = f0.call(this, p && p.overlay && p.overlay.groupId === "draw" ? txtVis(p) : p); try { const o = p && p.overlay; if (o && o.groupId === "draw" && r) [].concat(r).forEach(g => { if (g && g.ignoreEvent === true && (g.type === "text" || g.type === "tkRotText")) g.ignoreEvent = false; }); } catch (e) { /* tal cual */ } return r; } }); } return RO(t); }; }
   if (!KC) { window.TkChart = null; return; }
   /* ---------- con el dedo (móvil y tableta), como en TradingView (13-dic) ----------
      1) La librería solo da por tocado un dibujo si el toque cae a 2 px de su línea: con el dedo casi nunca se acierta y
@@ -570,17 +570,20 @@
   const SIDE_BOX = ["tkRect"];
   function isSelOv(p) { try { const ci = p.chart.getChartStore().getClickOverlayInfo(); return !!(ci && ci.overlay && ci.overlay.id === p.overlay.id); } catch (e) { return TkChart.__sel === p.overlay.id; } }
   const TXT_TAG = ["tkText", "tkCallout", "tkPriceLabel", "tkNote", "tkPriceNote", "tkSignpost", "tkComment", "tkFlag", "tkArrowUp", "tkArrowDown", "tkPin"];
-  /* «Mantener el tamaño» (extendData.fix): el dibujo se queda en su sitio (su primer punto), pero no crece ni encoge al ampliar o
-     cambiar de temporalidad. fxo = a cuántos píxeles está cada punto del primero; fxs = los puntos que había cuando se midió: si no
-     coinciden es que lo has movido o estirado, y se vuelve a medir (fixSync). fxq = lo mismo para los trazos a mano. */
-  /* fx0 = dónde lo pusiste (precios y horas), para volver ahí si lo desmarcas. Los dibujos nuevos vienen con «fix» marcado (newStyle):
-     lo eligió el dueño el 30-dic-2026. Los de antes, sin «fix», siguen pegados a sus precios, salvo los de FIXDEF. */
-  const FIXDEF = ["tkImage", "tkCallout"], FIXNO = /^tk(Pos|Regression|Avwap|VPFixed|VPAnchor|BarPattern|Ghost|Forecast|PriceRange|DateRange|Measure)$/;
-  const canFix = o => !!o && (o.points || []).length > 1 && !FIXNO.test(o.name), isFix = o => { if (!canFix(o)) return false; const f = (o.extendData || {}).fix; return f == null ? FIXDEF.includes(o.name) : !!f; };
-  const fixSig = o => o.points.map(q => q.timestamp + ":" + q.value).join("|");
-  function fixC(p) {
-    const o = p.overlay, ed = o && o.extendData, c = p.coordinates, F = ed && ed.fxo; if (!F || !c || c.length !== F.length || !isFix(o) || ed.fxs !== fixSig(o)) return p;
-    return Object.assign({}, p, { coordinates: c.map((q, i) => i ? { x: c[0].x + F[i][0], y: c[0].y + F[i][1] } : q) });
+  /* El texto de una forma o de una línea no se queda solo: si en este marco la forma casi no se ve (menos de 40 px y el texto no cabe) y se
+     dibujó en un marco menor, su texto tampoco sale. En su propio marco solo se esconde al alejar mucho el gráfico. Lo pidió el dueño
+     (30-dic-2026): el tamaño de los dibujos NO se toca, siguen pegados a sus precios y horas. */
+  function lowerTf(chart, pts) { // ¿se dibujó en un marco menor? sus horas no son las de ninguna vela de este
+    const L = chart.getDataList(), n = L.length; if (n < 3) return false; const ms = Math.min(L[n - 1].timestamp - L[n - 2].timestamp, L[n - 2].timestamp - L[n - 3].timestamp) || 6e4;
+    return pts.some(q => { const t = q.timestamp; if (!t || t < L[0].timestamp) return false; if (t > L[n - 1].timestamp) return (t - L[n - 1].timestamp) % ms !== 0; let a = 0, b = n - 1; while (a < b) { const m = (a + b) >> 1; if (L[m].timestamp < t) a = m + 1; else b = m; } return L[a].timestamp !== t; });
+  }
+  function txtVis(p) {
+    const o = p.overlay, ed = (o && o.extendData) || {}, c = p.coordinates || []; if (!ed.text || !o.id || o.id === "hoja" || o.id === TXE.id || c.length < 2 || (o.currentStep != null && o.currentStep !== -1)) return p;
+    if (!["tkRect", "tkCircle", "segment", "tkArrow", "tkInfoLine", "tkAngle"].includes(o.name) || ed.extL || ed.extR || (ed.ext && ed.ext !== "none")) return p;
+    const box = o.name === "tkRect", d = Math.hypot(c[1].x - c[0].x, c[1].y - c[0].y), w = box ? Math.abs(c[1].x - c[0].x) : o.name === "tkCircle" ? d * 2 : d; if (w >= 40) return p;
+    const s = sty(o), ts = textSt(s, { size: s.size || 13 }); if (Math.max(...String(ed.text).split("\n").map(l => textW(l, ts))) <= w) return p;
+    let hide = false; try { hide = (w < 14 && p.chart.getBarSpace().bar < 4) || lowerTf(p.chart, o.points); } catch (e) { /* se ve */ }
+    return hide ? Object.assign({}, p, { overlay: Object.create(o, { extendData: { value: Object.assign({}, ed, { text: "" }) } }) }) : p;
   }
   function postFig(p, f) {
     const o = p.overlay, ex = (o && o.extendData) || {};
@@ -611,7 +614,7 @@
     }
   }
   function reg(name, totalStep, fig, extra) {
-    KC.registerOverlay(Object.assign({ name, totalStep, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true, createPointFigures: p0 => { const p = fixC(p0); return postFig(p, fig(p) || []); } }, extra || {}));
+    KC.registerOverlay(Object.assign({ name, totalStep, needDefaultPointFigure: true, needDefaultXAxisFigure: true, needDefaultYAxisFigure: true, createPointFigures: p => postFig(p, fig(p) || []) }, extra || {}));
   }
   reg("tkRect", 3, ({ coordinates: c, overlay: o }) => {
     if (c.length < 2) return [];
@@ -1015,9 +1018,9 @@
   reg("tkDoubleCurve", 5, ({ coordinates: c, overlay: o }) => { const s = sty(o); if (c.length < 4) return c.length > 1 ? [LN(c, s)] : []; return [LN(bez(c[0], c[2], c[3], c[1]), s)]; });
   // trazos libres (pincel, rotulador, trayecto, polilínea): los puntos van en extendData.pts, relativos al primero
   function freeFig(kind) {
-    return ({ overlay: o, chart, coordinates }) => {
+    return ({ overlay: o, chart }) => {
       const s = sty(o), ed = o.extendData || {}, p0 = o.points[0]; if (!chart || !p0 || !ed.pts) return [];
-      let px = []; const C0 = (coordinates || [])[0]; if (ed.fxq && isFix(o) && C0) px = ed.fxq.map(q => ({ x: C0.x + q[0], y: C0.y + q[1] })); else try { px = chart.convertToPixel(ed.pts.map(q => ({ timestamp: p0.timestamp + q[0], value: p0.value + q[1] })), { paneId: "candle_pane" }); } catch (e) { return []; }
+      let px = []; try { px = chart.convertToPixel(ed.pts.map(q => ({ timestamp: p0.timestamp + q[0], value: p0.value + q[1] })), { paneId: "candle_pane" }); } catch (e) { return []; }
       px = px.filter(q => q && isFinite(q.x) && isFinite(q.y)); if (px.length < 2) return [];
       const f = [];
       if (kind === "hl") f.push({ type: "line", attrs: { coordinates: px }, styles: { color: alpha(s.color, .35), size: Math.max(10, s.width * 6), style: "solid" } });
@@ -2245,39 +2248,20 @@
     const queueSave = () => { clearTimeout(qT); qT = setTimeout(() => { if (!st.quiet) save(); }, 0); };
     const onHide = () => { if (document.visibilityState === "hidden") flushRemote(); };
     document.addEventListener("visibilitychange", onHide); window.addEventListener("pagehide", flushRemote);
-    /* pone al día los dibujos que mantienen su tamaño: si los has cambiado, se miden otra vez; si ha cambiado el zoom, sus puntos
-       se llevan a donde se ven ahora (para que las asas caigan en su sitio) */
-    function fixSync() {
-      if (st.dragging) return; let L = []; try { L = ch.getOverlays({ groupId: "draw" }); } catch (e) { return; }
-      L.forEach(o => {
-        const ed = o.extendData; if (!ed || (o.currentStep != null && o.currentStep !== -1)) return;
-        if (!isFix(o)) { if (ed.fxo) { const P0 = ed.fx0; delete ed.fxo; delete ed.fxs; delete ed.fxq; delete ed.fx0; if (P0 && P0.length === o.points.length) ch.overrideOverlay({ id: o.id, points: P0.map(q => ({ timestamp: q[0], value: q[1] })) }); } return; }
-        try {
-          const at = { paneId: o.paneId || "candle_pane" }, px = [].concat(ch.convertToPixel(o.points.map(q => ({ timestamp: q.timestamp, value: q.value })), at)); if (!px.every(q => isFinite(q.x) && isFinite(q.y))) return; const r1 = v => Math.round(v * 10) / 10;
-          if (ed.pts && !ed.fxq) { const p0 = o.points[0], Q = [].concat(ch.convertToPixel(ed.pts.map(q => ({ timestamp: p0.timestamp + q[0], value: p0.value + q[1] })), at)); ed.fxq = Q.map(q => [r1(q.x - px[0].x), r1(q.y - px[0].y)]); }
-          if (!ed.fxo || ed.fxo.length !== px.length || ed.fxs !== fixSig(o)) { ed.fxo = px.map(q => [r1(q.x - px[0].x), r1(q.y - px[0].y)]); ed.fxs = fixSig(o); ed.fx0 = o.points.map(q => [q.timestamp, q.value]); return; }
-          const half = ((ch.getBarSpace() || {}).bar || 8) / 2 + 1; if (px.every((q, i) => Math.abs(q.x - px[0].x - ed.fxo[i][0]) <= half && Math.abs(q.y - px[0].y - ed.fxo[i][1]) <= .6)) return;
-          const P = pxToPts(ed.fxo.map(q => ({ x: px[0].x + q[0], y: px[0].y + q[1] })), at.paneId); if (P.length !== px.length) return;
-          P[0] = { timestamp: o.points[0].timestamp, value: o.points[0].value }; ch.overrideOverlay({ id: o.id, points: P }); ed.fxs = fixSig(getOv(o.id) || o);
-        } catch (e) { /* aún sin velas */ }
-      });
-    }
-    /* deja una línea pegada a sus precios y horas (las que llevan alerta: la alerta mira esos precios, no el dibujo) */
-    function anchor(id, L) {
-      const o = getOv(id), ed = o && o.extendData; if (!ed || !isFix(o)) return; ["fxo", "fxs", "fxq", "fx0"].forEach(k => delete ed[k]); ed.fix = false;
-      ch.overrideOverlay({ id, points: [{ timestamp: L.t1, value: L.v1 }, { timestamp: L.t2, value: L.v2 }] }); save();
-    }
-    { let t = 0; const go = () => { clearTimeout(t); t = setTimeout(fixSync, 140); }; ["onVisibleRangeChange", "onZoom", "onScroll"].forEach(n => { try { ch.subscribeAction(n, go); } catch (e) { /* sin ese aviso */ } }); box.addEventListener("pointerdown", fixSync, true); }
     function save() {
-      fixSync();
       const list = serial(), j = JSON.stringify(list);
       if (st.hist[st.hist.length - 1] !== j) { st.hist.push(j); if (st.hist.length > 60) st.hist.shift(); st.fut = []; }
       persist(list);
     }
+    /* el 30-dic-2026 hubo unas horas en que los dibujos podían guardarse con el tamaño fijo: aquí vuelven a los precios y horas donde se pusieron */
+    const unfix = d => {
+      const ed = d.extendData; if (!ed || !("fix" in ed || ed.fxo || ed.fx0)) return d; const e = Object.assign({}, ed); ["fix", "fxo", "fxs", "fxq", "fx0"].forEach(k => delete e[k]);
+      const ok = Array.isArray(ed.fx0) && ed.fx0.length === d.points.length && ed.fxs === d.points.map(q => q.timestamp + ":" + q.value).join("|"); return Object.assign({}, d, { extendData: e }, ok ? { points: ed.fx0.map(q => ({ timestamp: q[0], value: q[1] })) } : {});
+    };
     function build(list) {
       st.quiet = true; ch.removeOverlay({ groupId: "draw" }); st.quiet = false;
       st.tfsById = {};
-      (list || []).forEach(d => { if (d && d.name && d.points) { const id = ch.createOverlay(Object.assign({ name: d.name, groupId: "draw", points: d.points, extendData: d.extendData, styles: d.styles, lock: !!d.lock || st.locked, visible: !st.hidden && tfOk(d.tfs), zLevel: +d.z || 0, mode: magMode() }, evs(d.name))); if (id && d.tfs && d.tfs.length) st.tfsById[id] = d.tfs.slice(); } });
+      (list || []).forEach(d => { if (d && d.name && d.points) { d = unfix(d); const id = ch.createOverlay(Object.assign({ name: d.name, groupId: "draw", points: d.points, extendData: d.extendData, styles: d.styles, lock: !!d.lock || st.locked, visible: !st.hidden && tfOk(d.tfs), zLevel: +d.z || 0, mode: magMode() }, evs(d.name))); if (id && d.tfs && d.tfs.length) st.tfsById[id] = d.tfs.slice(); } });
     }
     async function restore() {
       const key = dk(), loc = ls.get("tk-draw-" + key, null), lt = loc && !Array.isArray(loc) ? loc.t || 0 : 0;
@@ -2295,7 +2279,7 @@
     function undo() { if (st.hist.length < 2) return; st.fut.push(st.hist.pop()); const l = JSON.parse(st.hist[st.hist.length - 1]); build(l); persist(l); hideFloat(); }
     function redo() { if (!st.fut.length) return; const j = st.fut.pop(); st.hist.push(j); const l = JSON.parse(j); build(l); persist(l); hideFloat(); }
     function newStyle(name, factory) {
-      const ed = { color: factory ? pal().cob : curColor(), width: 1.5, dash: "solid" }; if (!FIXNO.test(name)) ed.fix = true; // como lo pidió el dueño: nada crece ni encoge con el zoom
+      const ed = { color: factory ? pal().cob : curColor(), width: 1.5, dash: "solid" };
       if (name === "tkText") { ed.text = "Texto"; ed.size = 16; }
       if (name === "tkCallout") { ed.text = "Nota"; ed.size = 13; }
       if (name === "tkNote") { ed.text = "Nota"; ed.size = 13; }
@@ -2308,7 +2292,7 @@
       if (name === "tkEmoji") { ed.text = st.emoji || "🙂"; ed.size = 28; }
       if (FILLABLE.includes(name)) ed.fop = 24; // que el color del fondo se vea desde que lo colocas
       const def = !factory && (tplAll()[name] || {}).def; if (def) Object.assign(ed, JSON.parse(JSON.stringify(def))); // como TradingView: el último estilo que usaste en esta herramienta
-      return ed;
+      ["fix", "fxo", "fxs", "fxq", "fx0"].forEach(k => delete ed[k]); return ed;
     }
     /* Cursor de demostración (como en TradingView): deja un rastro que se desvanece, para enseñar el gráfico a otros */
     let DEMO = null;
@@ -2525,7 +2509,7 @@
        lo escrito, el nombre, la imagen, el trazo a mano y el lado de la posición. Al ponerla, el dibujo queda idéntico al guardado. */
     /* como TradingView, la plantilla guarda también el texto escrito (un rectángulo «Zona de compra» se copia con su texto).
        No guarda el nombre, la imagen, el trazo a mano ni el lado de la posición. v: 2 = ya guarda el texto */
-    const TPL_SKIP = ["title", "img", "pts", "side", "sim", "result", "fxo", "fxs", "fxq", "fx0"];
+    const TPL_SKIP = ["title", "img", "pts", "side", "sim", "result", "fix", "fxo", "fxs", "fxq", "fx0"];
     const pickStyle = ed => { const r = {}; Object.keys(ed || {}).forEach(k => { if (!TPL_SKIP.includes(k) && ed[k] !== undefined) r[k] = ed[k]; }); return JSON.parse(JSON.stringify(r)); };
     const tplOf = id => { const o = getOv(id); if (!o) return null; const t = { v: 2, ed: pickStyle(o.extendData) }, v = (st.tfsById || {})[id]; if (v && v.length) t.tfs = v.slice(); return t; };
     /* como TradingView: cada herramienta recuerda el último estilo que usaste y los dibujos nuevos salen así */
@@ -3691,7 +3675,7 @@
     me.hk = HK;
     me.X = { posInfo, tfOff, st, R, ch, $, $$, hint, msg, digits, pp, applyLook, bar, applyInd, activeInd, saveInd, openModal, closeModal, openPop, closePop, stats, setSrc, opts, tfName, fmtWhen, load, setTf, fp: FP, fpLoad, live, replayLoader, pause, step, get MODE() { return MODE; },
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
-      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, canFix, isFix, fixSync, anchor, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
+      TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));
     load(); applyInd(); applyScale(); setTimeout(applyRight, 600); restore(); cfgSync(); renderFav(); applyCursor(); renderTfq();
     if (ls.get("tk-notools", false)) el.querySelector(".gx").classList.add("notools");
@@ -3718,5 +3702,5 @@
   }
   /* velas sueltas para el cuadro de la portada */
   function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { hold, use: useAs, T: { GROUPS, TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, posInfo }, TXR, TXE, lineH, posShade, postFig, fixC, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { hold, use: useAs, T: { GROUPS, TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, posInfo }, TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();
