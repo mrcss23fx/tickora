@@ -68,7 +68,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
     - Los de cada dibujo (`paintBody` en `grafico5.js`) van en tarjetas (`CARD`) y siempre en este orden: líneas o borde, niveles, relleno, forma, etiquetas y medidas. Pestañas: Aspecto, Texto, Precio y hora, Dónde se ve; la posición lleva Entrada y Carteles. La muestra de arriba la pinta `TK_DIB.sample` (`hoja-dib.js`).
     - Un ajuste va en un solo sitio. Prueba: `pruebas/t-orden.js`.
   - Dibujar de un gesto (apretar, estirar y soltar) y a toques sueltos: mira `prog()` y `send()` en `grafico.js`. Prueba: `pruebas/t-gesto.js`.
-  - «Mantener el tamaño» (`extendData.fix`): `fixC` lo pinta y `fixSync` lo mide. Las zonas y líneas van pegadas a su precio y hora salvo que se marque; las imágenes y leyendas ya vienen fijas (`FIXDEF`). Prueba: `pruebas/t-tamano.js`.
+  - «Mantener el tamaño» (`extendData.fix`): `fixC` lo pinta y `fixSync` lo mide. Los dibujos nuevos vienen con él marcado (`newStyle`): lo eligió el dueño el 30-dic-2026, también para cuadrados y líneas. Los anteriores siguen pegados a su precio y hora. `fx0` guarda dónde se pusieron y al desmarcarlo vuelven ahí. Una línea con alerta se queda pegada a sus precios (`anchor`). No lo llevan las posiciones ni lo que mide precios o velas (`FIXNO`). Prueba: `pruebas/t-tamano.js`.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
 - `mt5/`: programa puente `Tickora.mq5` (2.21) e instaladores.
 - `supabase/functions/velas/servidor.ts`: velas públicas (Dukascopy y Yahoo).

@@ -30,7 +30,7 @@ const ok = (n, c, x) => { console.log((c ? "OK  " : "MAL ") + n + (c || x === un
     await page.evaluate(() => { const X = TkChart.current.X; X.hideFloat(); X.st.sel = null; }); await page.mouse.move(3, 3); await page.waitForTimeout(250);
     await page.screenshot({ path: `/tmp/tpl3-${tag}.png` });
     const r = await page.evaluate(([a, b]) => { const X = TkChart.current.X, g = id => Object.assign({}, X.getOv(id).extendData); return { A: g(a), B: g(b) }; }, [a, b]);
-    const ks = new Set([...Object.keys(r.A), ...Object.keys(r.B)]), d = []; ks.forEach(k => { if (JSON.stringify(r.A[k]) !== JSON.stringify(r.B[k])) d.push(k + ": " + JSON.stringify(r.A[k]) + " ≠ " + JSON.stringify(r.B[k])); });
+    const ks = new Set([...Object.keys(r.A), ...Object.keys(r.B)]), d = []; ks.forEach(k => { if (!/^fx/.test(k) /* medidas del dibujo, no su estilo */ && JSON.stringify(r.A[k]) !== JSON.stringify(r.B[k])) d.push(k + ": " + JSON.stringify(r.A[k]) + " ≠ " + JSON.stringify(r.B[k])); });
     ok(tag + ": el otro rectángulo queda igual (color, relleno, texto, tamaño, negrita, centro)", !d.length && r.B.text === "Zona de compra", d.length ? d : r);
     // un rectángulo nuevo sale con el último estilo, pero sin el texto (como TradingView)
     const c = await page.evaluate(() => { const X = TkChart.current.X, L = X.ch.getDataList(), n = L.length; return X.newStyle ? X.newStyle("tkRect") : null; });
