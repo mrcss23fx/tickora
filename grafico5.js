@@ -320,7 +320,7 @@
       const o = X.getOv(id); if (!o) return;
       if (cur && cur.id !== id) cancel(true);
       if (!cur) cur = { id, snap: { ed: JSON.parse(JSON.stringify(o.extendData || {})), pts: o.points.map(p => ({ timestamp: p.timestamp, value: p.value })), tfs: ((st.tfsById || {})[id] || []).slice(), vis: o.visible !== false } };
-      const n = o.name, tabs = n === "tkPos" ? [["in", "Entradas"], ["st", "Estilo"], ["vi", "Visibilidad"]] : [["st", "Estilo"]].concat(hasText(n) && !isFib(n) && n !== "tkEmoji" ? [["tx", "Texto"]] : []).concat([["co", "Coordenadas"], ["vi", "Visibilidad"]]);
+      const n = o.name, tabs = (n === "tkPos" ? [["in", "Entradas"], ["st", "Estilo"], ["vi", "Visibilidad"]] : [["st", "Estilo"]].concat((X.allText || (hasText(n) && !isFib(n))) && n !== "tkEmoji" ? [["tx", "Texto"]] : []).concat([["co", "Coordenadas"], ["vi", "Visibilidad"]])).filter(t => !X.skipTabs || !X.skipTabs().includes(t[0])); // en la hoja en blanco no hay marcos de tiempo
       cur.tab = tab && tabs.some(t => t[0] === tab) ? tab : (cur.tab && tabs.some(t => t[0] === cur.tab) ? cur.tab : tabs[0][0]);
       X.openModal(`<div class="tvd">
         <div class="tvd-h"><h3 class="tvd-t"><span data-tvname>${esc(NAME(o))}</span><button type="button" class="tvd-ren" data-tvren title="Cambiar el nombre" aria-label="Cambiar el nombre">${ic("edit", 17)}</button></h3><button type="button" class="tvd-x" data-tvx aria-label="Cerrar">${ic("x", 20)}</button></div>
@@ -465,10 +465,10 @@
         }
       } else if (cur.tab === "tx") {
         const sizes = [10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 40]; if (!sizes.includes(s.size)) sizes.push(s.size); sizes.sort((p, q) => p - q);
-        const line = X.LINE_TEXT.includes(n) || isTrend(n);
+        const line = X.LINE_TEXT.includes(n) || isTrend(n), over = X.allText && !hasText(n) && !X.closedShape(n);
         h += `<div class="tvd-trow"><button type="button" class="tvd-csw" data-tcsw style="background:${esc(s.tcolor || s.color)}" aria-label="Color del texto"></button>${SEL_("size", s.size, sizes.map(z => [z, z]))}<button type="button" class="tvd-tb" data-bi="bold" aria-pressed="${s.bold}" aria-label="Negrita"><b>N</b></button><button type="button" class="tvd-tb" data-bi="italic" aria-pressed="${s.italic}" aria-label="Cursiva"><i>K</i></button></div>`;
         h += `<textarea class="tvd-ta" data-k="text" rows="4" maxlength="500" placeholder="Añadir texto">${esc(s.text)}</textarea>`;
-        h += ROW("Alineación del texto", SEL_("tv", s.tv || (line ? "t" : "m"), line ? [["t", "Encima de la línea"], ["m", "En la línea"], ["b", "Debajo de la línea"]] : n === "tkRect" ? [["to", "Encima, por fuera"], ["t", "Arriba, por dentro"], ["m", "En el medio"], ["b", "Abajo, por dentro"], ["bo", "Debajo, por fuera"]] : [["t", "Arriba"], ["m", "Centro"], ["b", "Abajo"]]) + SEL_("th", s.th || "c", [["l", "Izquierda"], ["c", "Centro"], ["r", "Derecha"]]));
+        h += ROW("Alineación del texto", SEL_("tv", s.tv || (line || over ? "t" : "m"), line ? [["t", "Encima de la línea"], ["m", "En la línea"], ["b", "Debajo de la línea"]] : n === "tkRect" ? [["to", "Encima, por fuera"], ["t", "Arriba, por dentro"], ["m", "En el medio"], ["b", "Abajo, por dentro"], ["bo", "Debajo, por fuera"]] : [["t", "Arriba"], ["m", "Centro"], ["b", "Abajo"]]) + SEL_("th", s.th || "c", [["l", "Izquierda"], ["c", "Centro"], ["r", "Derecha"]]));
       } else if (cur.tab === "co") {
         const dg = Math.max(0, Math.min(8, D.digits)), step = dg ? "0." + "0".repeat(dg - 1) + "1" : "1";
         const PN = n === "tkPos" ? ["Entrada", "Stop", "Objetivo"] : null;
@@ -817,4 +817,5 @@
     if (chartBox) chartBox.addEventListener("dblclick", () => { if (st.sel && !st.dragging && X.getOv(st.sel) && !(st.tool && st.tool !== st.baseCur && !/^cursor/.test(st.tool))) setTimeout(() => { if (st.sel) openSettings(st.sel); }, 0); });
   };
   window.TkChartExt2 = (window.TkChartExt2 || []).concat([ext]);
+  window.TkDrawSettings = ext; // la usa también la hoja en blanco (hoja-dib.js)
 })();
