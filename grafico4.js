@@ -157,10 +157,13 @@
       return pos.concat(ord);
     }
     function draw(o, s) {
+      const now = f => { const z = items(S0()).find(q => q.kind === o.kind && q.ticket === o.ticket); if (z) f(z); }; // con los datos de este momento
       const id = o.kind + o.ticket, ms = (U.TF_MS && U.TF_MS[st.tf]) || 3e5, t0 = o.t0 || Date.now(), tw = Math.max(ms * 20, Date.now() - t0 + ms * 8);
       const noSl = !(o.sl > 0), noTp = !(o.tp > 0);
       const pts = [{ timestamp: t0, value: o.entry }, { timestamp: t0 + tw, value: noSl ? o.entry : o.sl }, { timestamp: t0 + tw, value: noTp ? o.entry : o.tp }];
-      const ex = { side: o.side, real: true, lots: o.lots, pend: o.pend || null, noSl, noTp, closable: true, plTxt: o.kind === "pos" ? money(o.pl, s.acct.cur) : null };
+      const ex = { side: o.side, real: true, lots: o.lots, pend: o.pend || null, noSl, noTp, closable: true, plTxt: o.kind === "pos" ? money(o.pl, s.acct.cur) : null,
+        pill: !!HK.pills, id, plUp: o.pl >= 0, hold: on => { dragging = on; }, sel: () => { sel = o.ticket + "|" + o.kind; }, drop: P => moved(o.kind, o.ticket, P),
+        acts: { close: () => now(closeAsk), half: o.lots >= 0.02 ? () => now(z => doClose(z, 0.5)) : null, be: () => now(toBE), rev: () => now(reverseAsk), rmTp: () => now(z => setLv(z, z.sl, 0)), addTp: () => now(z => setLv(z, z.sl, side2(z, 2))), addSl: () => now(z => setLv(z, side2(z, -1), z.tp)) } };
       if (ov[id] && ch.getOverlays({ id: ov[id] })[0]) { if (!dragging) { try { ch.overrideOverlay({ id: ov[id], extendData: ex, points: pts }); } catch (e) { /* nada */ } } return id; }
       // como en TradingView: entrada, stop en rojo y objetivo en verde; cada línea se arrastra por separado y la «×» cierra
       const evs = U.posLnEvents({
@@ -181,10 +184,10 @@
       if (sel && !items(s).some(o => o.ticket + "|" + o.kind === sel)) sel = null;
     }
     function forget(kind, ticket) { const id = kind + ticket; if (ov[id]) { try { ch.removeOverlay({ id: ov[id] }); } catch (e) { /* nada */ } delete ov[id]; } }
-    async function moved(kind, ticket, pts) {
+    async function moved(kind, ticket, pts, exact) {
       const s = S0(), o = items(s).find(z => z.kind === kind && z.ticket === ticket); if (!s.ok || !o) { forget(kind, ticket); redraw(); return; }
       const nsl = rd(pts[1].value, s), ntp = rd(pts[2].value, s), npx = rd(pts[0].value, s);
-      const sl = !(o.sl > 0) && nsl === rd(o.entry, s) ? 0 : nsl, tp = !(o.tp > 0) && ntp === rd(o.entry, s) ? 0 : ntp;
+      const sl = !(o.sl > 0) && nsl === rd(o.entry, s) ? 0 : nsl, tp = (exact || !(o.tp > 0)) && ntp === rd(o.entry, s) ? 0 : ntp;
       const price = kind === "ord" ? npx : 0;
       if (sl === rd(o.sl, s) && tp === rd(o.tp, s) && (kind === "pos" || price === rd(o.entry, s))) { forget(kind, ticket); redraw(); return; }
       const buy = o.side === "buy", ref = kind === "pos" ? (quote(s) || {}).b : price;
@@ -207,6 +210,21 @@
       if (o.kind === "pos") send({ op: "close", sym: o.sym, ticket: o.ticket, lots }, r => `MT5: ${lots ? "cerrada una parte (" + nf(lots, 2) + ")" : "posición cerrada"}${r.res && +r.res.p ? " a " + fp(+r.res.p, s) : ""}`);
       else send({ op: "cancel", sym: o.sym, ticket: o.ticket }, () => "MT5: orden anulada");
     }
+    /* precio a n veces 1,5 ATR a favor (o en contra) y cambio de stop u objetivo */
+    const side2 = (z, n) => { const s = S0(), q = quote(s) || { b: z.entry }, d = ((HK.atr && HK.atr()) || q.b * 0.002) * 1.5; return rd((z.kind === "pos" ? q.b : z.entry) + (z.side === "buy" ? 1 : -1) * n * d, s); };
+    const setLv = (z, sl, tp) => moved(z.kind, z.ticket, [{ value: z.entry }, { value: sl > 0 ? sl : z.entry }, { value: tp > 0 ? tp : z.entry }], true);
+    /* dar la vuelta: se pregunta, se cierra y, solo si se cerró, se abre al revés con el riesgo de tu plan */
+    function reverseAsk(o) {
+      const s = S0(); if (!s.ok || o.kind !== "pos") return; const side = o.side === "buy" ? "sell" : "buy", p = plan(side, s);
+      if (!p || !p.lots) { say("No puedo calcular el lote de " + o.sym + "."); return; }
+      X.openModal(`<div class="gx-dh"><h3>¿Dar la vuelta?</h3><button type="button" class="gx-tb gx-ic" data-x aria-label="Cerrar">${SV(IC.x, 18)}</button></div>
+        <div class="gx-ot"><p style="margin:0">Cierra tu ${o.side === "buy" ? "compra" : "venta"} de ${nf(o.lots, 2)} ${esc(o.sym)} (${money(o.pl, s.acct.cur)}) y abre una ${side === "buy" ? "compra" : "venta"} de ${nf(p.lots, 2)}, con stop en ${fp(p.sl, s)} y objetivo en ${fp(p.tp, s)}.</p><p class="gx-muted" style="margin:0">En tu ${esc(label(s))}, a precio de mercado.</p>
+        <div class="gx-dact"><button type="button" class="gx-btn" data-x>Cancelar</button><button type="button" class="gx-btn gx-pri" data-go>Dar la vuelta en MT5</button></div></div>`, () => {
+        X.$(".gx-dlg").onclick = async e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x != null) X.closeModal(); if (b.dataset.go == null) return; X.closeModal();
+          const r = await send({ op: "close", sym: o.sym, ticket: o.ticket, lots: 0 }, () => "MT5: posición cerrada"); if (r && r.ok) openMkt(side); };
+      });
+    }
+    HK.mt5 = { state: S0, quote, send, say, money, label, lots: (s, e, sl, m) => T.lots(s.msym, e, sl, m), riskPct: () => T.riskPct() };
     function toBE(o) {
       const s = S0(), q = quote(s), buy = o.side === "buy"; if (!q) return;
       if (buy ? q.b <= o.entry : q.a >= o.entry) { say("Para mover el stop a la entrada, el precio tiene que ir a tu favor."); return; }

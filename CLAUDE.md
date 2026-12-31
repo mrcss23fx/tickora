@@ -66,6 +66,8 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - `grafico3.js`: franja del eje y barra de abajo.
   - `grafico4.js`: MT5.
   - Entradas de práctica (`grafico2.js`): `P.list` lleva las de todos los mercados. El precio de una posición se pide con `priceOf(p)`, nunca con `nowPrice()`, que es el del gráfico. Al mover el stop, `stop0` guarda el del principio, que es el que mide la R. Un precio escrito a mano se lee con `U.numIn(texto, precioDeAhora)`. Prueba: `pruebas/t-entradas.js`.
+  - `entradas.js`: abrir y cerrar sobre el gráfico (el dueño eligió este diseño el 31-dic-2026). Comprar y Vender **preparan** la entrada (`HK.prepare`): líneas que se arrastran y confirmar; `CFG.quick` («Entrar con un solo toque») entra al momento. Los carteles son HTML encima del gráfico; las líneas, la figura `tkPosLn`. Lo que hace cada botón viene en `extendData.acts` (práctica en `grafico2.js`, MT5 en `grafico4.js`): un botón nuevo se añade ahí y en `parts()`. En el móvil los botones van en la tarjeta de abajo (`paintCard`).
+  - Las posiciones de práctica de otros mercados se vigilan con `catchUp(p)`: repasa las velas desde `p.at`. Prueba: `pruebas/t-abrir.js`.
   - `grafico5.js`: ajustes de dibujos y cursores.
   - **Ajustes ordenados por partes** (el dueño eligió este orden el 30-dic-2026; no vuelvas a hacer listas largas):
     - Los del gráfico (`modalSettings` en `grafico.js`) van en ocho apartados (`TABS`) y dentro en tarjetas (`card(título, filas, palabras)`). El buscador mira en todos: a un ajuste nuevo ponle palabras por las que alguien lo buscaría. En el móvil sale primero la lista. `modalSettings(false, "escalas")` abre un apartado.

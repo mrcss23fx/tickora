@@ -44,3 +44,4 @@ Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el rep
 - `t-sinstop.js`: una operación cerrada sin stop enseña su dinero en Calendario, Operaciones, Inicio y su ficha.
 - `t-entradas.js`: abrir y cerrar entradas de práctica (la de otro mercado usa su precio, no se repiten, mover el stop, precios con punto o coma y la ventana de la orden). `MOB=1`, `SHOT=carpeta`.
 - `t-objetivos.js`: «Tus objetivos» con varios en cada plazo (añadir, editar, quitar, guardar y empezar otra vez). `MOB=1`, `THEME=light`, `SHOT=carpeta`.
+- `t-abrir.js`: preparar la entrada con sus líneas, confirmar, cerrar la mitad, stop a la entrada, dar la vuelta, cerrar, y el stop que salta aunque se mire otro mercado. `MOB=1`, `SHOT=carpeta`. En otras pruebas, para abrir una entrada: pulsa Comprar y luego `[data-en="ok"]`.

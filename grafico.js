@@ -194,7 +194,7 @@
     bgMode: "solid", bg2: null, gridV: true, gridH: true, gridCol: null, gridStyle: "dashed", crossCol: null, crossStyle: "dashed", sepCol: null,
     wm: false, inv: false, scale: "normal", wmOp: 8, mTop: 20, mBot: 10, mRight: 8, showPos: true, showAlerts: true, showNews: true,
     lgLogo: true, lgTitle: "ticker", lgMkt: true, lgVol: false, lgDay: false, lgBg: false, lgBgOp: 70, lgIp: true,
-    qoShow: true, oneClick: true, snd: false, sndVol: 60, onlyRej: false, execMk: true, execLbl: false,
+    qoShow: true, quick: false, snd: false, sndVol: 60, onlyRej: false, execMk: true, execLbl: false,
     plusBtn: true, prevDay: "off", prevDayCol: null, xDow: true, xDate: "dmy", xH12: false, keepLeft: false, zoomOut: false,
     gridColV: null, gridColH: null, gridStyleV: null, gridStyleH: null, axLine: null, axLineOn: false, navBtns: "off", landFull: true,
     ethBg: true, ethCol: null, sessBreak: false, sessCol: null, sessStyle: "dashed", alertCol: null, alertActive: true, alertAutoHide: true, newsWarn: 0,
@@ -1223,14 +1223,19 @@
         figs.push({ key, type: "text", attrs: { x, y, text, baseline: "middle" }, styles: { color: fg, size: 11, family: NUMF, weight: 600, backgroundColor: bg, borderColor: bg, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 } });
         return x;
       };
+      if (ex.pill) { // el riesgo y el objetivo, con un tono muy suave (los carteles y sus botones los pone entradas.js)
+        const zone = (y, color) => figs.push({ type: "rect", ignoreEvent: true, attrs: { x: 0, y: Math.min(c[0].y, y), width: W, height: Math.abs(c[0].y - y) }, styles: { style: "fill", color } });
+        if (!ex.noSl && !prot) zone(c[1].y, "rgba(229,72,77,.08)"); if (!ex.noTp) zone(c[2].y, "rgba(47,158,110,.08)");
+      }
       const line = (key, y, color, size, dash) => {
         figs.push({ key, type: "rect", attrs: { x: 0, y: y - 4, width: W, height: 8 }, styles: { style: "fill", color: "rgba(0,0,0,0)" } }); // zona para cogerla
         figs.push({ key, type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: 0, y }, { x: W, y }] }, styles: { color, size, style: dash ? "dashed" : "solid", dashedValue: [6, 4] } });
       };
-      if (!ex.noSl) { line("sl", c[1].y, LN_RED, 1, true); lab("sl", c[1].y, "SL " + fmtP(s) + (ex.slTxt ? " · " + ex.slTxt : Math.abs(s - e) < 1e-9 ? " · en la entrada" : risk ? rOf(s) : " · con ganancia"), LN_RED, "#fff"); }
-      if (!ex.noTp) { line("tp", c[2].y, LN_GREEN, 1, true); lab("tp", c[2].y, "TP " + fmtP(t) + (ex.tpTxt ? " · " + ex.tpTxt : risk ? rOf(t) : ""), LN_GREEN, "#fff"); }
-      const col = ex.side === "sell" ? p.tinta : p.cob;
+      if (!ex.noSl) { line("sl", c[1].y, LN_RED, 1, true); if (!ex.pill) lab("sl", c[1].y, "SL " + fmtP(s) + (ex.slTxt ? " · " + ex.slTxt : Math.abs(s - e) < 1e-9 ? " · en la entrada" : risk ? rOf(s) : " · con ganancia"), LN_RED, "#fff"); }
+      if (!ex.noTp) { line("tp", c[2].y, LN_GREEN, 1, true); if (!ex.pill) lab("tp", c[2].y, "TP " + fmtP(t) + (ex.tpTxt ? " · " + ex.tpTxt : risk ? rOf(t) : ""), LN_GREEN, "#fff"); }
+      const col = ex.pill ? (CDK() ? "#c49dff" : "#7b4fd6") : ex.side === "sell" ? p.tinta : p.cob;
       line("en", c[0].y, col, 1.5, !!ex.pend);
+      if (ex.pill) return figs;
       const head = (ex.pend ? (ex.pend === "lim" ? "LÍMITE " : "STOP ") : "") + (ex.side === "sell" ? "VENTA" : "COMPRA") + (ex.lots ? " " + nf(ex.lots, 2) : "") + (ex.sim ? " · PRÁCTICA" : "") + (ex.real ? " · MT5" : "") + (ex.frac && ex.frac < 1 ? " · " + Math.round(ex.frac * 100) + " %" : "") + (ex.pend ? " · " + fmtP(e) : " · " + (ex.plTxt != null ? ex.plTxt : ex.live != null ? fmtR(ex.live) : fmtP(e))) + (ex.noSl ? " · sin stop" : "");
       const xh = lab("en", c[0].y, head, p.card, p.tinta, ex.closable ? 22 : 0);
       figs[figs.length - 1].styles.borderColor = col;
@@ -1251,6 +1256,7 @@
       onPressedMoving: ev => {
         if (!snap) return; const P = ev.overlay.points;
         for (let i = 0; i < P.length && i < snap.length; i++) { const v = P[i].value; Object.assign(P[i], snap[i]); if (i === idx) P[i].value = v; }
+        if (idx >= 0 && o.onMoving) o.onMoving(P, idx);
         if (idx < 0) ev.preventDefault && ev.preventDefault();
       },
       onPressedMoveEnd: ev => { const moved = idx >= 0; snap = null; idx = -1; if (moved && o.onEnd) o.onEnd(ev.overlay.points); }
@@ -3101,8 +3107,8 @@
           ${card("De los indicadores", `${chk("lgInd", "Nombres")}${chk("lgIp", "Sus números (parámetros)")}${chk("lgIv", "Valores")}`)}
           ${card("Aspecto", chk("lgBg", "Fondo detrás de los datos", range("lgBgOp", 10, 100, " %")))}`,
         operar: `${card("Comprar y vender", `${chk("qoShow", "Botones de comprar y vender")}
-          ${chk("oneClick", "Con un solo clic")}${desc("Compra o vende al momento. Si lo quitas, te pide confirmación antes de cada orden.")}
-          ${desc("Van a la cuenta de práctica. Con tu MT5 conectado (programa 2.2), toca «Práctica» para operar en tu MT5: al principio solo en cuentas demo, siempre con stop y respetando tu plan.")}`, "orden operaciones")}
+          ${chk("quick", "Entrar con un solo toque")}${desc("Sin esto, al pulsar Comprar o Vender ves antes la entrada, el stop y el objetivo sobre el gráfico: los mueves y confirmas. Con esto, entra al momento.")}
+          ${desc("Van a la cuenta de práctica. Con tu MT5 conectado (programa 2.2), toca «Práctica» para operar en tu MT5: al principio solo en cuentas demo, siempre con stop y respetando tu plan.")}`, "orden operaciones clic confirmar")}
           ${card("En el gráfico", `${chk("showPos", "Posiciones y órdenes")}
           ${chk("execMk", "Flechas donde entraste y saliste")}${desc("Tus operaciones reales del diario y las de práctica de este mercado.")}
           <div class="gx-sind">${chk("execLbl", "Con su precio y resultado")}</div>`, "marcas etiquetas ejecucion")}
@@ -3204,7 +3210,7 @@
       });
     }
     async function shotCopy() {
-      try { const url = ch.getConvertPictureUrl(true, "png", CFG.bg || pal().card), blob = await (await fetch(url)).blob(); await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); hint("Imagen copiada."); }
+      try { if (HK.photo) await HK.photo(true); const url = ch.getConvertPictureUrl(true, "png", CFG.bg || pal().card); if (HK.photo) HK.photo(false); const blob = await (await fetch(url)).blob(); await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); hint("Imagen copiada."); }
       catch (e) { hint("Este navegador no deja copiar imágenes: usa «Descargar la imagen»."); }
       setTimeout(() => hint(""), 2500);
     }
@@ -3239,12 +3245,14 @@
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       hint(`Exportadas ${list.length.toLocaleString("es-ES")} velas y ${cols.length - 1} columnas.`); setTimeout(() => hint(""), 2500);
     }
-    function shot() {
+    async function shot() {
       try {
+        if (HK.photo) await HK.photo(true);
         const url = ch.getConvertPictureUrl(true, "png", CFG.bg || pal().card);
         const a = document.createElement("a"); a.href = url; a.download = `tickora-${st.sym}-${TF_SHORT[st.tf]}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.png`;
         document.body.appendChild(a); a.click(); a.remove();
       } catch (e) { hint("No se pudo guardar la imagen."); setTimeout(() => hint(""), 2500); }
+      if (HK.photo) HK.photo(false);
     }
 
     /* ---------- volver atrás y simuladas ---------- */

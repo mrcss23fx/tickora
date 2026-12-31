@@ -1013,8 +1013,9 @@ body.bt-mode .live-only{display:none!important}
 <script src="grafico.js?v=92"></script>
 <script src="noticias-datos.js?v=1"></script>
 <script src="grafico2.js?v=31"></script>
-<script src="grafico3.js?v=24"></script>
+<script src="grafico3.js?v=25"></script>
 <script src="grafico4.js?v=4"></script>
+<script src="entradas.js?v=1"></script>
 <script src="grafico5.js?v=26"></script>
 <script src="grafico6.js?v=5"></script>
 <script src="indicadores.js?v=16"></script>
@@ -2323,7 +2324,7 @@ function chartOpts(i){
     onSymbolOther:(sym,from)=>{const other=TkChart.all.find(x=>x!==from&&x!==TkChart.current)||TkChart.all.find(x=>x!==from);if(other)setPaneSym(other,sym)},
     mt5Syms:()=>symbolsInfo().map(x=>x.s),traded:tradedSyms,cachedQuote:s=>(S.quotes||{})[s],onAddWatch:addWatch,
     onPrice:main?(p,sym)=>{if(sym===S.an.sym)livePrice(sym,p)}:null,
-    onPosition:main?pos=>{const a=S.an,f=v=>Number(v).toFixed(pos.digits);a.side=pos.side;a.entry=f(pos.entry);a.stop=f(pos.stop);a.tp=f(pos.tp);
+    onPosition:main?pos=>{const a=S.an,f=v=>isFinite(v)?Number(v).toFixed(pos.digits):"";a.side=pos.side;a.entry=f(pos.entry);a.stop=f(pos.stop);a.tp=f(pos.tp);
       [["anEntry","entry"],["anStop","stop"],["anTp","tp"]].forEach(([id,k])=>{const x=document.getElementById(id);if(x)x.value=a[k]});
       document.querySelectorAll("[data-side]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.side===a.side)));paintAnalizar()}:null,
     onEnter:main?()=>{if(window.tkAnSide)tkAnSide(true)}:null, // el panel de boleto y normas se abre al entrar con Comprar o Vender, no al dibujar
