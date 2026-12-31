@@ -124,7 +124,6 @@
           <div class="gx-dact"><button type="button" class="gx-btn" data-x>Cancelar</button><button type="button" class="gx-btn gx-pri" data-ogo>Enviar a MT5</button></div></div>`, bind);
       };
       const D = X.$(".gx-dlg");
-      const num = v => { const x = parseFloat(String(v).replace(/\./g, "").replace(",", ".")); return isFinite(x) ? x : parseFloat(String(v).replace(",", ".")); };
       function bind() {
         D.onclick = e => {
           const t = e.target.closest("button"); if (!t) return;
@@ -143,7 +142,7 @@
           }
         };
         D.onchange = e => {
-          const f = e.target.dataset.of; if (!f) return; const v = num(e.target.value); if (!isFinite(v) || v <= 0) return;
+          const f = e.target.dataset.of; if (!f) return; const v = U.numIn(e.target.value, f === "risk" ? 0 : q.b); if (!isFinite(v) || v <= 0) return;
           o[f] = f === "risk" ? Math.min(5, v) : rd(v, s); const sm = D.querySelector(".gx-osum"); if (sm) sm.innerHTML = sum();
         };
       }

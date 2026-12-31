@@ -1214,7 +1214,9 @@
     createPointFigures: ({ coordinates: c, overlay: o, bounding: bd }) => {
       if (c.length < 3) return [];
       const p = pal(), ex = o.extendData || {}, pts = o.points, W = bd.width;
-      const e = pts[0].value, s = pts[1].value, t = pts[2].value, risk = Math.abs(e - s);
+      const e = pts[0].value, s = pts[1].value, t = pts[2].value, dir = ex.side === "sell" ? -1 : 1, prot = (s - e) * dir >= 0;
+      // la R se mide con el stop del principio (ex.risk). Sin él (MT5), solo si el stop sigue en el lado de la pérdida
+      const risk = ex.risk || (prot ? 0 : Math.abs(e - s)), rOf = v => { const r = (v - e) * dir / risk; return " · " + (r > 0 ? "+" : r < 0 ? "−" : "") + nf(Math.abs(r), Math.abs(r % 1) < .005 ? 0 : 1) + " R"; };
       const figs = [];
       const lab = (key, y, text, bg, fg, right) => {
         const w = Math.ceil(text.length * 6.3) + 12, x = Math.max(4, W - (right || 0) - w - 64);
@@ -1225,8 +1227,8 @@
         figs.push({ key, type: "rect", attrs: { x: 0, y: y - 4, width: W, height: 8 }, styles: { style: "fill", color: "rgba(0,0,0,0)" } }); // zona para cogerla
         figs.push({ key, type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: 0, y }, { x: W, y }] }, styles: { color, size, style: dash ? "dashed" : "solid", dashedValue: [6, 4] } });
       };
-      if (!ex.noSl) { line("sl", c[1].y, LN_RED, 1, true); lab("sl", c[1].y, "SL " + fmtP(s) + (ex.slTxt ? " · " + ex.slTxt : " · −1 R"), LN_RED, "#fff"); }
-      if (!ex.noTp) { line("tp", c[2].y, LN_GREEN, 1, true); lab("tp", c[2].y, "TP " + fmtP(t) + (ex.tpTxt ? " · " + ex.tpTxt : risk ? " · +" + nf(Math.abs(t - e) / risk, 1) + " R" : ""), LN_GREEN, "#fff"); }
+      if (!ex.noSl) { line("sl", c[1].y, LN_RED, 1, true); lab("sl", c[1].y, "SL " + fmtP(s) + (ex.slTxt ? " · " + ex.slTxt : Math.abs(s - e) < 1e-9 ? " · en la entrada" : risk ? rOf(s) : " · con ganancia"), LN_RED, "#fff"); }
+      if (!ex.noTp) { line("tp", c[2].y, LN_GREEN, 1, true); lab("tp", c[2].y, "TP " + fmtP(t) + (ex.tpTxt ? " · " + ex.tpTxt : risk ? rOf(t) : ""), LN_GREEN, "#fff"); }
       const col = ex.side === "sell" ? p.tinta : p.cob;
       line("en", c[0].y, col, 1.5, !!ex.pend);
       const head = (ex.pend ? (ex.pend === "lim" ? "LÍMITE " : "STOP ") : "") + (ex.side === "sell" ? "VENTA" : "COMPRA") + (ex.lots ? " " + nf(ex.lots, 2) : "") + (ex.sim ? " · PRÁCTICA" : "") + (ex.real ? " · MT5" : "") + (ex.frac && ex.frac < 1 ? " · " + Math.round(ex.frac * 100) + " %" : "") + (ex.pend ? " · " + fmtP(e) : " · " + (ex.plTxt != null ? ex.plTxt : ex.live != null ? fmtR(ex.live) : fmtP(e))) + (ex.noSl ? " · sin stop" : "");
@@ -3736,6 +3738,6 @@
     return { last: last.close, chg: prev ? (last.close - prev) / prev * 100 : null };
   }
   /* velas sueltas para el cuadro de la portada */
-  function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
+  function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null, o.last); }
   window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { hold, use: useAs, T: { GROUPS, TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, posInfo }, TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

@@ -8,6 +8,16 @@
   if (!KC || !TK || !TK.U) return;
   window.TkChartLegend = true;
   const U = TK.U, TF_MS = U.TF_MS;
+  /* Un precio escrito a mano. «20.915,5», «1,0850» y «1.0850» valen igual; si el punto o la coma pueden ser
+     de miles o de decimales, gana la lectura más cercana al precio de ahora (ref). */
+  U.numIn = (v, ref) => {
+    const t = String(v == null ? "" : v).replace(/[\s\u00a0']/g, ""), i = t.lastIndexOf(","), j = t.lastIndexOf(".");
+    const dec = c => parseFloat(t.split(c === "," ? "." : ",").join("").replace(",", "."));
+    if (i >= 0 && j >= 0) return dec(i > j ? "," : ".");
+    const k = i >= 0 ? "," : j >= 0 ? "." : ""; if (!k) return parseFloat(t);
+    const a = parseFloat(t.replace(k, ".")), b = parseFloat(t.split(k).join("")); if (t.split(k).length > 2) return b;
+    return ref > 0 && b > 0 && a > 0 && Math.abs(Math.log(b / ref)) < Math.abs(Math.log(a / ref)) ? b : a;
+  };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const nf = (v, d) => (v == null || !isFinite(v)) ? "—" : Number(v).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
   const fmtR = r => (r > 0 ? "+" : r < 0 ? "−" : "") + nf(Math.abs(r), 2) + " R";
@@ -289,7 +299,7 @@
     }
 
     /* ===== práctica: posiciones y órdenes ===== */
-    const P = { list: main ? (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live") : [], hist: [], ov: {} };
+    const P = { list: main ? (ls.get("tk-paper-pos", []) || []).filter((p, i, l) => p.mode === "live" && l.findIndex(z => z.id === p.id) === i) : [], hist: [], ov: {} };
     const chNow = () => main && opts.challenge ? opts.challenge(R.on ? "replay" : "live") : null; // reto de fondeo activo (retos.js)
     const acct = () => {
       const A = APP(), run = A && A.S.btRun, ch = chNow();
@@ -299,16 +309,28 @@
       return paper();
     };
     const nowPrice = () => R.on ? (X.bar() ? X.bar().close : null) : (st.price || (st.lastBar && st.lastBar.close));
+    /* precio de una posición: el del gráfico si es de este mercado; si es de otro, el suyo (se pide aparte y se renueva cada 20 s) */
+    const OTH = {};
+    const askPx = sym => TK.bars(sym, "1m", { invoke: opts.invoke, last: true }).then(q => { const z = q && q.bars && q.bars[q.bars.length - 1], v = z && +z.close; if (!(v > 0)) return null; OTH[sym] = { px: v, t: Date.now() }; return v; }, () => null);
+    const priceOf = p => {
+      if (p.sym === st.sym || p.mode === "replay") return nowPrice();
+      const o = OTH[p.sym] || (OTH[p.sym] = { px: null, t: 0 });
+      if (Date.now() - o.t > 20000 && !o.busy) { o.busy = true; askPx(p.sym).then(v => { o.busy = false; if (v == null) o.t = Date.now(); if (document.body.contains(me.el)) paintPanel(); }); }
+      return o.px;
+    };
+    const dgOf = sym => sym === st.sym ? X.digits() : TK.digits(sym), fmtS = (sym, v) => sym === st.sym ? fmtP(v) : v == null || !isFinite(v) ? "—" : nf(v, dgOf(sym));
     const nowTs = () => R.on ? (X.bar() ? X.bar().timestamp : Date.now()) : Date.now();
     const slipPx = () => (acct().slip || 0) * pipOf(X.digits(), st.sym);
     const rd = v => +(+v).toFixed(X.digits());
     function atrNow() { const l = ch.getDataList(), n = 14; if (l.length < 3) return null; let a = null; for (let k = Math.max(1, l.length - 120); k < l.length; k++) { const c = l[k], pc = l[k - 1].close, tr = Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc)); a = a == null ? tr : (a * (n - 1) + tr) / n; } return a; }
     const lotsFor = (e, s, money) => opts.lotsFor ? opts.lotsFor(st.sym, e, s, money) : null;
-    function persist() { if (!main) return; const keep = (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live" && p.sym !== st.sym); ls.set("tk-paper-pos", keep.concat(P.list.filter(p => p.mode === "live"))); }
+    /* se guardan las de este gráfico y las que haya abierto otra ventana; las que ya se vieron aquí y se cerraron no vuelven */
+    const known = new Set(P.list.map(p => p.id));
+    function persist() { if (!main) return; P.list.forEach(p => known.add(p.id)); const keep = (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live" && !known.has(p.id)); ls.set("tk-paper-pos", keep.concat(P.list.filter(p => p.mode === "live"))); }
     function drawPos(p) {
       if (p.sym !== st.sym || (HK.qoReal && HK.qoReal.on())) return; // operando en tu MT5 se ven sus posiciones, no las de práctica
       const ms = TF_MS[st.tf] || 3e5, t0 = p.openTime || p.created, tw = Math.max(ms * 20, (nowTs() - t0) + ms * 8);
-      const ex = { side: p.side, sim: true, pend: p.status === "pending" ? p.kind : null, lots: p.lots, frac: p.frac, live: p.status === "open" ? liveR(p) : null, noTp: p.tp == null, closable: true };
+      const ex = { side: p.side, sim: true, pend: p.status === "pending" ? p.kind : null, lots: p.lots, frac: p.frac, live: p.status === "open" ? liveR(p) : null, risk: p.risk, noTp: p.tp == null, closable: true };
       const pts = [{ timestamp: t0, value: p.entry }, { timestamp: t0 + tw, value: p.stop }, { timestamp: t0 + tw, value: p.tp != null ? p.tp : p.entry }];
       if (P.ov[p.id] && ch.getOverlays({ id: P.ov[p.id] })[0]) { if (!P.drag) { try { ch.overrideOverlay({ id: P.ov[p.id], extendData: ex, points: pts }); } catch (e) { /* nada */ } } return; }
       // como en TradingView: línea de entrada, stop en rojo y objetivo en verde; cada una se arrastra por separado y la «×» cierra
@@ -319,7 +341,14 @@
         onEnd: pt => { P.drag = false; const q = P.list.find(z => z.id === p.id); if (!q) return; const px = nowPrice();
           if (q.status === "pending") { const ne = rd(pt[0].value); if (ne > 0) q.entry = ne; }
           const ns = rd(pt[1].value), nt = q.tp != null || Math.abs(pt[2].value - q.entry) > 1e-12 ? rd(pt[2].value) : null, buy = q.side === "buy";
-          if (q.status !== "open" || (buy ? ns < px : ns > px)) q.stop = ns; if (nt != null && (buy ? nt > q.entry : nt < q.entry)) q.tp = nt;
+          const say = t => { X.hint(t); setTimeout(() => X.hint(""), 3000); };
+          if (q.status === "open") { // el stop con el que entraste es el que mide la R: se guarda aunque luego lo muevas
+            if (ns !== q.stop) { if (buy ? ns < px : ns > px) { q.stop0 = q.stop0 || q.stop; q.stop = ns; } else say("El stop tiene que quedar " + (buy ? "por debajo" : "por encima") + " del precio de ahora."); }
+            if (nt != null && nt !== q.tp) { if (buy ? nt > px : nt < px) q.tp = nt; else say("El objetivo tiene que quedar " + (buy ? "por encima" : "por debajo") + " del precio de ahora."); }
+          } else {
+            if (buy ? ns < q.entry : ns > q.entry) q.stop = ns; else say("El stop tiene que quedar " + (buy ? "por debajo" : "por encima") + " de la entrada.");
+            if (nt != null && nt !== q.tp) { if (buy ? nt > q.entry : nt < q.entry) q.tp = nt; else say("El objetivo tiene que quedar " + (buy ? "por encima" : "por debajo") + " de la entrada."); }
+          }
           if (q.status === "pending") q.risk = Math.abs(q.entry - q.stop);
           drawPos(q); persist(); paintPanel(); }
       });
@@ -329,7 +358,7 @@
     }
     function undraw(p) { if (P.ov[p.id]) { try { ch.removeOverlay({ id: P.ov[p.id] }); } catch (e) { /* ya no está */ } delete P.ov[p.id]; } }
     function redrawAll() { P.sel = null; Object.keys(P.ov).forEach(id => { try { ch.removeOverlay({ id: P.ov[id] }); } catch (e) { /* nada */ } }); P.ov = {}; if ((U.CFG || {}).showPos === false) return; P.list.filter(p => (p.mode === "replay") === !!R.on).forEach(drawPos); }
-    function liveR(p) { const px = nowPrice(); if (px == null || !p.risk) return 0; return Math.round((px - p.entry) / p.risk * (p.side === "buy" ? 1 : -1) * 100) / 100; }
+    function liveR(p) { const px = priceOf(p); if (px == null || !p.risk) return 0; return Math.round((px - p.entry) / p.risk * (p.side === "buy" ? 1 : -1) * 100) / 100; }
     function place(o) {
       if (U.isExpr && U.isExpr(st.sym)) return; // en un spread no se opera
       const a = acct(), px = nowPrice(); if (px == null) return null;
@@ -408,12 +437,16 @@
       }
       paintPanel(true);
     }
-    function closePos(p, frac) {
-      const px = nowPrice(); if (px == null) return; const ex = rd(px + (p.side === "buy" ? -1 : 1) * slipPx());
+    async function closePos(p, frac) {
+      const here = p.sym === st.sym || p.mode === "replay"; if (p.closing) return;
+      if (!here) { p.closing = true; X.hint("Pidiendo el precio de " + p.sym + "…"); }
+      const px = here ? nowPrice() : await askPx(p.sym); // la de otro mercado se cierra con su precio, no con el del gráfico
+      if (!here) { delete p.closing; if (!P.list.includes(p)) return; if (px == null) X.hint("Ahora no hay precio de " + p.sym + ": no se ha cerrado."); setTimeout(() => X.hint(""), 3000); }
+      if (px == null) return; const ex = here ? rd(px + (p.side === "buy" ? -1 : 1) * slipPx()) : +(px + (p.side === "buy" ? -1 : 1) * (acct().slip || 0) * pipOf(dgOf(p.sym), p.sym)).toFixed(dgOf(p.sym));
       if (frac && frac < p.frac) { const r = Math.round(((ex - p.entry) / p.risk * (p.side === "buy" ? 1 : -1)) * 100) / 100; p.parts.push({ f: frac, r, price: ex }); p.frac = Math.round((p.frac - frac) * 100) / 100; drawPos(p); persist(); paintPanel(); X.hint("Cerrada una parte: " + fmtR(r * frac)); setTimeout(() => X.hint(""), 2500); return; }
       settle(p, ex, R.on ? X.bar() : null, "manual");
     }
-    function toBE(p) { const px = nowPrice(), buy = p.side === "buy"; if (px == null || (buy ? px <= p.entry : px >= p.entry)) { X.hint("Para mover el stop a la entrada, el precio tiene que ir a tu favor."); setTimeout(() => X.hint(""), 2500); return; } p.stop0 = p.stop0 || p.stop; p.stop = p.entry; drawPos(p); persist(); paintPanel(); }
+    function toBE(p) { const px = priceOf(p), buy = p.side === "buy"; if (px == null || (buy ? px <= p.entry : px >= p.entry)) { X.hint("Para mover el stop a la entrada, el precio tiene que ir a tu favor."); setTimeout(() => X.hint(""), 2500); return; } p.stop0 = p.stop0 || p.stop; p.stop = p.entry; drawPos(p); persist(); paintPanel(); }
     HK.openSim = side => { if (!main) return; place({ side }); };
     /* Supr o Retroceso con una posición de práctica seleccionada: la cierra a mercado (o anula la orden pendiente) */
     me.el.addEventListener("pointerdown", () => { P.sel = null; }, true); // un clic en otro sitio quita la selección (el de la línea la vuelve a poner)
@@ -469,7 +502,7 @@
       function bind() { D.onclick = onClick; D.onchange = onChange; }
       paint();
       function onClick(e) { const t = e.target.closest("button"); if (!t) return; if (t.dataset.x != null) { X.closeModal(); return; } if (t.dataset.os) { o.side = t.dataset.os; o.stop = o.tp = null; if (o.kind !== "mkt") o.price = rd(o.side === "buy" ? (o.kind === "lim" ? px - d / 2 : px + d / 2) : (o.kind === "lim" ? px + d / 2 : px - d / 2)); paint(); } if (t.dataset.ok) { o.kind = t.dataset.ok; o.stop = o.tp = null; o.price = rd(o.side === "buy" ? (o.kind === "lim" ? px - d / 2 : px + d / 2) : (o.kind === "lim" ? px + d / 2 : px - d / 2)); paint(); } if (t.dataset.ogo != null) { const c = calc(); if (place({ side: o.side, kind: o.kind, price: c.e, stop: c.s, tp: c.t, riskPct: o.riskPct })) X.closeModal(); } }
-      function onChange(e) { const f = e.target.dataset.of; if (!f) return; const v = parseFloat(String(e.target.value).replace(",", ".")); if (!isFinite(v) || v <= 0) return; o[f] = f === "riskPct" ? Math.min(5, v) : v; const sm = D.querySelector(".gx-osum"); if (sm) sm.innerHTML = sum(); }
+      function onChange(e) { const f = e.target.dataset.of; if (!f) return; const v = U.numIn(e.target.value, f === "riskPct" ? 0 : px); if (!isFinite(v) || v <= 0) return; o[f] = f === "riskPct" ? Math.min(5, v) : v; const sm = D.querySelector(".gx-osum"); if (sm) sm.innerHTML = sum(); }
     }
 
     /* ===== panel inferior ===== */
@@ -505,10 +538,10 @@
       let body = "";
       if (isOpen) {
         const th = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
-        if (tab === "pos") body = open.length ? `<table>${th(["Mercado", "Lado", "Tamaño", "Entrada", "Stop", "Objetivo", "Ahora", "Resultado", ""])}${open.map(p => { const r = liveR(p); return `<tr><td><b>${esc(p.sym)}</b></td><td class="${p.side === "buy" ? "up" : ""}">${p.side === "buy" ? "Compra" : "Venta"}</td><td>${p.lots ? nf(p.lots * p.frac, 2) + " lotes" : Math.round(p.frac * 100) + " %"}</td><td>${fmtP(p.entry)}</td><td>${fmtP(p.stop)}</td><td>${p.tp != null ? fmtP(p.tp) : "—"}</td><td>${p.sym === st.sym ? fmtP(nowPrice()) : "—"}</td><td class="${r >= 0 ? "up" : "dn"}">${fmtR(r)} · ${money(r * p.frac * p.riskMoney, a.cur)}</td><td class="gx-pa"><button type="button" data-pa="be" data-id="${p.id}" title="Mover el stop a la entrada">A la entrada</button><button type="button" data-pa="half" data-id="${p.id}" title="Cerrar la mitad">Cerrar 50 %</button><button type="button" data-pa="close" data-id="${p.id}" title="Cerrar">Cerrar</button></td></tr>`; }).join("")}</table>`
+        if (tab === "pos") body = open.length ? `<table>${th(["Mercado", "Lado", "Tamaño", "Entrada", "Stop", "Objetivo", "Ahora", "Resultado", ""])}${open.map(p => { const r = liveR(p); return `<tr><td><b>${esc(p.sym)}</b></td><td class="${p.side === "buy" ? "up" : ""}">${p.side === "buy" ? "Compra" : "Venta"}</td><td>${p.lots ? nf(p.lots * p.frac, 2) + " lotes" : Math.round(p.frac * 100) + " %"}</td><td>${fmtS(p.sym, p.entry)}</td><td>${fmtS(p.sym, p.stop)}</td><td>${p.tp != null ? fmtS(p.sym, p.tp) : "—"}</td><td>${fmtS(p.sym, priceOf(p))}</td>${priceOf(p) == null ? "<td>—</td>" : `<td class="${r >= 0 ? "up" : "dn"}">${fmtR(r)} · ${money(r * p.frac * p.riskMoney, a.cur)}</td>`}<td class="gx-pa"><button type="button" data-pa="be" data-id="${p.id}" title="Mover el stop a la entrada">A la entrada</button><button type="button" data-pa="half" data-id="${p.id}" title="Cerrar la mitad">Cerrar 50 %</button><button type="button" data-pa="close" data-id="${p.id}" title="Cerrar">Cerrar</button></td></tr>`; }).join("")}</table>`
           : `<p class="gx-bpe">Sin posiciones abiertas. Pulsa Comprar o Vender en el gráfico, o ${I(IC.ticket, 13)} para una orden con precio.</p>`;
-        if (tab === "ord") body = pend.length ? `<table>${th(["Mercado", "Tipo", "Precio", "Stop", "Objetivo", "Riesgo", ""])}${pend.map(p => `<tr><td><b>${esc(p.sym)}</b></td><td>${p.kind === "lim" ? "Límite" : "Stop"} ${p.side === "buy" ? "de compra" : "de venta"}</td><td>${fmtP(p.entry)}</td><td>${fmtP(p.stop)}</td><td>${p.tp != null ? fmtP(p.tp) : "—"}</td><td>${money(p.riskMoney, a.cur)}</td><td class="gx-pa"><button type="button" data-pa="close" data-id="${p.id}">Cancelar</button></td></tr>`).join("")}</table>` : `<p class="gx-bpe">No tienes órdenes pendientes. Con ${I(IC.ticket, 13)} pones una orden límite o stop: entra sola cuando el precio llegue.</p>`;
-        if (tab === "hist") body = hist.length ? `<table>${th(["Cierre", "Mercado", "Lado", "Entrada", "Salida", "Motivo", "R", "Resultado"])}${hist.slice(0, 50).map(h => `<tr><td>${new Date(h.exit_time).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td><b>${esc(h.symbol)}</b></td><td>${h.side === "buy" ? "Compra" : "Venta"}</td><td>${fmtP(h.entry)}</td><td>${fmtP(h.exit)}</td><td>${h.x.why === "stop" ? "Stop" : h.x.why === "tp" ? "Objetivo" : "A mano"}</td><td class="${h.r >= 0 ? "up" : "dn"}">${fmtR(h.r)}</td><td class="${h.money >= 0 ? "up" : "dn"}">${money(h.money, a.cur)}</td></tr>`).join("")}</table>` : `<p class="gx-bpe">Aquí verás las operaciones de práctica que cierres${R.on ? " en este backtesting" : ""}.</p>`;
+        if (tab === "ord") body = pend.length ? `<table>${th(["Mercado", "Tipo", "Precio", "Stop", "Objetivo", "Riesgo", ""])}${pend.map(p => `<tr><td><b>${esc(p.sym)}</b></td><td>${p.kind === "lim" ? "Límite" : "Stop"} ${p.side === "buy" ? "de compra" : "de venta"}</td><td>${fmtS(p.sym, p.entry)}</td><td>${fmtS(p.sym, p.stop)}</td><td>${p.tp != null ? fmtS(p.sym, p.tp) : "—"}</td><td>${money(p.riskMoney, a.cur)}</td><td class="gx-pa"><button type="button" data-pa="close" data-id="${p.id}">Cancelar</button></td></tr>`).join("")}</table>` : `<p class="gx-bpe">No tienes órdenes pendientes. Con ${I(IC.ticket, 13)} pones una orden límite o stop: entra sola cuando el precio llegue.</p>`;
+        if (tab === "hist") body = hist.length ? `<table>${th(["Cierre", "Mercado", "Lado", "Entrada", "Salida", "Motivo", "R", "Resultado"])}${hist.slice(0, 50).map(h => `<tr><td>${new Date(h.exit_time).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td><b>${esc(h.symbol)}</b></td><td>${h.side === "buy" ? "Compra" : "Venta"}</td><td>${fmtS(h.symbol, h.entry)}</td><td>${fmtS(h.symbol, h.exit)}</td><td>${h.x.why === "stop" ? "Stop" : h.x.why === "tp" ? "Objetivo" : "A mano"}</td><td class="${h.r >= 0 ? "up" : "dn"}">${fmtR(h.r)}</td><td class="${h.money >= 0 ? "up" : "dn"}">${money(h.money, a.cur)}</td></tr>`).join("")}</table>` : `<p class="gx-bpe">Aquí verás las operaciones de práctica que cierres${R.on ? " en este backtesting" : ""}.</p>`;
         if (tab === "acct") { const pp = paper(); body = `<div class="gx-acct"><div><span>Saldo</span><b>${money(a.bal, a.cur)}</b></div><div><span>Patrimonio</span><b>${money(a.bal + flo, a.cur)}</b></div><div><span>Resultado</span><b class="${a.bal - a.start >= 0 ? "up" : "dn"}">${money(a.bal - a.start, a.cur)}</b></div><div><span>Riesgo por operación</span><b>${nf(a.riskPct, 2)} %</b></div>
             ${R.on && a.session ? `<p class="gx-muted" style="grid-column:1/-1">En esta sesión se usa su tamaño (${money(a.start, a.cur)}) y su riesgo. Comisión y deslizamiento, los de tu cuenta de práctica.</p>` : ""}
             <label>Saldo inicial<input class="gx-in" data-acf="start" inputmode="decimal" value="${pp.start}"></label><label>Riesgo %<input class="gx-in" data-acf="riskPct" inputmode="decimal" value="${String(pp.riskPct).replace(".", ",")}"></label><label>Comisión por operación ($)<input class="gx-in" data-acf="com" inputmode="decimal" value="${String(pp.com).replace(".", ",")}"></label><label>Deslizamiento (pips)<input class="gx-in" data-acf="slip" inputmode="decimal" value="${String(pp.slip).replace(".", ",")}"></label>

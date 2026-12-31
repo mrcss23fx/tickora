@@ -64,6 +64,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - `grafico2.js`: práctica y órdenes.
   - `grafico3.js`: franja del eje y barra de abajo.
   - `grafico4.js`: MT5.
+  - Entradas de práctica (`grafico2.js`): `P.list` lleva las de todos los mercados. El precio de una posición se pide con `priceOf(p)`, nunca con `nowPrice()`, que es el del gráfico. Al mover el stop, `stop0` guarda el del principio, que es el que mide la R. Un precio escrito a mano se lee con `U.numIn(texto, precioDeAhora)`. Prueba: `pruebas/t-entradas.js`.
   - `grafico5.js`: ajustes de dibujos y cursores.
   - **Ajustes ordenados por partes** (el dueño eligió este orden el 30-dic-2026; no vuelvas a hacer listas largas):
     - Los del gráfico (`modalSettings` en `grafico.js`) van en ocho apartados (`TABS`) y dentro en tarjetas (`card(título, filas, palabras)`). El buscador mira en todos: a un ajuste nuevo ponle palabras por las que alguien lo buscaría. En el móvil sale primero la lista. `modalSettings(false, "escalas")` abre un apartado.
