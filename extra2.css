@@ -4553,3 +4553,15 @@ html[data-theme="light"] .nt-pop{background:#fff;color:#17171a;border-color:rgba
 .cod .tvd-card p,.cod-ol{margin:0;font-size:13.5px;line-height:1.55;color:var(--suave)}.cod .tvd-card p+p{margin-top:6px}.cod-ol{padding-left:18px}.cod-cp{align-self:flex-start;margin-top:10px}
 @media (max-width:760px){.gx-dlg.cod-dlg{width:100%;height:100%}.cod-st{padding:10px 14px}.cod-sc{padding:12px 14px}.cod .tvd-f{gap:8px;padding:10px 14px 12px}.cod .tvd-f button{padding:0 13px}.cod-ln{min-width:38px;padding:12px 8px 12px 6px!important}}
 @media (pointer:coarse){.cod pre,.cod-ta{font-size:16px;line-height:24px}}
+
+/* objetivos: varios en cada plazo (31-dic-2026) */
+.gv-g{padding:18px 0 4px;border-top:1px solid var(--linea)}.gv-today{border-bottom:0}
+.gv-g .gl-h{margin-bottom:10px}.gv-g .gl-h .x-ch{margin-left:auto}
+.gv-g .gb-h{grid-template-areas:"t p"}.gv-g .gb-p{font-size:34px}.gld .gv-g .gb-r{padding:14px 0}.gv-g p.gl-m{margin:0 0 12px;font-size:12.5px}
+.gl-i{border:1px solid var(--linea);border-radius:14px;min-width:0;scroll-margin-top:12px}
+.gl-o{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;width:100%;min-height:46px;padding:10px 14px;border-radius:14px}
+.gl-o>span{flex:1;min-width:0;font-size:14.5px;overflow-wrap:anywhere}.gl-o small{flex:none;font-size:11.5px;color:var(--suave)}.gl-o svg{flex:none;color:var(--suave);transition:transform .2s}
+.gl-o[aria-expanded="true"] svg{transform:rotate(180deg)}.gl-o:focus-visible{outline:2px solid var(--cobalto);outline-offset:2px}
+.gl-f{display:flex;flex-direction:column;gap:10px;padding:4px 14px 14px}.gl-b{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.gl-b .x-ch{margin-left:auto}
+.gl-add{align-self:flex-start}.gl-b .x-ch,.gl-add,.gv-g .gl-h .x-ch{min-height:34px;padding:5px 13px}
+.nv-go{all:unset;cursor:pointer;display:block;margin-top:4px;font-size:12px;color:var(--nv-t);text-decoration:underline;text-underline-offset:3px}.nv-go:focus-visible{outline:2px solid currentColor;outline-offset:2px}
