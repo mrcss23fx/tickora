@@ -104,7 +104,7 @@
   }
 
   /* ======================= tus indicadores: alta, baja y copia en la cuenta ======================= */
-  const refresh = () => CH.forEach(X => { try { X.applyInd(); X.HK.repaint && X.HK.repaint(); } catch (e) { console.error("indicador", e); } });
+  const refresh = () => CH.forEach(X => { try { X.applyInd(); const r = X.HK.repaint; if (r) { r(); setTimeout(() => { if (CH.has(X)) r(); }, 180); } } catch (e) { console.error("indicador", e); } });
   function load(it) { let S; try { S = specOf(it); } catch (e) { S = { err: { m: "No se ha podido leer el código.", line: 0 } }; } if (S.err) { TI.dropSpec(SID(it.id)); return S.err; } it.t = S.name; TI.addSpec(SID(it.id), S); return null; }
   const keep = () => put(LSK, DB), clean = r => ({ id: String(r.id), t: String((r.data || {}).t || ""), code: String((r.data || {}).code || ""), ts: +(r.data || {}).ts || 0 });
   DB.l = DB.l.filter(x => x && x.id && typeof x.code === "string"); DB.l.forEach(load);
