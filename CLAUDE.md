@@ -118,6 +118,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - Para comprobar los organismos: `net.http_post` con `x-cron` y `{"prueba": [noticias ya pasadas]}`; responde lo leído y no guarda nada.
 
 ### Función `velas` (Supabase)
+- Segundos en los futuros (v14, 31-dic-2026; `tests/velas.test.js` y `pruebas/t-segundos.js`): la bolsa no los da gratis, así que salen del contado de Dukascopy llevado al nivel del futuro (`futLevel`: compara velas de 1 minuto con Yahoo, si no hay, de 5, y si no, los cierres diarios). Lo mismo cuando Yahoo contesta sin velas de minutos. La lista `FSEC` de `grafico.js` tiene que ser la misma que `FUTPX`.
 - Su `index.ts` solo importa `servidor.ts` desde `raw.githubusercontent.com/mrcss23fx/tickora/<commit>/supabase/functions/velas/servidor.ts`.
 - Para publicarla: sube el commit, cambia el hash en `index.ts` y despliega con `verify_jwt: true`.
 - Ahora apunta a `579df7507e0a5dff4a1fc4967ecbc4e0ffb75b63` (v13).
