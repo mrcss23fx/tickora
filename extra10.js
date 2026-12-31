@@ -194,7 +194,7 @@
         <b>${o.busy ? "Leyendo tu historial…" : "Arrastra aquí tu historial de MT5"}</b><small>${o.busy ? "Un momento" : "o toca para elegir el archivo · HTML o Excel"}</small></label>
       ${o.err ? `<div class="ob-err" role="alert">${esc(o.err)}</div>` : ""}
       <div class="ob-priv">${I('<rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6a3 3 0 016 0v3"/>', 15)}<span>Tickora solo guarda tus operaciones. No necesita ninguna contraseña y no puede tocar tu cuenta.</span></div>
-      <div class="ob-alt"><small>¿Otra forma?</small><a class="chip" href="#ajustes" data-obskip>Conectar MT5 para que se apunten solas</a><button type="button" class="chip" data-obman>Apuntar a mano</button><button type="button" class="chip" data-obskip>Entrar sin datos</button></div></div>
+      <div class="ob-alt"><small>¿Otra forma?</small><a class="chip" href="#conectar" data-obskip>Conectar MT5 para que se apunten solas</a><button type="button" class="chip" data-obman>Apuntar a mano</button><button type="button" class="chip" data-obskip>Entrar sin datos</button></div></div>
       <aside class="ob-pv"><div class="ob-pvh"><b>Cómo sacarlo de MT5</b><span class="ob-tag">2 clics</span></div>${howTo}
         <div class="ob-mini" aria-hidden="true"><div class="ob-mtb"><span>Operaciones</span><span>Exposición</span><span class="on">Historial</span><span>Noticias</span></div><div class="ob-mtr"></div><div class="ob-mtr"></div><div class="ob-mtr"></div><div class="ob-menu"><span>Todo el historial</span><span class="sep"></span><span class="on">Informe ›</span><em>HTML · Open XML</em></div></div>
         <div class="ob-note">Desde el móvil, MT5 no saca este informe: hazlo una vez desde el ordenador.</div></aside></div>`;
@@ -237,7 +237,7 @@
       </div>
       <p class="ob-lead">${R.planSet ? "Te he dejado un plan con lo que ya haces: máximo " + R.plan.maxTrades + " operaciones al día, límite de 2 R y tu horario. Cámbialo cuando quieras." : "Tu plan sigue como lo tenías."}</p>
       <div class="ob-foot"><a class="btn ob-btn" href="#inicio" data-obend>Ver mi Tickora →</a><a class="btn2" href="#plan" data-obend>Revisar mi plan</a></div>
-      <div class="ob-next">${I('<path d="M4 10h12M12 6l4 4-4 4"/>', 15)}<span><b>Siguiente paso, cuando quieras:</b> conecta el programa de MT5 para que tus operaciones se apunten solas y para activar tu candado. <a href="#ajustes" data-obend>Ver cómo (2 min)</a></span></div></div>
+      <div class="ob-next">${I('<path d="M4 10h12M12 6l4 4-4 4"/>', 15)}<span><b>Siguiente paso, cuando quieras:</b> conecta el programa de MT5 para que tus operaciones se apunten solas y para activar tu candado. <a href="#conectar" data-obend>Ver cómo (2 min)</a></span></div></div>
       <aside class="ob-ins">${rest.slice(0, 2).map(c => `<div class="ob-in"><div class="k">${esc(c.k)}</div><div class="v">${esc(c.v)}</div><div class="t">${esc(c.t)}</div></div>`).join("")}
         ${q ? `<div class="ob-in q wide"><div class="k">${esc(q.k)}</div><div class="v">${esc(q.v)}</div><div class="t">${esc(q.t)}</div></div>` : ""}
         ${rest.slice(2, 4).map(c => `<div class="ob-in"><div class="k">${esc(c.k)}</div><div class="v">${esc(c.v)}</div><div class="t">${esc(c.t)}</div></div>`).join("")}</aside></div>`;

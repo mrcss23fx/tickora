@@ -40,3 +40,5 @@ Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el rep
 - `t-texto.js` (`m` para el móvil): el texto de un cuadrado o una línea no se queda solo en un marco donde el dibujo ya no se ve, y los dibujos siguen en sus precios y horas.
 - `t-noticias.js`: la página Noticias (periodos, calendario, filtros, buscador, días pasados y «ver en el gráfico»). `MOB=1`, `THEME=light`, `SHOT=carpeta`.
 - `t-noticias2.js`: el desplegable «Noticias» del gráfico (elegir día, ir a la vela y reproducir desde antes). `MOB=1`, `THEME=light`, `SHOT=carpeta`.
+- `t-conectar.js`: «Conectar MetaTrader» de principio a fin (pasos, código, aviso solo de «Conectado», sin señal, solo móvil). `MOB=1`, `THEME=light`, `SHOT=carpeta`.
+- `t-sinstop.js`: una operación cerrada sin stop enseña su dinero en Calendario, Operaciones, Inicio y su ficha.

@@ -1168,7 +1168,7 @@
   /* ======================= RUTA, PESTAÑAS Y BOTÓN + ======================= */
   window.tkCrumb = function (view) {
     const app = appOf(view === "op" ? "historial" : view), many = app && app[2].length > 1;
-    const back = view === "informe" ? ["#calendario", "Calendario"] : !app ? ["#inicio", "Inicio"] : view === "op" ? ["#historial", "Operaciones"] : ["#inicio", "Inicio"];
+    const back = view === "conectar" ? ["#ajustes", "Ajustes"] : view === "informe" ? ["#calendario", "Calendario"] : !app ? ["#inicio", "Inicio"] : view === "op" ? ["#historial", "Operaciones"] : ["#inicio", "Inicio"];
     return `<div class="pgbar"><a class="hb-back" href="${back[0]}">${I('<path d="M12 5l-5 5 5 5"/>', 16, 2.2)} ${esc(back[1])}</a>
       ${many && view !== "op" ? `<nav class="pgtabs${app[2].length < 4 ? " few" : ""}" aria-label="${esc(app[1])}">${app[2].map(([k, l]) => `<a href="#${k}" ${k === view ? 'aria-current="page"' : ""}>${ico(k, 16)}<span>${esc(l)}</span></a>`).join("")}</nav>` : `<span class="pgtabs-sp"></span>`}
       <div class="xpop pgadd"><button type="button" class="hbtb" data-plus aria-haspopup="true" aria-expanded="false" title="Crear" aria-label="Crear">${I(IC.plus, 18, 2.2)}</button><div class="xpopm right" id="plusM" hidden>${actions().slice(0, 5).map((a, i) => `<button type="button" class="xpopb" data-pa="${i}">${esc(a[0])}</button>`).join("")}</div></div></div>`;
@@ -1195,7 +1195,7 @@
     const done = lsGet("tk-guide-ok", {});
     const st = [
       ["acct", "Añade tu primera cuenta", "#cuentas", (S.accts || []).length > 0],
-      ["mt5", "Conecta MetaTrader 5", "#ajustes", (S.bridges || []).length > 0],
+      ["mt5", "Conecta MetaTrader 5", "#conectar", (S.bridges || []).length > 0],
       ["plan", "Completa tu plan", "#plan", !!(S.planDoc && S.planDoc.current)],
       ["emo", "Activa el registro de emociones", "#ajustes", healthOk()],
       ["bt", "Crea una sesión de backtesting", "#backtest", (S.bts || []).length > 0],
