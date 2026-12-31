@@ -13,6 +13,4 @@ foreach ($d in $dirs) {
   try { Invoke-WebRequest "$url/Tickora.ex5" -OutFile (Join-Path $d "Tickora.ex5") -UseBasicParsing -ErrorAction Stop } catch {}
   Write-Host "Programa puente instalado en: $d" -ForegroundColor Green
 }
-try { Set-Clipboard "https://xsvezicjksfrklwjskfv.supabase.co" } catch {}
-Write-Host "He copiado la direccion que hay que permitir en MetaTrader 5 (Herramientas > Opciones > Asesores expertos)." -ForegroundColor Green
-Write-Host "Siguiente paso: vuelve a la app."
+Write-Host "Listo. Vuelve a la pagina de Tickora y sigue con el paso siguiente." -ForegroundColor Green
