@@ -965,7 +965,7 @@
     const [, id, plot] = ref.split(":"), all = e.list ? e.list() : [], sx = all.find(y => y.id === id); if (!sx || depth > 4) return null;
     const SS = SPECS[sx.n]; if (!SS) return null;
     const I2 = resolveSrc(SS, inputsOf(SS, sx), list, e, depth + 1); let R = {};
-    try { R = SS.calc(list, I2, { tf: e.tf }) || {}; } catch (er) { return null; }
+    try { R = SS.calc(list, I2, { tf: e.tf, sym: e.sym, digits: e.digits }) || {}; } catch (er) { return null; }
     const a = R[plot]; if (!Array.isArray(a)) return null; const P = SS.plots.find(p => p.id === plot), o = P ? offOf(P, I2) : 0;
     return list.map((_, i) => { const j = i - o; return j >= 0 && j < a.length && ok(a[j]) ? a[j] : null; });
   }
@@ -980,13 +980,15 @@
       let Rh = {}; try { Rh = S.calc(HB, I, { tf: I.__tf }) || {}; } catch (er) { console.error("indicador", S.id, er); }
       return finish(S, list, ind, I, mapHTF(S, Rh, HB, list, I, e), true);
     })();
-    let R = {}; try { R = S.calc(list, I, { tf: e.tf }) || {}; } catch (er) { console.error("indicador", S.id, er); R = {}; }
+    let R = {}; try { R = S.calc(list, I, { tf: e.tf, sym: e.sym, digits: e.digits }) || {}; } catch (er) { console.error("indicador", S.id, er); R = {}; }
     return finish(S, list, ind, I, R, false);
   }
+  /* un nivel que depende de una entrada del código (hline(nivel)): vale lo calculado, salvo que se haya cambiado en Aspecto */
+  const hvals = (S, st, R) => { if (R.$h) S.hlines.forEach(h => { if (ok(R.$h[h.id]) && st.h[h.id].v === h.v) st.h[h.id].v = R.$h[h.id]; }); return st; };
   function finish(S, list, ind, I, R, htf) {
-    const st = styleOf(S, (ind.extendData || {}).x), n = list.length;
+    const st = hvals(S, styleOf(S, (ind.extendData || {}).x), R), n = list.length;
     if (htf) I = Object.assign({}, I, { __htf: 1 });
-    CACHE.set(ind.id, { R, I, n, st, htf });
+    CACHE.set(ind.id, { S, R, I, n, st, htf }); // S: con código, el indicador puede cambiar y lo calculado antes ya no vale
     const out = list.map(() => ({}));
     if (S.noScale) return out; // como las líneas de Pine (pivotes, Zig Zag, regresión): no cambian la escala ni llevan etiqueta
     S.plots.forEach(p => { const a = R[p.id]; if (!a || !st.p[p.id].on) return; const o = offOf(p, I); for (let i = 0; i < n; i++) { const j = i - o; if (j >= 0 && j < n && ok(a[j])) out[i][p.id] = a[j]; } });
@@ -1022,8 +1024,8 @@
     if (text) { ctx.font = "500 11px Inter, system-ui, sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = side === 1 ? "top" : "bottom"; ctx.fillText(text, x, side === 1 ? cy + s + 3 : cy - s - 3); }
   }
   function draw(S, { ctx, chart, indicator, bounding, xAxis, yAxis }) {
-    const C = CACHE.get(indicator.id); if (!C) return true;
-    const { R, I, n } = C, st = styleOf(S, (indicator.extendData || {}).x), W = bounding.width, Hh = bounding.height;
+    const C = CACHE.get(indicator.id); if (!C || C.S !== S) return true;
+    const { R, I, n } = C, st = hvals(S, styleOf(S, (indicator.extendData || {}).x), R), W = bounding.width, Hh = bounding.height;
     let vr; try { vr = chart.getVisibleRange(); } catch (e) { return true; }
     const bs = chart.getBarSpace() || { bar: 6, gapBar: 4 }, maxOff = Math.max(0, R.$fut || 0, ...S.plots.map(p => offOf(p, I)));
     const from = Math.max(0, Math.floor(vr.from) - 2), to = Math.min(n - 1 + maxOff, Math.ceil(vr.realTo != null ? vr.realTo : vr.to) + 2);
@@ -1031,6 +1033,7 @@
     const ser = id => { if (id.startsWith("$")) { const a = R[id.slice(1)]; return Array.isArray(a) ? { a, o: 0 } : null; } if (id.startsWith("h:")) { const h = st.h[id.slice(2)]; return h && h.on ? { lv: h.v } : null; } const p = S.plots.find(q => q.id === id), a = R[id]; if (!p || !a) return null; return { a, o: offOf(p, I) }; };
     const valAt = (s, i) => s.lv != null ? s.lv : (s.a[i - s.o] != null && ok(s.a[i - s.o]) ? s.a[i - s.o] : null);
     ctx.save(); ctx.lineJoin = "round"; ctx.lineCap = "butt";
+    if (S.under) { try { S.under(ctx, { R, st, X, from, to, bs, W, Hh }); } catch (e) { console.error("indicador", S.id, e); } }
     /* fondos */
     S.fills.forEach(f => {
       const fs = st.f[f.id]; if (!fs || !fs.on) return;
@@ -1048,7 +1051,7 @@
       for (let i = from; i < to; i++) {
         const a0 = valAt(a, i), a1 = valAt(a, i + 1), b0 = valAt(b, i), b1 = valAt(b, i + 1); if (a0 == null || a1 == null || b0 == null || b1 == null) continue;
         const kk = ci ? ci[i - (a.o || 0)] : 0; if (ci && (kk == null || kk < 0)) continue; /* na: sin relleno */
-        const k = kk || 0, c = fs.cs[k] || fs.cs[0]; ctx.fillStyle = col(c.c, c.op);
+        const k = kk || 0, c = fs.cs[k] || fs.cs[0]; ctx.fillStyle = typeof kk === "string" ? kk : col(c.c, c.op);
         const x0 = X(i), x1 = X(i + 1); ctx.beginPath(); ctx.moveTo(x0, Y(a0)); ctx.lineTo(x1, Y(a1)); ctx.lineTo(x1, Y(b1)); ctx.lineTo(x0, Y(b0)); ctx.closePath(); ctx.fill();
       }
     });
@@ -1058,7 +1061,7 @@
     /* líneas */
     S.plots.forEach(p => {
       const ps = st.p[p.id], a = R[p.id]; if (!ps.on || !a) return; const o = offOf(p, I), ci = R.$ci && R.$ci[p.id];
-      const cAt = j => { const k = ci ? ci[j] : 0; if (k == null || k < 0) return null; const c = ps.cs[k] || ps.cs[0]; return col(c.c, c.op); };
+      const cAt = j => { const k = ci ? ci[j] : 0; if (typeof k === "string") return k; /* color puesto por el código del usuario */ if (k == null || k < 0) return null; const c = ps.cs[k] || ps.cs[0]; return col(c.c, c.op); };
       const t = ps.type, w = p.wKey && !ps.wu ? Math.max(1, +I[p.wKey] || 1) : ps.w, base = Y(0), bw = Math.max(1, (bs.gapBar || bs.bar * .7)); /* wKey: el grosor sale de una entrada */
       ctx.lineWidth = w;
       if (t === "cols" || t === "hist") {
@@ -1104,7 +1107,7 @@
         if (at === "abs" && e.v != null) { y = Y(e.v); side = 0; }
         else if (at === "below" && b) { y = Y(b.low) + gap; side = 1; } else if (at === "above" && b) { y = Y(b.high) - gap; side = -1; }
         else if (at === "bottom" || at === "below") { y = Hh - gap; side = -1; } else { y = gap; side = 1; }
-        shape(ctx, qs.kind || q.kind, x, y, side, sz, c, q.text);
+        shape(ctx, qs.kind || q.kind, x, y, side, sz, e.c || c, q.text);
       });
     });
     if (S.paint) { try { S.paint(ctx, { R, I, st, X, Y, from, to, bs, W, Hh, chart, indicator, n }); } catch (e) { console.error("indicador", S.id, e); } } // perfiles y TPO: pintado propio
@@ -1117,8 +1120,8 @@
       name: KEY(S), shortName: S.short, calcParams: [], series: S.ov ? "price" : "normal", precision: 2, shouldFormatBigNumber: !!S.big,
       figures: keys.map(k => ({ key: k, title: "", type: "line", styles: ({ indicator, data }) => {
         if (k.startsWith("h_")) return { color: "rgba(0,0,0,0)" };
-        const C = CACHE.get(indicator.id), p = S.plots.find(q => q.id === k); if (!C || !p) return { color: "#787B86" };
-        const ps = C.st.p[k], ci = C.R.$ci && C.R.$ci[k], j = C.n - 1 - offOf(p, C.I), x = ci ? ci[j] : 0, c = ps.cs[x != null && x >= 0 ? x : 0] || ps.cs[0];
+        const C = CACHE.get(indicator.id), p = S.plots.find(q => q.id === k); if (!C || C.S !== S || !p) return { color: "#787B86" };
+        const ps = C.st.p[k], ci = C.R.$ci && C.R.$ci[k], j = C.n - 1 - offOf(p, C.I), x = ci ? ci[j] : 0, c = typeof x === "string" ? parseC(x) : ps.cs[x != null && x >= 0 ? x : 0] || ps.cs[0];
         return { color: col(c.c, Math.max(c.op, 60)) };
       } })),
       calc: (list, ind) => calcFor(S, list, ind),
@@ -1128,10 +1131,14 @@
   Object.values(SPECS).forEach(register);
 
   /* ======================= catálogo, copias y paso de los indicadores de antes ======================= */
-  Object.values(SPECS).forEach(S => {
+  const listed = S => {
     const meta = [S.id, S.short, S.name, S.cat, !!S.ov, [], S.desc || ""], k = U.IND.findIndex(m => m[0] === S.id);
     if (k >= 0) U.IND[k] = meta; else U.IND.push(meta); U.IND_BY[S.id] = meta;
-  });
+  };
+  Object.values(SPECS).forEach(listed);
+  /* los indicadores con código de cada usuario (codigo.js) entran y salen por aquí, con la misma forma que los demás */
+  const addSpec = (id, s) => { def(id, s); register(SPECS[id]); listed(SPECS[id]); };
+  const dropSpec = id => { delete SPECS[id]; const k = U.IND.findIndex(m => m[0] === id); if (k >= 0) U.IND.splice(k, 1); delete U.IND_BY[id]; };
   const has = n => !!SPECS[n];
   const REG = new Map(); // id → indicador (para el nombre de la fuente en la leyenda)
   /* las líneas que se ven y tienen valores (sin el suavizado apagado ni las divergencias) */
@@ -1167,7 +1174,7 @@
   function digitsFor(S, d) { return S.prec === "price" ? d : S.prec === "price+" ? Math.min(8, d + 1) : S.prec; }
   function create(ch, x, o) {
     const S = SPECS[x.n]; if (!S) return false; const st = styleOf(S, x);
-    const v = { id: "tvi_" + x.id, name: KEY(S), extendData: { x, tf: o.tf, sym: o.sym, fetch: o.fetch, list: o.list }, calcParams: [o.tf, o.sym], precision: st.prec !== "def" ? +st.prec : digitsFor(S, o.digits) };
+    const v = { id: "tvi_" + x.id, name: KEY(S), extendData: { x, tf: o.tf, sym: o.sym, digits: o.digits, fetch: o.fetch, list: o.list }, calcParams: [o.tf, o.sym], precision: st.prec !== "def" ? +st.prec : digitsFor(S, o.digits) };
     if (x.h || (x.tfs && x.tfs.length && !x.tfs.includes(o.tf))) v.visible = false;
     REG.set(x.id, x);
     const ref = refOf(S, inputsOf(S, x)), si = ref ? ch.getIndicators({ id: "tvi_" + ref.split(":")[1] })[0] : null;
@@ -1179,14 +1186,14 @@
   const nfmt = (v, d, big) => { if (!ok(v)) return "∅"; if (big && Math.abs(v) >= 1e3) { const u = Math.abs(v) >= 1e9 ? [1e9, " B"] : Math.abs(v) >= 1e6 ? [1e6, " M"] : [1e3, " K"]; return (v / u[0]).toLocaleString("es-ES", { maximumFractionDigits: 2 }) + u[1]; } return v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d }); };
   const srcName = v => { const sx = REG.get(v.split(":")[1]), SY = sx && SPECS[sx.n]; if (!SY) return "?"; const P = SY.plots.find(p => p.id === v.split(":")[2]); return SY.short + (P && P.t !== SY.short && SY.plots.length > 1 && P !== SY.plots[0] ? " · " + P.t : ""); };
   function label(x) {
-    const S = SPECS[x.n]; if (!S) return null; const st = styleOf(S, x); if (!st.stIn) return S.short;
+    const S = SPECS[x.n]; if (!S) return null; if (S.$err) return S.short + " · no se puede calcular"; const st = styleOf(S, x); if (!st.stIn) return S.short;
     const I = inputsOf(S, x), parts = S.inputs.filter(q => q.id && q.sl !== false && q.t !== "bool" && !(q.t === "tf" && !I[q.id])).map(q => { const v = I[q.id]; return q.t === "float" ? String(v).replace(".", ",") : q.t === "tf" ? ((U.TF_SHORT || {})[v] || v) : q.t === "sel" ? ((q.opts.find(o => o[0] === v) || [v, v])[1]) : q.t === "src" && isRef(v) ? srcName(v) : v; });
     return S.short + (parts.length ? " " + parts.join(" ") : "");
   }
   function values(ch, x, i) { // [{ t, v (texto), c }]
-    const S = SPECS[x.n]; if (!S) return null; const ind = ch.getIndicators({ id: "tvi_" + x.id })[0], C = ind && CACHE.get(ind.id); if (!C) return [];
+    const S = SPECS[x.n]; if (!S) return null; const ind = ch.getIndicators({ id: "tvi_" + x.id })[0], C = ind && CACHE.get(ind.id); if (!C || C.S !== S) return [];
     const st = C.st; if (!st.stVal) return []; const d = ind.precision;
-    return S.plots.filter(p => st.p[p.id].on && C.R[p.id]).map(p => { const o = offOf(p, C.I), j = i - o, a = C.R[p.id], v = j >= 0 && j < a.length ? a[j] : null, ci = C.R.$ci && C.R.$ci[p.id], k = ci ? ci[j] : 0, c = st.p[p.id].cs[k != null && k >= 0 ? k : 0] || st.p[p.id].cs[0];
+    return S.plots.filter(p => st.p[p.id].on && C.R[p.id]).map(p => { const o = offOf(p, C.I), j = i - o, a = C.R[p.id], v = j >= 0 && j < a.length ? a[j] : null, ci = C.R.$ci && C.R.$ci[p.id], k = ci ? ci[j] : 0, c = typeof k === "string" ? parseC(k) : st.p[p.id].cs[k != null && k >= 0 ? k : 0] || st.p[p.id].cs[0];
       return { t: p.t, v: nfmt(v, d, S.big), c: c.c, ok: ok(v) }; }).filter(z => z.ok || S.plots.length <= 3);
   }
 
@@ -1298,7 +1305,7 @@
       <div class="tvd-h"><h3 class="tvd-t"><span>${esc(S.dlg || S.name)}</span></h3><button type="button" class="tvd-x" data-x aria-label="Cerrar">×</button></div>
       <div class="tvd-tabs" role="tablist">${[["in", "Cálculo"], ["st", "Aspecto"], ["vi", "Dónde se ve"]].map(([q, l]) => `<button type="button" role="tab" data-tab="${q}" aria-selected="${q === tab}">${l}</button>`).join("")}</div>
       <div class="tvd-b" data-body></div>
-      <div class="tvd-f"><button type="button" class="tvd-tplb" data-defs>Predeterminados ⌄</button><span class="tvd-sp"></span><button type="button" class="tvd-cn" data-x>Cancelar</button><button type="button" class="tvd-ok" data-ok>Aceptar</button></div>
+      <div class="tvd-f"><button type="button" class="tvd-tplb" data-defs>Predeterminados ⌄</button>${S.code ? `<button type="button" class="tvd-tplb" data-code>Ver código</button>` : ""}<span class="tvd-sp"></span><button type="button" class="tvd-cn" data-x>Cancelar</button><button type="button" class="tvd-ok" data-ok>Aceptar</button></div>
       <div class="tvd-pop" hidden></div></div>`, () => {
       DLG.classList.add("tvdlg");
       DLG.onclick = e => {
@@ -1306,6 +1313,7 @@
         if (b.closest(".tvd-pop")) return;
         if (b.dataset.tab) { tab = b.dataset.tab; closePop(); paint(); return; }
         if (b.hasAttribute("data-x")) { const y = JSON.parse(snap); a[k] = y; X.saveInd(a); DLG.classList.remove("tvdlg"); X.closeModal(); done && done(); return; }
+        if (b.hasAttribute("data-code")) { DLG.classList.remove("tvdlg"); X.closeModal(); window.TkCode && TkCode.edit(X, S.id); return; }
         if (b.hasAttribute("data-ok")) { if (tab === "vi") readVis(); X.saveInd(a); DLG.classList.remove("tvdlg"); X.closeModal(); done && done(); return; }
         if (b.hasAttribute("data-defs")) {
           pop(b, `<div class="tvl"><button type="button" class="tvl-i" data-dreset>Restablecer la configuración</button><button type="button" class="tvl-i" data-dsave>Guardar como predeterminado</button></div>`, e2 => {
@@ -1366,8 +1374,8 @@
 
   /* las líneas de un indicador vela a vela, con su desplazamiento (para exportar a CSV) */
   function series(ch, x) {
-    const S = SPECS[x.n]; if (!S) return []; const ind = ch.getIndicators({ id: "tvi_" + x.id })[0], C = ind && CACHE.get(ind.id); if (!C) return [];
+    const S = SPECS[x.n]; if (!S) return []; const ind = ch.getIndicators({ id: "tvi_" + x.id })[0], C = ind && CACHE.get(ind.id); if (!C || C.S !== S) return [];
     return S.plots.filter(p => C.st.p[p.id] && C.st.p[p.id].on && Array.isArray(C.R[p.id])).map(p => { const o = offOf(p, C.I), a = C.R[p.id], out = new Array(C.n).fill(null); for (let i = 0; i < C.n; i++) { const j = i - o; if (j >= 0 && j < a.length && ok(a[j])) out[i] = a[j]; } return { t: p.t, a: out }; });
   }
-  window.TkInd = { SPECS, M, has, migrate, create, label, values, series, dialog, styleOf, inputsOf, livePlots };
+  window.TkInd = { SPECS, M, has, migrate, create, label, values, series, dialog, styleOf, inputsOf, livePlots, addSpec, dropSpec, In, P, H, FI, parseC, col };
 })();
