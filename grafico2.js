@@ -234,7 +234,7 @@
       const i = cross && cross.dataIndex != null ? Math.max(0, Math.min(list.length - 1, cross.dataIndex)) : list.length - 1, b = list[i], pb = list[i - 1];
       const chg = pb ? b.close - pb.close : b.close - b.open, pct = pb && pb.close ? chg / pb.close * 100 : 0, cls = chg >= 0 ? "up" : "dn";
       const inds = X.activeInd(), objs = ch.getIndicators();
-      const alertable = x => window.TkInd && TkInd.has(x.n) ? !TkInd.SPECS[x.n].noScale : ["BBI", "KDJ", "BIAS", "PSY", "BRAR", "CR", "VR"].includes(x.n);
+      const alertable = x => window.TkInd && TkInd.has(x.n) ? !TkInd.SPECS[x.n].noScale && !TkInd.SPECS[x.n].code : ["BBI", "KDJ", "BIAS", "PSY", "BRAR", "CR", "VR"].includes(x.n);
       const rows = inds.map((x, k) => {
         const tv = window.TkInd && TkInd.has(x.n), o = tv ? null : objs.find(y => y.name === x.n); let vals = "";
         if (tv) vals = (TkInd.values(ch, x, i) || []).map(z => `<i style="color:${esc(z.c)}">${esc(z.v)}</i>`).join("");
