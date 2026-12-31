@@ -569,7 +569,7 @@
         <div class="nv-st"><span class="nv-dot"></span>${esc(lt || chip)}<em>${chip}</em></div>
         <div class="nv-ses"><span>${hmM(D.a)}</span>${tkBar({ a: D.a, b: D.b, now: D.now, compact: 1, ops: (D.today || []).map(t => ({ m: A.minOfDate(t.open_time), bad: t.status === "closed" && !A.evaluate(t).good })), zones: (D.todayEv || []).filter(e => e.impact === "High").map(e => { const m = A.minOfDate(e.ts); return [m - 15, m + 15]; }) })}<span>${hmM(D.b)}</span></div></div>`; }
     // pie: perfil, racha y objetivos
-    let gl = "", st = 0; try { if (gHas()) { const ix = gIx(); st = gStreak(ix); gl = GH.filter(h => S.goals[h.k]).map(h => { const pr = gProg(S.goals[h.k], ix); return `<i style="--gc:${h.c}"><b style="width:${(pr.pct * 100).toFixed(0)}%"></b></i>`; }).join(""); } } catch (e) { }
+    let gl = "", st = 0; try { if (gHas()) { const ix = gIx(); st = gStreak(ix); gl = gTerms(ix).map(T => `<i style="--gc:${T.h.c}"><b style="width:${(T.pct * 100).toFixed(0)}%"></b></i>`).join(""); } } catch (e) { }
     const ini = ((S.name || "T").trim().split(/\s+/).map(w => w[0]).join("").slice(0, 2) || "T").toUpperCase();
     box.innerHTML = `<div class="xdrawer-p navd-p nv-p">
       <div class="nv-top"><a class="nv-home${cur === "inicio" ? " on" : ""}" href="#inicio">${ico("inicio", 17)}Inicio</a><button type="button" class="nv-x" data-x aria-label="Cerrar">${I(IC.x, 16, 2)}</button></div>
@@ -577,7 +577,7 @@
       <button type="button" class="nv-s" data-nvsearch>${I('<circle cx="9" cy="9" r="5.5"/><path d="M13 13l4 4"/>', 15, 1.8)}<span>Buscar en Tickora</span><kbd>⌘K</kbd></button>
       <nav class="nv-l" aria-label="Categorías">${GRP.map(([g, col, ks]) => `<div class="nv-g" style="--gc:${col}"><div class="nv-gt"><i></i>${g}</div>${ks.map(k => item(k, col)).join("")}</div>`).join("")}</nav>
       <button type="button" class="nv-mode" data-navmode>${A.NAV_SIMPLE ? "Volver a la navegación de antes" : "Probar la navegación sencilla (5 apartados)"}</button>
-      <div class="nv-me"><span class="nv-av">${esc(ini)}</span><span class="nv-mi"><b>${esc(S.name || "Tu perfil")}</b><small>${st ? `${I(IFL, 11, 1.8)}Racha de ${st} ${st === 1 ? "día" : "días"}` : "Tu cuenta"}</small>${gl ? `<span class="nv-gl" data-goals title="Tus objetivos">${gl}</span>` : ""}</span><button type="button" class="nv-x nv-th" data-theme-toggle aria-label="Cambiar claro u oscuro">${I('<path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z"/>', 15, 1.8)}</button></div>
+      <div class="nv-me"><span class="nv-av">${esc(ini)}</span><span class="nv-mi"><b>${esc(S.name || "Tu perfil")}</b><small>${st ? `${I(IFL, 11, 1.8)}Racha de ${st} ${st === 1 ? "día" : "días"}` : "Tu cuenta"}</small>${gl ? `<span class="nv-gl" data-goals title="Tus objetivos">${gl}</span>` : S.goalsLoaded ? `<button type="button" class="nv-go" data-goals>Elige tus objetivos</button>` : ""}</span><button type="button" class="nv-x nv-th" data-theme-toggle aria-label="Cambiar claro u oscuro">${I('<path d="M15.5 12.5A6.5 6.5 0 0 1 7.5 4.5a6.5 6.5 0 1 0 8 8z"/>', 15, 1.8)}</button></div>
     </div>`;
     const close = () => { box.classList.remove("in"); setTimeout(() => box.remove(), 220); document.removeEventListener("keydown", ek); const b = document.querySelector("[data-navd]"); b && b.focus(); };
     const ek = e => { if (e.key === "Escape") close(); };
@@ -619,7 +619,9 @@
     paintTop();
     if (gHas()) { await Promise.all([!S.menteLoaded && healthOk() ? loadMente() : 0, !S.pagesLoaded && DI() ? DI().loadPages() : 0, !S.btLoaded && BT() ? BT().loadSessions() : 0].map(x => Promise.resolve(x).catch(() => { }))); paintTop(); }
   }
-  const saveGoals = () => sb.from("docs").upsert({ user_id: S.user.id, col: "metas", id: "obj", data: S.goals, updated_at: new Date().toISOString() }).then(({ error }) => { if (error) toast("No se pudo guardar"); });
+  // Se guarda el primero de cada plazo en S.goals.c, .m y .l (como siempre) y los demás en S.goals.mas, cada uno con su plazo en «k»
+  const GMAX = 5, gList = (k, G = S.goals) => !G ? [] : (G[k] ? [G[k]] : []).concat((G.mas || []).filter(g => g.k === k));
+  const saveGoals = () => sb.from("docs").upsert({ user_id: S.user.id, col: "metas", id: "obj", data: S.goals, updated_at: new Date().toISOString() }).then(({ error }) => !error, () => false);
   const addD = (k, n) => { const d = new Date(k + "T12:00:00"); d.setDate(d.getDate() + n); return dayKey(d); };
   function gIx() {
     const td = {}, pd = {}, bd = {};
@@ -649,91 +651,88 @@
     for (let i = 0; i < 400; i++) { const wd = new Date(k + "T12:00:00").getDay(); if (gSum(gDay(k, ix)) >= 2) s++; else if (wd !== 0 && wd !== 6) break; k = addD(k, -1); }
     return s;
   }
-  const gHas = () => !!(S.goals && GH.some(h => S.goals[h.k]));
+  const gHas = () => GH.some(h => gList(h.k).length);
+  // cada plazo con sus objetivos y la media de todos: es lo que enseñan las barras pequeñas
+  const gTerms = ix => GH.map(h => { const L = gList(h.k).map(g => ({ g, p: gProg(g, ix) })); return { h, L, pct: L.reduce((a, x) => a + x.p.pct, 0) / (L.length || 1), done: L.every(x => x.p.done) }; }).filter(T => T.L.length);
   const gPct = p => Math.round(p.pct * 100);
-  function goalStrip() {
-    if (!S.goalsLoaded) return "";
-    if (!gHas()) return `<button type="button" class="gs-cta" data-goals>${I(ITG, 16, 1.8)}<span><b>Elige tus 3 objetivos</b><small>Uno para esta semana, otro para el mes y uno a lo grande</small></span>${I(IC.right, 15, 2)}</button>`;
-    const ix = gIx();
-    return `<button type="button" class="gs" data-goals aria-label="Tus objetivos. Toca para verlos">${GH.filter(h => S.goals[h.k]).map(h => { const g = S.goals[h.k], p = gProg(g, ix); return `<span class="gs-i${p.done ? " ok" : ""}" style="--gc:${h.c}"><span class="gs-t"><em>${h.n.replace(" plazo", "")}<span class="gs-pz"> plazo</span></em><b class="mono">${gPct(p)} %</b></span><span class="gs-bar"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></span><small>${esc(g.t)}</small></span>`; }).join("")}</button>`;
-  }
   function goalTop() {
     if (!S.goalsLoaded) { if (!S.goalsTried && S.user) { S.goalsTried = true; setTimeout(loadGoals, 0); } return ""; }
     if (!gHas()) return `<button type="button" class="gt gt-new" data-goals aria-label="Elige tus objetivos" title="Elige tus objetivos">${I(ITG, 15, 1.7)}<span>Objetivos</span></button>`;
-    const ix = gIx(), H = GH.filter(h => S.goals[h.k]), P = H.map(h => gProg(S.goals[h.k], ix));
-    return `<button type="button" class="gt" data-goals aria-label="Tus objetivos: ${H.map((h, i) => h.n + " " + gPct(P[i]) + " %").join(", ")}">${H.map((h, i) => `<span class="gt-i${P[i].done ? " ok" : ""}" style="--gc:${h.c}" title="${esc(h.n)} · ${esc(S.goals[h.k].t)} · ${gPct(P[i])} %"><em>${h.n.replace(" plazo", "")}</em><span class="gt-bar"><i style="width:${(P[i].pct * 100).toFixed(1)}%"></i></span><b class="mono">${gPct(P[i])}<small>%</small></b></span>`).join("")}</button>`;
+    const H = gTerms(gIx());
+    return `<button type="button" class="gt" data-goals aria-label="Tus objetivos: ${H.map(T => T.h.n + " " + gPct(T) + " %").join(", ")}">${H.map(T => `<span class="gt-i${T.done ? " ok" : ""}" style="--gc:${T.h.c}" title="${esc(T.h.n)} · ${T.L.map(x => esc(x.g.t) + " · " + gPct(x.p) + " %").join("\n")}"><em>${T.h.n.replace(" plazo", "")}</em><span class="gt-bar"><i style="width:${(T.pct * 100).toFixed(1)}%"></i></span><b class="mono">${gPct(T)}<small>%</small></b></span>`).join("")}</button>`;
   }
   window.tkGoalTop = goalTop;
-  function goalBlock() {
-    if (!S.goalsLoaded) return "";
-    if (!gHas()) return `<div class="hd-c gb gb-empty"><div class="gb-ei">${I(ITG, 26, 1.6)}</div><div><h3>Tus objetivos</h3><p>Elige una meta para esta semana, otra para este mes y una a lo grande, con tu porqué. Cada cosa que hagas bien llenará las barras.</p></div><button type="button" class="x-ch pri" data-goals>Elegir mis objetivos</button></div>`;
-    const ix = gIx(), td = gDay(todayKey(), ix), tp = gSum(td), st = gStreak(ix);
-    const today = `<div class="gb-today"><span class="gb-tl">Hoy llevas <b class="mono">+${tp}</b> de 6</span>${GPTS.map(([k, l, v]) => `<span class="gb-pt${td[k] ? " on" : ""}">${td[k] ? I(ICK, 11, 2.8) : ""}${l} <em>+${v}</em></span>`).join("")}</div>`;
-    const rows = GH.filter(h => S.goals[h.k]).map(h => {
-      const g = S.goals[h.k], p = gProg(g, ix), pc = gPct(p), need = p.left ? Math.max(0, (p.target - p.pts) / p.left) : 0;
-      const stt = p.done ? `<b class="gb-ok">¡Conseguido! Ponte el siguiente</b>` : p.over ? `Terminó con el ${pc} %. Ponte uno nuevo` : `Faltan <b class="mono">${p.target - p.pts}</b> puntos en ${p.left} ${p.left === 1 ? "día" : "días"} · unos ${num(need, 1).replace(/,0$/, "")} al día`;
-      return `<div class="gb-r${p.done ? " ok" : ""}" style="--gc:${h.c}">
-        <div class="gb-h"><span class="gb-k">${h.n}</span><b class="gb-t">${esc(g.t)}</b><span class="gb-p mono">${pc}<small>%</small></span></div>
-        <div class="gb-bar" role="progressbar" aria-label="${esc(g.t)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${(p.pct * 100).toFixed(1)}%"></i>${[25, 50, 75].map(x => `<s style="left:${x}%"></s>`).join("")}</div>
-        <div class="gb-f"><span class="mono">${p.pts} / ${p.target} puntos</span><span>${stt}</span></div>
-        ${g.why ? `<p class="gb-why"><span>Por qué lo haces</span><q>${esc(g.why)}</q></p>` : ""}</div>`;
-    }).join("");
-    return `<div class="hd-c gb"><div class="gb-top"><h3>Tus objetivos</h3><span class="gb-st${st ? " on" : ""}">${I(IFL, 14, 1.8)}Racha de <b class="mono">${st}</b> ${st === 1 ? "día" : "días"}</span><button type="button" class="x-ch" data-goals>Editar</button></div>${today}<div class="gb-rows">${rows}</div></div>`;
-  }
   function goalsPanel() {
     const old = document.querySelector(".xdrawer.gld"); if (old) old.remove();
     const box = document.createElement("div"); box.className = "xdrawer gld"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Tus objetivos");
-    const G0 = S.goals || {}, F = {}; GH.forEach(h => { const g = G0[h.k]; F[h.k] = { t: g ? g.t : "", why: g ? g.why || "" : "", days: g ? g.days : h.d[0] }; });
-    const ix = gIx();
-    const sec = h => { const f = F[h.k], g = G0[h.k], p = g ? gProg(g, ix) : null; return `<section class="gl-s" style="--gc:${h.c}" data-k="${h.k}">
-      <div class="gl-h"><span class="gl-dot"></span><b>${h.n}</b>${p ? `<small class="mono">${gPct(p)} % · ${p.over || p.done ? "terminado" : p.left + " días restantes"}</small>` : ""}</div>
+    const ix = gIx(), PLUS = I(IC.plus, 13, 2), left = p => p.over || p.done ? "terminado" : p.left === 1 ? "queda 1 día" : `quedan ${p.left} días`;
+    let F = [], cur = null; // objetivos que se están editando y cuál está abierto
+    const blank = k => ({ k, old: null, t: "", why: "", days: GH.find(h => h.k === k).d[0] });
+    const start = () => { F = GH.flatMap(h => gList(h.k).map(g => ({ k: h.k, old: g, t: g.t, why: g.why || "", days: g.days }))); cur = null; };
+    const add = k => { cur = F.find(f => f.k === k && !f.t.trim()); if (!cur) { cur = blank(k); F.push(cur); } };
+    const form = (h, f) => { const p = f.old && gProg(f.old, ix), used = F.filter(x => x !== f).map(x => x.t.trim()); return `<div class="gl-f">
       <label class="gl-l">Tu objetivo<input class="input" data-f="t" maxlength="70" value="${esc(f.t)}" placeholder="${esc(h.sug[0])}"></label>
-      <div class="pz-chips gl-sug">${h.sug.map(s => `<button type="button" class="pz-chip" data-fill="t" data-v="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+      <div class="pz-chips gl-sug">${h.sug.filter(s => !used.includes(s)).map(s => `<button type="button" class="pz-chip" data-fill="t" data-v="${esc(s)}">${esc(s)}</button>`).join("")}</div>
       <label class="gl-l">Por qué lo haces<textarea class="input" data-f="why" rows="2" maxlength="160" placeholder="Lo que de verdad te mueve. Lo verás cada día.">${esc(f.why)}</textarea></label>
       <div class="pz-chips gl-sug">${WSUG.map(s => `<button type="button" class="pz-chip" data-fill="why" data-v="${esc(s)}">${esc(s)}</button>`).join("")}</div>
       <div class="gl-l">Plazo<div class="pz-chips">${h.d.map(d => `<button type="button" class="pz-chip" data-days="${d}" aria-pressed="${f.days === d}">${d} días</button>`).join("")}</div><small class="gl-m">Meta: <b class="mono" data-meta>${f.days * GPD}</b> puntos</small></div>
+      <div class="gl-b">${p && (p.over || p.done) ? `<button type="button" class="pz-chip" data-gagain aria-pressed="${!!f.again}">Empezarlo otra vez desde hoy</button>` : ""}<button type="button" class="x-ch" data-gdel>${I(IC.trash, 13, 1.7)}Quitar</button></div></div>`; };
+    const sec = h => { const L = F.filter(f => f.k === h.k); return `<section class="gl-s" style="--gc:${h.c}" data-k="${h.k}">
+      <div class="gl-h"><span class="gl-dot"></span><b>${h.n}</b></div>
+      ${L.map(f => { const p = f.old && gProg(f.old, ix), on = f === cur; return `<div class="gl-i${on ? " on" : ""}" data-i="${F.indexOf(f)}"><button type="button" class="gl-o" data-gopen aria-expanded="${on}"><span data-gname>${esc(f.t.trim()) || "Objetivo nuevo"}</span>${p ? `<small class="mono">${gPct(p)} % · ${left(p)}</small>` : ""}${I(IC.chev, 14, 1.8)}</button>${on ? form(h, f) : ""}</div>`; }).join("")}
+      ${L.length < GMAX ? `<button type="button" class="x-ch gl-add" data-gadd="${h.k}">${PLUS}${L.length ? "Añadir otro" : "Añadir objetivo"}</button>` : `<small class="gl-m">Ya tienes ${GMAX}, el máximo en este plazo. Quita uno para añadir otro.</small>`}
     </section>`; };
     const how = `<div class="gl-how"><b>Cómo se suman puntos</b><ul>${GPTS.map(([k, l, v]) => `<li><span>${{ chk: "Haces el chequeo de cómo llegas", com: "Te comprometes con tu plan", plan: "Ese día no rompes ninguna norma (o decides no operar)", dia: "Escribes en tu diario", bt: "Haces una sesión de práctica" }[k]}</span><b class="mono">+${v}</b></li>`).join("")}</ul><small>Un buen día suma de 4 a 6. La meta pide unos ${GPD} al día de media, así que hay margen para los días malos. No se pierden puntos: lo que sumas, se queda.</small></div>`;
     function summary() {
       const td = gDay(todayKey(), ix), tp = gSum(td), st = gStreak(ix);
       return `<div class="gv-top"><span class="gb-tl">Hoy llevas <b class="mono">+${tp}</b> de 6</span><span class="gb-st${st ? " on" : ""}">${I(IFL, 14, 1.8)}Racha de <b class="mono">${st}</b> ${st === 1 ? "día" : "días"}</span></div>
         <div class="gb-today gv-today">${GPTS.map(([k, l, v]) => `<span class="gb-pt${td[k] ? " on" : ""}">${l} <em>+${v}</em></span>`).join("")}</div>
-        <div class="gb-rows gv-rows">${GH.filter(h => G0[h.k]).map(h => {
-          const g = G0[h.k], p = gProg(g, ix), pc = gPct(p), need = p.left ? Math.max(0, (p.target - p.pts) / p.left) : 0;
+        ${GH.map(h => { const L = gList(h.k); return `<section class="gv-g" style="--gc:${h.c}"><div class="gl-h"><span class="gl-dot"></span><b>${h.n}</b>${L.length < GMAX ? `<button type="button" class="x-ch" data-gadd="${h.k}" aria-label="Añadir objetivo a ${h.n.toLowerCase()}">${PLUS}Añadir</button>` : ""}</div>${L.length ? `<div class="gb-rows">${L.map(g => {
+          const p = gProg(g, ix), pc = gPct(p), need = p.left ? Math.max(0, (p.target - p.pts) / p.left) : 0;
           const stt = p.done ? `<b class="gb-ok">¡Conseguido! Ponte el siguiente</b>` : p.over ? `Terminó con el ${pc} %. Ponte uno nuevo` : `Faltan <b class="mono">${p.target - p.pts}</b> puntos en ${p.left} ${p.left === 1 ? "día" : "días"} · unos ${num(need, 1).replace(/,0$/, "")} al día`;
-          return `<div class="gb-r${p.done ? " ok" : ""}" style="--gc:${h.c}"><div class="gb-h"><span class="gb-k">${h.n}</span><b class="gb-t">${esc(g.t)}</b><span class="gb-p mono">${pc}<small>%</small></span></div>
+          return `<div class="gb-r${p.done ? " ok" : ""}"><div class="gb-h"><b class="gb-t">${esc(g.t)}</b><span class="gb-p mono">${pc}<small>%</small></span></div>
             <div class="gb-bar" role="progressbar" aria-label="${esc(g.t)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pc}"><i style="width:${(p.pct * 100).toFixed(1)}%"></i></div>
             <div class="gb-f"><span class="mono">${p.pts} / ${p.target} puntos</span><span>${stt}</span></div>
-            ${g.why ? `<p class="gb-why"><span>Por qué lo haces</span><q>${esc(g.why)}</q></p>` : ""}</div>`; }).join("")}</div>
+            ${g.why ? `<p class="gb-why"><span>Por qué lo haces</span><q>${esc(g.why)}</q></p>` : ""}</div>`; }).join("")}</div>` : `<p class="gl-m">Todavía no tienes ninguno.</p>`}</section>`; }).join("")}
         <details class="gv-how"><summary>Cómo se suman puntos</summary>${how}</details>`;
     }
-    let mode = gHas() ? "ver" : "editar";
+    let mode = gHas() ? "ver" : "editar"; if (mode === "editar") add("c");
     function paint() {
       const ver = mode === "ver";
       box.innerHTML = `<div class="xdrawer-p pzp"><div class="xdr-h pz-h"><div><b>Tus objetivos</b><small>${ver ? "Cada día que haces las cosas bien, las barras crecen." : "Corto, medio y largo plazo, con tu porqué."}</small></div><button type="button" class="xib" data-x aria-label="Cerrar">${I(IC.x, 18, 2)}</button></div>
         <div class="xdr-b">${ver ? summary() : `${GH.map(sec).join("")}` + how}</div>
         <div class="xdr-f">${ver ? `<button type="button" class="btn gv-edit" data-gedit>Editar objetivos</button>` : `<button type="button" class="btn" data-gsave>Guardar mis objetivos</button>${gHas() ? `<button type="button" class="x-ch" data-gback>Volver</button>` : ""}`}</div></div>`;
-      const b0 = box.querySelector(".xdr-b"); if (b0) b0.scrollTop = 0;
     }
+    // repinta sin perder el sitio; con «foco» deja a la vista el objetivo abierto y listo para escribir
+    const again = foco => { const b0 = box.querySelector(".xdr-b"), y = b0.scrollTop; paint(); const b1 = box.querySelector(".xdr-b"), it = foco && box.querySelector(".gl-i.on"); b1.scrollTop = y; if (it) { it.scrollIntoView({ block: "start" }); it.querySelector('[data-f="t"]').focus({ preventScroll: true }); } };
     paint();
     const close = () => { box.classList.remove("in"); setTimeout(() => box.remove(), 200); document.removeEventListener("keydown", ek); };
     const ek = e => { if (e.key === "Escape") close(); };
-    box.addEventListener("input", e => { const s = e.target.closest(".gl-s"); if (s && e.target.dataset.f) F[s.dataset.k][e.target.dataset.f] = e.target.value; });
+    box.addEventListener("input", e => { const n = e.target.dataset.f; if (!n || !cur) return; cur[n] = e.target.value; if (n === "t") box.querySelector(".gl-i.on [data-gname]").textContent = cur.t.trim() || "Objetivo nuevo"; });
     box.addEventListener("click", async e => {
       if (e.target === box || e.target.closest("[data-x]")) return close();
-      if (e.target.closest("[data-gedit]")) { mode = "editar"; paint(); const x = box.querySelector("[data-f]"); x && x.focus({ preventScroll: true }); return; }
+      if (e.target.closest("[data-gedit]")) { mode = "editar"; start(); paint(); return; }
       if (e.target.closest("[data-gback]")) { mode = "ver"; paint(); return; }
-      const s = e.target.closest(".gl-s"), fl = e.target.closest("[data-fill]");
-      if (s && fl) { const inp = s.querySelector(`[data-f="${fl.dataset.fill}"]`); inp.value = fl.dataset.v; F[s.dataset.k][fl.dataset.fill] = fl.dataset.v; inp.focus(); return; }
-      const dy = e.target.closest("[data-days]");
-      if (s && dy) { F[s.dataset.k].days = +dy.dataset.days; s.querySelectorAll("[data-days]").forEach(b => b.setAttribute("aria-pressed", b === dy)); s.querySelector("[data-meta]").textContent = F[s.dataset.k].days * GPD; return; }
-      if (e.target.closest("[data-gsave]")) {
-        const G = Object.assign({}, S.goals || {}), today = todayKey(); let n = 0;
-        GH.forEach(h => { const f = F[h.k], t = (f.t || "").trim(), old = G[h.k]; if (!t) { delete G[h.k]; return; } n++;
-          const fresh = !old || old.t !== t || gProg(old, ix).over || gProg(old, ix).done;
-          G[h.k] = { t, why: (f.why || "").trim(), days: f.days, target: f.days * GPD, start: fresh ? today : old.start }; });
-        if (!n) { toast("Escribe al menos un objetivo"); return; }
-        S.goals = G; await saveGoals(); close(); toast("Objetivos guardados. A por ellos"); gRefresh();
+      const ad = e.target.closest("[data-gadd]"), op = e.target.closest("[data-gopen]"), fl = e.target.closest("[data-fill]"), dy = e.target.closest("[data-days]"), ag = e.target.closest("[data-gagain]");
+      if (ad) { if (mode === "ver") { mode = "editar"; start(); } add(ad.dataset.gadd); again(true); return; }
+      if (op) { const f = F[+op.closest("[data-i]").dataset.i], abre = f !== cur; cur = abre ? f : null; again(abre); return; }
+      if (e.target.closest("[data-gdel]")) { F = F.filter(f => f !== cur); cur = null; again(); return; }
+      if (fl) { const inp = box.querySelector(`.gl-i.on [data-f="${fl.dataset.fill}"]`); inp.value = fl.dataset.v; inp.dispatchEvent(new Event("input", { bubbles: true })); inp.focus(); return; }
+      if (dy) { cur.days = +dy.dataset.days; box.querySelectorAll("[data-days]").forEach(b => b.setAttribute("aria-pressed", b === dy)); box.querySelector("[data-meta]").textContent = cur.days * GPD; return; }
+      if (ag) { cur.again = !cur.again; ag.setAttribute("aria-pressed", cur.again); return; }
+      const sv = e.target.closest("[data-gsave]");
+      if (sv) {
+        const G = Object.assign({}, S.goals || {}), today = todayKey(), had = gHas(); GH.forEach(h => { delete G[h.k]; }); G.mas = [];
+        const L = F.filter(f => f.t.trim());
+        if (!L.length && !had) { toast("Escribe al menos un objetivo"); return; }
+        L.forEach(f => { const t = f.t.trim(), p = f.old && gProg(f.old, ix), end = p && (p.over || p.done);
+          // uno terminado se queda como está al guardar los demás; solo vuelve a empezar si se cambia o se pide
+          const fresh = !f.old || f.old.t !== t || f.again || (end && f.old.days !== f.days);
+          const g = { t, why: f.why.trim(), days: f.days, target: f.days * GPD, start: fresh ? today : f.old.start };
+          if (G[f.k]) G.mas.push(Object.assign({ k: f.k }, g)); else G[f.k] = g; });
+        const antes = S.goals; S.goals = G; sv.disabled = true;
+        if (!await saveGoals()) { S.goals = antes; sv.disabled = false; toast("No se pudo guardar. Prueba otra vez"); return; }
+        close(); toast(L.length ? "Objetivos guardados. A por ellos" : "Has quitado tus objetivos"); gRefresh();
       }
     });
     document.addEventListener("keydown", ek); document.body.appendChild(box);
