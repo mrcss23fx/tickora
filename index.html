@@ -2034,7 +2034,7 @@ function bindLayout(){
   window.onTkBp=d=>{if(!bpb||!bpb.isConnected)return;bpb.setAttribute("aria-pressed",String(!!d.open));if(bpn){bpn.hidden=!d.n;bpn.textContent=d.n>9?"9+":String(d.n||"")}};
   if(!window.__tkBpL){window.__tkBpL=1;window.addEventListener("tk-bp",e=>window.onTkBp&&window.onTkBp(e.detail||{}))}
   if(S.btRun&&S.btSideFor!==S.btRun.id){S.btSideFor=S.btRun.id;sideSet(true)}   // sesión de backtesting en marcha: su panel a la vista
-  if(!lsGet("tk-anhint",0)&&!lsGet("tk-anside",false)){lsSet("tk-anhint",1);setTimeout(()=>toast(isNarrow()?"El boleto y las normas están ahora en la barra de debajo del gráfico (la hoja con la marca). Las posiciones, en el icono de al lado.":"El boleto y las normas están ahora en la barra de la derecha (la hoja con la marca). Las posiciones, en el icono de debajo."),2600)}
+  if(!lsGet("tk-anhint",0)&&!lsGet("tk-anside",false)){lsSet("tk-anhint",1);setTimeout(()=>toast(isNarrow()?"Para operar en práctica y ver tus normas, toca la hoja con la marca, en la barra de debajo del gráfico. Tus posiciones, en el icono de al lado.":"Para operar en práctica y ver tus normas, pulsa la hoja con la marca, en la barra de la derecha. Tus posiciones, en el icono de debajo."),2600)}
   document.querySelectorAll("[data-wl-toggle]").forEach(b=>b.onclick=()=>{w.open=!w.open;lsSet("tk-watch",{open:w.open,list:w.list});wl.hidden=!w.open;if(w.open&&sd&&!sd.hidden){sd.hidden=true;lsSet("tk-anside",false);document.querySelectorAll(".rail [data-side-toggle]").forEach(x=>x.setAttribute("aria-pressed","false"))}document.querySelectorAll(".rail [data-wl-toggle]").forEach(x=>x.setAttribute("aria-pressed",String(w.open)));if(w.open)refreshQuotes();setTimeout(()=>TkChart.all.forEach(x=>x.ch.resize()),30)});
   const addB=document.getElementById("wlAddBtn"),add=document.getElementById("wlAdd"),q=document.getElementById("wlQ"),res=document.getElementById("wlRes");
   const all=()=>{const mine=symbolsInfo().map(x=>x.s);return Array.from(new Set(mine.concat(MARKETS.flatMap(g=>g[1]))))};
@@ -2767,7 +2767,7 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="extra2.js?v=97"></script>
 <script src="extra3.js?v=13"></script>
 <script src="extra4.js?v=3"></script>
-<script src="notas.js?v=3"></script>
+<script src="notas.js?v=4"></script>
 <script src="extra5.js?v=3"></script>
 <script src="extra6.js?v=3"></script>
 <script src="extra7.js?v=4"></script>

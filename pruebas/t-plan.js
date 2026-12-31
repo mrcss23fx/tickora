@@ -8,7 +8,7 @@ const ok = (n, c, x) => { console.log((c ? "OK  " : "MAL ") + n + (c || x === un
     await page.waitForFunction(() => window.TkChart && TkChart.current && TkChart.current.X && TkChart.current.X.st.lastBar, null, { timeout: 20000 });
     await page.addStyleTag({ content: "#toast{display:none!important}" }); await page.waitForTimeout(1200);
     const info = await page.evaluate(() => {
-      const A = window.TKAPP, now = Date.now(), r5 = t => Math.floor(t / 3e5) * 3e5, d = new Date(now), H = d.getHours() * 60 + d.getMinutes();
+      window.TK_NDAT = null; /* solo las noticias de esta prueba, sin las fechas oficiales */ const A = window.TKAPP, now = Date.now(), r5 = t => Math.floor(t / 3e5) * 3e5, d = new Date(now), H = d.getHours() * 60 + d.getMinutes();
       const hm = m => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
       const a = Math.max(0, H - 150), z = Math.min(1439, H + 40);
       A.S.plan = Object.assign({}, A.S.plan || {}, { wins: [{ start: hm(a), end: hm(z) }], start: hm(a), end: hm(z) });
