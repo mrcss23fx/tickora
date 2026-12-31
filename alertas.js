@@ -147,7 +147,7 @@
     /* ===== lo que se puede vigilar en este gráfico ===== */
     /* indicador sobre indicador: la fuente «ind:<id>:<línea>» viaja al servidor con lo que necesita para calcularla */
     const deref = (I, S, depth) => { const o = Object.assign({}, I); (S.inputs || []).forEach(q => { const v = o[q.id]; if (q.t !== "src" || typeof v !== "string" || !v.startsWith("ind:")) return;
-      const [, id, plot] = v.split(":"), y = (X.activeInd() || []).find(z => z.id === id); if (!y || !window.TkInd || !TkInd.has(y.n) || depth > 3) { o[q.id] = "close"; return; }
+      const [, id, plot] = v.split(":"), y = (X.activeInd() || []).find(z => z.id === id); if (!y || !window.TkInd || !TkInd.has(y.n) || TkInd.SPECS[y.n].code || depth > 3) { o[q.id] = "close"; return; }
       const SY = TkInd.SPECS[y.n]; o[q.id] = { n: y.n, i: deref(TkInd.inputsOf(SY, y), SY, depth + 1), p: plot }; }); return o; };
     function sources(extra) {
       const src = new Map(), groups = [];
@@ -157,7 +157,7 @@
       const objs = (() => { try { return ch.getIndicators() || []; } catch (e) { return []; } })();
       (X.activeInd() || []).forEach((x, k) => {
         if (window.TkInd && TkInd.has(x.n)) {
-          const S = TkInd.SPECS[x.n]; if (!S || S.noScale) return;
+          const S = TkInd.SPECS[x.n]; if (!S || S.noScale || S.code) return; // los que llevan código del usuario no se calculan en el servidor
           const sty = TkInd.styleOf(S, x), inp = deref(TkInd.inputsOf(S, x), S, 0), lab = TkInd.label(x) || S.short, pr = !!(S.ov || x.ov) || S.prec === "price" || S.prec === "price+";
           const smooth = inp.maType && inp.maType !== "None", plots = S.plots.filter(p => sty.p[p.id] && sty.p[p.id].on && !(p.c == null && p.cols && p.cols.length === 1) && (p.id === "sm" ? smooth : p.id === "bbu" || p.id === "bbl" ? inp.maType === "SMA + Bollinger Bands" : true)); if (!plots.length) return;
           const g = { name: lab, items: [], k, levels: S.hlines.filter(h => sty.h[h.id] && sty.h[h.id].on).map(h => [h.t, +sty.h[h.id].v]) }; groups.push(g);

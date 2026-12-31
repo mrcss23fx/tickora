@@ -412,7 +412,7 @@
   /* el selector de un dato (columna o lado de un filtro): precio, cambio y rendimiento, patrón o cualquier indicador */
   function dataOpts(v, withNum) {
     const T = TI(), sp = T ? T.SPECS : {}, by = {};
-    Object.values(sp).forEach(S0 => { if (NOPICK.has(S0.id)) return; if (S0.noScale && !VIRT[S0.id] && !(S0.plots || []).length) return; (by[S0.cat] = by[S0.cat] || []).push(["ind:" + S0.id, S0.name + (S0.short && S0.short !== S0.name ? " (" + S0.short + ")" : "")]); });
+    Object.values(sp).forEach(S0 => { if (NOPICK.has(S0.id) || S0.code) return; if (S0.noScale && !VIRT[S0.id] && !(S0.plots || []).length) return; (by[S0.cat] = by[S0.cat] || []).push(["ind:" + S0.id, S0.name + (S0.short && S0.short !== S0.name ? " (" + S0.short + ")" : "")]); });
     Object.entries(LEG).forEach(([k, L]) => { (by[L.cat] = by[L.cat] || []).push(["leg:" + k, L.n]); });
     const o = (k, l) => `<option value="${esc(k)}" ${k === v ? "selected" : ""}>${esc(l)}</option>`;
     return (withNum ? o("num", "Un número") : "") + `<optgroup label="Precio y volumen">${PRICE.map(([k, l]) => o("price:" + k, l)).join("")}</optgroup>`
