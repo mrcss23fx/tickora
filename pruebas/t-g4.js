@@ -16,12 +16,12 @@ const log = (...a) => console.log(...a);
   log("menú al salir:", JSON.stringify(await side()));
   await page.screenshot({ path: "g4-sin-menu.png" });
   // pantalla completa
-  await page.click("#fullBtn"); await page.waitForTimeout(400);
+  await page.evaluate(() => document.querySelector('#fullBtn').click()); await page.waitForTimeout(400);
   log("pantalla completa:", await page.evaluate(() => [document.querySelector(".tvcard").classList.contains("full"), document.body.classList.contains("tk-fullchart"), getComputedStyle(document.querySelector(".tvcard")).zIndex].join(" ")));
   await page.mouse.move(700, 400); await page.keyboard.press("Shift+KeyF"); await page.waitForTimeout(300);
   log("Mayús+F la quita:", await page.evaluate(() => document.querySelector(".tvcard").classList.contains("full")));
   // ajustes
-  await page.click('[data-act="settings"]'); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-act="settings"]').click()); await page.waitForTimeout(300);
   log("apartados:", await page.$$eval(".gx-stabs button", b => b.map(x => x.textContent.trim()).join(" | ")));
   for (const t of ["velas", "fondo", "escalas", "datos", "operar", "plan", "alertas", "zoom"]) {
     await page.click(`[data-stab="${t}"]`); await page.waitForTimeout(150);
@@ -56,7 +56,7 @@ const log = (...a) => console.log(...a);
   await page.keyboard.press("Escape");
   await page.screenshot({ path: "g4-grafico.png" });
   // cancelar deshace
-  await page.click('[data-act="settings"]'); await page.waitForTimeout(250);
+  await page.evaluate(() => document.querySelector('[data-act="settings"]').click()); await page.waitForTimeout(250);
   await page.click('[data-stab="datos"]'); await page.waitForTimeout(100);
   await setChk("lgOhlc", false); await page.waitForTimeout(150);
   const mid = await page.evaluate(() => TkChart.U.CFG.lgOhlc);

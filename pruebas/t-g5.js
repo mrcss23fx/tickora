@@ -15,7 +15,7 @@ const look = page => page.evaluate(() => {
   // cambiar el fondo a oscuro desde Ajustes › Fondo y cuadrícula: los indicadores se rehacen y la leyenda vuelve a los colores del tema
   const nInd = () => page.evaluate(() => TkChart.current.X.ch.getIndicators().length);
   log("indicadores antes:", await nInd());
-  await page.click('[data-act="settings"]'); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-act="settings"]').click()); await page.waitForTimeout(300);
   await page.click('[data-stab="fondo"]'); await page.waitForTimeout(150);
   await page.evaluate(() => { const i = document.querySelector('.gx-dlg [data-cfg="bg"]'); i.value = "#101318"; i.dispatchEvent(new Event("change", { bubbles: true })); });
   await page.waitForTimeout(400);

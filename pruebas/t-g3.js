@@ -73,7 +73,7 @@ const log = (...a) => console.log(...a);
   log("rango 2–6 nov:", JSON.stringify(await info()));
 
   // comparar
-  await page.click(".g3-cmpb"); await page.waitForSelector(".mk-root");
+  await page.evaluate(() => document.querySelector('.g3-cmpb').click()); await page.waitForSelector(".mk-root");
   log("título:", await page.$eval("#mkT", e => e.textContent));
   await page.fill(".mk-s input", "oro"); await page.waitForTimeout(400); await page.keyboard.press("Enter"); await page.waitForTimeout(200);
   await page.fill(".mk-s input", "nasdaq"); await page.waitForTimeout(400); await page.keyboard.press("Enter"); await page.waitForTimeout(200);

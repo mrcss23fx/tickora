@@ -4,7 +4,7 @@ const { open } = require("./harness");
   await page.waitForSelector(".gx-top", { timeout: 20000 }); await page.waitForTimeout(2500);
   console.log(await page.evaluate(() => { const ch = TkChart.current.X.ch; return { ax: ch.getDom("candle_pane", "yAxis").style.background, last: ch.getStyles().candle.priceMark.last.upColor }; }));
   await page.screenshot({ path: "axis.png" });
-  await page.click('[data-act="settings"]'); await page.waitForTimeout(300);
+  await page.evaluate(() => document.querySelector('[data-act="settings"]').click()); await page.waitForTimeout(300);
   await page.evaluate(() => { const b = [...document.querySelectorAll(".gx-dlg button, .gx-dlg [role=tab]")].find(x => /Escalas/.test(x.textContent)); b && b.click(); });
   await page.waitForTimeout(300);
   await page.screenshot({ path: "axis-set.png" });
