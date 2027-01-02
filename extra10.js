@@ -29,7 +29,7 @@
   async function readRows(file) {
     const name = (file.name || "").toLowerCase();
     if (/\.xlsx?$/.test(name)) {
-      if (!window.XLSX) await new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"; s.onload = ok; s.onerror = () => ko(new Error("No se pudo cargar el lector de Excel")); document.head.appendChild(s); });
+      if (!window.XLSX) await new Promise((ok, ko) => { const s = document.createElement("script"); s.src = "lib/xlsx-0.20.3.js"; s.onload = ok; s.onerror = () => ko(new Error("No se pudo cargar el lector de Excel")); document.head.appendChild(s); });
       const wb = window.XLSX.read(await file.arrayBuffer(), { type: "array" });
       const rows = []; let head = "";
       wb.SheetNames.forEach(n => { const r = window.XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "" }); r.forEach(x => rows.push(x.map(c => String(c == null ? "" : c).trim()))); });

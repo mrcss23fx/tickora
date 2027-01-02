@@ -95,7 +95,7 @@
     if (kind === "csv") { const csv = [head].concat(rows).map(r => r.map(v => { const s = String(v == null ? "" : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\n");
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = name + ".csv"; document.body.appendChild(a); a.click(); a.remove(); return; }
     const go = () => { const X = window.XLSX, ws = X.utils.aoa_to_sheet([head].concat(rows)), wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "Operaciones"); X.writeFile(wb, name + ".xlsx"); };
-    if (window.XLSX) go(); else { const s = document.createElement("script"); s.src = "https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"; s.onload = go; s.onerror = () => A.toast("No se pudo preparar el Excel; descarga el CSV"); document.head.appendChild(s); }
+    if (window.XLSX) go(); else { const s = document.createElement("script"); s.src = "lib/xlsx-0.20.3.js"; s.onload = go; s.onerror = () => A.toast("No se pudo preparar el Excel; descarga el CSV"); document.head.appendChild(s); }
   }
 
   let last = null; // lo que se está viendo, para exportar
