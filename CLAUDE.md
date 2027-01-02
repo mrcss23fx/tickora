@@ -64,6 +64,9 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Topes por persona, grupos cerrados y tablas sin acceso sin sesión: `supabase/migraciones/2027-01-02_seguridad.sql`.
   - Todo texto que venga de fuera (bróker, mercado, noticias, notas) se pinta con `esc()`.
 - `ajustes-nube.js`: copia a la cuenta los ajustes que solo vivían en el navegador (fondo, colores, tema, vista de Inicio…) y los recupera en uno nuevo. Si añades un ajuste nuevo en `localStorage` que cueste elegir, ponlo en su lista `KEYS`.
+- **Mudanza a Hostinger** (2-ene-2027). Hostinger copia el repositorio tal cual (hPanel › Git), sin construir nada. `.htaccess` (GitHub no lo lee) pone allí las cabeceras de seguridad, el candado y esconde `tests/`, `pruebas/`, `supabase/`, los `.md` y `.git`: si añades una carpeta que no es la web, ponla en su lista.
+  - `mudanza.js`: aviso en la dirección antigua. Apagado mientras `TK_WEB_NUEVA` (`config.js`) esté vacía. Prueba: `pruebas/t-mudanza.js`. La dirección de GitHub tiene que seguir funcionando: los MetaTrader ya instalados y las funciones de Supabase dependen de este repositorio.
+  - En el código, la dirección sale de `location`; no escribas ninguna a mano.
 - `foto.js` (`tests/foto.test.js`, `pruebas/t-foto.js`): la foto de cada operación en su ficha (`#op/…`), con el gráfico de Tickora y el aspecto de cada uno: colores, fondo, tipo de vela, indicadores y dibujos (2-ene-2027, lo pidió el dueño en lugar de la captura de MetaTrader).
   - No se guarda: la pinta `TkChart.still` (`grafico.js`) al abrir la ficha. Un ajuste nuevo del gráfico que cambie su aspecto tiene que valer también ahí.
   - `TkOperar.mktOf` dice cómo se llama en Tickora un mercado del bróker. Si el precio del bróker va a otra altura, las velas se mueven y se dice; si no se parece, no se pinta.

@@ -16,7 +16,7 @@
   /* ---------- la página ---------- */
   const A = window.TKAPP, V = window.TK_VIEWS; if (!A || !V) return;
   const { S, sb, esc, toast, SVG, refreshBridges } = A, re = () => { S.lastView = null; A.render(); };
-  const URL_OK = String(window.SUPA_URL || "").replace(/\/$/, ""), WEB = "https://mrcss23fx.github.io/tickora/";
+  const URL_OK = String(window.SUPA_URL || "").replace(/\/$/, ""), WEB = location.protocol === "https:" ? location.origin + location.pathname.replace(/[^/]*$/, "") : "https://mrcss23fx.github.io/tickora/"; // la dirección en la que estás
   const UA = navigator.userAgent, PHONE = /iPhone|iPad|Android/.test(UA) || matchMedia("(max-width:760px) and (pointer:coarse)").matches || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const load = () => { try { return JSON.parse(localStorage.getItem("tk-cx") || "{}") || {}; } catch (e) { return {}; } };
   const C = () => S.cx || (S.cx = Object.assign({ os: PHONE ? "" : /Mac/.test(UA) ? "mac" : "win", step: 0 }, load(), { had: null, ok: null, wait: 0, add: false }));

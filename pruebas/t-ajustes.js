@@ -16,11 +16,12 @@ const BG = '{"d":"niebla","n":"ondas"}';
   const a = await nav(A, { ls: {}, init: `try{if(!localStorage.getItem("ya")){localStorage.setItem("ya","1");localStorage.removeItem("tk-ajnube");localStorage.setItem("bt-tema2","dark");localStorage.setItem("tk-bg5","1");localStorage.setItem("tk-bg",'${BG}');localStorage.setItem("tk-bgint",'"marcada"');localStorage.setItem("tk-home5",'"grid"')}}catch(e){}` });
   await a.go(); const v = (DB["web-pc"] || {}).v || {}; ok(v["tk-bg"] === BG && v["tk-bgint"] === '"marcada"' && v["tk-home5"] === '"grid"', "lo de siempre se copia a la cuenta", DB);
   const n = puts; await a.page.waitForTimeout(3500); ok(puts === n, "si no cambia nada, no se guarda otra vez", puts - n);
-  await a.page.evaluate(() => localStorage.setItem("tk-bgmove", "false")); await a.page.waitForTimeout(3800); ok(DB["web-pc"].v["tk-bgmove"] === "false", "un cambio se guarda solo");
+  await a.page.evaluate(() => { localStorage.setItem("tk-bgmove", "false"); localStorage.setItem("tk-fav", '["rect"]'); localStorage.setItem("tk-tf", '"1h"'); }); await a.page.waitForTimeout(3800); ok(DB["web-pc"].v["tk-bgmove"] === "false", "un cambio se guarda solo");
   const fondoA = await a.page.evaluate(() => document.documentElement.dataset.bgn);
   /* la web en otra dirección: navegador vacío */
   const b = await nav(B, {}); await b.go(); await b.page.waitForFunction(() => window.TKAPP && TKAPP.S.loaded); await b.page.waitForTimeout(1500);
   ok(await b.ls("tk-bg") === BG && await b.ls("tk-bgint") === '"marcada"' && await b.ls("tk-bgmove") === "false" && await b.ls("tk-home5") === '"grid"', "en otra dirección aparece todo", [await b.ls("tk-bg"), await b.ls("tk-ajnube")]);
+  ok(await b.ls("tk-fav") === '["rect"]' && await b.ls("tk-tf") === '"1h"', "y el gráfico como lo tenías", [await b.ls("tk-fav"), await b.ls("tk-tf")]);
   ok(await b.page.evaluate(() => document.documentElement.dataset.bgn) === fondoA, "y el fondo se ve"); ok(DB["web-pc"].v["tk-bg"] === BG, "la copia de la cuenta sigue bien");
   /* otro navegador que ya se usaba, con otro fondo: se respeta */
   const c = await nav(B, { init: `try{if(!localStorage.getItem("ya")){localStorage.setItem("ya","1");localStorage.removeItem("tk-ajnube");localStorage.setItem("bt-tema2","light");localStorage.setItem("tk-bg5","1");localStorage.setItem("tk-bg",'{"n":"otro"}')}}catch(e){}` });
