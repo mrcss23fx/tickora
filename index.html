@@ -8,6 +8,7 @@
 <meta name="description" content="Tickora: tu diario de trading. Tus operaciones se apuntan solas desde MT5 y la app te ayuda a cumplir tu plan.">
 <meta name="theme-color" content="#f2f4f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1526" media="(prefers-color-scheme: dark)">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="Tickora">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314213a'/%3E%3Crect x='15' y='6' width='2' height='20' fill='%23fff'/%3E%3Crect x='12' y='11' width='8' height='10' rx='2' fill='%23fbe27a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1005,21 +1006,25 @@ body.bt-mode .live-only{display:none!important}
 @media (min-width:1024px){.toast{bottom:24px}}
 .mv{white-space:nowrap;font-variant-numeric:tabular-nums}.xbar-v .mv{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.15}.xbar-v tk-r{margin:0}tk-r{display:inline;font-size:max(.56em,9.5px);font-weight:500;opacity:.58;margin-left:.42em;letter-spacing:0;vertical-align:.08em}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script src="lib/supabase-2.117.3.js"></script>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
-<script src="precios-motor.js?v=1"></script>
-<script src="precios.js?v=1"></script>
-<script src="grafico.js?v=91"></script>
+<script src="lib/klinecharts-10.1.0.js"></script>
+<script src="operar-motor.js?v=2"></script>
+<script src="precios-motor.js?v=2"></script>
+<script src="precios.js?v=2"></script>
+<script src="grafico.js?v=97"></script>
 <script src="noticias-datos.js?v=1"></script>
-<script src="grafico2.js?v=30"></script>
-<script src="grafico3.js?v=24"></script>
-<script src="grafico4.js?v=3"></script>
+<script src="grafico2.js?v=34"></script>
+<script src="grafico3.js?v=27"></script>
+<script src="grafico4.js?v=6"></script>
+<script src="entradas.js?v=3"></script>
 <script src="grafico5.js?v=26"></script>
 <script src="grafico6.js?v=5"></script>
-<script src="indicadores.js?v=16"></script>
-<script src="alertas.js?v=4"></script>
-<script src="noticias-grafico.js?v=1"></script>
+<script src="indicadores.js?v=17"></script>
+<script src="codigo-motor.js?v=1"></script>
+<script src="codigo.js?v=1"></script>
+<script src="alertas.js?v=5"></script>
+<script src="noticias-grafico.js?v=2"></script>
 <script src="mercados.js?v=7"></script>
 </head>
 <body>
@@ -1054,6 +1059,11 @@ body.bt-mode .live-only{display:none!important}
 const LEGAL_VERSION="2026-10-30";
 const $app=document.getElementById("app");
 const SB_OK=!!(window.supabase&&window.SUPA_URL&&window.SUPA_KEY);
+/* un enlace con la sesión de otra persona (#access_token=…) no puede cambiarte de cuenta: si ya hay una abierta y no es la misma, se ignora */
+let LINK_IN=false;(()=>{const m=location.hash.match(/[#&]access_token=([^&]+)/);if(!m)return;
+  const sub=t=>{try{return JSON.parse(atob(String(t).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).sub||""}catch(e){return ""}};
+  let cur="";try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^sb-.+-auth-token$/.test(k)){const v=JSON.parse(localStorage.getItem(k)||"null");cur=v&&v.access_token?sub(v.access_token):""}}}catch(e){}
+  if(cur&&cur!==sub(m[1])){history.replaceState(null,"",location.pathname+"#inicio");LINK_IN="otra"}else if(!cur)LINK_IN="nueva"})();
 const sb=SB_OK?window.supabase.createClient(window.SUPA_URL,window.SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 const MEDIA=(window.SUPA_URL||"").replace(/\/$/,"")+"/storage/v1/object/public/media/";
 const DEFAULT_PLAN={riskPct:0.5,maxTrades:3,dayLimitR:2,start:"15:30",end:"17:30",rules:[{si:"pierdo dos seguidas,",entonces:"me levanto 15 minutos."},{si:"la entrada no está en mi estrategia,",entonces:"no entro y lo apunto."}],strategy:"",tone:"cercano"};
@@ -1068,7 +1078,7 @@ const tvTheme=()=>isDark()?"dark":"light";
 applyTheme(getThemePref());
 function applyBg(){let b={};try{b=JSON.parse(localStorage.getItem("tk-bg")||"{}")||{}}catch(e){}try{if(!localStorage.getItem("tk-bg5")){if(b.n&&b.n!=="malla"){b.n="malla";localStorage.setItem("tk-bg",JSON.stringify(b))}localStorage.setItem("tk-bg5","1")}}catch(e){}const r=document.documentElement;r.dataset.bgd=b.d||"niebla";r.dataset.bgn=b.n||"malla";try{const st=JSON.parse(localStorage.getItem("tk-style")||"null");r.classList.toggle("tk-aurora",!!st&&st.id==="aurora")}catch(e){}}applyBg();window.tkApplyBg=applyBg;
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(getThemePref()==="system")refreshWidgets()});
-function refreshWidgets(){const t=document.getElementById("ticker");if(t)t.dataset.theme="";if(location.hash.startsWith("#analizar")){mountTicker();if(window.TkChart)TkChart.all.forEach(x=>x.setTheme(isDark()))}}
+function refreshWidgets(){if(location.hash.startsWith("#analizar")){if(window.TkChart)TkChart.all.forEach(x=>x.setTheme(isDark()))}}
 
 /* ---------- utilidades ---------- */
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -1328,6 +1338,12 @@ function subscribe(){
     if(payload.eventType==="INSERT")toast(row.symbol+": operación apuntada");
     render();setTimeout(drainInbox,1500);
   }).subscribe();
+  // tu práctica cambió en otro aparato: el saldo, las entradas abiertas y las operaciones se ponen al día aquí
+  let pt=0;sb.channel("paper-"+S.user.id).on("postgres_changes",{event:"*",schema:"public",table:"docs",filter:"col=eq.paper"},p=>{
+    const r=p.new;if(!r||!S.user||r.user_id!==S.user.id||r.col!=="paper")return;
+    if(r.id==="acct"&&window.TkG2){const n=(S.paperDoc||{}).n;TkG2.paperGot(r.data);if((S.paperDoc||{}).n!==n){clearTimeout(pt);pt=setTimeout(()=>loadPrac(S.btLoaded).then(()=>{applyAcct();if(route().view!=="analizar")render()}),800)}}
+    window.dispatchEvent(new CustomEvent("tk-paper",{detail:{id:r.id,data:r.data}}));
+  }).subscribe();
 }
 
 /* ---------- piezas visuales ---------- */
@@ -1565,7 +1581,7 @@ const pracSub=a=>a.prac==="live"?"En directo, con precios de ahora":a.prac==="bt
 async function loadPrac(withTrades){
   const q=[sb.from("docs").select("id,data").eq("col","bts"),sb.from("docs").select("data").eq("col","paper").eq("id","acct").maybeSingle()];
   if(withTrades)q.push(simAll());
-  try{const [a,b,c]=await Promise.all(q);if(a&&!a.error)S.bts=(a.data||[]).map(d=>Object.assign({id:d.id},d.data));if(b&&!b.error&&b.data)S.paperDoc=b.data.data||null;if(c&&!c.error){S.btTrades=c.data||[];S.btLoaded=true}}catch(e){}
+  try{const [a,b,c]=await Promise.all(q);if(a&&!a.error)S.bts=(a.data||[]).map(d=>Object.assign({id:d.id},d.data));if(b&&!b.error){if(b.data)S.paperDoc=b.data.data||null;if(window.TkG2&&TkG2.paperGot)TkG2.paperGot(S.paperDoc)}if(c&&!c.error){S.btTrades=c.data||[];S.btLoaded=true}}catch(e){}
 }
 async function saveTradeReview(t){
   if(t.sim){const x=Object.assign({},t._x||{},{review:t.review});const res=await sb.from("sim_trades").update({x}).eq("id",t.id);if(!res.error){t._x=x;const o=(S.btTrades||[]).find(y=>y.id===t.id);if(o)o.x=x}return res}
@@ -1843,11 +1859,15 @@ function viewHoy(){
     </div>
   </div>`;
 }
+/* las capturas de MetaTrader: solo si Tickora no tiene velas de ese momento (ver foto.js) */
+function opShots(t){
+  const img=(k,lab)=>t[k]?`<figure style="margin:0" class="stack"><div class="thumb" style="aspect-ratio:16/9;width:100%"><a href="${esc(MEDIA+t[k].split("/").map(encodeURIComponent).join("/"))}" target="_blank" rel="noopener"><img src="${esc(MEDIA+t[k].split("/").map(encodeURIComponent).join("/"))}" alt="Captura de ${esc(t.symbol)} ${lab.toLowerCase()}"></a></div><figcaption class="lbl" style="margin-top:-6px">${lab}</figcaption></figure>`:"";
+  return t.capture_entry||t.capture_exit?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">${img("capture_entry","Entrada · "+hhmm(t.open_time))}${img("capture_exit",t.close_time?"Salida · "+hhmm(t.close_time):"Salida")}</div><p class="small muted" style="margin:10px 0 0">Captura de MetaTrader: Tickora no tiene velas de ${esc(t.symbol)} de ese momento.</p>`:"";
+}
 function viewOp(id){
   const t=S.trades.find(x=>x.id===id);
   if(!t)return `<div class="stack"><a href="#hoy" class="row link">${ico("back",18)}Hoy</a><div class="card">No encuentro esta operación.</div></div>`;
   const ev=evaluate(t), rv=t.review||{};
-  const img=(k,lab)=>{const path=t[k];return `<figure style="margin:0" class="stack" ${""}><div class="thumb" style="aspect-ratio:16/9;width:100%">${path?`<a href="${esc(MEDIA+path.split("/").map(encodeURIComponent).join("/"))}" target="_blank" rel="noopener"><img src="${esc(MEDIA+path.split("/").map(encodeURIComponent).join("/"))}" alt="Captura de ${esc(t.symbol)} ${lab.toLowerCase()}"></a>`:`<div class="small muted" style="height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px">${t.status!=="closed"&&k==="capture_exit"?"Aún abierta":k==="capture_entry"&&t.capture_exit?"Hecha con MetaTrader cerrado o desde el móvil: la foto de al lado enseña la operación entera, rehecha con el historial.":"Sin captura todavía. Llegará en unos minutos."}</div>`}</div><figcaption class="lbl" style="margin-top:-6px">${lab}</figcaption></figure>`};
   const health=S.consents.health===true;
   const feels=FEELS;
   const bien=ev.checks.filter(c=>c.ok).slice(0,3);
@@ -1855,7 +1875,7 @@ function viewOp(id){
     <div class="between" style="align-items:center"><a href="#hoy" class="row" style="gap:6px;font-weight:600;font-size:14px;text-decoration:none">${ico("back",18,2.2)}Hoy</a><span class="lbl">${t.source==="mt5"?"Entró sola desde MT5":"Apuntada a mano"}</span></div>
     <div class="row" style="gap:14px">${vela(t.r,56)}<div style="flex:1;min-width:0"><h1 style="font-size:24px">${esc(t.symbol)} · ${t.side==="buy"?"Compra":"Venta"}</h1><div class="mono small muted">${fechaCorta(t.open_time)} · ${hhmm(t.open_time)}${t.close_time?" → "+hhmm(t.close_time):""} · ${t.volume!=null?num(t.volume,2)+" lotes":""}${t.risk_pct!=null?" · riesgo "+fmtPct(t.risk_pct):""}</div></div><div class="mono" style="font-weight:700;font-size:22px">${t.status==="closed"?fmtV(t.r, mOf(t)):"abierta"}</div></div>
     ${t.rEst!=null&&t.rEst===t.r?`<div class="small muted">Entraste sin stop, así que la R se calcula con el riesgo de tu plan. El dinero es el de tu cuenta.</div>`:""}
-    <div class="card stack" style="gap:10px"><div class="between"><h2>Así estaba el gráfico</h2><span class="small muted">captura automática</span></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${img("capture_entry","Entrada · "+hhmm(t.open_time))}${img("capture_exit",t.close_time?"Salida · "+hhmm(t.close_time):"Salida")}</div></div>
+    ${window.TkFoto?TkFoto.card(t):""}
     <div class="card stack" style="gap:10px">
       <div class="between" style="align-items:center"><h2>${ev.title}</h2><span class="badge" style="color:var(--cobalto);background:var(--cobaltoC)">${ev.okCount} de ${ev.total} normas</span></div>
       ${bien.length?`<div class="lbl">Lo que hiciste bien</div><div class="stack" style="gap:7px;margin-top:-4px">${bien.map(c=>`<div class="check">${ico("check",16,2.6,"var(--cobalto)")}${esc(c.good)}</div>`).join("")}</div>`:""}
@@ -1980,7 +2000,7 @@ async function refreshQuotes(force){
   for(const sym of w.list){
     const q=S.quotes[sym];if(!force&&q&&now-q.t<60000&&!(q.live&&(q.chg==null||now-(q.st||0)>36e5)))continue;
     const mi=symbolsInfo().find(x=>x.s===sym);
-    if(mt5Live(sym)&&mi&&mi.p){S.quotes[sym]={last:+mi.p,chg:q&&q.chg!=null?q.chg:null,t:now};continue}
+    if(mt5Live(sym)&&mi&&mi.p&&!(q&&q.live&&now-q.t<15000)){S.quotes[sym]={last:+mi.p,chg:q&&q.chg!=null?q.chg:null,t:now};continue}
     need.push(sym);
   }
   if(need.length){
@@ -1995,12 +2015,12 @@ async function refreshQuotes(force){
 /* La lista, al momento (precios.js): cada mercado con fuente rápida cambia solo en su fila, como mucho dos veces por segundo.
    En tu MT5 manda tu bróker. Se para al cerrar la lista o al salir del gráfico. */
 function wlLive(){
-  if(!window.TkVivo||!sb)return;const w=watchState(),on=w.open&&!!document.getElementById("wlList")&&!document.hidden,list=on?w.list.filter(x=>!mt5Live(x)&&(TkVivo.has(x)||TkMarkets.binSym(x))):[],k=list.join("|")+"@"+Math.floor(Date.now()/36e5);   // cada hora se repasa el cierre de ayer (para el cambio del día)
+  if(!window.TkVivo||!sb)return;const w=watchState(),on=w.open&&!!document.getElementById("wlList")&&!document.hidden,list=on?w.list.filter(x=>TkVivo.has(x)||!mt5Live(x)&&TkMarkets.binSym(x)):[],k=list.join("|")+"@"+Math.floor(Date.now()/36e5);   // cada hora se repasa el cierre de ayer (para el cambio del día)
   if(S.wlv&&S.wlv.k===k)return;if(S.wlv){S.wlv.off();S.wlv=null}if(!list.length)return;const dirty=new Set();let tm=null;
   const paint=()=>{tm=null;const el=document.getElementById("wlList");if(!el||!watchState().open){S.wlv&&S.wlv.off();S.wlv=null;return}
     dirty.forEach(s=>{const b=el.querySelector(`[data-wl="${CSS.escape(s)}"]`),q=S.quotes[s];if(!b||!q)return;const p=b.querySelector(".wl-p"),c=b.querySelector(".wl-c"),t=fmtQ(s,q.last);if(p.textContent!==t)p.textContent=t;
       if(q.chg!=null){c.textContent=(q.chg>=0?"+":"−")+num(Math.abs(q.chg),2)+" %";c.classList.toggle("up",q.chg>=0);c.classList.toggle("dn",q.chg<0)}});dirty.clear()};
-  const off=TkVivo.watch(list,(n,b)=>sb.functions.invoke(n,{body:b}),s=>(S.quotes||{})[s],(s,p,chg)=>{const q=(S.quotes=S.quotes||{})[s]||{};S.quotes[s]={last:p,chg:chg!=null?chg:q.chg!=null?q.chg:null,t:Date.now(),live:1,st:q.st||Date.now()};dirty.add(s);if(!tm)tm=setTimeout(paint,500)},TkMarkets.binSym);
+  const off=TkVivo.watch(list,(n,b)=>sb.functions.invoke(n,{body:b}),s=>(S.quotes||{})[s],(s,p,chg)=>{const q=(S.quotes=S.quotes||{})[s]||{};S.quotes[s]={last:p,chg:chg!=null?chg:q.chg!=null?q.chg:null,t:Date.now(),live:1,st:q.st||Date.now()};dirty.add(s);if(!tm)tm=setTimeout(paint,50)},TkMarkets.binSym);
   S.wlv={k,off:()=>{clearTimeout(tm);off()}};
 }
 function setPaneSym(inst,sym){
@@ -2045,7 +2065,7 @@ function bindLayout(){
   q.oninput=paint;q.onkeydown=e=>{if(e.key==="Enter"){const b=res.querySelector("[data-wl-add]");if(b)b.click()}if(e.key==="Escape"){add.hidden=true}};
   bindWatch();
   const lb=document.getElementById("layBtn"),lm=document.getElementById("layMenu");
-  lb.onclick=e=>{e.stopPropagation();lm.hidden=!lm.hidden;lb.setAttribute("aria-expanded",String(!lm.hidden))};
+  lb.onclick=e=>{e.stopPropagation();lm.hidden=!lm.hidden;if(!lm.hidden)layPlace(lm);lb.setAttribute("aria-expanded",String(!lm.hidden))};
   document.addEventListener("click",function close(e){if(!lm.isConnected){document.removeEventListener("click",close);return}if(!e.target.closest(".rail-lay")){lm.hidden=true;lb.setAttribute("aria-expanded","false")}});
   lm.querySelectorAll("[data-sync]").forEach(c=>c.onchange=()=>{const L=layState();L.sync[c.dataset.sync]=c.checked?1:0;saveLay();if(c.dataset.sync==="draw")TkChart.all.forEach(x=>x.reloadDrawings&&x.reloadDrawings());if(c.checked&&c.dataset.sync==="sym"&&TkChart.current)setPaneSym(TkChart.current,TkChart.current.sym);if(c.checked&&c.dataset.sync==="tf"&&TkChart.current&&TkChart.current.X)TkChart.all.forEach(x=>{if(x!==TkChart.current&&x.X&&x.tf!==TkChart.current.tf)x.X.setTf(TkChart.current.tf)})});
   const ls2=document.getElementById("laySave");if(ls2)ls2.onclick=async()=>{const n=await tkAsk({title:"Guardar diseño de gráficos",label:"Nombre del diseño",placeholder:"Por ejemplo: Oro en 3 marcos",value:lsGet("tk-laycur","")||"",exists:x=>!!layNamed()[x],existsMsg:x=>"Ya tienes un diseño «"+x+"». ¿Quieres sustituirlo?"});if(!n)return;const d=layNamed();d[n]=layCapture();lsSet("tk-layouts",d);lsSet("tk-laycur",n);layName();layPush();document.getElementById("layNamed").innerHTML=layNamedRows();bindLayNamed();toast("Diseño guardado")};
@@ -2079,6 +2099,8 @@ function layToTop(n){if(isNarrow())return;const rl=document.querySelector(".rail
   if(!document.getElementById("layName")){const lb=document.getElementById("layBtn");lb.classList.add("gx-tb");lb.insertAdjacentHTML("beforeend",'<span id="layName" class="gx-layname"></span>'+SVG('<path d="M6 8l4 4 4-4"/>',14))}
   slot.appendChild(rl);rl.classList.add("in-top");layName();
   const fb=document.getElementById("fullBtn"),fs=document.querySelector("#tvcard .gx-fullslot");if(fb&&fs)fs.appendChild(fb)}
+/* la barra del gráfico recorta lo que sale de ella: el menú se coloca en la ventana, bajo su botón (o bajo «Más» si está plegado) */
+function layPlace(m){const s=m.closest(".gx-layslot");if(!s)return;const r=s.getBoundingClientRect(),t=s.closest(".gx-top").getBoundingClientRect();m.style.top=t.bottom+4+"px";m.style.right=Math.max(8,innerWidth-Math.max(r.right,m.offsetWidth+8))+"px"}
 function layNamedRows(){const d=layNamed(),k=Object.keys(d).sort();return k.length?k.map(n=>`<div class="lay-n"><button type="button" data-layuse="${esc(n)}">${esc(n)}<small>${d[n].k} · ${esc((d[n].syms||[]).slice(0,PANES[d[n].k]||1).join(", "))}</small></button><button type="button" class="lay-x" data-laydel="${esc(n)}" aria-label="Borrar ${esc(n)}">${SVG('<path d="M5 5l10 10M15 5L5 15"/>',13,2)}</button></div>`).join(""):`<div class="small muted" style="padding:4px 10px 6px">Guarda tus combinaciones: gráficos, mercados, marcos, indicadores y tipo de vela.</div>`}
 function layCapture(){const L=layState(),n=PANES[L.k]||1,tfs={};for(let i=0;i<n;i++)tfs[i]=lsGet(i?"tk-tf-p"+i:"tk-tf","5m");return {k:L.k,syms:L.syms.slice(),sync:Object.assign({},L.sync),tfs,ind:lsGet("tk-ind2",[]),cfg:lsGet("tk-cfg",{}),t:Date.now()}}
 async function layPush(){const d=layNamed();try{await sb.from("docs").upsert({user_id:S.user.id,col:"layouts",id:"mine",data:{list:d,t:Date.now()},updated_at:new Date().toISOString()})}catch(e){}}
@@ -2117,7 +2139,7 @@ function viewAnalizar(){
         <label class="field"><span>Objetivo</span><input class="input" id="anTp" inputmode="decimal" value="${esc(S.an.tp)}" placeholder="precio"></label>
         <div id="anResult"></div>
       </form>
-    <div class="small muted live-only an-note">Con tu MT5 conectado (programa 2.2) también puedes abrirla desde el gráfico: toca «Práctica» arriba a la izquierda para pasar a MT5 y usa Comprar o Vender. Siempre con stop y pasando por tu plan.</div>
+    <div class="small muted live-only an-note">Con tu MT5 conectado (programa 2.2) también puedes abrirla desde el gráfico: toca el botón de la cuenta, arriba a la derecha, elige la tuya y usa Comprar o Vender. Siempre con stop y pasando por tu plan.</div>
     ${window.tkSessionBand?tkSessionBand():""}
     <div class="card bt-only btnote" ${S.btRun?"hidden":""}><b>Estás en backtesting.</b> Elige desde cuándo practicar, avanza y retrocede vela a vela o arrastra la barra para ir a cualquier punto. Pulsa Comprar o Vender para abrir operaciones simuladas: se guardan aparte y no cuentan en tus estadísticas reales. Atajos: ← → una vela, Mayús + ← → diez velas, espacio para reproducir.</div>
     <div class="card stack live-only" style="gap:8px" id="anPacto"></div>
@@ -2130,10 +2152,10 @@ function viewAnalizar(){
   </div>`;
 }
 function calcEntry(){
-  const a=S.an, info=symbolsInfo().find(x=>x.s===a.sym), p=S.plan;
+  const a=S.an, w=symSpec(a.sym), info=w&&w.x, p=S.plan, prac=isPrac(S.acctSel)?planRiskBal():null;
   const n=v=>{const x=parseFloat(String(v).replace(",","."));return isFinite(x)?x:null};
-  const e=n(a.entry),s=n(a.stop),t=n(a.tp), bal=S.bridge&&S.bridge.last_info&&+S.bridge.last_info.balance||null;
-  const cur=(S.bridge&&S.bridge.last_info&&S.bridge.last_info.currency)||"€";
+  const e=n(a.entry),s=n(a.stop),t=n(a.tp), cur=(w&&w.b.last_info.currency)||"€";
+  const bal=prac?fx(prac.bal,prac.cur,cur)||prac.bal:S.bridge&&S.bridge.last_info&&+S.bridge.last_info.balance||null;
   const out={ok:false,msg:"",lots:null,riskPct:null,rr:null};
   if(e==null||s==null){out.msg="Escribe la entrada y el stop.";return out}
   const dirOk=a.side==="buy"?s<e&&(t==null||t>e):s>e&&(t==null||t<e);
@@ -2143,6 +2165,7 @@ function calcEntry(){
   const riskMoney=bal*p.riskPct/100, lossPerLot=Math.abs(e-s)/info.ts*info.tv;
   let lots=Math.floor((riskMoney/lossPerLot)/info.vstep+1e-9)*info.vstep;
   if(info.vmax)lots=Math.min(lots,info.vmax);
+  const top=!prac&&lsGet("tk-qomode","sim")==="mt5"&&TRADE.m[bLogin(S.bridge)];if(top&&+top.d.max>0)lots=Math.min(lots,+top.d.max);   // operando en tu MT5, el mismo lote que en el gráfico
   if(lots<info.vmin){out.msg=`El stop está demasiado lejos para tu riesgo: ni el mínimo de ${num(info.vmin,2)} lotes cabe en tu ${fmtPct(p.riskPct)}.`;out.tooFar=true;return out}
   out.ok=true;out.lots=lots;out.riskPct=lots*lossPerLot/bal*100;out.riskMoney=lots*lossPerLot;out.cur=cur;return out;
 }
@@ -2169,14 +2192,6 @@ function paintAnalizar(){
   const st=document.getElementById("anStrat");if(st)st.onchange=()=>{a.strategy=st.checked;paintAnalizar()};
   const cp=document.getElementById("anCopy");if(cp)cp.onclick=async()=>{const txt=`${a.sym} ${a.side==="buy"?"Compra":"Venta"} ${num(r.lots,2)} lotes · Entrada ${a.entry} · Stop ${a.stop}${a.tp?" · Objetivo "+a.tp:""}`;try{await navigator.clipboard.writeText(txt);toast("Copiado")}catch(e){toast(txt)}};
 }
-function mountTicker(){
-  const box=document.getElementById("ticker");if(!box||box.dataset.theme===tvTheme())return;
-  box.dataset.theme=tvTheme();
-  box.querySelector(".tradingview-widget-container__widget").innerHTML="";box.querySelectorAll("script").forEach(x=>x.remove());
-  const sc=document.createElement("script");sc.src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js";sc.async=true;
-  sc.text=JSON.stringify({symbols:[{proName:"FX:EURUSD",title:"EUR/USD"},{proName:"FX:GBPUSD",title:"GBP/USD"},{proName:"FX:USDJPY",title:"USD/JPY"},{proName:"OANDA:XAUUSD",title:"Oro"},{proName:"OANDA:NAS100USD",title:"Nasdaq 100"},{proName:"OANDA:SPX500USD",title:"S&P 500"},{proName:"OANDA:DE30EUR",title:"DAX"},{proName:"TVC:USOIL",title:"Petróleo"},{proName:"BITSTAMP:BTCUSD",title:"Bitcoin"},{proName:"BITSTAMP:ETHUSD",title:"Ethereum"}],showSymbolLogo:true,isTransparent:true,displayMode:"adaptive",colorTheme:tvTheme(),locale:"es"});
-  box.appendChild(sc);
-}
 function livePrice(sym,price){
   const info=symbolsInfo().find(x=>x.s===sym);const d=info&&info.d!=null?info.d:null;
   const txt=d!=null?Number(price).toFixed(d):String(price);
@@ -2188,7 +2203,7 @@ function livePrice(sym,price){
    mercados se miran (si nadie avisa en 45 s, deja de pedirlos). Con la pestaña oculta más de 30 s se suelta el canal. */
 const VIVO={subs:new Map(),timer:null,hid:null};
 function vivoWatch(){const syms=[...VIVO.subs.keys()];if(!syms.length||!S.user||!sb)return;sb.rpc("vivo_watch",{p_syms:syms.slice(0,8)}).then(()=>{},()=>{})}
-function vivoJoin(sym,v){v.ch=sb.channel("vivo:"+sym).on("broadcast",{event:"t"},m=>{const t=m&&m.payload&&m.payload.t;if(Array.isArray(t))v.fns.forEach(f=>{try{f(t)}catch(e){}})}).subscribe()}
+function vivoJoin(sym,v){v.ch=sb.channel("vivo:"+sym,{config:{private:true}}).on("broadcast",{event:"t"},m=>{const t=m&&m.payload&&m.payload.t;if(Array.isArray(t))v.fns.forEach(f=>{try{f(t)}catch(e){}})}).subscribe()}
 const vivoTicks={subscribe(sym,fn){
   if(!sb)return()=>{};sym=String(sym||"").toUpperCase();if(!/^[A-Z0-9._-]{1,24}$/.test(sym))return()=>{};
   let v=VIVO.subs.get(sym);if(!v){v={fns:new Set(),ch:null};VIVO.subs.set(sym,v);if(!document.hidden)vivoJoin(sym,v)}
@@ -2199,18 +2214,23 @@ document.addEventListener("visibilitychange",()=>{
   if(document.hidden){clearTimeout(VIVO.hid);VIVO.hid=setTimeout(()=>VIVO.subs.forEach(v=>{if(v.ch){sb.removeChannel(v.ch);v.ch=null}}),30000)}
   else{clearTimeout(VIVO.hid);VIVO.subs.forEach((v,sym)=>{if(!v.ch)vivoJoin(sym,v)});vivoWatch()}   // al volver, avisa ya: si el servidor dejó de repartir, arranca al momento
 });
+/* Lo que manda cada MetaTrader: su número de cuenta, sus mercados y cómo se llama ahí un mercado de Tickora («US100.cash» es NAS100) */
+const bLogin=b=>String((b&&b.last_info||{}).account||""), symsOf=b=>((b&&b.last_info&&b.last_info.symbols)||[]).filter(x=>x&&x.s);
+const brSym=(sym,px,b)=>TkOperar.symFor(symsOf(b||S.bridge),sym,px);
+/* los datos del mercado (valor del punto, lote mínimo…), aunque ahora tengas elegida una cuenta de práctica */
+function symSpec(sym){for(const b of (S.bridge?[S.bridge]:[]).concat(S.bridges||[])){const x=brSym(sym,null,b);if(x)return{x,b}}return null}
 /* Precios en vivo de tu MT5 (programa puente 1.3 o más nuevo) */
 function mt5Live(sym){
   const b=S.bridge, info=b&&b.last_info||{}, v=parseFloat(info.version||"0");
   const recent=b&&b.last_seen&&(Date.now()-new Date(b.last_seen))<10*60*1000;
-  return !!(recent&&v>=1.3&&symbolsInfo().some(x=>x.s===sym));
+  return !!(recent&&v>=1.3&&brSym(sym));
 }
 function mt5Provider(sym){
-  const info=symbolsInfo().find(x=>x.s===sym), d=info&&info.d!=null?info.d:5;
+  const info=brSym(sym), ms=info?info.s:sym, lg=bLogin(S.bridge)||null, d=info&&info.d!=null?info.d:5;
   const pub=TkChart.sources.publico((n,body)=>sb.functions.invoke(n,{body}),d,window.TK_TICKS||vivoTicks);
   const toBar=a=>({timestamp:a[0],open:+a[1],high:+a[2],low:+a[3],close:+a[4],volume:+a[5]||0});
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
-  let off=false;const lastBar={};   // última vela de cada marco (para empezar a mover la vela en vivo)
+  let off=0;const lastBar={};   // off: desde cuándo no responde   // última vela de cada marco (para empezar a mover la vela en vivo)
   const ver=parseFloat((S.bridge&&S.bridge.last_info&&S.bridge.last_info.version)||"0");
   const fine=tf=>/^\d+(s|T|R)$/.test(tf);   // segundos, ticks y rangos: el programa no los manda, se usa el precio público
   const okTf=tf=>!fine(tf)&&(!["30m","1w"].includes(tf)||ver>=1.31);   // 30 min y semanal llegan con el programa 1.31
@@ -2224,75 +2244,153 @@ function mt5Provider(sym){
       const limit=to?20000:9000;
       for(let tries=0;tries<2;tries++){
         const req=Math.random().toString(36).slice(2,10);
-        const {error}=await sb.rpc("bridge_watch_set",{p_sym:s,p_tf:tf,p_req:req,p_to:to||null,p_n:1000});
+        TRADE.prov={k:ms+"|"+(lg||""),t:Date.now()};
+        const {error}=await sb.rpc("bridge_watch_set",{p_sym:ms,p_tf:tf,p_req:req,p_to:to||null,p_n:1000,p_login:lg});
         if(error)break;
         const t0=Date.now();let wrong=false;
         while(Date.now()-t0<limit){
           await wait(600);
           const {data}=await sb.from("bridge_hist").select("req,sym,tf,bars").maybeSingle();
           if(data&&data.req===req){
-            if((data.tf&&data.tf!==tf)||(data.sym&&data.sym!==s)){wrong=true;break}   // otro gráfico cambió el marco a la vez: lo pedimos otra vez
-            const bars=(data.bars||[]).map(toBar).filter(x=>!to||x.timestamp<to);if(!to&&bars.length)lastBar[tf]=bars[bars.length-1];return {bars,more:(data.bars||[]).length>=900}
+            if((data.tf&&data.tf!==tf)||(data.sym&&data.sym!==ms)){wrong=true;break}   // otro gráfico cambió el marco a la vez: lo pedimos otra vez
+            MT5BACK.n=0;const bars=(data.bars||[]).map(toBar).filter(x=>!to||x.timestamp<to);if(!to&&bars.length)lastBar[tf]=bars[bars.length-1];return {bars,more:(data.bars||[]).length>=900}
           }
         }
         if(!wrong)break;
       }
       if(to)throw new Error("Tu MT5 no ha enviado las velas de esa fecha a tiempo");   // no mezclamos precios de otra fuente en una fecha pasada
-      off=true;return pub.bars(s,tf,to);   // MT5 cerrado o sin responder: seguimos con el precio público
+      off=Date.now();return pub.bars(s,tf,to);   // MT5 cerrado o sin responder: seguimos con el precio público
     },
     subscribe(s,tf,cb){
-      if(off||!okTf(tf))return pub.subscribe(s,tf,cb);
-      const hb=setInterval(()=>sb.rpc("bridge_watch_set",{p_sym:s,p_tf:tf}),20000);
+      if(!okTf(tf))return pub.subscribe(s,tf,cb);
+      if(off){ // sigue con el precio público y, cuando tu MT5 vuelve a dar señales, se lo dice al gráfico (cada vez espera más, por si vuelve a fallar)
+        const un=pub.subscribe(s,tf,cb),tm=setInterval(()=>{const z=TRADE.m[lg];if(z&&z.at>off+2000&&Date.now()-off>Math.min(600000,30000*Math.pow(3,MT5BACK.n))){clearInterval(tm);MT5BACK.n++;window.dispatchEvent(new CustomEvent("tk-mt5-back",{detail:s}))}},5000);
+        return()=>{clearInterval(tm);un&&un()};
+      }
+      const beat=()=>{TRADE.prov={k:ms+"|"+(lg||""),t:Date.now()};sb.rpc("bridge_watch_set",{p_sym:ms,p_tf:tf,p_login:lg}).then(()=>{},()=>{})},hb=setInterval(beat,20000);
       // programa 2.1: cada segundo llegan las dos últimas velas y los ticks de ese segundo; los ticks se reproducen con su ritmo
       // y, al acabar, manda la vela de MT5. Con programas anteriores solo llegan las velas (una vez por segundo).
       const E=TkChart.sources.tickEngine(tf,cb,v=>+(+v).toFixed(d));if(lastBar[tf])E.seed(lastBar[tf],0);
-      const ch=sb.channel("live-"+S.user.id+"-"+Date.now()).on("postgres_changes",{event:"*",schema:"public",table:"bridge_live",filter:"user_id=eq."+S.user.id},p=>{const r=p.new;if(!r||r.sym!==s||r.tf!==tf)return;E.ticks(Array.isArray(r.ticks)?r.ticks:[],(r.bars||[]).map(toBar))}).subscribe();
-      return ()=>{clearInterval(hb);sb.removeChannel(ch);E.stop()};
+      const ch=sb.channel("live-"+S.user.id+"-"+Date.now()).on("postgres_changes",{event:"*",schema:"public",table:"bridge_live",filter:"user_id=eq."+S.user.id},p=>{const r=p.new;if(!r||r.sym!==ms||r.tf!==tf)return;E.ticks(Array.isArray(r.ticks)?r.ticks:[],(r.bars||[]).map(toBar))}).subscribe();
+      return ()=>{clearInterval(hb);TRADE.prov.t=0;sb.removeChannel(ch);E.stop()};
     }
   };
 }
+const MT5BACK={n:0};
 /* Operar en tu MT5 desde el gráfico (programa 2.2). La orden va a bridge_orders (trade_send); el programa la recoge
    en su siguiente envío (cada medio segundo mientras miras el gráfico), la comprueba y la ejecuta. Por defecto solo en
    cuentas demo, nunca sin stop ni rompiendo tu plan (la app lo mira antes y el programa otra vez, con los datos de la cuenta). */
-const TRADE={acct:null,at:0,ch:null,started:false,hb:null,hbKey:""};
-const tradeVer=()=>parseFloat((S.bridge&&S.bridge.last_info&&S.bridge.last_info.version)||"0");
-function tradeSym(sym){const L=symbolsInfo(),f=x=>String(x||"").toUpperCase().replace(/[^A-Z0-9]/g,""),k=f(sym);if(!k)return null;
-  const x=L.find(z=>z.s===sym)||L.find(z=>f(z.s)===k);if(x)return x;const c=L.filter(z=>f(z.s).startsWith(k)&&f(z.s).length-k.length<=4);return c.length===1?c[0]:null}
+const TRADE={m:{},started:false,hb:null,hbKey:"",prov:{k:"",t:0},ref:0};   // m: lo último de cada cuenta { d: datos, at: cuándo }
+const bVer=b=>parseFloat((b&&b.last_info&&b.last_info.version)||"0");
+/* Con varias cuentas de MetaTrader abiertas (la tuya, la de fondeo…), cada orden va a la que tienes elegida arriba.
+   Con «Todas las cuentas» solo se opera si hay una abierta: con dos, hay que elegir. Devuelve { b, login, a } o { why }. */
+function tradeTarget(){
+  const sel=selAcct(),reg=n=>(S.accts||[]).find(x=>String(x.number||"")===n)||null,name=a=>"«"+acctName(a)+"»";
+  if(sel&&sel.a.prac)return{why:"Tienes elegida una cuenta de práctica. Toca el botón de la cuenta y elige en cuál quieres operar."};
+  if(sel){
+    if(!sel.a.number)return{why:"Ponle a "+name(sel.a)+" su número de cuenta (en Cuentas) para poder operar en ella."};
+    return sel.b?{b:sel.b,login:String(sel.a.number),a:sel.a.id?sel.a:null}:{why:name(sel.a)+" no está conectada: ábrela en MetaTrader con el programa de Tickora."};
+  }
+  const seen={};(S.bridges||[]).forEach(b=>{const l=bLogin(b),z=TRADE.m[l],t=Math.max(new Date(b.last_seen||0).getTime()||0,z?z.at:0);if(l&&!seen[l]&&Date.now()-t<180000)seen[l]=b});
+  const L=Object.keys(seen);if(L.length>1)return{why:`Tienes ${L.length} cuentas de MetaTrader abiertas. Toca el botón de la cuenta y elige en cuál quieres operar.`};
+  const b=L.length?seen[L[0]]:S.bridge,l=bLogin(b);
+  return b?{b,login:l,a:reg(l)}:{why:"Conecta tu MT5 (Ajustes → Conectar MetaTrader) para operar desde aquí."};
+}
+function tradeGot(login,d,at){
+  TRADE.m[login]={d,at};const b=bridgeOf(login);
+  if(b){if(at>=(new Date(b.last_seen||0).getTime()||0)){b.last_seen=new Date(at).toISOString();if(+d.bal>0&&b.last_info&&+b.last_info.balance!==+d.bal){b.last_info.balance=+d.bal;PRB.t=0}}}   // el mismo saldo en el gráfico, en Cuentas y en lo que vale 1 R
+  else if(Date.now()-TRADE.ref>30000){TRADE.ref=Date.now();refreshBridges()}
+  window.dispatchEvent(new CustomEvent("tk-acct"));
+}
 function tradeStart(){
   if(TRADE.started||!sb||!S.user)return;TRADE.started=true;
-  sb.from("bridge_acct").select("data,updated_at").maybeSingle().then(({data})=>{if(data&&data.data){TRADE.acct=data.data;TRADE.at=new Date(data.updated_at).getTime();window.dispatchEvent(new CustomEvent("tk-acct"))}},()=>{});
-  TRADE.ch=sb.channel("acct-"+S.user.id).on("postgres_changes",{event:"*",schema:"public",table:"bridge_acct",filter:"user_id=eq."+S.user.id},p=>{const r=p.new;if(r&&r.data){TRADE.acct=r.data;TRADE.at=Date.now();window.dispatchEvent(new CustomEvent("tk-acct"))}}).subscribe();
+  sb.from("bridge_accts").select("login,data,updated_at").then(({data})=>{(data||[]).forEach(r=>{if(r.data&&!TRADE.m[r.login])tradeGot(String(r.login),r.data,new Date(r.updated_at).getTime())})},()=>{});
+  sb.channel("acct-"+S.user.id).on("postgres_changes",{event:"*",schema:"public",table:"bridge_accts",filter:"user_id=eq."+S.user.id},p=>{const r=p.new;if(r&&r.data)tradeGot(String(r.login),r.data,Date.now())}).subscribe();
   if(window.tkCandPush)try{window.tkCandPush(true)}catch(e){}   // que el programa tenga tus normas aunque el candado esté apagado
+}
+/* Las normas que cuentan en esa cuenta: las suyas (Cuentas) o, si no tiene, las de tu plan. Y lo que llevas hoy en ella. */
+function tradeDay(t){
+  const M=tradeDay.m;if(M&&M.l===t.login&&M.n===(S.allTrades||[]).length&&Date.now()-M.t<1000)return M.v;   // se pide en cada repintado del móvil
+  const P=planFor(t.login)||{},k=todayKey(),z=TRADE.m[t.login],all=S.allTrades||[],mine=all.filter(x=>String(x.account||"")===t.login),own=P.acct||{};
+  const today=(l,f)=>l.filter(x=>x[f]&&dayKey(x[f])===k),ids=new Set(today(own.trades?mine:all,"open_time").map(x=>String(x.id)));
+  ((z&&z.d.pos)||[]).forEach(p=>{if(+p[8]&&dayKey(+p[8])===k)ids.add("mt5:"+t.login+":"+p[0])});   // las abiertas que aún no están en el diario
+  const sum=(l,f)=>today(l.filter(x=>x.status==="closed"),"close_time").reduce((a,x)=>a+f(x),0);
+  const v={P,n:ids.size,r:sum(own.day?mine:all,x=>+x.r||0),net:sum(mine,x=>(+x.profit||0)+(+x.commission||0)+(+x.swap||0))};
+  tradeDay.m={l:t.login,n:all.length,t:Date.now(),v};return v;
+}
+/* ¿cabe esta orden en la pérdida máxima de la cuenta, aunque salten todos los stops? (los límites que pusiste en Cuentas) */
+function tradeLimits(t,z,c,day){
+  const a=t.a;if(!a||!z||!(+z.d.bal>0))return"";const L=symsOf(t.b),inf=s=>L.find(y=>y.s===s),q=z.d.q,x=inf(c.sym);
+  const e=+c.price||+c.e||(q&&q.s===c.sym?+(c.side==="buy"?q.a:q.b):0)||(x?+x.p:0),risk=TkOperar.cash(x,e,+c.sl,+c.lots);if(!(risk>0))return"";
+  let at=0;(z.d.pos||[]).forEach(p=>{const m=+p[5]>0?TkOperar.cash(inf(p[1]),+p[4],+p[5],+p[3]):null;at+=Math.min(0,m!=null?m*((+p[5]-+p[4])*(+p[2]===1?-1:1)>=0?1:-1):+p[7]||0)});
+  (z.d.ord||[]).forEach(o=>{const m=+o[5]>0?TkOperar.cash(inf(o[1]),+o[4],+o[5],+o[3]):null;if(m)at-=m});
+  const r=TkOperar.limits({bal:+z.d.bal,net:day.net,atStops:at,risk,size:a.size,day:a.dailyDD,dayU:a.dailyU,max:a.maxDD,maxU:a.maxU,one:+z.d.bal*(+day.P.riskPct||.5)/100});if(!r)return"";
+  const f=v=>{try{return v.toLocaleString("es-ES",{style:"currency",currency:z.d.cur||"USD",maximumFractionDigits:0})}catch(er){return Math.round(v)+" "+(z.d.cur||"")}};
+  return `si salta el stop, pasas la pérdida máxima ${r.k==="day"?"del día":"total"} de «${acctName(a)}»: te quedan ${f(r.left)} y aquí arriesgas ${f(r.risk)}.`;
 }
 function tradeCheck(c){
   if(c.op!=="open")return "";
   if(!(+c.sl>0))return "Sin stop no se abre: es tu plan.";
-  const P=S.basePlan||S.plan||{},md=(S.user&&S.user.user_metadata)||{},lk=Math.max(+lsGet("tk-lock","0")||0,+md.lockUntil||0);
+  const t=tradeTarget();if(t.why)return t.why;
+  const z=TRADE.m[t.login],D=tradeDay(t),P=D.P,md=(S.user&&S.user.user_metadata)||{},lk=Math.max(+lsGet("tk-lock","0")||0,+md.lockUntil||0);
+  if((c.kind||"mkt")==="mkt"&&z&&Date.now()-z.at>15000)return "El precio de tu MT5 lleva "+Math.round((Date.now()-z.at)/1000)+" segundos sin llegar. Espera un momento.";
   if(lk>Date.now())return "Pediste no operar hasta las "+new Date(lk).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+".";
   if(planWins(P).length){const d=new Date(),m=d.getHours()*60+d.getMinutes();if(!planWins(P).some(([a,b])=>m>=a&&m<b))return `Estás fuera de tu horario (${winsTxt(P)}).`}
-  const n=(S.trades||[]).filter(t=>t.open_time&&dayKey(t.open_time)===todayKey()).length;if(P.maxTrades&&n>=P.maxTrades)return `Ya hiciste tus ${P.maxTrades} operaciones de hoy.`;
-  if(TRADE.acct&&TRADE.acct.lock)return "Tu plan lo bloquea: "+TRADE.acct.lock+".";
-  return "";
+  const own=P.acct?" en «"+P.acct.name+"»":"";
+  if(P.maxTrades&&D.n>=P.maxTrades)return `Ya hiciste tus ${P.maxTrades} operaciones de hoy${P.acct&&P.acct.trades?own:""}.`;
+  if(P.dayLimitR&&D.r<=-P.dayLimitR+.005)return `Ya llegaste a tu límite del día${P.acct&&P.acct.day?own:""} (−${num(P.dayLimitR,1)} R).`;
+  if(z&&z.d.lock)return "Tu plan lo bloquea: "+z.d.lock+".";
+  return tradeLimits(t,z,c,D);
 }
 const mt5Trade={
-  state(sym){
-    if(!S.user||!sb)return{ok:false,why:""};
-    const b=S.bridge;if(!b)return{ok:false,why:"Conecta tu MT5 (Mi plan → Conectar MT5) para operar desde aquí."};
-    if(tradeVer()<2.2)return{ok:false,why:"Para operar desde el gráfico, pon el programa de MT5 2.2."};
-    tradeStart();const a=TRADE.acct;
-    if(!a||Date.now()-TRADE.at>90000)return{ok:false,why:"Tu MT5 no responde: ábrelo con el programa de Tickora."};
-    if(!+a.ok)return{ok:false,why:a.why||"Tu MT5 no deja operar ahora."};
-    const x=tradeSym(sym);if(!x)return{ok:false,why:"Este mercado no está en tu MT5 (añádelo a Observación de mercado)."};
-    return{ok:true,msym:x.s,d:x.d!=null?x.d:null,demo:!!+a.demo,acct:a,q:a.q&&a.q.s===x.s?a.q:null};
+  /* para la lista de cuentas del gráfico: la práctica (y los retos en directo) y las de MetaTrader, con lo que le falta a cada una */
+  accounts(){
+    if(S.user&&sb)tradeStart();
+    const L=pracList().filter(x=>x.a.prac==="live"||x.a.prac==="reto"&&x.a.when==="live"&&x.a.firm&&x.a.status==="activa").map(x=>({key:x.a.id,name:x.a.prac==="live"?"Práctica":x.a.name,sub:x.a.prac==="live"?"Con precios de ahora":"Reto en directo · "+x.a.broker,icon:ICA[x.a.type],reto:x.a.prac==="reto"}));
+    acctList().filter(x=>x.a.status!=="archivada").forEach(x=>{
+      const a=x.a,z=TRADE.m[String(a.number||"")],d=z&&z.d,up=!!d&&Date.now()-z.at<90000,demo=d?!!+d.demo:null;
+      const [why,help]=!a.number?["Falta su número de cuenta","ponle su número en Cuentas para poder operar en ella."]:!x.b?["Sin conectar","conéctala con «Conectar una cuenta»."]:bVer(x.b)<2.2?["Programa de MT5 antiguo","pon el programa de MT5 2.2 para operar desde el gráfico."]:!up?["MetaTrader cerrado","abre MetaTrader con el programa de Tickora y vuelve a tocarla."]:!+d.ok?["Ahora no deja operar",d.why||"tu MT5 no deja operar ahora."]:["",""];
+      L.push({key:acctKey(x),name:acctName(a),mt5:true,demo,why,help,icon:ICA[a.type]||ICA.otra,sub:[a.type==="demo"?"":a.type?ATIPO[a.type]+(a.type==="fondeo"&&a.phase?" · "+AFASE[a.phase]:""):"",demo==null?"":demo?"Demo":"Dinero real"].filter(Boolean).join(" · ")});
+    });
+    const t=tradeTarget(),hit=t.login&&acctList().find(x=>String(x.a.number||"")===t.login);
+    L.mt5=hit?acctKey(hit):"";L.prac=S.chLive&&L.some(x=>x.key==="p:"+S.chLive)?"p:"+S.chLive:"p:live";
+    return L;
   },
-  riskPct(){const pr=planRiskBal();return pr&&pr.risk?pr.risk:+((S.basePlan||S.plan||{}).riskPct)||.5},
-  lots(msym,e,st,money){const info=symbolsInfo().find(x=>x.s===msym);if(!info||!info.ts||!info.tv||!money||e==null||st==null||e===st)return null;const lpl=Math.abs(e-st)/info.ts*info.tv,step=info.vstep||0.01;let l=Math.floor((money/lpl)/step+1e-9)*step;if(info.vmax)l=Math.min(l,info.vmax);return l>=(info.vmin||step)-1e-9?+l.toFixed(2):0},
+  /* elegir cuenta en el gráfico. Una de MetaTrader pasa a ser la cuenta de toda la app, sin volver a montar el gráfico. Entrar o salir de un reto sí lo monta: devuelve true */
+  use(k){
+    if(isPrac(k)){if(k===(S.chLive?"p:"+S.chLive:"p:live"))return false;setAcct(k);return true}
+    if(k!==(S.acctSel||"")){S.acctSel=k;try{localStorage.setItem("tk-acct",k)}catch(e){}applyAcct();refreshAcctSwitch();tradeDay.m=null}
+    return false;
+  },
+  state(sym,px){
+    if(!S.user||!sb)return{ok:false,why:""};
+    tradeStart();const t=tradeTarget();if(t.why)return{ok:false,why:t.why};
+    if(bVer(t.b)<2.2)return{ok:false,why:"Para operar desde el gráfico, pon el programa de MT5 2.2."};
+    const z=TRADE.m[t.login],a=z&&z.d,who=t.a?"«"+acctName(t.a)+"»":"Tu MT5";
+    if(!a||Date.now()-z.at>90000)return{ok:false,why:who+" no responde: abre MetaTrader con el programa de Tickora."};
+    if(!+a.ok)return{ok:false,why:a.why||"Tu MT5 no deja operar ahora."};
+    const x=brSym(sym,px,t.b);if(!x)return{ok:false,why:"Este mercado no está en tu MT5 (añádelo a Observación de mercado)."};
+    return{ok:true,msym:x.s,d:x.d!=null?x.d:null,demo:!!+a.demo,acct:a,q:a.q&&a.q.s===x.s?a.q:null,login:t.login,name:t.a?acctName(t.a):"",reg:!!t.a};
+  },
+  riskPct(){const t=tradeTarget();return +((t.login?planFor(t.login):S.basePlan||S.plan)||{}).riskPct||.5},
+  sym(msym){const t=tradeTarget();return t.b?symsOf(t.b).find(x=>x.s===msym)||null:null},
+  lots(msym,e,st,money){const x=this.sym(msym),one=TkOperar.cash(x,e,st,1);return one>0&&money?TkOperar.step(money/one,x):null},
+  loss(msym,e,st,lots){return TkOperar.cash(this.sym(msym),e,st,lots)},
+  half(msym,lots){return TkOperar.half(lots,this.sym(msym)||{})},
+  /* la operación en el diario: con su stop del principio y lo que arriesgaba */
+  trade(ticket){const t=tradeTarget();return t.login?(S.allTrades||[]).find(x=>x.id==="mt5:"+t.login+":"+ticket)||null:null},
   check:tradeCheck,
-  // mientras operas, el programa envía cada medio segundo (y recoge las órdenes al momento)
-  watch(msym,tf){if(!msym){clearInterval(TRADE.hb);TRADE.hb=null;TRADE.hbKey="";return}const k=msym+"|"+tf;if(TRADE.hbKey===k&&TRADE.hb)return;TRADE.hbKey=k;clearInterval(TRADE.hb);const go=()=>{if(!document.hidden)sb.rpc("bridge_watch_set",{p_sym:msym,p_tf:tf}).then(()=>{},()=>{})};go();TRADE.hb=setInterval(go,20000)},
+  // mientras operas, el programa envía cada segundo (y recoge las órdenes al momento). Si el gráfico ya recibe ese mercado de tu MT5, no hace falta pedirlo otra vez
+  watch(msym,tf){
+    if(!msym){clearInterval(TRADE.hb);TRADE.hb=null;TRADE.hbKey="";return}
+    const lg=tradeTarget().login||null,k=msym+"|"+(lg||"");if(TRADE.hbKey===k+"|"+tf&&TRADE.hb)return;TRADE.hbKey=k+"|"+tf;clearInterval(TRADE.hb);
+    const go=()=>{if(document.hidden||(TRADE.prov.k===k&&Date.now()-TRADE.prov.t<25000))return;sb.rpc("bridge_watch_set",{p_sym:msym,p_tf:TkOperar.tfNear(tf,TkOperar.WATCH),p_login:lg}).then(()=>{},()=>{})};
+    go();TRADE.hb=setInterval(go,20000)
+  },
   async send(cmd){
     const why=tradeCheck(cmd);if(why)return{ok:false,msg:why,plan:true};
-    const {data:id,error}=await sb.rpc("trade_send",{p_cmd:cmd});if(error)return{ok:false,msg:error.message};
+    const t=tradeTarget();if(t.why)return{ok:false,msg:t.why};
+    const {data:id,error}=await sb.rpc("trade_send",{p_cmd:Object.assign({},cmd,{login:t.login})});if(error)return{ok:false,msg:error.message};
     const t0=Date.now();
     while(Date.now()-t0<15000){
       await new Promise(r=>setTimeout(r,350));
@@ -2313,7 +2411,7 @@ function chartOpts(i){
     onReplay:main?ts=>{if(window.tkSessionHooks)tkSessionHooks.step(ts)}:null,
     onActive:inst=>{const el=document.getElementById("wlList");if(el){el.innerHTML=wlRows();bindWatch()}},
     onTf:k=>{if(!layState().sync.tf||S.tfSyncing)return;S.tfSyncing=true;try{TkChart.all.forEach(x=>{if(x.key!==(main?"main":"p"+i)&&x.X&&x.tf!==k)x.X.setTf(k)})}finally{setTimeout(()=>{S.tfSyncing=false},50)}},
-    digits:sym=>{const x=symbolsInfo().find(y=>y.s===sym);return x&&x.d!=null?x.d:null},
+    digits:sym=>{const x=brSym(sym);return x&&x.d!=null?x.d:null},
     invoke:(name,body)=>sb.functions.invoke(name,{body}),
     ticks:window.TK_TICKS||vivoTicks,
     mt5:{has:mt5Live,provider:mt5Provider},
@@ -2323,18 +2421,23 @@ function chartOpts(i){
     onSymbolOther:(sym,from)=>{const other=TkChart.all.find(x=>x!==from&&x!==TkChart.current)||TkChart.all.find(x=>x!==from);if(other)setPaneSym(other,sym)},
     mt5Syms:()=>symbolsInfo().map(x=>x.s),traded:tradedSyms,cachedQuote:s=>(S.quotes||{})[s],onAddWatch:addWatch,
     onPrice:main?(p,sym)=>{if(sym===S.an.sym)livePrice(sym,p)}:null,
-    onPosition:main?pos=>{const a=S.an,f=v=>Number(v).toFixed(pos.digits);a.side=pos.side;a.entry=f(pos.entry);a.stop=f(pos.stop);a.tp=f(pos.tp);
+    onPosition:main?pos=>{const a=S.an,f=v=>isFinite(v)?Number(v).toFixed(pos.digits):"";a.side=pos.side;a.entry=f(pos.entry);a.stop=f(pos.stop);a.tp=f(pos.tp);
       [["anEntry","entry"],["anStop","stop"],["anTp","tp"]].forEach(([id,k])=>{const x=document.getElementById(id);if(x)x.value=a[k]});
       document.querySelectorAll("[data-side]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.side===a.side)));paintAnalizar()}:null,
     onEnter:main?()=>{if(window.tkAnSide)tkAnSide(true)}:null, // el panel de boleto y normas se abre al entrar con Comprar o Vender, no al dibujar
     loadDrawings:async sym=>{const {data,error}=await sb.from("docs").select("data,updated_at").eq("col","draw").eq("id",sym).maybeSingle();if(error)throw error;if(!data||!data.data||!data.data.list)return null;return {list:data.data.list,t:data.data.t||0}},
     saveDrawings:async(sym,list,t)=>{const {error}=await sb.from("docs").upsert({user_id:S.user.id,col:"draw",id:sym,data:{list,t:t||Date.now()},updated_at:new Date().toISOString()});if(error&&!S.drawErr){S.drawErr=1;toast("No se pudieron guardar los dibujos en la nube; quedan en este navegador")}},
-    lotsFor:(sym,e,st,money)=>{const info=symbolsInfo().find(x=>x.s===sym);if(!info||!info.ts||!info.tv||!money||e==null||st==null||e===st)return null;const lpl=Math.abs(e-st)/info.ts*info.tv;let l=Math.floor((money/lpl)/(info.vstep||0.01)+1e-9)*(info.vstep||0.01);if(info.vmax)l=Math.min(l,info.vmax);return l>=(info.vmin||0.01)?+l.toFixed(2):null},
+    lotsFor:(sym,e,st,money,cur)=>{const w=symSpec(sym),x=w&&w.x,c=w&&w.b.last_info.currency;if(cur&&c&&cur!==c)money=fx(money,cur,c)||money;const one=TkOperar.cash(x,e,st,1);return one>0&&money?TkOperar.step(money/one,x)||null:null},
     challenge:main?(mode=>window.tkReto?tkReto.acct(mode):null):null, // reto de fondeo de práctica (retos.js + extra.js)
     onEquity:main?(o=>window.tkReto?tkReto.equity(o):null):null,
     onSimOpen:main?o=>{if(window.tkReto)tkReto.opened(o)}:null,
     onSimClose:main?o=>{if(window.tkReto)tkReto.closed(o)}:null,
-    saveSim:async rec=>{const row=Object.assign({user_id:S.user.id},rec);if(main&&S.btRun)row.session_id=S.btRun.id;else if(rec.x&&rec.x.ch&&rec.x.ch.sid)row.session_id=rec.x.ch.sid;const {error}=await sb.from("sim_trades").insert(row);if(error)toast("No se pudo guardar la simulada");else if(main&&window.tkSessionHooks)tkSessionHooks.saved(Object.assign({},rec))}
+    saveSim:async rec=>{const row=Object.assign({user_id:S.user.id},rec);if(main&&S.btRun)row.session_id=S.btRun.id;else if(rec.x&&rec.x.ch&&rec.x.ch.sid)row.session_id=rec.x.ch.sid;
+      // el diario guarda los marcos normales: una operación en segundos, ticks o un marco tuyo se apunta en el más cercano y el de verdad queda en x.tf
+      const tf=TkOperar.tfNear(row.tf,TkOperar.DIARY);if(tf!==row.tf){row.x=Object.assign({},row.x,{tf:row.tf});row.tf=tf}
+      const {error}=await sb.from("sim_trades").insert(row);if(error&&error.code==="23505")return{dup:true};
+      if(error){toast("No se pudo guardar la simulada");return{error}}
+      if(main&&window.tkSessionHooks)tkSessionHooks.saved(Object.assign({},rec,{tf:row.tf,x:row.x}));if(isPrac(S.acctSel))applyAcct();return{ok:true}}
   };
 }
 async function mountChart(){
@@ -2351,7 +2454,7 @@ async function mountChart(){
 }
 
 function viewSoon(title,text){
-  return `<div class="stack"><h1>${title}</h1><div class="card stack" style="gap:10px"><div>${text}</div><div><a class="btn2" href="antigua/">Abrir la versión anterior</a></div></div></div>`;
+  return `<div class="stack"><h1>${title}</h1><div class="card stack" style="gap:10px"><div>${text}</div></div></div>`;
 }
 
 function viewPlan(mode){
@@ -2500,7 +2603,7 @@ function render(){
   const NEWV=["app","analizador","backtest","historial","diario","noticias","asistente","inicio","btanalisis","btops","btcal","btnotas","rendimiento","mejorar","manual","progreso","mente","calendario","informe","finanzas","bienvenida","conectar"];
   if(NEWV.includes(r.view)&&!XV&&document.readyState==="complete"&&!S.loadWarn){S.loadWarn=setTimeout(()=>{S.lastView=null;render()},2500)}
   const content=(window.tkCrumb&&!["analizar","inicio","app"].includes(r.view)?tkCrumb(r.view):"")+(XV?XV.view(r):NEWV.includes(r.view)?`<div class="stack" style="gap:12px;max-width:520px;padding:40px 0"><div class="muted">Cargando…</div>${document.readyState==="complete"?`<div class="small muted">Si tarda mucho, recarga la página sin caché: Ctrl + F5 (en Mac, ⌘ + Mayús + R).</div><button type="button" class="btn" onclick="location.replace(location.pathname+'?r='+Date.now()+location.hash)" style="height:40px;align-self:flex-start">Recargar ahora</button>`:""}</div>`:r.view==="mas"?viewMas():r.view==="op"?viewOp(r.id):r.view==="analizar"?viewAnalizar():r.view==="plan"?viewPlan("plan"):r.view==="ajustes"?viewPlan("ajustes"):r.view==="cuentas"?viewCuentas():
-    r.view==="grupo"?viewSoon("Grupo","Los grupos nuevos, donde solo se comparte disciplina y nunca dinero, llegan en el último paso de esta versión. Mientras tanto, tus grupos siguen en la versión anterior."):
+    r.view==="grupo"?viewSoon("Grupo","Los grupos nuevos, donde solo se comparte disciplina y nunca dinero, todavía no están listos."):
     viewHoy());
   $app.innerHTML=r.view==="inicio"||r.view==="app"?homeShell(content):r.view==="analizar"?shell("analizar",content):homeShell(content,r.view==="op"?"historial":r.view);
   {const savePref=async patch=>{S.user.user_metadata=Object.assign({},S.user.user_metadata||{},patch);ONER.k="";render();const {error}=await sb.auth.updateUser({data:patch});toast(error?"No se pudo guardar":"Guardado")};
@@ -2635,6 +2738,7 @@ function bindView(r){
   if(r.view==="hoy"){document.querySelectorAll(".heat").forEach(h=>h.scrollLeft=h.scrollWidth);document.querySelectorAll("[data-acctf]").forEach(b=>b.onclick=()=>{S.acctF=b.dataset.acctf;S.lastView=null;render()})}
   if(r.view==="op"){
     const t=S.trades.find(x=>x.id===r.id);if(!t)return;
+    if(window.TkFoto)TkFoto.bind(t,opShots(t));
     const saveReview=async patch=>{t.review=Object.assign({},t.review||{},patch);const {error}=await saveTradeReview(t);if(error)toast("No se pudo guardar")};
     document.querySelectorAll("[data-int]").forEach(b=>b.onclick=()=>{const n=+b.dataset.int;saveReview({int:(t.review||{}).int===n?null:n});document.querySelectorAll("[data-int]").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.int===(t.review||{}).int)))});
     document.querySelectorAll("[data-feel]").forEach(b=>b.onclick=()=>{const f=b.dataset.feel;saveReview({feel:(t.review||{}).feel===f?null:f});document.querySelectorAll("[data-feel]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.feel===(t.review||{}).feel)))});
@@ -2723,6 +2827,9 @@ async function onSession(session,event){
   if(S.user&&S.user.id===u.id)return;
   S.user=u;S.name=(u.user_metadata&&u.user_metadata.name)||(u.email||"").split("@")[0]||"Trader";S.loaded=false;render();
   await loadAll();subscribe();render();
+  const li=LINK_IN;LINK_IN=false;
+  if(li==="otra")tkConfirm("El enlace que has abierto es de otra cuenta y no se ha usado. Sigues en la tuya ("+(u.email||"")+").",{title:"Enlace de otra cuenta",ok:"Entendido"});
+  else if(li==="nueva"&&await tkConfirm("Has entrado con la cuenta "+(u.email||"")+". ¿Es la tuya?",{title:"Comprueba tu cuenta",ok:"No es mía, salir",cancel:"Sí, es la mía",danger:true}))sb.auth.signOut();
 }
 if(SB_OK){
   sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>onSession(session,event),0)});
@@ -2750,7 +2857,7 @@ function posContract(sym){const raw=String(sym||"").toUpperCase().trim();
   if(/^(NAS|NDX|NQ|USTEC|US|SPX|SP5|S&P|DJ|DOW|WS30|RUS|RTY|VIX)/.test(sym))return{c:1,q:"USD",k:"índice"};
   return{c:1,q:"USD",k:"otro"}}
 function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>0))return null;cur=(cur||"USD").toUpperCase();
-  const info=contract?null:symbolsInfo().find(x=>x.s===sym),bc=S.bridge;let per=null,src="",step=.01,min=.01,max=null;
+  const w=contract?null:symSpec(sym),info=w&&w.x,bc=w&&w.b;let per=null,src="",step=.01,min=.01,max=null;
   if(info&&info.ts&&info.tv){per=fx(d/info.ts*info.tv,(bc&&bc.last_info&&bc.last_info.currency)||cur,cur);src="mt5";step=info.vstep||.01;min=info.vmin||.01;max=info.vmax||null}
   let k=null,u="lotes";if(per==null){const C=posContract(sym);k=C.k;u=C.u||"lotes";if(C.step){step=C.step;min=C.min}per=fx(d*(contract||C.c),C.q,cur);src=contract?"manual":"est";if(per==null&&C.q!==cur)return{noFx:true,k,u,min,q:C.q}}
   if(per==null||!(per>0))return null;let l=Math.floor(risk/per/step+1e-9)*step;if(max)l=Math.min(l,max);l=+l.toFixed(2);
@@ -2758,13 +2865,13 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
 window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,refreshBridges,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1202">
+<link rel="stylesheet" href="extra2.css?v=1206">
 <script src="hoja-motor.js?v=4"></script>
 <script src="hoja-dib.js?v=2"></script>
 <script src="hoja-kits.js?v=1"></script>
 <script src="hoja.js?v=5"></script>
 <script src="extra.js?v=41"></script>
-<script src="extra2.js?v=98"></script>
+<script src="extra2.js?v=99"></script>
 <script src="extra3.js?v=13"></script>
 <script src="extra4.js?v=3"></script>
 <script src="notas.js?v=4"></script>
@@ -2773,8 +2880,8 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="extra7.js?v=4"></script>
 <script src="extra8.js?v=5"></script>
 <script src="extra9.js?v=16"></script>
-<script src="extra10.js?v=3"></script>
-<script src="extra11.js?v=3"></script>
+<script src="extra10.js?v=4"></script>
+<script src="extra11.js?v=4"></script>
 <script src="extra12.js?v=4"></script>
 <script src="extra13.js?v=6"></script>
 <script src="reglas.js?v=3"></script>
@@ -2782,7 +2889,7 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="fondo.js?v=7" defer></script>
 <script src="extra14.js?v=4"></script>
 <script src="extra15.js?v=8"></script>
-<script src="analizador.js?v=1"></script>
+<script src="analizador.js?v=2"></script>
 <script src="mejorar-motor.js?v=2"></script>
 <script src="mejorar.js?v=2"></script>
 <script src="manual.js?v=3"></script>
@@ -2790,7 +2897,8 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="progreso.js?v=3"></script>
 <script src="hoy.js?v=2"></script>
 <script src="noticias.js?v=1"></script>
-<script src="ajustes-nube.js?v=3"></script>
+<script src="foto.js?v=1"></script>
+<script src="ajustes-nube.js?v=4"></script>
 <script src="extra16.js?v=1"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
 (function(){const sig=d=>Array.from(d.querySelectorAll('script[src],link[rel=stylesheet]')).map(e=>e.getAttribute('src')||e.getAttribute('href')).filter(x=>/\?v=/.test(x)).sort().join('|');const mine=sig(document);let shown=false,last=0;

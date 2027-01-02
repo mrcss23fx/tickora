@@ -8,6 +8,16 @@
   if (!KC || !TK || !TK.U) return;
   window.TkChartLegend = true;
   const U = TK.U, TF_MS = U.TF_MS;
+  /* Un precio escrito a mano. «20.915,5», «1,0850» y «1.0850» valen igual; si el punto o la coma pueden ser
+     de miles o de decimales, gana la lectura más cercana al precio de ahora (ref). */
+  U.numIn = (v, ref) => {
+    const t = String(v == null ? "" : v).replace(/[\s\u00a0']/g, ""), i = t.lastIndexOf(","), j = t.lastIndexOf(".");
+    const dec = c => parseFloat(t.split(c === "," ? "." : ",").join("").replace(",", "."));
+    if (i >= 0 && j >= 0) return dec(i > j ? "," : ".");
+    const k = i >= 0 ? "," : j >= 0 ? "." : ""; if (!k) return parseFloat(t);
+    const a = parseFloat(t.replace(k, ".")), b = parseFloat(t.split(k).join("")); if (t.split(k).length > 2) return b;
+    return ref > 0 && b > 0 && a > 0 && Math.abs(Math.log(b / ref)) < Math.abs(Math.log(a / ref)) ? b : a;
+  };
   const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const nf = (v, d) => (v == null || !isFinite(v)) ? "—" : Number(v).toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d });
   const fmtR = r => (r > 0 ? "+" : r < 0 ? "−" : "") + nf(Math.abs(r), 2) + " R";
@@ -68,7 +78,20 @@
   /* ---------- cuenta de práctica ---------- */
   const PAPER_DEF = { start: 10000, bal: 10000, cur: "USD", riskPct: 0.5, com: 0, slip: 0.2, n: 0 };
   const paper = () => Object.assign({}, PAPER_DEF, ls.get("tk-paper", {}));
-  const savePaper = p => { ls.set("tk-paper", p); const A = APP(); if (A && A.S.user) A.sb.from("docs").upsert({ user_id: A.S.user.id, col: "paper", id: "acct", data: p, updated_at: new Date().toISOString() }).then(() => {}, () => {}); };
+  /* La cuenta de práctica es la misma en el móvil y en el ordenador: se guarda en tu cuenta (docs: paper/acct) y «t» dice cuál es la última.
+     add: dinero de una operación que aún no está en la nube. Se suma a lo último que haya allí, no a lo que recordaba este aparato. */
+  let add = 0, addN = 0, line = Promise.resolve();
+  const uidOf = () => { const A = APP(); return A && A.S.user ? A.S.user.id : null; }, setLocal = p => { ls.set("tk-paper", p); const A = APP(); if (A) A.S.paperDoc = p; };
+  const docGet = async id => { const A = APP(), { data, error } = await A.sb.from("docs").select("data").eq("col", "paper").eq("id", id).maybeSingle(); if (error) throw error; return (data && data.data) || null; };
+  const docSet = async (id, data) => { const A = APP(), { error } = await A.sb.from("docs").upsert({ user_id: A.S.user.id, col: "paper", id, data, updated_at: new Date().toISOString() }); if (error) throw error; };
+  function paperGot(d) {
+    const u = uidOf(), was = ls.get("tk-paper-u", null), L = ls.get("tk-paper", null); if (!u) return;
+    const otro = was && was !== u; if (was !== u) ls.set("tk-paper-u", u); if (otro) { ls.set("tk-paper-pos", []); ls.set("tk-paper-gone", {}); } // otra persona en este navegador
+    if (d && (!L || otro || (d.t || 0) > (L.t || 0) || ((d.t || 0) === (L.t || 0) && (d.n || 0) > (L.n || 0)))) setLocal(Object.assign({}, d, { bal: Math.round(((+d.bal || 0) + add) * 100) / 100, n: (d.n || 0) + addN })); else setLocal(otro ? Object.assign({}, PAPER_DEF) : paper());
+  }
+  const paperAdd = (v, n) => { const p = paper(); add += v; addN += n; p.bal = Math.round((p.bal + v) * 100) / 100; p.n = Math.max(0, (p.n || 0) + n); setLocal(p); };
+  const paperFlush = () => { line = line.then(async () => { if (!uidOf() || !addN) return; let d = null; try { d = await docGet("acct"); } catch (e) { /* sin conexión: se guarda lo de aquí */ } if (d) paperGot(d); add = 0; addN = 0; savePaper(paper()); }); return line; };
+  const savePaper = p => { p.t = Date.now(); setLocal(p); if (uidOf()) docSet("acct", p).catch(() => {}); };
   const pipOf = (digits, sym) => /^(BTC|ETH)/.test(sym) ? 1 : digits >= 3 ? Math.pow(10, -(digits - 1)) : Math.pow(10, -digits) * (digits === 0 ? 1 : 1);
 
   /* ---------- indicadores nuevos ---------- */
@@ -196,6 +219,7 @@
       const p = st.prov || {}; if (R.on) return "Práctica · " + ((p.label || "").split(" · ")[0] || "");
       if (p.id === "spread") return "Spread · fórmula entre mercados";
       if (/binance/i.test(p.id || p.label || "")) return "Binance · en vivo";
+      if (/no responde/.test(p.label || "")) return "Precio público"; // tu MT5 está cerrado: lo que se ve no es suyo
       if (/mt5/i.test(p.id || "") || /MT5/.test(p.label || "")) return "Tu MT5 · en vivo";
       if (p.fast) return "En vivo · " + p.fast;
       return p.delayed ? "Precio público · 10–15 min de retraso" : p.live ? "Precio público · en vivo" : "Precio público · al momento";
@@ -224,7 +248,7 @@
       const i = cross && cross.dataIndex != null ? Math.max(0, Math.min(list.length - 1, cross.dataIndex)) : list.length - 1, b = list[i], pb = list[i - 1];
       const chg = pb ? b.close - pb.close : b.close - b.open, pct = pb && pb.close ? chg / pb.close * 100 : 0, cls = chg >= 0 ? "up" : "dn";
       const inds = X.activeInd(), objs = ch.getIndicators();
-      const alertable = x => window.TkInd && TkInd.has(x.n) ? !TkInd.SPECS[x.n].noScale : ["BBI", "KDJ", "BIAS", "PSY", "BRAR", "CR", "VR"].includes(x.n);
+      const alertable = x => window.TkInd && TkInd.has(x.n) ? !TkInd.SPECS[x.n].noScale && !TkInd.SPECS[x.n].code : ["BBI", "KDJ", "BIAS", "PSY", "BRAR", "CR", "VR"].includes(x.n);
       const rows = inds.map((x, k) => {
         const tv = window.TkInd && TkInd.has(x.n), o = tv ? null : objs.find(y => y.name === x.n); let vals = "";
         if (tv) vals = (TkInd.values(ch, x, i) || []).map(z => `<i style="color:${esc(z.c)}">${esc(z.v)}</i>`).join("");
@@ -289,7 +313,7 @@
     }
 
     /* ===== práctica: posiciones y órdenes ===== */
-    const P = { list: main ? (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live") : [], hist: [], ov: {} };
+    const P = { list: main ? (ls.get("tk-paper-pos", []) || []).filter((p, i, l) => p.mode === "live" && l.findIndex(z => z.id === p.id) === i) : [], hist: [], ov: {} };
     const chNow = () => main && opts.challenge ? opts.challenge(R.on ? "replay" : "live") : null; // reto de fondeo activo (retos.js)
     const acct = () => {
       const A = APP(), run = A && A.S.btRun, ch = chNow();
@@ -299,48 +323,106 @@
       return paper();
     };
     const nowPrice = () => R.on ? (X.bar() ? X.bar().close : null) : (st.price || (st.lastBar && st.lastBar.close));
+    /* precio de una posición: el del gráfico si es de este mercado; si es de otro, el suyo (se pide aparte y se renueva cada 20 s) */
+    const OTH = {};
+    const askPx = sym => TK.bars(sym, "1m", { invoke: opts.invoke, last: true }).then(q => { const z = q && q.bars && q.bars[q.bars.length - 1], v = z && +z.close; if (!(v > 0)) return null; OTH[sym] = { px: v, t: Date.now() }; return v; }, () => null);
+    const priceOf = p => {
+      if (p.sym === st.sym || p.mode === "replay") return nowPrice();
+      const o = OTH[p.sym] || (OTH[p.sym] = { px: null, t: 0 });
+      if (Date.now() - o.t > 20000 && !o.busy) { o.busy = true; askPx(p.sym).then(v => { o.busy = false; if (v == null) o.t = Date.now(); if (document.body.contains(me.el)) paintPanel(); }); }
+      return o.px;
+    };
+    const dgOf = sym => sym === st.sym ? X.digits() : TK.digits(sym), fmtS = (sym, v) => sym === st.sym ? fmtP(v) : v == null || !isFinite(v) ? "—" : nf(v, dgOf(sym));
     const nowTs = () => R.on ? (X.bar() ? X.bar().timestamp : Date.now()) : Date.now();
+    const slipOf = p => (acct().slip || 0) * pipOf(dgOf(p.sym), p.sym), rdOf = p => v => +(+v).toFixed(dgOf(p.sym));
+    const busy = new Set(); // posiciones que esperan un precio o unas velas
     const slipPx = () => (acct().slip || 0) * pipOf(X.digits(), st.sym);
     const rd = v => +(+v).toFixed(X.digits());
     function atrNow() { const l = ch.getDataList(), n = 14; if (l.length < 3) return null; let a = null; for (let k = Math.max(1, l.length - 120); k < l.length; k++) { const c = l[k], pc = l[k - 1].close, tr = Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc)); a = a == null ? tr : (a * (n - 1) + tr) / n; } return a; }
-    const lotsFor = (e, s, money) => opts.lotsFor ? opts.lotsFor(st.sym, e, s, money) : null;
-    function persist() { if (!main) return; const keep = (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live" && p.sym !== st.sym); ls.set("tk-paper-pos", keep.concat(P.list.filter(p => p.mode === "live"))); }
+    const lotsFor = (e, s, money) => opts.lotsFor ? opts.lotsFor(st.sym, e, s, money, acct().cur) : null;
+    /* se guardan las de este gráfico y las que haya abierto otra ventana; las que ya se vieron aquí y se cerraron no vuelven */
+    const known = new Set(P.list.map(p => p.id));
+    function persist() { if (!main) return; P.list.forEach(p => known.add(p.id)); const keep = (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live" && !known.has(p.id)); ls.set("tk-paper-pos", keep.concat(P.list.filter(p => p.mode === "live"))); cloudMark(); }
+    /* Las abiertas también se guardan en tu cuenta (docs: paper/pos): las abres en el ordenador y las cierras en el móvil.
+       Las de un reto no: su saldo y sus límites viven con el reto. */
+    const shared = p => p.mode === "live" && !p.ch, sigOf = p => JSON.stringify([p.status, p.kind, p.entry, p.stop, p.stop0, p.tp, p.frac, p.parts, p.lots]);
+    let had = new Set(P.list.filter(shared).map(p => p.id)), cT = 0, cBusy = null;
+    function cloudMark() {
+      let ch = false; const g = ls.get("tk-paper-gone", {}) || {}, now = new Date().getTime(), ids = new Set();
+      P.list.filter(shared).forEach(p => { ids.add(p.id); const s = sigOf(p); if (p.sig !== s) { p.sig = s; p.rev = now; ch = true; } });
+      had.forEach(id => { if (!ids.has(id)) { g[id] = now; ch = true; } }); had = ids; if (!ch) return;
+      ls.set("tk-paper-gone", g); ls.set("tk-paper-pos", (ls.get("tk-paper-pos", []) || []).map(z => P.list.find(p => p.id === z.id) || z)); clearTimeout(cT); cT = setTimeout(() => cloudSync(), 400);
+    }
+    function cloudTake(d) { // lo que hay en la nube, aquí
+      const g = Object.assign({}, d.gone, ls.get("tk-paper-gone", {})), old = Object.keys(g).sort((a, b) => g[b] - g[a]); old.slice(200).forEach(id => delete g[id]); ls.set("tk-paper-gone", g);
+      if (P.drag) return g; const r = TkOperar.mergePos(P.list.filter(shared), d.list, g); if (!r.changed) return g;
+      P.list.filter(p => shared(p) && !r.list.includes(p)).forEach(p => { known.add(p.id); undraw(p); });
+      P.list = P.list.filter(p => !shared(p)).concat(r.list); r.list.forEach(p => { p.sig = sigOf(p); known.add(p.id); }); had = new Set(r.list.map(p => p.id));
+      const keep = (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live" && !known.has(p.id)); ls.set("tk-paper-pos", keep.concat(P.list.filter(p => p.mode === "live"))); redrawAll(); paintPanel(); return g;
+    }
+    function cloudSync(only) { // only: solo traer
+      if (!main || !uidOf()) return Promise.resolve(); if (cBusy) return cBusy.then(() => cloudSync(only));
+      cBusy = (async () => { try { const d = (await docGet("pos")) || {}, g = cloudTake(d), L = P.list.filter(shared); if (only && !L.some(p => !(d.list || []).some(q => q.id === p.id))) return; if (L.length || (d.list || []).length) await docSet("pos", { list: L, gone: g, t: new Date().getTime() }); } catch (e) { /* sin conexión: se intenta con el próximo cambio o al volver */ } })();
+      return cBusy.then(() => { cBusy = null; });
+    }
     function drawPos(p) {
-      if (p.sym !== st.sym || (HK.qoReal && HK.qoReal.on())) return; // operando en tu MT5 se ven sus posiciones, no las de práctica
+      if (p.sym !== st.sym || (HK.qoReal && HK.qoReal.on() && !R.on)) return; // operando en tu MT5 se ven sus posiciones, no las de práctica
       const ms = TF_MS[st.tf] || 3e5, t0 = p.openTime || p.created, tw = Math.max(ms * 20, (nowTs() - t0) + ms * 8);
-      const ex = { side: p.side, sim: true, pend: p.status === "pending" ? p.kind : null, lots: p.lots, frac: p.frac, live: p.status === "open" ? liveR(p) : null, noTp: p.tp == null, closable: true };
+      const ex = { side: p.side, sim: true, pend: p.status === "pending" ? p.kind : null, lots: p.lots, frac: p.frac, live: p.status === "open" ? liveR(p) : null, risk: p.risk, noTp: p.tp == null, closable: true,
+        pill: !!HK.pills, id: p.id, money: p.riskMoney, cur: acct().cur, hold: on => { P.drag = on; }, sel: () => { P.sel = p.id; }, drop: null,
+        acts: { close: () => p.status === "pending" ? cancel(p) : closePos(p), half: () => closePos(p, Math.round(p.frac / 2 * 100) / 100), be: () => toBE(p), rev: () => reverse(p), rmTp: () => { p.tp = null; redraw1(p); }, addTp: () => addTp(p) } };
       const pts = [{ timestamp: t0, value: p.entry }, { timestamp: t0 + tw, value: p.stop }, { timestamp: t0 + tw, value: p.tp != null ? p.tp : p.entry }];
       if (P.ov[p.id] && ch.getOverlays({ id: P.ov[p.id] })[0]) { if (!P.drag) { try { ch.overrideOverlay({ id: P.ov[p.id], extendData: ex, points: pts }); } catch (e) { /* nada */ } } return; }
       // como en TradingView: línea de entrada, stop en rojo y objetivo en verde; cada una se arrastra por separado y la «×» cierra
       const evs = U.posLnEvents({
         movable: i => i > 0 || p.status === "pending",
         onSelected: () => { P.sel = p.id; }, onDeselected: () => { if (P.sel === p.id) P.sel = null; },
-        onClose: () => { const q = P.list.find(z => z.id === p.id); if (!q) return; if (q.status === "pending") { undraw(q); P.list = P.list.filter(z => z !== q); persist(); paintPanel(); X.hint("Orden de práctica anulada."); setTimeout(() => X.hint(""), 2000); } else closePos(q); },
-        onEnd: pt => { P.drag = false; const q = P.list.find(z => z.id === p.id); if (!q) return; const px = nowPrice();
-          if (q.status === "pending") { const ne = rd(pt[0].value); if (ne > 0) q.entry = ne; }
+        onClose: () => { const q = P.list.find(z => z.id === p.id); if (q) q.status === "pending" ? cancel(q) : closePos(q); },
+        onEnd: ex.drop = pt => { P.drag = false; const q = P.list.find(z => z.id === p.id); if (!q) return; const px = nowPrice();
           const ns = rd(pt[1].value), nt = q.tp != null || Math.abs(pt[2].value - q.entry) > 1e-12 ? rd(pt[2].value) : null, buy = q.side === "buy";
-          if (q.status !== "open" || (buy ? ns < px : ns > px)) q.stop = ns; if (nt != null && (buy ? nt > q.entry : nt < q.entry)) q.tp = nt;
-          if (q.status === "pending") q.risk = Math.abs(q.entry - q.stop);
+          const say = t => { X.hint(t); setTimeout(() => X.hint(""), 3000); };
+          if (q.status === "open") { // el stop con el que entraste es el que mide la R: se guarda aunque luego lo muevas
+            if (ns !== q.stop) { if (buy ? ns < px : ns > px) { q.stop0 = q.stop0 || q.stop; q.stop = ns; } else say("El stop tiene que quedar " + (buy ? "por debajo" : "por encima") + " del precio de ahora."); }
+            if (nt != null && nt !== q.tp) { if (buy ? nt > px : nt < px) q.tp = nt; else say("El objetivo tiene que quedar " + (buy ? "por encima" : "por debajo") + " del precio de ahora."); }
+          } else {
+            const ne = rd(pt[0].value);
+            if (ne !== q.entry && ne > 0) { // la entrada, siempre entre su stop y su objetivo; por debajo o por encima del precio decide si es límite o stop
+              if ((buy ? q.stop < ne : q.stop > ne) && (q.tp == null || (buy ? q.tp > ne : q.tp < ne))) { q.entry = ne; if (px != null) q.kind = (buy ? ne < px : ne > px) ? "lim" : "stp"; } else say("La entrada tiene que quedar entre el stop y el objetivo.");
+            }
+            if (buy ? ns < q.entry : ns > q.entry) q.stop = ns; else say("El stop tiene que quedar " + (buy ? "por debajo" : "por encima") + " de la entrada.");
+            if (nt != null && nt !== q.tp) { if (buy ? nt > q.entry : nt < q.entry) q.tp = nt; else say("El objetivo tiene que quedar " + (buy ? "por encima" : "por debajo") + " de la entrada."); }
+          }
+          if (q.status === "pending") { q.risk = Math.abs(q.entry - q.stop); q.lots = lotsFor(q.entry, q.stop, q.riskMoney); }
           drawPos(q); persist(); paintPanel(); }
       });
       const st0 = evs.onPressedMoveStart, en0 = evs.onPressedMoveEnd;
       evs.onPressedMoveStart = ev => { P.drag = true; st0(ev); }; evs.onPressedMoveEnd = ev => { P.drag = false; en0(ev); const q = P.list.find(z => z.id === p.id); if (q) drawPos(q); };
       P.ov[p.id] = ch.createOverlay(Object.assign({ name: "tkPosLn", groupId: "sim", extendData: ex, points: pts }, evs));
     }
+    const redraw1 = p => { drawPos(p); persist(); paintPanel(); };
+    function cancel(p) { undraw(p); P.list = P.list.filter(z => z !== p); persist(); paintPanel(); X.hint("Orden de práctica anulada."); setTimeout(() => X.hint(""), 2000); }
+    function addTp(p) { const px = nowPrice(), k = p.side === "buy" ? 1 : -1; let t = p.entry + 2 * p.risk * k; if (p.status === "open" && px != null && (t - px) * k <= 0) t = px + p.risk * k; p.tp = rd(t); redraw1(p); }
+    /* dar la vuelta: cierra y abre al revés, con el mismo riesgo y la misma distancia de stop */
+    async function reverse(p) {
+      const o = { side: p.side === "buy" ? "sell" : "buy", dist: p.risk, riskPct: p.riskPct }; if (p.tp == null) o.tp = null;
+      await closePos(p); if (!P.list.includes(p)) place(o);
+    }
     function undraw(p) { if (P.ov[p.id]) { try { ch.removeOverlay({ id: P.ov[p.id] }); } catch (e) { /* ya no está */ } delete P.ov[p.id]; } }
     function redrawAll() { P.sel = null; Object.keys(P.ov).forEach(id => { try { ch.removeOverlay({ id: P.ov[id] }); } catch (e) { /* nada */ } }); P.ov = {}; if ((U.CFG || {}).showPos === false) return; P.list.filter(p => (p.mode === "replay") === !!R.on).forEach(drawPos); }
-    function liveR(p) { const px = nowPrice(); if (px == null || !p.risk) return 0; return Math.round((px - p.entry) / p.risk * (p.side === "buy" ? 1 : -1) * 100) / 100; }
+    function liveR(p) { const px = priceOf(p); if (px == null || !p.risk) return 0; return Math.round((px - p.entry) / p.risk * (p.side === "buy" ? 1 : -1) * 100) / 100; }
     function place(o) {
       if (U.isExpr && U.isExpr(st.sym)) return; // en un spread no se opera
       const a = acct(), px = nowPrice(); if (px == null) return null;
       if (a.ch && a.ch.blocked) { X.hint(a.ch.blocked); setTimeout(() => X.hint(""), 4000); return null; }
+      if (!(a.bal > 0)) { X.hint(HK.noBal); setTimeout(() => X.hint(""), 5000); return null; }
       const buy = o.side === "buy", kind = o.kind || "mkt", e0 = kind === "mkt" ? rd(px + (buy ? 1 : -1) * slipPx()) : rd(o.price);
-      const d = (atrNow() || px * 0.002) * 1.5, stop = rd(o.stop != null ? o.stop : (buy ? e0 - d : e0 + d)), tp = o.tp === null ? null : rd(o.tp != null ? o.tp : (buy ? e0 + 2 * Math.abs(e0 - stop) : e0 - 2 * Math.abs(e0 - stop)));
+      const d = o.dist || (atrNow() || px * 0.002) * 1.5, stop = rd(o.stop != null ? o.stop : (buy ? e0 - d : e0 + d)), tp = o.tp === null ? null : rd(o.tp != null ? o.tp : (buy ? e0 + 2 * Math.abs(e0 - stop) : e0 - 2 * Math.abs(e0 - stop)));
       if (buy ? stop >= e0 : stop <= e0) { X.hint("El stop tiene que ir " + (buy ? "por debajo" : "por encima") + " de la entrada."); setTimeout(() => X.hint(""), 2500); return null; }
       const riskPct = o.riskPct || a.riskPct, riskMoney = a.bal * riskPct / 100;
       if (a.ch && a.ch.maxRisk && riskMoney > a.ch.maxRisk + 0.01) { X.hint(`En ${a.ch.firmName || "este reto"} no puedes arriesgar más de ${Math.round(a.ch.maxRisk).toLocaleString("es-ES")} $ por operación. Baja tu riesgo.`); setTimeout(() => X.hint(""), 4500); return null; }
-      const p = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sym: st.sym, tf: st.tf, side: o.side, kind, status: kind === "mkt" ? "open" : "pending", entry: e0, stop, tp, risk: Math.abs(e0 - stop), riskMoney, riskPct, frac: 1, parts: [], mfe: 0, mae: 0, created: nowTs(), openTime: kind === "mkt" ? nowTs() : null, entryIdx: R.on ? R.idx : null, mode: R.on ? "replay" : "live", lots: lotsFor(e0, stop, riskMoney), ch: a.ch ? { sid: a.ch.sid, att: a.ch.att, ph: a.ch.ph } : null };
       if (kind !== "mkt") { const okLim = buy ? e0 < px : e0 > px, okStp = buy ? e0 > px : e0 < px; if ((kind === "lim" && !okLim) || (kind === "stp" && !okStp)) { X.hint(kind === "lim" ? "Una orden límite de " + (buy ? "compra va por debajo" : "venta va por encima") + " del precio actual." : "Una orden stop de " + (buy ? "compra va por encima" : "venta va por debajo") + " del precio actual."); setTimeout(() => X.hint(""), 3000); return null; } }
+      if (tp != null && (buy ? tp <= e0 : tp >= e0)) { X.hint("El objetivo tiene que ir " + (buy ? "por encima" : "por debajo") + " de la entrada."); setTimeout(() => X.hint(""), 2500); return null; }
+      const p = { id: "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), sym: st.sym, tf: st.tf, side: o.side, kind, status: kind === "mkt" ? "open" : "pending", entry: e0, stop, tp, risk: Math.abs(e0 - stop), riskMoney, riskPct, frac: 1, parts: [], mfe: 0, mae: 0, created: nowTs(), at: Date.now(), openTime: kind === "mkt" ? nowTs() : null, entryIdx: R.on ? R.idx : null, mode: R.on ? "replay" : "live", lots: lotsFor(e0, stop, riskMoney), ch: a.ch ? { sid: a.ch.sid, att: a.ch.att, ph: a.ch.ph } : null };
       P.list.push(p); drawPos(p); persist(); paintPanel(); X.stats();
       if (p.status === "open" && p.ch && opts.onSimOpen) opts.onSimOpen({ ts: p.openTime, mode: p.mode });
       return p;
@@ -355,17 +437,20 @@
     }
     function settle(p, price, b, why) {
       const r = Math.round(((price - p.entry) / p.risk * (p.side === "buy" ? 1 : -1)) * 100) / 100;
-      const a = acct(), parts = p.parts.concat([{ f: p.frac, r, price }]), rTot = Math.round(parts.reduce((s, x) => s + x.f * x.r, 0) * 100) / 100;
+      const a = shared(p) ? paper() : acct(), parts = p.parts.concat([{ f: p.frac, r, price }]), rTot = Math.round(parts.reduce((s, x) => s + x.f * x.r, 0) * 100) / 100;
       const com = +a.com || 0, moneyV = Math.round((rTot * p.riskMoney - com) * 100) / 100;
       undraw(p); P.list = P.list.filter(z => z.id !== p.id);
-      const rec = { id: "sim:" + (p.openTime || p.created) + ":" + p.id, symbol: p.sym, tf: p.tf, side: p.side, entry_time: new Date(p.openTime || p.created).toISOString(), entry: p.entry, stop: p.stop0 || p.stop, tp: p.tp, exit_time: new Date(b ? b.timestamp : nowTs()).toISOString(), exit: price, r: rTot,
+      const rec = { id: "sim:" + p.created + ":" + p.id, // el mismo en todos tus aparatos: si dos la cierran a la vez, se apunta una
+         symbol: p.sym, tf: p.tf, side: p.side, entry_time: new Date(p.openTime || p.created).toISOString(), entry: p.entry, stop: p.stop0 || p.stop, tp: p.tp, exit_time: new Date(b ? b.timestamp : nowTs()).toISOString(), exit: price, r: rTot,
         x: { mode: p.mode, kind: p.kind, why, money: moneyV, ch: p.ch || undefined, com, slip: a.slip || 0, risk_money: Math.round(p.riskMoney * 100) / 100, risk_pct: p.riskPct, lots: p.lots, mfe: p.mfe, mae: p.mae, parts: p.parts.length ? parts : undefined, bal_before: Math.round(a.bal * 100) / 100 } };
       P.hist.unshift(Object.assign({ money: moneyV, mode: p.mode }, rec));
-      if (p.mode === "live" && !p.ch) { const pp = paper(); pp.bal = Math.round((pp.bal + moneyV) * 100) / 100; pp.n = (pp.n || 0) + 1; savePaper(pp); }
+      if (shared(p)) paperAdd(moneyV, 1);
       if (p.ch && opts.onSimClose) opts.onSimClose({ ts: b ? b.timestamp : nowTs(), money: moneyV, mode: p.mode, ch: p.ch, nOpen: P.list.filter(z => z.status === "open" && z.mode === p.mode && z.ch).length });
       if (R.on) R.trades.push(rec);
-      opts.saveSim && opts.saveSim(rec);
-      X.hint(`Práctica cerrada (${why === "stop" ? "stop" : why === "tp" ? "objetivo" : "a mano"}): ${fmtR(rTot)} · ${money(moneyV, a.cur)}`); setTimeout(() => X.hint(""), 3000);
+      Promise.resolve(opts.saveSim && opts.saveSim(rec)).catch(() => null).then(r => {
+        if (!shared(p)) return; if (r && r.dup) { paperAdd(-moneyV, -1); P.hist = P.hist.filter(h => h.id !== rec.id); docGet("acct").then(paperGot, () => {}).then(() => paintPanel()); return; } // ya la habías cerrado en otro aparato
+        paperFlush().then(() => paintPanel()); });
+      X.hint(`Práctica cerrada${p.sym !== st.sym ? " en " + p.sym : ""} (${why === "stop" ? "stop" : why === "tp" ? "objetivo" : "a mano"}): ${fmtR(rTot)} · ${money(moneyV, a.cur)}`); setTimeout(() => X.hint(""), 3000);
       persist(); paintPanel(); X.stats();
     }
     /* En vivo, de cada vela solo cuenta lo que pasó desde la última vez que la vimos: al cambiar de marco
@@ -381,24 +466,54 @@
       seen = { tf: st.tf, sym: st.sym, ts: b.timestamp, h: same ? Math.max(seen.h, b.high) : b.high, l: same ? Math.min(seen.l, b.low) : b.low };
       return { timestamp: b.timestamp, open: b.open, close: b.close, high: Math.max(hi, b.close), low: Math.min(lo, b.close) };
     }
+    /* Lo que pasó mientras no se miraba (otro mercado en el gráfico, Tickora cerrada, el ordenador dormido): se repasan
+       las velas desde la última vez (p.at) y, si tocó la orden, el stop o el objetivo, salta a la hora en que lo tocó. */
+    async function catchUp(p) {
+      if (busy.has(p.id) || p.mode !== "live") return;
+      if (!p.at) { p.at = Date.now(); return; } // de antes de este cambio: no se sabe qué stop tenía cada rato
+      const now = Date.now(), gap = now - p.at, tf = gap < 14 * 36e5 ? "1m" : gap < 80 * 36e5 ? "5m" : gap < 9 * 864e5 ? "15m" : "1h";
+      busy.add(p.id);
+      try {
+        const r = await TK.bars(p.sym, tf, { invoke: opts.invoke, last: gap < 15e4 }), L = (r && r.bars) || [];
+        if (L.length) OTH[p.sym] = { px: +L[L.length - 1].close, t: Date.now() };
+        for (const b of L) { if (b.timestamp < p.at || !P.list.includes(p)) continue; stepPos(p, b, "live"); }
+        p.at = now;
+      } catch (e) { /* sin velas ahora: se vuelve a intentar desde el mismo punto */ }
+      busy.delete(p.id); persist();
+    }
+    let atSave = 0; const tried = {};
     function onBar(b0, mode) {
       if (!main) return;
       const b = mode === "live" ? liveSpan(b0) : b0;
       for (const p of P.list.slice()) {
-        if (p.sym !== st.sym || (mode === "replay") !== (p.mode === "replay")) continue;
+        if (p.sym !== st.sym || (mode === "replay") !== (p.mode === "replay") || busy.has(p.id)) continue;
+        if (mode === "live") {
+          const now = Date.now(), late = !p.at || now - p.at > 9e4;
+          if (late && now - (tried[p.id] || 0) > 6e4) { tried[p.id] = now; catchUp(p).then(() => { if (P.list.includes(p)) drawPos(p); paintPanel(); }); continue; }
+          if (!late) p.at = now; // si el repaso falló, sigue con el precio de ahora y lo intenta otra vez en un minuto
+        }
+        stepPos(p, b, mode);
+      }
+      if (mode === "live" && Date.now() - atSave > 15000 && P.list.length) { atSave = Date.now(); persist(); }
+      afterBar(b, mode);
+    }
+    function stepPos(p, b, mode) {
+      { const rd = rdOf(p), slip = slipOf(p);
         if (p.status === "pending") {
           const buy = p.side === "buy", hit = p.kind === "lim" ? (buy ? b.low <= p.entry : b.high >= p.entry) : (buy ? b.high >= p.entry : b.low <= p.entry);
-          if (hit) { if (p.kind === "stp") p.entry = rd(p.entry + (buy ? 1 : -1) * slipPx()); p.status = "open"; p.openTime = b.timestamp; p.entryIdx = R.on ? R.idx : null; p.risk = Math.abs(p.entry - p.stop); p.lots = lotsFor(p.entry, p.stop, p.riskMoney); if (p.ch && opts.onSimOpen) opts.onSimOpen({ ts: b.timestamp, mode: p.mode }); X.hint("Orden ejecutada: " + (buy ? "compra" : "venta") + " a " + fmtP(p.entry)); setTimeout(() => X.hint(""), 2500); }
-          drawPos(p); continue;
+          if (hit) { if (p.kind === "stp") p.entry = rd(p.entry + (buy ? 1 : -1) * slip); p.status = "open"; p.openTime = b.timestamp; p.entryIdx = R.on ? R.idx : null; p.risk = Math.abs(p.entry - p.stop); if (p.sym === st.sym) p.lots = lotsFor(p.entry, p.stop, p.riskMoney); if (p.ch && opts.onSimOpen) opts.onSimOpen({ ts: b.timestamp, mode: p.mode }); X.hint("Orden ejecutada: " + (buy ? "compra" : "venta") + (p.sym !== st.sym ? " de " + p.sym : "") + " a " + fmtS(p.sym, p.entry)); setTimeout(() => X.hint(""), 2500); }
+          drawPos(p); return;
         }
-        if (p.resolving) continue;
+        if (p.resolving) return;
         const buy = p.side === "buy", fav = buy ? b.high - p.entry : p.entry - b.low, adv = buy ? p.entry - b.low : b.high - p.entry;
         p.mfe = Math.max(p.mfe, Math.round(fav / p.risk * 100) / 100); p.mae = Math.max(p.mae, Math.round(adv / p.risk * 100) / 100);
         const hs = buy ? b.low <= p.stop : b.high >= p.stop, ht = p.tp != null && (buy ? b.high >= p.tp : b.low <= p.tp);
-        const exitStop = () => settle(p, rd(p.stop + (buy ? -1 : 1) * (p.stop === p.entry ? 0 : slipPx())), b, "stop");
-        if (hs && ht && mode === "replay") { p.resolving = true; magnify(p, b).then(w => { p.resolving = false; if (!P.list.includes(p)) return; if (w === "tp") settle(p, p.tp, b, "tp"); else exitStop(); }); continue; }
+        const exitStop = () => settle(p, rd(p.stop + (buy ? -1 : 1) * (p.stop === p.entry ? 0 : slip)), b, "stop");
+        if (hs && ht && mode === "replay") { p.resolving = true; magnify(p, b).then(w => { p.resolving = false; if (!P.list.includes(p)) return; if (w === "tp") settle(p, p.tp, b, "tp"); else exitStop(); }); return; }
         if (hs) exitStop(); else if (ht) settle(p, p.tp, b, "tp"); else drawPos(p);
       }
+    }
+    function afterBar(b, mode) {
       if (opts.onEquity && chNow()) {
         const a = acct(), O = P.list.filter(p => p.status === "open" && p.ch && (mode === "replay") === (p.mode === "replay"));
         const fl = (p, x) => (p.parts.reduce((s0, z) => s0 + z.f * z.r, 0) + p.frac * (x - p.entry) / p.risk * (p.side === "buy" ? 1 : -1)) * p.riskMoney;
@@ -408,17 +523,25 @@
       }
       paintPanel(true);
     }
-    function closePos(p, frac) {
-      const px = nowPrice(); if (px == null) return; const ex = rd(px + (p.side === "buy" ? -1 : 1) * slipPx());
+    async function closePos(p, frac) {
+      const here = p.sym === st.sym || p.mode === "replay"; if (busy.has(p.id)) return;
+      if (!here) { busy.add(p.id); X.hint("Pidiendo el precio de " + p.sym + "…"); }
+      const px = here ? nowPrice() : await askPx(p.sym); // la de otro mercado se cierra con su precio, no con el del gráfico
+      if (!here) { busy.delete(p.id); if (!P.list.includes(p)) return; if (px == null) X.hint("Ahora no hay precio de " + p.sym + ": no se ha cerrado."); setTimeout(() => X.hint(""), 3000); }
+      if (px == null) return; const ex = here ? rd(px + (p.side === "buy" ? -1 : 1) * slipPx()) : +(px + (p.side === "buy" ? -1 : 1) * (acct().slip || 0) * pipOf(dgOf(p.sym), p.sym)).toFixed(dgOf(p.sym));
       if (frac && frac < p.frac) { const r = Math.round(((ex - p.entry) / p.risk * (p.side === "buy" ? 1 : -1)) * 100) / 100; p.parts.push({ f: frac, r, price: ex }); p.frac = Math.round((p.frac - frac) * 100) / 100; drawPos(p); persist(); paintPanel(); X.hint("Cerrada una parte: " + fmtR(r * frac)); setTimeout(() => X.hint(""), 2500); return; }
       settle(p, ex, R.on ? X.bar() : null, "manual");
     }
-    function toBE(p) { const px = nowPrice(), buy = p.side === "buy"; if (px == null || (buy ? px <= p.entry : px >= p.entry)) { X.hint("Para mover el stop a la entrada, el precio tiene que ir a tu favor."); setTimeout(() => X.hint(""), 2500); return; } p.stop0 = p.stop0 || p.stop; p.stop = p.entry; drawPos(p); persist(); paintPanel(); }
-    HK.openSim = side => { if (!main) return; place({ side }); };
+    function toBE(p) { const px = priceOf(p), buy = p.side === "buy"; if (px == null || (buy ? px <= p.entry : px >= p.entry)) { X.hint("Para mover el stop a la entrada, el precio tiene que ir a tu favor."); setTimeout(() => X.hint(""), 2500); return; } p.stop0 = p.stop0 || p.stop; p.stop = p.entry; drawPos(p); persist(); paintPanel(); }
+    /* Comprar o Vender: se prepara la entrada sobre el gráfico (entradas.js) o, si se eligió «un solo toque», entra ya */
+    HK.enter = side => { if (!main) return; if (HK.prepare && !(U.CFG || {}).quick) { HK.prepare(side); return; } if (HK.qoReal && HK.qoReal.on()) HK.qoReal.click(side); else place({ side }); };
+    HK.openSim = side => HK.enter(side);
+    HK.noBal = "Tu cuenta de práctica se ha quedado sin saldo. Reiníciala en «Posiciones y órdenes» › Cuenta para seguir practicando.";
+    HK.sim = { lotsFor, slipPx, nowPrice, fmtP, rd, money, redrawAll };
     /* Supr o Retroceso con una posición de práctica seleccionada: la cierra a mercado (o anula la orden pendiente) */
     me.el.addEventListener("pointerdown", () => { P.sel = null; }, true); // un clic en otro sitio quita la selección (el de la línea la vuelve a poner)
     HK.delSel = () => { const p = P.sel && P.list.find(z => z.id === P.sel); P.sel = null; if (!p) return false;
-      if (p.status === "pending") { undraw(p); P.list = P.list.filter(z => z !== p); persist(); paintPanel(); X.hint("Orden de práctica anulada."); setTimeout(() => X.hint(""), 2000); } else closePos(p);
+      if (p.status === "pending") cancel(p); else closePos(p);
       return true; };
     HK.closeAll = () => P.list.filter(p => p.status === "open" && p.sym === st.sym && (p.mode === "replay") === !!R.on).forEach(p => closePos(p));
     HK.onBar = onBar;
@@ -436,19 +559,25 @@
     if (main) {
       qo = document.createElement("div"); qo.className = "gx-qo"; canvas.appendChild(qo);
       qo.addEventListener("click", e => { const b = e.target.closest("[data-qo]"); if (!b) return; e.stopPropagation(); const t = b.dataset.qo;
-        if (t === "mode" && HK.qoReal) { HK.qoReal.toggle(); paintQo(); return; }
-        if ((t === "buy" || t === "sell") && X.opts.onEnter) X.opts.onEnter(t);
-        if (HK.qoReal && HK.qoReal.on()) { if (t === "buy" || t === "sell") HK.qoReal.click(t); if (t === "ticket") HK.qoReal.ticket(); return; } // con tu MT5 (grafico4.js)
-        if (t === "buy" || t === "sell") place({ side: t }); if (t === "ticket") ticket(b); });
+        if ((t === "buy" || t === "sell") && X.opts.onEnter && canvas.clientWidth >= 700) X.opts.onEnter(t); // en el móvil el panel taparía las líneas
+        if (t === "buy" || t === "sell") { HK.enter(t); return; }
+        if (HK.qoReal && HK.qoReal.on()) { if (t === "ticket") HK.qoReal.ticket(); return; } // con tu MT5 (grafico4.js)
+        if (t === "ticket") ticket(b); });
     }
+    /* mientras se está pulsando un botón, la barra y el panel no se repintan: si el botón cambia a mitad, el toque se pierde */
+    let press = 0;
+    const hold = el => { if (!el) return; el.addEventListener("pointerdown", () => { press = Date.now(); }, true); ["pointerup", "pointercancel"].forEach(n => window.addEventListener(n, offPress, true)); };
+    function offPress() { if (press) setTimeout(() => { press = 0; if (document.body.contains(me.el)) paintPanel(); }, 60); } // y lo que no se pintó, ahora
+    const pressing = () => press && Date.now() - press < 1500;
+    hold(qo); HK.hold = hold;
     function paintQo() {
-      if (!qo) return; qo.hidden = (U.CFG || {}).qoShow === false;
+      if (!qo || pressing()) return; if (HK.qoReal) HK.qoReal.paint(); qo.hidden = (U.CFG || {}).qoShow === false;
       if (U.isExpr && U.isExpr(st.sym)) { qo.innerHTML = `<span class="gx-qi">Spread: solo para analizar, no se opera.</span>`; return; }
       if (HK.qoReal && HK.qoReal.on() && !R.on) { const h = HK.qoReal.html(); if (h != null) { if (qo.innerHTML !== h) qo.innerHTML = h; return; } }
       const px = nowPrice(), a = acct(); if (px == null) { qo.innerHTML = ""; return; }
       const d = (atrNow() || px * 0.002) * 1.5, rm = a.bal * a.riskPct / 100, lots = lotsFor(px, px - d, rm), sp = slipPx();
       const chQ = chNow();
-      qo.innerHTML = `${chQ ? `<span class="gx-qtag gx-qreto" title="${esc(chQ.label)}: estas operaciones cuentan para el reto">Reto</span>` : HK.qoReal && HK.qoReal.avail() && !R.on ? `<button type="button" class="gx-qtag gx-qtog" data-qo="mode" title="Las operaciones de aquí son de práctica. Pulsa para operar en tu MT5">Práctica</button>` : `<span class="gx-qtag" title="Las operaciones de aquí son de práctica: no tocan tu cuenta real">Práctica</span>`}<button type="button" class="gx-qs" data-qo="sell"><small>VENDER</small>${fmtP(px - sp)}</button><span class="gx-qm">${lots ? nf(lots, 2) : "1 R"}</span><button type="button" class="gx-qb" data-qo="buy"><small>COMPRAR</small>${fmtP(px + sp)}</button>
+      qo.innerHTML = `${HK.qoReal && HK.qoReal.avail() && !R.on ? "" : chQ ? `<span class="gx-qtag gx-qreto" title="${esc(chQ.label)}: estas operaciones cuentan para el reto">Reto</span>` : `<span class="gx-qtag" title="Las operaciones de aquí son de práctica: no tocan tu cuenta real">Práctica</span>`}<button type="button" class="gx-qs" data-qo="sell"><small>VENDER</small>${fmtP(px - sp)}</button><span class="gx-qm">${lots ? nf(lots, 2) : "1 R"}</span><button type="button" class="gx-qb" data-qo="buy"><small>COMPRAR</small>${fmtP(px + sp)}</button>
         <button type="button" class="gx-qt" data-qo="ticket" title="Orden con precio, stop y objetivo" aria-label="Nueva orden">${I(IC.ticket, 15)}</button><span class="gx-qi">1 R = ${money(rm, a.cur)}${lots ? "" : " · stop a 1,5 ATR"}</span>`;
     }
     function ticket(btn) {
@@ -469,21 +598,21 @@
       function bind() { D.onclick = onClick; D.onchange = onChange; }
       paint();
       function onClick(e) { const t = e.target.closest("button"); if (!t) return; if (t.dataset.x != null) { X.closeModal(); return; } if (t.dataset.os) { o.side = t.dataset.os; o.stop = o.tp = null; if (o.kind !== "mkt") o.price = rd(o.side === "buy" ? (o.kind === "lim" ? px - d / 2 : px + d / 2) : (o.kind === "lim" ? px + d / 2 : px - d / 2)); paint(); } if (t.dataset.ok) { o.kind = t.dataset.ok; o.stop = o.tp = null; o.price = rd(o.side === "buy" ? (o.kind === "lim" ? px - d / 2 : px + d / 2) : (o.kind === "lim" ? px + d / 2 : px - d / 2)); paint(); } if (t.dataset.ogo != null) { const c = calc(); if (place({ side: o.side, kind: o.kind, price: c.e, stop: c.s, tp: c.t, riskPct: o.riskPct })) X.closeModal(); } }
-      function onChange(e) { const f = e.target.dataset.of; if (!f) return; const v = parseFloat(String(e.target.value).replace(",", ".")); if (!isFinite(v) || v <= 0) return; o[f] = f === "riskPct" ? Math.min(5, v) : v; const sm = D.querySelector(".gx-osum"); if (sm) sm.innerHTML = sum(); }
+      function onChange(e) { const f = e.target.dataset.of; if (!f) return; const v = U.numIn(e.target.value, f === "riskPct" ? 0 : px); if (!isFinite(v) || v <= 0) return; o[f] = f === "riskPct" ? Math.min(5, v) : v; const sm = D.querySelector(".gx-osum"); if (sm) sm.innerHTML = sum(); }
     }
 
     /* ===== panel inferior ===== */
     let bp = null, tab = ls.get("tk-bptab", "pos");
     if (main) {
-      bp = document.createElement("div"); bp.className = "gx-bp"; if (ls.get("tk-bpopen", false)) bp.classList.add("open"); gx.appendChild(bp);
+      bp = document.createElement("div"); bp.className = "gx-bp"; hold(bp); if (ls.get("tk-bpopen", false)) bp.classList.add("open"); gx.appendChild(bp);
       /* plegado no ocupa nada (ni la barra de pestañas): se abre desde el botón «Posiciones y órdenes» de la barra de la derecha */
       X.bpToggle = on => { const o = on == null ? !bp.classList.contains("open") : !!on; bp.classList.toggle("open", o); { const ob = X.$(".gx-operar"); if (ob) ob.setAttribute("aria-pressed", String(o)); } ls.set("tk-bpopen", o); paintPanel(); setTimeout(() => ch.resize(), 50); };
       bp.addEventListener("click", e => {
-        const t = e.target.closest("button,[data-bpt]"); if (!t) return;
+        const t = e.target.closest("button,[data-bpt]"); if (!t) return; if (t.dataset.qo === "mode" && HK.qoReal) { e.stopPropagation(); HK.qoReal.menu(t); return; }
         if (t.dataset.bpt) { tab = t.dataset.bpt; ls.set("tk-bptab", tab); bp.classList.add("open"); ls.set("tk-bpopen", true); paintPanel(); setTimeout(() => ch.resize(), 50); return; }
         if (t.dataset.bptog != null) { bp.classList.toggle("open"); ls.set("tk-bpopen", bp.classList.contains("open")); paintPanel(); setTimeout(() => ch.resize(), 50); return; }
         const p = P.list.find(z => z.id === t.dataset.id);
-        if (t.dataset.pa === "close" && p) { if (p.status === "pending") { undraw(p); P.list = P.list.filter(z => z !== p); persist(); paintPanel(); } else closePos(p); }
+        if (t.dataset.pa === "close" && p) { if (p.status === "pending") cancel(p); else closePos(p); }
         if (t.dataset.pa === "half" && p) closePos(p, Math.round(p.frac / 2 * 100) / 100);
         if (t.dataset.pa === "be" && p) toBE(p);
         if (t.dataset.pa === "reset") { tkConfirm("¿Reiniciar la cuenta de práctica? El saldo vuelve al inicial.", { ok: "Reiniciar", danger: true }).then(ok => { if (!ok) return; const pp = paper(); pp.bal = pp.start; pp.n = 0; savePaper(pp); P.list.filter(z => z.mode === "live").forEach(undraw); P.list = P.list.filter(z => z.mode !== "live"); persist(); paintPanel(); }); }
@@ -494,21 +623,21 @@
     let lastPaint = 0;
     function paintPanel(soft) {
       paintQo();
-      if (!bp) return; if (soft && Date.now() - lastPaint < 400) return; lastPaint = Date.now();
+      if (!bp) return; if (soft && (Date.now() - lastPaint < 400 || pressing())) return; lastPaint = Date.now();
       const a = acct(), mine = P.list.filter(p => (p.mode === "replay") === !!R.on), open = mine.filter(p => p.status === "open"), pend = mine.filter(p => p.status === "pending");
       const flo = open.reduce((s, p) => s + liveR(p) * p.frac * p.riskMoney, 0), hist = P.hist.filter(h => R.on ? h.mode === "replay" : h.mode === "live");
       const day = hist.filter(h => new Date(h.exit_time).toDateString() === new Date(nowTs()).toDateString()), dayR = day.reduce((s, h) => s + h.r, 0);
       const isOpen = bp.classList.contains("open");
       const tabs = [["pos", `Posiciones${open.length ? " (" + open.length + ")" : ""}`], ["ord", `Órdenes${pend.length ? " (" + pend.length + ")" : ""}`], ["hist", "Historial"], ["acct", "Cuenta"], ["rep", R.on ? "Informe" : "Resumen"]].concat(HK.alertTab ? [["alr", HK.alertTab()]] : []);
       const head = `<div class="gx-bph"><button type="button" class="gx-bpt" data-bptog aria-expanded="${isOpen}" title="${isOpen ? "Plegar" : "Desplegar"}">${I(isOpen ? IC.down : IC.up, 14)}</button>${tabs.map(([k, l]) => `<button type="button" class="gx-bptab" data-bpt="${k}" aria-pressed="${isOpen && tab === k}">${l}</button>`).join("")}
-        <span class="gx-bps">${a.ch ? "Reto · " + esc(a.ch.label) : R.on ? (a.session ? "Sesión «" + esc(a.session.name || "") + "»" : "Backtesting") : "Cuenta de práctica"} · Saldo <b>${money(a.bal, a.cur)}</b>${open.length ? ` · Abiertas <b class="${flo >= 0 ? "up" : "dn"}">${money(flo, a.cur)}</b>` : ""}${day.length ? ` · Hoy <b>${fmtR(dayR)}</b>` : ""}</span></div>`;
+        <span class="gx-bps">${HK.qoReal && HK.qoReal.avail() && !R.on ? HK.qoReal.link() : a.ch ? "Reto · " + esc(a.ch.label) : R.on ? (a.session ? "Sesión «" + esc(a.session.name || "") + "»" : "Backtesting") : "Cuenta de práctica"} · Saldo <b>${money(a.bal, a.cur)}</b>${open.length ? ` · Abiertas <b class="${flo >= 0 ? "up" : "dn"}">${money(flo, a.cur)}</b>` : ""}${day.length ? ` · Hoy <b>${fmtR(dayR)}</b>` : ""}</span></div>`;
       let body = "";
       if (isOpen) {
         const th = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
-        if (tab === "pos") body = open.length ? `<table>${th(["Mercado", "Lado", "Tamaño", "Entrada", "Stop", "Objetivo", "Ahora", "Resultado", ""])}${open.map(p => { const r = liveR(p); return `<tr><td><b>${esc(p.sym)}</b></td><td class="${p.side === "buy" ? "up" : ""}">${p.side === "buy" ? "Compra" : "Venta"}</td><td>${p.lots ? nf(p.lots * p.frac, 2) + " lotes" : Math.round(p.frac * 100) + " %"}</td><td>${fmtP(p.entry)}</td><td>${fmtP(p.stop)}</td><td>${p.tp != null ? fmtP(p.tp) : "—"}</td><td>${p.sym === st.sym ? fmtP(nowPrice()) : "—"}</td><td class="${r >= 0 ? "up" : "dn"}">${fmtR(r)} · ${money(r * p.frac * p.riskMoney, a.cur)}</td><td class="gx-pa"><button type="button" data-pa="be" data-id="${p.id}" title="Mover el stop a la entrada">A la entrada</button><button type="button" data-pa="half" data-id="${p.id}" title="Cerrar la mitad">Cerrar 50 %</button><button type="button" data-pa="close" data-id="${p.id}" title="Cerrar">Cerrar</button></td></tr>`; }).join("")}</table>`
+        if (tab === "pos") body = open.length ? `<table>${th(["Mercado", "Lado", "Tamaño", "Entrada", "Stop", "Objetivo", "Ahora", "Resultado", ""])}${open.map(p => { const r = liveR(p); return `<tr><td><b>${esc(p.sym)}</b></td><td class="${p.side === "buy" ? "up" : ""}">${p.side === "buy" ? "Compra" : "Venta"}</td><td>${p.lots ? nf(p.lots * p.frac, 2) + " lotes" : Math.round(p.frac * 100) + " %"}</td><td>${fmtS(p.sym, p.entry)}</td><td>${fmtS(p.sym, p.stop)}</td><td>${p.tp != null ? fmtS(p.sym, p.tp) : "—"}</td><td>${fmtS(p.sym, priceOf(p))}</td>${priceOf(p) == null ? "<td>—</td>" : `<td class="${r >= 0 ? "up" : "dn"}">${fmtR(r)} · ${money(r * p.frac * p.riskMoney, a.cur)}</td>`}<td class="gx-pa"><button type="button" data-pa="be" data-id="${p.id}" title="Mover el stop a la entrada">A la entrada</button><button type="button" data-pa="half" data-id="${p.id}" title="Cerrar la mitad">Cerrar 50 %</button><button type="button" data-pa="close" data-id="${p.id}" title="Cerrar">Cerrar</button></td></tr>`; }).join("")}</table>`
           : `<p class="gx-bpe">Sin posiciones abiertas. Pulsa Comprar o Vender en el gráfico, o ${I(IC.ticket, 13)} para una orden con precio.</p>`;
-        if (tab === "ord") body = pend.length ? `<table>${th(["Mercado", "Tipo", "Precio", "Stop", "Objetivo", "Riesgo", ""])}${pend.map(p => `<tr><td><b>${esc(p.sym)}</b></td><td>${p.kind === "lim" ? "Límite" : "Stop"} ${p.side === "buy" ? "de compra" : "de venta"}</td><td>${fmtP(p.entry)}</td><td>${fmtP(p.stop)}</td><td>${p.tp != null ? fmtP(p.tp) : "—"}</td><td>${money(p.riskMoney, a.cur)}</td><td class="gx-pa"><button type="button" data-pa="close" data-id="${p.id}">Cancelar</button></td></tr>`).join("")}</table>` : `<p class="gx-bpe">No tienes órdenes pendientes. Con ${I(IC.ticket, 13)} pones una orden límite o stop: entra sola cuando el precio llegue.</p>`;
-        if (tab === "hist") body = hist.length ? `<table>${th(["Cierre", "Mercado", "Lado", "Entrada", "Salida", "Motivo", "R", "Resultado"])}${hist.slice(0, 50).map(h => `<tr><td>${new Date(h.exit_time).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td><b>${esc(h.symbol)}</b></td><td>${h.side === "buy" ? "Compra" : "Venta"}</td><td>${fmtP(h.entry)}</td><td>${fmtP(h.exit)}</td><td>${h.x.why === "stop" ? "Stop" : h.x.why === "tp" ? "Objetivo" : "A mano"}</td><td class="${h.r >= 0 ? "up" : "dn"}">${fmtR(h.r)}</td><td class="${h.money >= 0 ? "up" : "dn"}">${money(h.money, a.cur)}</td></tr>`).join("")}</table>` : `<p class="gx-bpe">Aquí verás las operaciones de práctica que cierres${R.on ? " en este backtesting" : ""}.</p>`;
+        if (tab === "ord") body = pend.length ? `<table>${th(["Mercado", "Tipo", "Precio", "Stop", "Objetivo", "Riesgo", ""])}${pend.map(p => `<tr><td><b>${esc(p.sym)}</b></td><td>${p.kind === "lim" ? "Límite" : "Stop"} ${p.side === "buy" ? "de compra" : "de venta"}</td><td>${fmtS(p.sym, p.entry)}</td><td>${fmtS(p.sym, p.stop)}</td><td>${p.tp != null ? fmtS(p.sym, p.tp) : "—"}</td><td>${money(p.riskMoney, a.cur)}</td><td class="gx-pa"><button type="button" data-pa="close" data-id="${p.id}">Cancelar</button></td></tr>`).join("")}</table>` : `<p class="gx-bpe">No tienes órdenes pendientes. Con ${I(IC.ticket, 13)} pones una orden límite o stop: entra sola cuando el precio llegue.</p>`;
+        if (tab === "hist") body = hist.length ? `<table>${th(["Cierre", "Mercado", "Lado", "Entrada", "Salida", "Motivo", "R", "Resultado"])}${hist.slice(0, 50).map(h => `<tr><td>${new Date(h.exit_time).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</td><td><b>${esc(h.symbol)}</b></td><td>${h.side === "buy" ? "Compra" : "Venta"}</td><td>${fmtS(h.symbol, h.entry)}</td><td>${fmtS(h.symbol, h.exit)}</td><td>${h.x.why === "stop" ? "Stop" : h.x.why === "tp" ? "Objetivo" : "A mano"}</td><td class="${h.r >= 0 ? "up" : "dn"}">${fmtR(h.r)}</td><td class="${h.money >= 0 ? "up" : "dn"}">${money(h.money, a.cur)}</td></tr>`).join("")}</table>` : `<p class="gx-bpe">Aquí verás las operaciones de práctica que cierres${R.on ? " en este backtesting" : ""}.</p>`;
         if (tab === "acct") { const pp = paper(); body = `<div class="gx-acct"><div><span>Saldo</span><b>${money(a.bal, a.cur)}</b></div><div><span>Patrimonio</span><b>${money(a.bal + flo, a.cur)}</b></div><div><span>Resultado</span><b class="${a.bal - a.start >= 0 ? "up" : "dn"}">${money(a.bal - a.start, a.cur)}</b></div><div><span>Riesgo por operación</span><b>${nf(a.riskPct, 2)} %</b></div>
             ${R.on && a.session ? `<p class="gx-muted" style="grid-column:1/-1">En esta sesión se usa su tamaño (${money(a.start, a.cur)}) y su riesgo. Comisión y deslizamiento, los de tu cuenta de práctica.</p>` : ""}
             <label>Saldo inicial<input class="gx-in" data-acf="start" inputmode="decimal" value="${pp.start}"></label><label>Riesgo %<input class="gx-in" data-acf="riskPct" inputmode="decimal" value="${String(pp.riskPct).replace(".", ",")}"></label><label>Comisión por operación ($)<input class="gx-in" data-acf="com" inputmode="decimal" value="${String(pp.com).replace(".", ",")}"></label><label>Deslizamiento (pips)<input class="gx-in" data-acf="slip" inputmode="decimal" value="${String(pp.slip).replace(".", ",")}"></label>
@@ -559,12 +688,17 @@
     /* ===== reloj ===== */
     const tick = setInterval(() => { if (!document.body.contains(me.el)) return; paintCd(); if (!cross) paintLegend(); }, 1000);
     const slow = setInterval(() => { if (!document.body.contains(me.el)) return; paintNews(); }, 60000);
-    HK.destroy = () => { clearInterval(tick); clearInterval(slow); };
+    /* las de otros mercados también se vigilan: cada minuto se miran sus velas */
+    const watch = main ? setInterval(() => { if (!document.body.contains(me.el)) return; const o = P.list.filter(p => p.mode === "live" && p.sym !== st.sym); if (o.length) Promise.all(o.map(catchUp)).then(() => paintPanel(true)); }, 60000) : 0;
+    if (main) setTimeout(() => cloudSync(true).then(() => P.list.filter(p => p.mode === "live" && p.sym !== st.sym).forEach(catchUp)), 1500);
+    const onPaper = e => { if (e.detail && e.detail.id === "pos") cloudTake(e.detail.data || {}); else paintPanel(); }, onBack = () => { if (!document.hidden) cloudSync(true); };
+    if (main) { window.addEventListener("tk-paper", onPaper); document.addEventListener("visibilitychange", onBack); }
+    HK.destroy = () => { clearInterval(tick); clearInterval(slow); clearInterval(watch); window.removeEventListener("tk-paper", onPaper); document.removeEventListener("visibilitychange", onBack); ["pointerup", "pointercancel"].forEach(n => window.removeEventListener(n, offPress, true)); };
     HK.repaint = () => { paintLegend(); paintPanel(); paintCd(); };
     setTimeout(() => { redrawAll(); paintNews(); paintLegend(); paintPanel(); }, 400);
     (window.TkChartExt2 || []).forEach(f => { try { f(me, X, HK); } catch (e) { console.error("TkChartExt2", e); } });
     try { X.applyInd(); } catch (e) { /* sin indicadores */ }
   }
   window.TkChartExt = (window.TkChartExt || []).concat([ext]);
-  window.TkG2 = { esc, nf, fmtR, money, ls, I, IC, curOf, newsFor, newsList, paper };
+  window.TkG2 = { esc, nf, fmtR, money, ls, I, IC, curOf, newsFor, newsList, paper, paperGot };
 })();

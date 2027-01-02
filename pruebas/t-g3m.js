@@ -29,7 +29,7 @@ const clean = e => e.filter(x => !/TUNNEL|WebSocket|ERR_|503/.test(x)).slice(0, 
     page.on("dialog", d => d.accept());
     await page.waitForSelector(".g3-bot", { timeout: 15000 }); await page.waitForTimeout(3500);
     log("vivo · comparado en leyenda:", await page.$$eval(".g3-lgc", r => r.length), "· escala:", await page.evaluate(() => TkChart.current.X.ch.getDrawPaneById("candle_pane").getYAxisComponents()[0].name));
-    await page.click('.gx-rpbtn'); await page.waitForTimeout(1500);
+    await page.evaluate(() => document.querySelector('.gx-rpbtn').click()); await page.waitForTimeout(1500);
     await page.click('[data-back="7"]'); await page.waitForTimeout(3000);
     log("práctica · rangos desactivados:", await page.$$eval(".g3-b[data-g3r]", b => b.every(x => x.disabled)), "· comparados en leyenda:", await page.$$eval(".g3-lgc", r => r.length));
     await page.keyboard.press("Alt+KeyG"); await page.waitForTimeout(300);
@@ -38,7 +38,7 @@ const clean = e => e.filter(x => !/TUNNEL|WebSocket|ERR_|503/.test(x)).slice(0, 
     await page.mouse.click(box.x + box.w * 0.4, box.y + box.h * 0.45, { button: "right" }); await page.waitForTimeout(250);
     log("práctica · menú:", await page.$$eval(".g3-cm:not([hidden]) .gx-mi", b => b.map(x => x.querySelector(".g3-l").textContent).join(" | ")));
     await page.keyboard.press("Escape");
-    await page.click('.gx-rpbtn'); await page.waitForTimeout(3000);
+    await page.evaluate(() => document.querySelector('.gx-rpbtn').click()); await page.waitForTimeout(3000);
     log("de vuelta en vivo · comparados:", await page.$$eval(".g3-lgc", r => r.length), "· rangos activos:", await page.$$eval(".g3-b[data-g3r]", b => b.every(x => !x.disabled)));
     log("práctica · errores:", clean(errors));
     await browser.close();

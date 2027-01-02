@@ -21,11 +21,13 @@
   const one = (...l) => l.map(x => [x]);
   const XAU = one(["bt", "XAUUSDT", 1], ["hl", "xyz:GOLD", 1]), XAG = one(["bt", "XAGUSDT", 1], ["hl", "xyz:SILVER", 1]), XPT = one(["bi", "XPTUSDT", 1], ["hl", "xyz:PLATINUM", 1]), XPD = one(["bi", "XPDUSDT", 1], ["hl", "xyz:PALLADIUM", 1]),
     WTI = one(["bt", "CLUSDT", 1], ["hl", "xyz:CL", 1]), BRN = one(["bt", "BZUSDT", 1], ["hl", "xyz:BRENTOIL", 1]), GAS = one(["bi", "NATGASUSDT", 1], ["hl", "xyz:NATGAS", 1]), CU = one(["bi", "COPPERUSDT", 1], ["hl", "xyz:COPPER", 1]),
-    NDX = one(["hl", "xyz:XYZ100", 1], ["bt", "QQQUSDT", 1]), SPX = one(["hl", "xyz:SP500", 1], ["bt", "SPYUSDT", 1]), RUT = one(["bi", "IWMUSDT", 1]), NKY = one(["hl", "xyz:JP225", 1], ["gt", "JPN225_USDT", 1]), DOW = one(["gt", "US30_USDT", 1]), HKG = one(["gt", "HK50_USDT", 1]);
+    NDX = one(["bt", "QQQUSDT", 1], ["hl", "xyz:XYZ100", 1]), SPX = one(["bt", "SPYUSDT", 1], ["hl", "xyz:SP500", 1]), RUT = one(["bi", "IWMUSDT", 1]), NKY = one(["hl", "xyz:JP225", 1], ["gt", "JPN225_USDT", 1]), DOW = one(["gt", "US30_USDT", 1]), HKG = one(["gt", "HK50_USDT", 1]);
   const loc = (id, c) => USD[c].map(l => [["gt", id, 1], inv(l)]), DAX = loc("GER40_USDT", "EUR"), FTS = loc("UK100_USDT", "GBP"), ASX = loc("AUS200_USDT", "AUD"); // Gate los da en dólares: se pasan a su moneda
-  const NAMES = { XAUUSD: XAU, XAGUSD: XAG, XPTUSD: XPT, XPDUSD: XPD, USOIL: WTI, WTI, UKOIL: BRN, BRENT: BRN, NATGAS: GAS, COPPER: CU, NAS100: NDX, US100: NDX, USTEC: NDX, US500: SPX, SPX500: SPX, US2000: RUT, JPN225: NKY, JP225: NKY,
+  /* índice del dólar: su fórmula oficial sin la corona sueca (pesa un 4 %); el nivel se corrige cada minuto. Medido: 0,24 puntos básicos de mediana */
+  const DX = [0, 1].map(i => [["EUR", -.576], ["JPY", -.136], ["GBP", -.119], ["CAD", -.091], ["CHF", -.036]].map(([c, w]) => { const l = USD[c][i] || USD[c][0]; return [l[0], l[1], l[2] * w]; }));
+  const NAMES = { DXY: DX, USDX: DX, XAUUSD: XAU, XAGUSD: XAG, XPTUSD: XPT, XPDUSD: XPD, USOIL: WTI, WTI, UKOIL: BRN, BRENT: BRN, NATGAS: GAS, COPPER: CU, NAS100: NDX, US100: NDX, USTEC: NDX, US500: SPX, SPX500: SPX, US2000: RUT, JPN225: NKY, JP225: NKY,
     US30: DOW, DJ30: DOW, GER40: DAX, DE40: DAX, UK100: FTS, HK50: HKG, AUS200: ASX };
-  const CAT = { UKOIL: "brn", BRENT: "brn", HK50: "hk", AUS200: "au" }; ["NAS100", "US100", "USTEC", "US500", "SPX500", "US2000", "JPN225", "JP225", "US30", "DJ30", "GER40", "DE40", "UK100"].forEach(k => { CAT[k] = "idx"; });
+  const CAT = { UKOIL: "brn", BRENT: "brn", DXY: "brn", USDX: "brn", HK50: "hk", AUS200: "au" }; ["NAS100", "US100", "USTEC", "US500", "SPX500", "US2000", "JPN225", "JP225", "US30", "DJ30", "GER40", "DE40", "UK100"].forEach(k => { CAT[k] = "idx"; });
   const FUT = { NQ: NDX, MNQ: NDX, ES: SPX, MES: SPX, YM: DOW, MYM: DOW, RTY: RUT, M2K: RUT, NKD: NKY, GC: XAU, MGC: XAU, SI: XAG, SIL: XAG, PL: XPT, PA: XPD, HG: CU, CL: WTI, MCL: WTI, BZ: BRN, NG: GAS };
   ["EUR", "GBP", "AUD", "CAD", "CHF", "JPY"].forEach((c, i) => { FUT["6" + "EBACSJ"[i]] = fx(c, "USD"); });
   /* acciones y ETF de EE. UU. con índice propio en Binance (el precio de la bolsa, no el del contrato) */
@@ -37,7 +39,7 @@
     if (m) return FUT[m[1]] ? { alts: FUT[m[1]], cat: "cme", fut: true } : null;
     m = raw.match(/^([A-Z]{1,6})\.US$/); if (m) return STK.has(m[1]) ? { alts: [[["bi", m[1] + "USDT", 1]]], cat: "stk", fut: false } : null;
     if (!/^[A-Z0-9]{3,9}$/.test(raw)) return null;
-    if (NAMES[raw]) return { alts: NAMES[raw], cat: CAT[raw] || "cme", fut: false };
+    if (NAMES[raw]) return { alts: NAMES[raw], cat: CAT[raw] || "cme", fut: false, calc: NAMES[raw] === DX };
     if (/^[A-Z]{6}$/.test(raw)) { const alts = fx(raw.slice(0, 3), raw.slice(3)); return alts && alts.length ? { alts, cat: "fx", fut: false } : null; }
     return null;
   }
@@ -69,9 +71,26 @@
   function openMin(cat, a, b, max) { let n = 0; for (let t = a; t < b && n < (max || 60); t += 3e5) if (isOpen(cat, t)) n += 5; return n; }
   const sessDay = ts => ny(ts + 6 * 36e5).day; // la sesión de futuros empieza a las 18:00 de la víspera
 
+  const up = (v, e) => e === 1 ? v : e === -1 ? 1 / v : Math.pow(v, e); // precio de una pata elevado a su exponente
+  /* ---------- índice + libro ----------
+     El índice de una fuente es el precio bueno, pero llega una vez por segundo (o menos); el libro de órdenes de su contrato
+     se mueve al instante, con una pequeña diferencia. Se mueve con el libro y el índice va corrigiendo esa diferencia. */
+  function blend() {
+    let r = 0, m = 0, mt = 0, rt = 0, odd = 0;
+    return {
+      index(p, now) {
+        if (!(p > 0)) return 0; if (!m || now - mt > 3000) return p; // libro parado: manda el índice
+        const s = p / m, far = r && Math.abs(s / r - 1) > 0.003; odd = far ? odd + 1 : 0;
+        if (!r || now - rt > 20000 || odd >= 3) { r = s; odd = 0; } else if (!far) r += (s - r) * 0.1; // una diferencia grande suelta es que el índice va detrás de un movimiento brusco
+        rt = now; return m * r;
+      },
+      book(p, spread, now) { if (!(p > 0) || spread > 0.001) return 0; m = p; mt = now; return r && now - rt < 20000 ? p * r : 0; }
+    };
+  }
+
   /* ---------- velas de 1 minuto de las patas → una sola serie ---------- */
   function combine(list, legs) { // list[i] = velas [t,o,h,l,c,v] de cada pata
-    const M = list.map((L, i) => { const m = new Map(), e = legs[i][2]; L.forEach(b => { if (![b[1], b[2], b[3], b[4]].every(x => x > 0 && isFinite(x))) return; m.set(b[0], e > 0 ? b : [b[0], 1 / b[1], 1 / b[3], 1 / b[2], 1 / b[4], b[5]]); }); return m; });
+    const M = list.map((L, i) => { const m = new Map(), e = legs[i][2]; L.forEach(b => { if (![b[1], b[2], b[3], b[4]].every(x => x > 0 && isFinite(x))) return; m.set(b[0], e === 1 ? b : [b[0], up(b[1], e), up(b[e > 0 ? 2 : 3], e), up(b[e > 0 ? 3 : 2], e), up(b[4], e), b[5]]); }); return m; });
     if (M.some(m => !m.size)) return [];
     const from = Math.max(...M.map(m => Math.min(...m.keys()))), to = Math.max(...M.map(m => Math.max(...m.keys()))), last = M.map(() => null), out = [];
     M.forEach((m, i) => { for (const [t, b] of m) if (t <= from && (!last[i] || t > last[i][0])) last[i] = b; });
@@ -103,5 +122,5 @@
     }
     return out;
   }
-  G.TkFast = { feedOf, labelOf, isOpen, openMin, ny, sessDay, combine, level, complete, LABEL };
+  G.TkFast = { blend, up, feedOf, labelOf, isOpen, openMin, ny, sessDay, combine, level, complete, LABEL };
 })(typeof globalThis !== "undefined" ? globalThis : window);

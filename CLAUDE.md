@@ -56,15 +56,37 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Guías e imán: `snap`, `snapPt` y `align` en `hoja-motor.js`. Se quitan con Alt o en el menú de los tres puntos. Prueba: `pruebas/t-herramientas.js`.
 - `hoja-kits.js` (solo cuentas, con `tests/kits.test.js`): qué lleva cada hoja preparada (gráfico, operación, plan del día, semana, patrón y ejemplo). Son hojas normales. Un hueco por rellenar es un texto con `ph`; una casilla es un renglón que empieza por «☐ » o «☑ ». Lo tuyo que ya sale escrito (límites del plan, números de la semana) lo da `TK_HOJA.kitOpts()`.
 - `notas.js`: la página Diario › Notas (`#diario`). Son solo las hojas en blanco. El dueño quiere perfeccionarla **añadiendo opciones de una en una**, empezando por la hoja básica: enséñale una sola cosa cada vez y no pases a la siguiente hasta que le guste. Las hojas preparadas (`hoja-kits.js`) están guardadas y no se enseñan: para sacar una, añade su clave a `TK_NOTAS.on`. No vuelvas a poner ahí pestañas ni páginas de preguntas. Lo anterior sigue vivo en `#diario/dia`, `/semana`, `/libro` y `/textos` (lo pintan `extra3.js`, `extra4.js` y `extra.js`), con enlaces en «Lo de antes». Para crear una hoja desde otra página: `window.TK_NOTAS.create()`. Prueba: `pruebas/t-notas.js`.
+- **Seguridad** (2-ene-2027):
+  - `lib/`: supabase-js, KLineChart y el lector de Excel (SheetJS, solo se carga al usarlo) van dentro del repositorio. No cargues código de otras webs: la norma de la cabecera de `index.html` (Content-Security-Policy) lo impide, y `tests/fuera.test.js` avisa. Cada librería, con su licencia en `lib/LICENCIAS.txt`.
+  - Los precios en vivo van por un canal privado (`vivo:<MERCADO>`, `private: true`): solo manda el servidor. Un canal nuevo que lleve datos tiene que ser privado, con su regla en `realtime.messages`.
+  - `vivo` y `guardian` se despliegan como `velas`: un `index.ts` corto que importa `nucleo.ts` del commit subido, con `verify_jwt: false`. Tras cambiar `vivo`, publica la web a la vez si cambia el canal.
+  - Un enlace con la sesión de otra persona no cambia de cuenta (`LINK_IN` en `index.html`).
+  - Topes por persona, grupos cerrados y tablas sin acceso sin sesión: `supabase/migraciones/2027-01-02_seguridad.sql`.
+  - Todo texto que venga de fuera (bróker, mercado, noticias, notas) se pinta con `esc()`.
 - `ajustes-nube.js`: copia a la cuenta los ajustes que solo vivían en el navegador (fondo, colores, tema, vista de Inicio…) y los recupera en uno nuevo. Si añades un ajuste nuevo en `localStorage` que cueste elegir, ponlo en su lista `KEYS`.
+- `foto.js` (`tests/foto.test.js`, `pruebas/t-foto.js`): la foto de cada operación en su ficha (`#op/…`), con el gráfico de Tickora y el aspecto de cada uno: colores, fondo, tipo de vela, indicadores y dibujos (2-ene-2027, lo pidió el dueño en lugar de la captura de MetaTrader).
+  - No se guarda: la pinta `TkChart.still` (`grafico.js`) al abrir la ficha. Un ajuste nuevo del gráfico que cambie su aspecto tiene que valer también ahí.
+  - `TkOperar.mktOf` dice cómo se llama en Tickora un mercado del bróker. Si el precio del bróker va a otra altura, las velas se mueven y se dice; si no se parece, no se pinta.
+  - La captura de MetaTrader (`opShots` en `index.html`) solo sale si no hay velas de ese mercado.
 - `extra16.js`: Tickora como aplicación (tarjeta en Ajustes e invitación única en el móvil). `sw.js` solo guarda `sin-conexion.html`: no guardes ahí la app ni los datos, porque sin internet el diario saldría vacío. Prueba: `pruebas/t-app.js`.
 - **Tus objetivos** (`goalsPanel` en `extra2.js`): hasta 5 en cada plazo (`GMAX`). Se guardan en `docs` (`metas/obj`): el primero de cada plazo en `c`, `m` o `l`, como siempre, y los demás en `mas`. Léelos con `gList(plazo)`, nunca con `S.goals.c`. Las barras pequeñas enseñan la media de cada plazo. Prueba: `pruebas/t-objetivos.js`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
-- `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
+- `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 (`lib/`).
   - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.
   - `grafico2.js`: práctica y órdenes.
   - `grafico3.js`: franja del eje y barra de abajo.
   - `grafico4.js`: MT5.
+  - Entradas de práctica (`grafico2.js`): `P.list` lleva las de todos los mercados. El precio de una posición se pide con `priceOf(p)`, nunca con `nowPrice()`, que es el del gráfico. Al mover el stop, `stop0` guarda el del principio, que es el que mide la R. Un precio escrito a mano se lee con `U.numIn(texto, precioDeAhora)`. Prueba: `pruebas/t-entradas.js`.
+  - `entradas.js`: abrir y cerrar sobre el gráfico (el dueño eligió este diseño el 31-dic-2026). Comprar y Vender **preparan** la entrada (`HK.prepare`): líneas que se arrastran y confirmar; `CFG.quick` («Entrar con un solo toque») entra al momento. Los carteles son HTML encima del gráfico; las líneas, la figura `tkPosLn`. Lo que hace cada botón viene en `extendData.acts` (práctica en `grafico2.js`, MT5 en `grafico4.js`): un botón nuevo se añade ahí y en `parts()`. En el móvil los botones van en la tarjeta de abajo (`paintCard`).
+  - **Operar en MT5 con varias cuentas** (2-ene-2027). `operar-motor.js` (solo cuentas, `tests/operar.test.js`): nombre del mercado en cada bróker, pérdida de verdad con ese lote, «la mitad», marcos y límites de la cuenta. Un nombre nuevo de un índice o materia prima se añade en `SAME`.
+    - La orden va a la cuenta elegida arriba (`tradeTarget` en `index.html`) y lleva su número (`login`): `bridge_sync` solo se la da a ese MetaTrader. Con «Todas» y dos abiertas, se pide elegir. Lo último de cada cuenta está en `TRADE.m` (tabla `bridge_accts`).
+    - `tradeCheck` mira antes de enviar: horario, operaciones y límite del día de esa cuenta (`planFor`), y la pérdida máxima en dinero que tiene en Cuentas (`tradeLimits`). El programa de MT5 vuelve a mirar el plan, pero **no** la pérdida máxima en dinero.
+  - **Cambiar de cuenta en el gráfico y barra de arriba** (2-ene-2027, lo eligió el dueño; `pruebas/t-barra.js` y `t-operar.js`).
+    - El botón de la cuenta va en la barra de arriba (`.gx-acslot`, `btn` y `menu` en `grafico4.js`) y dice en qué cuenta operas. Abre la lista con la práctica, los retos en directo y cada cuenta de MetaTrader con lo que le falta (`mt5Trade.accounts` y `use` en `index.html`). Elegir ahí sí decide adónde van las órdenes, y quita la entrada que se estaba preparando. Si MetaTrader está cerrado en esa cuenta, no cambia.
+    - La barra lleva solo lo de cada día, con iconos. Lo demás está en «Más» (···, `TOPX` en `grafico.js`), con su nombre, y la estrella lo saca a la barra (`tk-toppin`). **Algo nuevo va a «Más», no a la barra.** Ajustes y pantalla completa se quedan siempre a la vista en el ordenador.
+    - En el móvil tiene que caber entera en 390 px, con la cuenta a la vista.
+  - **La práctica es la misma en todos los aparatos**: saldo en `docs` `paper/acct` (`paperAdd` y `paperFlush`; nunca sumes al saldo de otra forma) y entradas abiertas en `paper/pos` (`cloudSync`). Las de un reto en directo solo están en el aparato donde se abrieron. El diario solo admite los marcos de `TkOperar.DIARY`; el de verdad queda en `x.tf`. Prueba: `pruebas/t-operar.js`.
+  - Las posiciones de práctica de otros mercados se vigilan con `catchUp(p)`: repasa las velas desde `p.at`. Prueba: `pruebas/t-abrir.js`.
   - `grafico5.js`: ajustes de dibujos y cursores.
   - **Ajustes ordenados por partes** (el dueño eligió este orden el 30-dic-2026; no vuelvas a hacer listas largas):
     - Los del gráfico (`modalSettings` en `grafico.js`) van en ocho apartados (`TABS`) y dentro en tarjetas (`card(título, filas, palabras)`). El buscador mira en todos: a un ajuste nuevo ponle palabras por las que alguien lo buscaría. En el móvil sale primero la lista. `modalSettings(false, "escalas")` abre un apartado.
@@ -82,9 +104,18 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - **Precios al instante** (desde el 30-dic-2026). Dukascopy llega a ir 10 minutos tarde (las acciones, 15) y Yahoo da los futuros 10 minutos tarde. Las velas siguen saliendo de ahí; lo último, de fuentes públicas rápidas a las que se conecta el navegador.
   - `precios-motor.js` (solo cuentas, `tests/precios.test.js`): de dónde sale cada mercado (`feedOf`, con reserva), horarios, el «nivel» (se comparan los mismos minutos en las dos fuentes y se multiplica) y el relleno de lo que falta. Cada año hay que añadir las fiestas de la bolsa de EE. UU. (`NOSTK`).
   - `precios.js`: conexiones a Kraken, Binance, Hyperliquid y Gate, una por fuente. `publico()` de `grafico.js` y la lista (`wlLive` en `index.html`) lo usan; si falla, vuelve al precio de siempre (función `vivo`). Prueba: `pruebas/t-precios.js`.
+  - **Máxima velocidad** (2-ene-2027, lo pidió el dueño; no vuelvas a meter esperas). Medido desde España: Kraken 0,04 s, libro de Binance 0,13 s, Gate 0,2 s, Hyperliquid 0,38 s. Por eso el Nasdaq y el S&P (y sus futuros) van con Binance (QQQ y SPY) e Hyperliquid queda de reserva.
+    - Del precio a la vela no hay esperas: el primero pasa al momento y, si llegan muchos, 30 por segundo. «Movimiento suave» (`CFG.glide`) viene apagado porque enseña el precio hasta 0,26 s tarde.
+    - `T.blend`: donde la fuente da el índice una vez por segundo (`bi`, `gt`), la vela se mueve con el libro de órdenes y el índice corrige el nivel. La lista usa solo el índice, para no gastar datos.
+    - Índice del dólar: su fórmula con cinco divisas (`DX`), y se dice que es un cálculo.
+    - Con varios gráficos, solo el principal usa el precio de MetaTrader si el mercado tiene fuente rápida (`bridge_watch` guarda un solo mercado).
   - Los futuros son un cálculo a partir del contado y se dice («calculado con»): el precio oficial al instante es de pago. No lo presentes como el de la bolsa.
-  - Sin fuente rápida: IBEX, CAC, Euro Stoxx, DXY, VIX, dólar neozelandés y divisas raras, acciones europeas, café, cacao… Antes de añadir una, mide su diferencia con 1.000 velas de 1 minuto.
+  - Sin fuente rápida: IBEX, CAC, Euro Stoxx, VIX, dólar neozelandés y divisas raras, acciones europeas, café, cacao… Antes de añadir una, mide su diferencia con 1.000 velas de 1 minuto.
   - La función `alertas` usa el mismo motor (`fresh` en `nucleo.ts`). El analizador no.
+- **Indicadores con código** (31-dic-2026): cada persona escribe o pega los suyos en Pine Script (Indicadores › Con código).
+  - `codigo-motor.js` (solo cuentas, `tests/codigo.test.js`): lee el código y lo calcula vela a vela. **Nunca uses `eval` ni `Function`, ni le des acceso a nada de fuera**: el código solo llega a las funciones de las tablas `F`, `BV`, `BS` y `OUT`. Una función nueva se añade ahí; lo que recuerde se guarda por vela (`put`, `prev`). Tiene topes de tiempo, memoria y tamaño.
+  - `codigo.js`: lo convierte en un indicador normal (`TkInd.addSpec`), pinta fondos, cajas, líneas y etiquetas, y lleva la ventana (`.cod-`), los ejemplos y las instrucciones para una IA. Se guardan en `docs` (col `indcode`) y en `tk-indcod`; son privados.
+  - Aún no: estrategias, otros mercados, tablas, `type`, `import` ni alertas (el servidor no los calcula: `S.code` los deja fuera de alertas y del analizador). Los ejemplos son propios: no metas código de otras personas. Prueba: `pruebas/t-codigo.js`.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
 - `mt5/`: programa puente `Tickora.mq5` (2.21) e instaladores.
 - `supabase/functions/velas/servidor.ts`: velas públicas (Dukascopy y Yahoo).
@@ -118,9 +149,10 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - Para comprobar los organismos: `net.http_post` con `x-cron` y `{"prueba": [noticias ya pasadas]}`; responde lo leído y no guarda nada.
 
 ### Función `velas` (Supabase)
+- Segundos en los futuros (v14, 31-dic-2026; `tests/velas.test.js` y `pruebas/t-segundos.js`): la bolsa no los da gratis, así que salen del contado de Dukascopy llevado al nivel del futuro (`futLevel`: compara velas de 1 minuto con Yahoo, si no hay, de 5, y si no, los cierres diarios). Lo mismo cuando Yahoo contesta sin velas de minutos. La lista `FSEC` de `grafico.js` tiene que ser la misma que `FUTPX`.
 - Su `index.ts` solo importa `servidor.ts` desde `raw.githubusercontent.com/mrcss23fx/tickora/<commit>/supabase/functions/velas/servidor.ts`.
 - Para publicarla: sube el commit, cambia el hash en `index.ts` y despliega con `verify_jwt: true`.
-- Ahora apunta a `579df7507e0a5dff4a1fc4967ecbc4e0ffb75b63` (v13).
+- Ahora apunta a `67be227d463bc0fad1bb33fc3cbc1614d3fc5caf` (v14).
 
 ## Pruebas
 - Servidor: `(cd <repo> && (nohup python3 -m http.server 8123 >/tmp/srv.log 2>&1 &))`. Se para entre respuestas: arráncalo en la misma orden que la prueba.

@@ -3,7 +3,6 @@
 Diario de trading centrado en la psicología.
 
 - Web: https://mrcss23fx.github.io/tickora/
-- Versión anterior: `/antigua/`
 - Página de presentación: `/inicio/`
 - Instaladores de MT5: `/mt5/`
 

@@ -1,5 +1,7 @@
 // Velas públicas (respaldo cuando MT5 está cerrado). Se publica con index.ts, que importa este archivo del repositorio en una
 // versión fija (así no hay que copiar todo el código en cada publicación).
+// v14 (31-dic-2026): futuros también en segundos (15 s, 30 s…). Salen de su mercado de contado en Dukascopy, llevadas al nivel del
+// futuro comparando los mismos minutos en las dos fuentes; más atrás de lo que guarda Yahoo, con el cierre diario.
 // v13 (13-dic-2026): futuros con todos los marcos en cualquier fecha. Yahoo solo guarda 30 días de velas de 1 min, 60 días de
 // 5-30 min y 2 años de 1 h. Más atrás, el futuro se reconstruye con su mercado de contado en Dukascopy (MNQ/NQ → Nasdaq 100,
 // ES/MES → S&P 500, GC → oro, CL → petróleo, 6E → euro…), que tiene años de historial en todos los marcos, ajustado cada día al
@@ -123,8 +125,8 @@ function trBuild(ticks: number[][], kind: string, N: number, dg: number, back: b
   if (cur) out.push(cur);
   return { bars: out, cnt, size: R };
 }
-async function fromDukaFine(sym: string, tf: string, toMs: number | null, last: boolean, after: number) {
-  const d = dukaOf(sym); if (!d) return null;
+async function fromDukaFine(sym: string, tf: string, toMs: number | null, last: boolean, after: number, as?: string) { // as: el mercado de contado de un futuro
+  const d: { code: string; alt: string[]; digits?: number | null } | null = as ? { code: as, alt: [] } : dukaOf(sym); if (!d) return null;
   const nowMs = Date.now(), endMs = toMs ? Math.min(toMs, nowMs) : nowMs;
   const fx = (c: string) => /^[A-Z]{3}\/[A-Z]{3}$/.test(c);
   const codes = [d.code, ...d.alt];
@@ -140,6 +142,9 @@ async function fromDukaFine(sym: string, tf: string, toMs: number | null, last: 
     let code = d.code, C: number[][] = [];
     for (const c of codes) { C = await duka(c, iv, endMs, lim).catch(() => [] as number[][]); if (C.length) { code = c; break; } }
     if (!C.length && toMs) return { bars: [], more: false, digits: d.digits ?? 5 };
+    for (let g = 0; !last && !use10 && C.length && C[C.length - 1][0] - C[0][0] < 400 * step && g < 2; g++) { // en los índices llegan menos de las pedidas: 15 s se quedaba en 1 hora
+      const older = (await duka(code, iv, C[0][0] - 1, lim).catch(() => [] as number[][])).filter(b => b[0] < C[0][0]); if (!older.length) break; C = older.concat(C);
+    }
     const out: number[][] = [];
     const add = (m: number[]) => { const k = dayB(m[0], step), L = out[out.length - 1]; if (!L || k > L[0]) out.push([k, m[1], m[2], m[3], m[4], m[5] || 0]); else if (k === L[0]) { L[2] = Math.max(L[2], m[2]); L[3] = Math.min(L[3], m[3]); L[4] = m[4]; L[5] = +(L[5] + (m[5] || 0)).toFixed(6); } };
     C.forEach(add);
@@ -321,6 +326,53 @@ async function fromFutProxy(sym: string, tf: string, toSec: number) {
   const bars = tidy(applyBasis(raw, inv, basisFor(days, fut, spot)), cfg[1] * 1000, true, false);
   return { bars, more: raw.length >= limit * 0.9, proxy: code };
 }
+/* cierre de cada vela de 1 o 5 minutos del futuro en Yahoo (sin la última, que puede estar a medias) */
+async function yahooMin(y: string, min: number, fromSec: number, toSec: number): Promise<Map<number, number>> {
+  const r = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(y)}?interval=${min}m&period1=${fromSec}&period2=${toSec}&includePrePost=true`, { headers: { "User-Agent": "Mozilla/5.0 (compatible; Tickora/1.0)", "Accept": "application/json" } });
+  if (!r.ok) throw new Error("yahoo " + r.status);
+  const res = (await r.json())?.chart?.result?.[0], out = new Map<number, number>();
+  const ts: number[] = res?.timestamp || [], c: (number | null)[] = res?.indicators?.quote?.[0]?.close || [];
+  ts.slice(0, -1).forEach((t, i) => { if (c[i] != null && t % (min * 60) === 0) out.set(t * 1000, c[i] as number); });
+  return out;
+}
+/* la base de cada sesión con los minutos que tienen las dos fuentes: la mitad de las veces futuro / contado */
+export function basisMin(days: string[], fut: Map<number, number>, spot: number[][], inv: boolean): Map<string, number> {
+  const by = new Map<string, number[]>();
+  for (const b of spot) { const f = fut.get(b[0]), s = inv ? 1 / b[4] : b[4]; if (!f || !(s > 0) || !isFinite(f / s)) continue; const k = sessDay(b[0]), L = by.get(k); if (L) L.push(f / s); else by.set(k, [f / s]); }
+  const F = new Map<string, number>(), one = new Map<string, number>();
+  for (const [k, L] of by) if (L.length >= 5) { L.sort((a, b) => a - b); F.set(k, L[L.length >> 1]); one.set(k, 1); }
+  return basisFor(days, F, one);
+}
+/* nivel del futuro entre t0 y t1: comparando las mismas velas de 1 minuto en las dos fuentes; si Yahoo no las da (pasó el
+   31-dic-2026 con todos los futuros), con las de 5; y si no, o más atrás de lo que guarda, con los cierres diarios */
+async function futLevel(y: string, code: string, inv: boolean, days: string[], t0: number, t1: number): Promise<Map<string, number>> {
+  for (const [min, iv, keep, back] of [[1, "1MIN", 28, 6], [5, "5MIN", 58, 20]] as [number, string, number, number][]) {
+    if (Date.now() - t0 > keep * 864e5) continue;
+    try {
+      const S = await duka(code, iv, t1 + min * 6e4, Math.min(1500, Math.ceil((t1 - t0) / (min * 6e4)) + 90)); if (!S.length) continue; // 90 de más: Yahoo llega tarde
+      const B = basisMin(days, await yahooMin(y, min, Math.floor(t1 / 1000) - back * 86400, Math.floor(t1 / 1000) + min * 120), S, inv); if (B.size) return B;
+    } catch (_e) { /* la siguiente */ }
+  }
+  const [fut, S] = await Promise.all([yahooDaily(y, Math.floor((t0 - 8 * 864e5) / 1000), Math.floor((t1 + 3 * 864e5) / 1000)), duka(code, "1DAY", t1 + 3 * 864e5, Math.ceil((t1 - t0) / 864e5) + 14)]);
+  const spot = new Map<string, number>(); S.forEach(b => spot.set(utcDay(b[0]), inv ? 1 / b[4] : b[4])); return basisFor(days, fut, spot);
+}
+const spanOf = (raw: number[][]): [string[], number, number] => [Array.from(new Set(raw.map(b => sessDay(b[0])))), raw[0][0], raw[raw.length - 1][0]];
+/* futuros en segundos */
+async function fromFutFine(sym: string, tf: string, toMs: number | null, last: boolean) {
+  const px = futProxyOf(sym), y = futOf(sym); if (!px || !y) return null;
+  const [code, inv] = px, D = await fromDukaFine(sym, tf, toMs, last, 0, code); if (!D || !("bars" in D) || !D.bars) return null;
+  const raw = D.bars; if (!raw.length) return { bars: raw, more: false, proxy: code };
+  const B = await futLevel(y, code, inv, ...spanOf(raw));
+  if (!B.size) throw new Error("sin nivel"); // antes que enseñar el precio del contado como si fuera el del futuro
+  return { bars: applyBasis(raw, inv, B), more: !!D.more, proxy: code, asof: D.asof };
+}
+/* futuros recientes en minutos cuando Yahoo contesta sin velas: las del contado, al nivel del futuro */
+async function fromFutNow(sym: string, tf: string, toMs: number, last: boolean) {
+  const px = futProxyOf(sym), y = futOf(sym), cfg = DTF[tf]; if (!px || !y || !cfg || cfg[1] >= 86400) return null;
+  const [code, inv] = px, lim = last ? 120 : tf === "1m" ? 1500 : 1000, raw = await duka(code, cfg[0], toMs, lim); if (!raw.length) return null;
+  const B = await futLevel(y, code, inv, ...spanOf(raw)); if (!B.size) return null;
+  return { bars: tidy(applyBasis(raw, inv, B), cfg[1] * 1000, true, false), more: true, proxy: code };
+}
 function json(body: unknown, status = 200, maxAge = 15) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "max-age=" + maxAge } });
 }
@@ -419,9 +471,14 @@ Deno.serve(async (req) => {
     } catch (_e) { return json({ error: "La fuente pública no respondió" }, 502); }
   }
   if (tf === "ticks" || SEC.test(tf) || TCK.test(tf) || RNG.test(tf)) { // segundos, ticks y rangos: solo con los ticks de Dukascopy
-    if (futOf(sym)) return json({ error: "Mercado o marco no disponible: los futuros de la fuente pública no tienen ticks", sym, tf }, 400);
+    if (futOf(sym) && !(SEC.test(tf) && futProxyOf(sym))) return json({ error: "Mercado o marco no disponible: los futuros de la fuente pública no tienen ticks", sym, tf }, 400);
     try {
       const toMs = Number(q.toMs) > 0 ? Number(q.toMs) : Number(q.to) > 0 ? Number(q.to) * 1000 + 999 : null;
+      if (futOf(sym)) {
+        const F = await fromFutFine(sym, tf, toMs, !!q.last);
+        if (!F) return json({ error: "Mercado o marco no disponible", sym, tf }, 400);
+        return json({ sym, src: "dukascopy-futuro", tf, ...F, delayed: false, deep: true }, 200, toMs ? 60 : 2);
+      }
       const D = await fromDukaFine(sym, tf, toMs, !!q.last, Number(q.after) || 0);
       if (!D) return json({ error: "Mercado o marco no disponible", sym, tf }, 400);
       if ("ticks" in D) return json({ sym, src: "dukascopy", ticks: D.ticks }, 200, 0);
@@ -455,6 +512,9 @@ Deno.serve(async (req) => {
   if (!r.ok) return json({ error: "La fuente pública no respondió (" + r.status + ")" }, 502);
   const d = await r.json();
   const res = d?.chart?.result?.[0];
+  if (!res?.timestamp?.length && px) {
+    try { const P = await fromFutNow(sym, tf, to * 1000, !!q.last); if (P) return json({ sym, src: "dukascopy-futuro", yahoo: y, tf, ...P, delayed: false, deep: true }); } catch (_e) { /* vacío, como antes */ }
+  }
   if (!res || !res.timestamp) return json({ sym, yahoo: y, tf, bars: [], more: from > oldest || !!px, delayed: DELAYED.has(y) || /=F$/.test(y), deep: !!px });
   const qq = res.indicators?.quote?.[0] || {};
   let bars: number[][] = [];

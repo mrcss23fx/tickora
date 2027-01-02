@@ -434,7 +434,7 @@
     /* ===== comparar con otros mercados ===== */
     function provFor(sym) {
       const wd = U.withDerived;
-      if (opts.mt5 && opts.mt5.has && opts.mt5.has(sym)) return wd(opts.mt5.provider(sym));
+      if (opts.mt5 && opts.mt5.has && opts.mt5.has(sym) && !(window.TkVivo && TkVivo.has(sym))) return wd(opts.mt5.provider(sym));
       if (U.binSym(sym)) return wd(TK.sources.binance());
       return wd(TK.sources.publico(opts.invoke, digitsOf(sym)));
     }
@@ -620,6 +620,8 @@
         p && { t: "Copiar el precio " + pt, ic: "copy", f: () => copyText(String(p.value), "Precio copiado: " + pt) },
         st.clip && { t: "Pegar el dibujo", k: CMD + " V", ic: "paste", f: () => X.pasteClip() },
         "-",
+      ].concat(p && HK.orderItems ? HK.orderItems(p.value, pt) : [], [
+        "-",
         p && HK.alertDialog && { t: "Crear una alerta en " + pt, k: ALT + " A", ic: "bell", f: () => HK.alertDialog({ value: p.value }) },
         p && { t: "Línea horizontal en " + pt, k: ALT + " H", ic: "hline", f: () => X.quickLine("horizontalStraightLine", p) },
         p && { t: "Línea vertical aquí", k: ALT + " V", ic: "vline", f: () => X.quickLine("verticalStraightLine", p) },
@@ -636,7 +638,7 @@
         inds && { t: `Quitar los indicadores (${inds})`, ic: "trash", f: () => { tkConfirm(`¿Quitar ${inds === 1 ? "el indicador" : "los " + inds + " indicadores"} de este gráfico?`, { ok: "Quitar", danger: true }).then(ok => { if (ok) X.saveInd([]); }); } },
         "-",
         { t: "Ajustes del gráfico…", ic: "gear", f: () => X.modalSettings() }
-      ], cx, cy, { label: "Menú del gráfico" });
+      ]), cx, cy, { label: "Menú del gráfico" });
     }
     function scaleMenu(cx, cy) {
       const sc = effScale(), a = autoOn();
@@ -971,7 +973,7 @@
         };
         ctx.save();
         const A = window.TKAPP, flatS = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), me2 = flatS(st.sym);
-        const same = s2 => { const f = flatS(s2); if (!f) return false; if (f === me2 || f.startsWith(me2) || me2.startsWith(f)) return true; try { return window.TkMarkets && TkMarkets.info(s2).s === st.sym; } catch (e) { return false; } };
+        const same = s2 => { const f = flatS(s2); if (!f) return false; if (f === me2 || f.startsWith(me2) || me2.startsWith(f)) return true; try { return (!!window.TkMarkets && TkMarkets.info(s2).s === st.sym) || (!!window.TkOperar && TkOperar.mktOf(s2) === st.sym); } catch (e) { return false; } };
         if (!X.R.on && A && A.S && Array.isArray(A.S.trades)) A.S.trades.forEach(t => {
           if (!same(t.symbol)) return; const buy = /buy|compra/i.test(t.side || t.type || "");
           mk(new Date(t.open_time).getTime(), t.open_price, buy, true, (buy ? "Compra " : "Venta ") + nf(+t.open_price, d), true);
@@ -1034,20 +1036,16 @@
       e.stopPropagation(); if (plusV == null) return; const d = X.digits(), v = +(+plusV).toFixed(d), pt = nf(v, d), L = ch.getDataList(), at = { timestamp: L.length ? L[L.length - 1].timestamp : Date.now(), value: v };
       const r = plus.getBoundingClientRect();
       MENU.open([
-        { head: "Precio " + pt },
+        { head: "Precio " + pt }
+      ].concat(HK.orderItems ? HK.orderItems(v, pt) : [], [
         HK.alertDialog && { t: "Crear una alerta en " + pt, k: ALT + " A", ic: "bell", f: () => HK.alertDialog({ value: v }) },
         { t: "Línea horizontal en " + pt, k: ALT + " H", ic: "hline", f: () => X.quickLine("horizontalStraightLine", at) },
         { t: "Copiar el precio " + pt, ic: "copy", f: () => copyText(String(v), "Precio copiado: " + pt) }
-      ], CFG.pos === "left" ? r.right : r.left, r.top, { alignRight: CFG.pos !== "left", label: "Opciones del precio" });
+      ]), CFG.pos === "left" ? r.right : r.left, r.top, { alignRight: CFG.pos !== "left", label: "Opciones del precio" });
     });
 
-    /* ===== operaciones de práctica: confirmar, sonido y avisos ===== */
-    canvas.addEventListener("click", e => {
-      const b = e.target.closest && e.target.closest('.gx-qo [data-qo="buy"], .gx-qo [data-qo="sell"]'); if (!b || CFG.oneClick !== false || !HK.place) return;
-      e.stopPropagation(); e.preventDefault(); const side = b.dataset.qo, r = b.getBoundingClientRect();
-      const real = HK.qoReal && HK.qoReal.on();
-      MENU.open([{ head: real ? HK.qoReal.label() + " · a mercado" : "Práctica · a mercado" }, { t: side === "buy" ? "Comprar ahora" : "Vender ahora", ic: "check", f: () => { if (X.opts.onEnter) X.opts.onEnter(side); return real ? HK.qoReal.click(side) : HK.place({ side }); } }, { t: "Cancelar", ic: "x" }], r.left, r.bottom + 6, { label: "Confirmar la orden", focusFirst: true });
-    }, true);
+    /* ===== operaciones de práctica: sonido y avisos ===== */
+    HK.menu = MENU;
     HK.sound = (kind, force) => { if (force || CFG.snd) beep(kind, CFG.sndVol); };
     { const h0 = X.hint; X.hint = t => {
       const s = String(t || ""), ok = /^(Práctica cerrada|Orden ejecutada|Cerrada una parte)/.test(s);

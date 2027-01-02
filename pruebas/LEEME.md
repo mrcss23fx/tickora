@@ -35,6 +35,8 @@
 
 Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el repositorio es público.
 - `t-ajustes.js`: el fondo y los ajustes viajan con la cuenta a otra dirección de la web, y no se pisan en un navegador que ya se usaba.
+- `t-seguridad.js`: un enlace con la sesión de otra persona no cambia de cuenta, la web no carga código de fuera y el precio en vivo va por un canal privado.
+- `t-excel.js`: subir el informe de MetaTrader en Excel (.xlsx y .xls) y descargar el Excel del backtesting (`MOB=1` en el móvil).
 - `t-orden.js` (`m` para el móvil): los ajustes por partes, el buscador, «Dejar como venía», Cancelar y las ventanas de cada dibujo.
 - `t-gesto.js`: dibujar apretando, estirando y soltando, con el dedo y con el ratón, y a toques sueltos.
 - `t-texto.js` (`m` para el móvil): el texto de un cuadrado o una línea no se queda solo en un marco donde el dibujo ya no se ve, y los dibujos siguen en sus precios y horas.
@@ -42,4 +44,10 @@ Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el rep
 - `t-noticias2.js`: el desplegable «Noticias» del gráfico (elegir día, ir a la vela y reproducir desde antes). `MOB=1`, `THEME=light`, `SHOT=carpeta`.
 - `t-conectar.js`: «Conectar MetaTrader» de principio a fin (pasos, código, aviso solo de «Conectado», sin señal, solo móvil). `MOB=1`, `THEME=light`, `SHOT=carpeta`.
 - `t-sinstop.js`: una operación cerrada sin stop enseña su dinero en Calendario, Operaciones, Inicio y su ficha.
+- `t-entradas.js`: abrir y cerrar entradas de práctica (la de otro mercado usa su precio, no se repiten, mover el stop, precios con punto o coma y la ventana de la orden). `MOB=1`, `SHOT=carpeta`.
+- `t-codigo.js`: indicadores con código (crear, fallo con su línea, ajustes, mismos valores que los de Tickora, guardar, cambiar y borrar). `MOB=1`, `THEME=light`, `SHOT=carpeta`.
 - `t-objetivos.js`: «Tus objetivos» con varios en cada plazo (añadir, editar, quitar, guardar y empezar otra vez). `MOB=1`, `THEME=light`, `SHOT=carpeta`.
+- `t-segundos.js`: velas de 15 y 30 segundos, a la vista en el menú y también en futuros (MNQ). `MOB=1`, `SHOT=carpeta`.
+- `t-abrir.js`: preparar la entrada con sus líneas, confirmar, cerrar la mitad, stop a la entrada, dar la vuelta, cerrar, y el stop que salta aunque se mire otro mercado. `MOB=1`, `SHOT=carpeta`. En otras pruebas, para abrir una entrada: pulsa Comprar y luego `[data-en="ok"]`.
+- `t-operar.js`: que los datos cuadren al operar: la orden va a la cuenta elegida, límites de la de fondeo, riesgo con el lote de verdad, y la práctica igual en dos aparatos. `PARTE=mt5` o `PARTE=practica` hacen la mitad; también con `MOB=1`.
+- `t-foto.js`: la foto de cada operación con el gráfico de Tickora (colores de cada uno, indicadores, dibujos, otro precio en el bróker, sin velas y «Ver en el gráfico»). `MOB=1`, `THEME=light`, `SHOT=carpeta`.

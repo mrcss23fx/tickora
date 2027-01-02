@@ -4,7 +4,7 @@ const mk = (t0, n, f) => Array.from({ length: n }, (_, i) => { const p = f(i); r
 test("cada mercado sale de su fuente y los que no la tienen se quedan como estaban", () => {
   assert.strictEqual(T.feedOf("XAUUSD").alts[0][0][1], "XAUUSDT"); assert.strictEqual(T.feedOf("NQ1!").fut, true); assert.strictEqual(T.feedOf("TSLA.US").cat, "stk");
   assert.deepStrictEqual(T.feedOf("GBPJPY").alts[0], [["kr", "GBP/USD", 1], ["bi", "USDJPYUSDC", 1]]); assert.deepStrictEqual(T.feedOf("6J1!").alts[0], [["bi", "USDJPYUSDC", -1]]);
-  ["SPA35", "VIX", "SAN.ES", "NZDUSD", "BTCUSD", "EURUSD/GBPUSD", "", null].forEach(s => assert.strictEqual(T.feedOf(s), null, String(s))); });
+  ["SPA35", "FRA40", "VIX", "SAN.ES", "NZDUSD", "BTCUSD", "EURUSD/GBPUSD", "", null].forEach(s => assert.strictEqual(T.feedOf(s), null, String(s))); });
 test("horarios de Nueva York, con cambio de hora, pausa y fiestas", () => {
   assert.ok(T.isOpen("stk", at("2026-12-30T14:30Z"))); assert.ok(!T.isOpen("stk", at("2026-12-30T14:29Z"))); assert.ok(!T.isOpen("stk", at("2026-12-30T21:00Z")));
   assert.ok(T.isOpen("stk", at("2027-06-30T13:30Z"))); assert.ok(!T.isOpen("stk", at("2027-01-01T16:00Z")));
@@ -28,3 +28,17 @@ test("rellena los minutos que faltan, sin tocar lo de antes ni inventar con el m
 test("diaria de futuros: solo se mueve la vela de la sesión de hoy", () => {
   const d = at("2026-12-30T05:00Z"), n = at("2026-12-30T15:00Z"), lv = { base: 1, vol: 1 }; assert.strictEqual(T.complete([[d, 90, 95, 89, 91, 5]], mk(n, 5, () => 99), lv, n, n + 5 * M, "cme", key5, true)[0][4], 99);
   const e = at("2026-12-30T23:30Z"), o = T.complete([[d, 90, 95, 89, 91, 5]], mk(e, 5, () => 99), lv, e, e + 5 * M, "cme", key5, true); assert.strictEqual(o.length, 1); assert.strictEqual(o[0][4], 91); });
+test("el Nasdaq y el S&P (y sus futuros) salen de la fuente más rápida, con la otra de reserva", () => {
+  ["NAS100", "NQ1!", "MNQ1!"].forEach(s => assert.deepStrictEqual(T.feedOf(s).alts.map(a => a[0][1]), ["QQQUSDT", "xyz:XYZ100"], s)); ["US500", "ES1!"].forEach(s => assert.strictEqual(T.feedOf(s).alts[0][0][1], "SPYUSDT")); });
+test("índice del dólar: con su fórmula, y dice que es un cálculo", () => {
+  const F = T.feedOf("DXY"), px = { "EUR/USD": 1.0842, "USDJPYUSDC": 151.32, "GBP/USD": 1.2715, "USD/CAD": 1.41, "USD/CHF": 0.89 }, t = at("2026-12-30T12:00Z"); assert.ok(F.calc && !F.fut); assert.strictEqual(F.alts.length, 2);
+  const want = 1.0842 ** -0.576 * 151.32 ** 0.136 * 1.2715 ** -0.119 * 1.41 ** 0.091 * 0.89 ** 0.036, C = T.combine(F.alts[0].map(l => mk(t, 3, () => px[l[1]])), F.alts[0]); assert.ok(Math.abs(C[2][4] / want - 1) < 1e-9); assert.ok(C[2][2] >= C[2][3]);
+  const E = T.combine([mk(t, 2, () => 2)], [["kr", "x", -0.5]])[0]; assert.ok(E[2] > E[3]); });
+test("índice + libro: se mueve con el libro al momento y el índice corrige el nivel", () => {
+  const X = T.blend(); let n = 1e6; assert.strictEqual(X.book(101, 0.0001, n), 0); assert.ok(Math.abs(X.index(100, n) - 100) < 1e-9); // el libro va un 1 % por encima
+  assert.ok(Math.abs(X.book(102.01, 0.0001, n + 200) - 101) < 1e-9); // se mueve sin esperar al índice
+  assert.ok(Math.abs(X.index(100, n + 300) - 101) < 1e-9); // el índice aún va detrás: no tira del precio hacia atrás
+  assert.strictEqual(X.book(150, 0.01, n + 400), 0); // libro con las puntas muy separadas: no vale
+  for (let i = 1; i <= 60; i++) { X.book(102.01, 0.0001, n + i * 1000); X.index(101.05, n + i * 1000 + 1); } assert.ok(Math.abs(X.book(102.01, 0.0001, n + 61000) - 101.05) < 0.001);
+  assert.strictEqual(X.index(99, n + 70000), 99); // libro parado: manda el índice
+  assert.strictEqual(X.book(102.01, 0.0001, n + 90000), 0); }); // y el libro espera a tener el nivel otra vez

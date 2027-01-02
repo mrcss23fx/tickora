@@ -1,0 +1,27 @@
+// La barra de arriba del gráfico: solo lo de cada día, y lo demás en «Más» (···), que tiene que seguir funcionando. MOB=1 para el móvil.
+const { open } = require("./harness");
+(async () => {
+  const MOB = process.env.MOB === "1", res = [], ok = (c, m) => { res.push(!!c); console.log((c ? "OK  " : "NO  ") + m); };
+  const { browser, page, errors } = await open({ mobile: MOB, hash: "#analizar", ls: { "tk-tipseen": 1, "tk-onb-done": 1, "tk-tf": "5m" } }); page.setDefaultTimeout(8000);
+  await page.waitForSelector(".gx-moreb", { timeout: 20000 }); await page.waitForTimeout(2500);
+  const seen = () => page.evaluate(() => [...document.querySelectorAll(".gx-top button")].filter(b => b.offsetWidth && getComputedStyle(b).visibility !== "hidden").length);
+  const more = async k => { await page.click('[data-menu="more"]'); await page.waitForTimeout(200); if (k) { await page.click(`.gx-pop [data-pick="${k}"]`); await page.waitForTimeout(500); } };
+  const n = await seen(); ok(n <= 13, "botones a la vista: " + n); ok(await page.evaluate(() => { const t = document.querySelector(".gx-top"); return t.scrollWidth <= t.clientWidth + 1; }), "la barra cabe entera, sin desplazar");
+  ok(await page.evaluate(() => { const r = document.querySelector(".gx-moreb").getBoundingClientRect(); return r.right <= innerWidth && r.left > 0; }), "«Más» está a la vista");
+  await more(); const keys = await page.$$eval(".gx-pop [data-pick]", l => l.map(b => b.dataset.pick)); ok((MOB ? ["undo", "redo", "bt", "alr", "type", "cmp", "news", "tpl", "find", "shot", "set"] : ["cmp", "news", "tpl", "lay", "find", "shot"]).every(k => keys.includes(k)), "están todas: " + keys); await page.click('[data-menu="more"]');
+  ok(await page.$eval(".gx-pop", e => e.hidden), "tocar «Más» otra vez lo cierra");
+  const vis = s => page.evaluate(q => { const e = document.querySelector(q); if (!e) return false; const r = e.getBoundingClientRect(); return !e.hidden && r.width > 60 && r.left >= 0 && r.right <= innerWidth + 1 && r.top >= 0; }, s), esc = () => page.keyboard.press("Escape");
+  await page.click(".gx-acslot [data-qo=mode]"); await page.waitForTimeout(200); ok(/En qué cuenta/.test(await page.$eval(".gx-pop", e => e.innerText)) && await vis(".gx-pop"), "la cuenta se ve y su lista cabe en la pantalla"); await page.click(".gx-acslot [data-qo=mode]");
+  if (MOB) { await more("type"); ok(/Velas/.test(await page.$eval(".gx-pop", e => e.innerText)) && await vis(".gx-pop"), "tipo de gráfico"); await esc(); }
+  await more("cmp"); ok(await vis(".mk-root .mk-dlg, .mk-root > *"), "comparar abre el buscador"); await esc(); await page.waitForTimeout(300); await page.evaluate(() => document.querySelectorAll(".mk-root").forEach(e => e.remove()));
+  await more("news"); ok(await vis(".nwd"), "noticias"); await page.click(".nwd [data-x]").catch(() => page.keyboard.press("Escape"));
+  await more("tpl"); ok(/Mis plantillas/i.test(await page.$eval(".gx-pop", e => e.innerText)) && await vis(".gx-pop"), "plantillas de indicadores"); await esc();
+  if (!MOB) { await more("lay"); ok(await vis("#layMenu"), "varios gráficos"); await page.mouse.click(600, 600); await page.waitForTimeout(200); ok(await page.$eval("#layMenu", e => e.hidden), "y se cierra al tocar fuera"); await page.click("#fullBtn"); await page.waitForTimeout(400); ok(await page.$eval("#tvcard", e => e.classList.contains("full")), "pantalla completa"); await page.click("#fullBtn"); await page.waitForTimeout(400); ok(!await page.$eval("#tvcard", e => e.classList.contains("full")), "y salir"); }
+  await more("find"); ok(await page.$(".gx-dlg .gx-list"), "búsqueda rápida"); await page.evaluate(() => TkChart.current.X.closeModal());
+  await more("shot"); ok(/Descargar la imagen/.test(await page.$eval(".gx-pop", e => e.innerText)) && await vis(".gx-pop"), "captura"); await esc();
+  if (MOB) await more("set"); else { await page.click('.gx-top [data-act="settings"]'); await page.waitForTimeout(300); } ok(await vis(".gx-dlg"), "ajustes"); await page.evaluate(() => TkChart.current.X.closeModal());
+  await more(); await page.click('.gx-pop [data-pin="shot"]'); await page.waitForTimeout(150); ok(await seen() === n + 1 && await page.$eval('.gx-pop [data-pin="shot"]', b => b.getAttribute("aria-pressed")) === "true", "la estrella lo saca a la barra"); await page.click('.gx-pop [data-pin="shot"]'); ok(await seen() === n, "y lo quita"); await esc();
+  if (MOB) { await page.click(".gx-pen"); await page.waitForTimeout(300); ok(await page.evaluate(() => document.querySelector('.gx-top [data-act="undo"]').offsetWidth > 0), "al dibujar salen deshacer y rehacer"); await page.click(".gx-pen"); await more("bt"); ok(await page.evaluate(() => TkChart.current.X.R.on && document.querySelector(".gx-rpbtn").offsetWidth > 0), "reproducción: se ve el botón mientras está puesta"); await page.click(".gx-rpbtn"); await page.waitForTimeout(700); }
+  const ov = await page.evaluate(() => { const a = document.querySelector(".gx-favbar").getBoundingClientRect(), b = document.querySelector(".gx-qo").getBoundingClientRect(); return !(a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top); }); ok(ov, "la barra de favoritos no tapa Vender y Comprar");
+  const bad = errors.filter(e => !/TUNNEL|WebSocket|Failed to load|ERR_/.test(e)); ok(!bad.length, "sin errores " + bad.slice(0, 3)); console.log(res.every(Boolean) ? "TODO BIEN" : "HAY FALLOS"); await browser.close();
+})().catch(e => { console.log("NO  Error", String(e).slice(0, 600)); process.exit(1); });

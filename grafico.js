@@ -188,13 +188,13 @@
   /* ---------- colores ---------- */
   let DARK = false, BGC = null; // BGC: color de fondo real del gráfico (para el texto «en la línea»)
   const CFG_DEF = { up: null, down: null, bg: null, grid: true, type: "candle_solid",
-    prevClose: false, smooth: true, body: true, border: true, bUp: null, bDown: null, wick: true, wUp: null, wDown: null, prec: "auto",
+    prevClose: false, glide: false, body: true, border: true, bUp: null, bDown: null, wick: true, wUp: null, wDown: null, prec: "auto",
     lgSym: true, lgSrc: true, lgOhlc: true, lgChg: true, lgInd: true, lgIv: true, lgNews: true,
     pos: "right", lastLbl: true, lastLine: true, lastStyle: "dashed", cd: true, hl: true, axSize: null, axCol: null, tz: "auto",
     bgMode: "solid", bg2: null, gridV: true, gridH: true, gridCol: null, gridStyle: "dashed", crossCol: null, crossStyle: "dashed", sepCol: null,
     wm: false, inv: false, scale: "normal", wmOp: 8, mTop: 20, mBot: 10, mRight: 8, showPos: true, showAlerts: true, showNews: true,
     lgLogo: true, lgTitle: "ticker", lgMkt: true, lgVol: false, lgDay: false, lgBg: false, lgBgOp: 70, lgIp: true,
-    qoShow: true, oneClick: true, snd: false, sndVol: 60, onlyRej: false, execMk: true, execLbl: false,
+    qoShow: true, quick: false, snd: false, sndVol: 60, onlyRej: false, execMk: true, execLbl: false,
     plusBtn: true, prevDay: "off", prevDayCol: null, xDow: true, xDate: "dmy", xH12: false, keepLeft: false, zoomOut: false,
     gridColV: null, gridColH: null, gridStyleV: null, gridStyleH: null, axLine: null, axLineOn: false, navBtns: "off", landFull: true,
     ethBg: true, ethCol: null, sessBreak: false, sessCol: null, sessStyle: "dashed", alertCol: null, alertActive: true, alertAutoHide: true, newsWarn: 0,
@@ -1214,21 +1214,28 @@
     createPointFigures: ({ coordinates: c, overlay: o, bounding: bd }) => {
       if (c.length < 3) return [];
       const p = pal(), ex = o.extendData || {}, pts = o.points, W = bd.width;
-      const e = pts[0].value, s = pts[1].value, t = pts[2].value, risk = Math.abs(e - s);
+      const e = pts[0].value, s = pts[1].value, t = pts[2].value, dir = ex.side === "sell" ? -1 : 1, prot = (s - e) * dir >= 0;
+      // la R se mide con el stop del principio (ex.risk). Sin él (MT5), solo si el stop sigue en el lado de la pérdida
+      const risk = ex.risk || (prot ? 0 : Math.abs(e - s)), rOf = v => { const r = (v - e) * dir / risk; return " · " + (r > 0 ? "+" : r < 0 ? "−" : "") + nf(Math.abs(r), Math.abs(r % 1) < .005 ? 0 : 1) + " R"; };
       const figs = [];
       const lab = (key, y, text, bg, fg, right) => {
         const w = Math.ceil(text.length * 6.3) + 12, x = Math.max(4, W - (right || 0) - w - 64);
         figs.push({ key, type: "text", attrs: { x, y, text, baseline: "middle" }, styles: { color: fg, size: 11, family: NUMF, weight: 600, backgroundColor: bg, borderColor: bg, borderSize: 1, borderRadius: 3, paddingLeft: 6, paddingRight: 6, paddingTop: 3, paddingBottom: 3 } });
         return x;
       };
+      if (ex.pill) { // el riesgo y el objetivo, con un tono muy suave (los carteles y sus botones los pone entradas.js)
+        const zone = (y, color) => figs.push({ type: "rect", ignoreEvent: true, attrs: { x: 0, y: Math.min(c[0].y, y), width: W, height: Math.abs(c[0].y - y) }, styles: { style: "fill", color } });
+        if (!ex.noSl && !prot) zone(c[1].y, "rgba(229,72,77,.08)"); if (!ex.noTp) zone(c[2].y, "rgba(47,158,110,.08)");
+      }
       const line = (key, y, color, size, dash) => {
         figs.push({ key, type: "rect", attrs: { x: 0, y: y - 4, width: W, height: 8 }, styles: { style: "fill", color: "rgba(0,0,0,0)" } }); // zona para cogerla
         figs.push({ key, type: "line", ignoreEvent: true, attrs: { coordinates: [{ x: 0, y }, { x: W, y }] }, styles: { color, size, style: dash ? "dashed" : "solid", dashedValue: [6, 4] } });
       };
-      if (!ex.noSl) { line("sl", c[1].y, LN_RED, 1, true); lab("sl", c[1].y, "SL " + fmtP(s) + (ex.slTxt ? " · " + ex.slTxt : " · −1 R"), LN_RED, "#fff"); }
-      if (!ex.noTp) { line("tp", c[2].y, LN_GREEN, 1, true); lab("tp", c[2].y, "TP " + fmtP(t) + (ex.tpTxt ? " · " + ex.tpTxt : risk ? " · +" + nf(Math.abs(t - e) / risk, 1) + " R" : ""), LN_GREEN, "#fff"); }
-      const col = ex.side === "sell" ? p.tinta : p.cob;
+      if (!ex.noSl) { line("sl", c[1].y, LN_RED, 1, true); if (!ex.pill) lab("sl", c[1].y, "SL " + fmtP(s) + (ex.slTxt ? " · " + ex.slTxt : Math.abs(s - e) < 1e-9 ? " · en la entrada" : risk ? rOf(s) : " · con ganancia"), LN_RED, "#fff"); }
+      if (!ex.noTp) { line("tp", c[2].y, LN_GREEN, 1, true); if (!ex.pill) lab("tp", c[2].y, "TP " + fmtP(t) + (ex.tpTxt ? " · " + ex.tpTxt : risk ? rOf(t) : ""), LN_GREEN, "#fff"); }
+      const col = ex.pill ? (CDK() ? "#c49dff" : "#7b4fd6") : ex.side === "sell" ? p.tinta : p.cob;
       line("en", c[0].y, col, 1.5, !!ex.pend);
+      if (ex.pill) return figs;
       const head = (ex.pend ? (ex.pend === "lim" ? "LÍMITE " : "STOP ") : "") + (ex.side === "sell" ? "VENTA" : "COMPRA") + (ex.lots ? " " + nf(ex.lots, 2) : "") + (ex.sim ? " · PRÁCTICA" : "") + (ex.real ? " · MT5" : "") + (ex.frac && ex.frac < 1 ? " · " + Math.round(ex.frac * 100) + " %" : "") + (ex.pend ? " · " + fmtP(e) : " · " + (ex.plTxt != null ? ex.plTxt : ex.live != null ? fmtR(ex.live) : fmtP(e))) + (ex.noSl ? " · sin stop" : "");
       const xh = lab("en", c[0].y, head, p.card, p.tinta, ex.closable ? 22 : 0);
       figs[figs.length - 1].styles.borderColor = col;
@@ -1249,6 +1256,7 @@
       onPressedMoving: ev => {
         if (!snap) return; const P = ev.overlay.points;
         for (let i = 0; i < P.length && i < snap.length; i++) { const v = P[i].value; Object.assign(P[i], snap[i]); if (i === idx) P[i].value = v; }
+        if (idx >= 0 && o.onMoving) o.onMoving(P, idx);
         if (idx < 0) ev.preventDefault && ev.preventDefault();
       },
       onPressedMoveEnd: ev => { const moved = idx >= 0; snap = null; idx = -1; if (moved && o.onEnd) o.onEnd(ev.overlay.points); }
@@ -1380,6 +1388,8 @@
     tkEwWXYXZ: "<path d=\"M1.5 4l3 7 3-3 3 6 3-3 3 4 2.5-2\"/>",
     tkCyclic: "<path d=\"M3 3v14M8 3v14M13 3v14M18 3v14\" stroke-opacity=\".9\"/><circle cx=\"3\" cy=\"10\" r=\"1.6\" fill=\"var(--card,#fff)\"/><circle cx=\"8\" cy=\"10\" r=\"1.6\" fill=\"var(--card,#fff)\"/>",
     tkTimeCycles: "<path d=\"M2 15a4 4 0 0 1 8 0 4 4 0 0 1 8 0\"/><path d=\"M2 17h16\" stroke-opacity=\".4\"/>",
+    tkInfo: "<circle cx=\"10\" cy=\"10\" r=\"7.2\"/><path d=\"M10 6.2v4.6M10 13.6v.1\"/>",
+    tkCode: "<path d=\"M7 6l-4 4 4 4M13 6l4 4-4 4M11.2 4.5l-2.4 11\"/>",
     tkSine: "<path d=\"M1.5 10c2-6 4-6 6 0s4 6 6 0 3.5-5 5-3\"/>",
     tkLong: "<rect x=\"3\" y=\"3\" width=\"14\" height=\"7\" rx=\"1\" fill=\"currentColor\" fill-opacity=\".14\"/><rect x=\"3\" y=\"10\" width=\"14\" height=\"7\" rx=\"1\"/><path d=\"M10 13.6V5.8M7.6 8.2L10 5.8l2.4 2.4\"/>",
     tkShort: "<rect x=\"3\" y=\"3\" width=\"14\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"10\" width=\"14\" height=\"7\" rx=\"1\" fill=\"currentColor\" fill-opacity=\".14\"/><path d=\"M10 6.4v7.8M7.6 11.8l2.4 2.4 2.4-2.4\"/>",
@@ -1442,6 +1452,7 @@
     clock: "<circle cx=\"10\" cy=\"10\" r=\"7\"/><path d=\"M10 6v4l2.5 2\"/>",
     undo: "<path d=\"M7 5L3 9l4 4\"/><path d=\"M3 9h9a5 5 0 0 1 0 10H9\"/>",
     redo: "<path d=\"M13 5l4 4-4 4\"/><path d=\"M17 9H8a5 5 0 0 0 0 10h3\"/>",
+    dots: "<circle cx=\"4.5\" cy=\"10\" r=\"1.1\" fill=\"currentColor\"/><circle cx=\"10\" cy=\"10\" r=\"1.1\" fill=\"currentColor\"/><circle cx=\"15.5\" cy=\"10\" r=\"1.1\" fill=\"currentColor\"/>",
     gear: "<path d=\"M10 2.5l1.3 2.1 2.4-.5.5 2.4 2.1 1.3-1.2 2.2 1.2 2.2-2.1 1.3-.5 2.4-2.4-.5L10 17.5l-1.3-2.1-2.4.5-.5-2.4-2.1-1.3L4.9 10 3.7 7.8l2.1-1.3.5-2.4 2.4.5z\"/><circle cx=\"10\" cy=\"10\" r=\"2.6\"/>",
     camera: "<path d=\"M3 6.5h3l1.5-2h5l1.5 2h3v9.5H3z\"/><circle cx=\"10\" cy=\"11\" r=\"3\"/>",
     copyI: "<rect x=\"6.5\" y=\"6.5\" width=\"10\" height=\"10\" rx=\"1.5\"/><path d=\"M13.5 6.5V4.5A1.5 1.5 0 0 0 12 3H4.5A1.5 1.5 0 0 0 3 4.5V12a1.5 1.5 0 0 0 1.5 1.5h2\"/>",
@@ -1553,8 +1564,8 @@
         }
         /* la vela llega cada 2 s por «kline»; entre medias, cada operación («aggTrade») mueve la vela al momento, como en MT5 */
         let ws = null, alive = true, cur = null, lastT = 0, raf = 0, dirty = false, lastEmit = 0;
-        const flush = () => { raf = 0; if (!alive || !cur || !dirty) return; const now = performance.now(); if (now - lastEmit < 50 && !document.hidden) { raf = requestAnimationFrame(flush); return; } dirty = false; lastEmit = now; cb(Object.assign({}, cur)); };
-        const kick = () => { dirty = true; if (document.hidden) flush(); else if (!raf) raf = requestAnimationFrame(flush); };
+        const flush = () => { raf = 0; if (!alive || !cur || !dirty) return; const now = performance.now(); if (now - lastEmit < 33 && !document.hidden) { if (!raf) raf = requestAnimationFrame(flush); return; } dirty = false; lastEmit = now; cb(Object.assign({}, cur)); };
+        const kick = () => { dirty = true; if (document.hidden) flush(); else if (!raf) flush(); };
         const open = () => {
           if (!alive) return;
           const s0 = binSym(sym).toLowerCase();
@@ -1651,7 +1662,7 @@
       raf = 0; if (!alive) return;
       const now = performance.now();
       while (q.length && q[0].due <= now) apply(q.shift());
-      if (dirty && (now - lastEmit >= 40 || !q.length)) emit();
+      if (dirty && (now - lastEmit >= 33 || !q.length)) emit();
       if (q.length || dirty) raf = requestAnimationFrame(pump);
     };
     return {
@@ -1667,16 +1678,16 @@
         if (document.hidden || q.length > 400) { // en segundo plano: sin animar
           while (q.length) apply(q.shift()); fresh.forEach(x => apply({ x })); tail.forEach(apply); if (dirty) emit(); return;
         }
-        const now = performance.now(), start = Math.max(now, qEnd), span = fresh.length ? fresh[fresh.length - 1][0] - fresh[0][0] : 0;
-        /* cada tanda ocupa el tiempo que suele pasar hasta la siguiente (las fuentes mandan a tandas: cada ~0,25–0,6 s, o cada
-           pocos segundos cuando Dukascopy va a rachas): la vela no para ni se queda atrás. Con retraso acumulado, en la mitad. */
+        const now = performance.now(), start = Math.max(now, qEnd), span0 = fresh.length ? fresh[fresh.length - 1][0] - fresh[0][0] : 0, span = span0 < 6 ? 0 : span0; // una tanda de la fuente rápida entra entera
+        /* cada tanda se ve pasar en un cuarto de segundo como mucho: se aprecia el recorrido y el último precio sale enseguida
+           (hasta el 2-ene-2027 ocupaba todo el rato hasta la siguiente, y con las rachas de Dukascopy eran 3 segundos). */
         if (lastArr) ia = ia ? ia * 0.7 + (now - lastArr) * 0.3 : now - lastArr; lastArr = now;
-        const budget = Math.max(250, Math.min(3000, (ia || 600) * 0.9)), k = Math.min(1, (start - now > 600 ? budget * 0.5 : budget) / Math.max(1, span));
-        fresh.forEach(x => q.push({ x, due: start + (x[0] - fresh[0][0]) * k }));
+        const budget = Math.max(100, Math.min(250, (ia || 600) * 0.9)), k = Math.min(1, (start - now > 600 ? budget * 0.5 : budget) / Math.max(1, span));
+        fresh.forEach(x => q.push({ x, due: start + (span ? (x[0] - fresh[0][0]) * k : 0) }));
         const endDue = start + span * k;
         tail.forEach(it => { it.due = endDue; q.push(it); });
-        qEnd = endDue + 1;
-        if (!raf) raf = requestAnimationFrame(pump);
+        qEnd = span ? endDue + 1 : endDue;
+        if (!raf) { if (now - lastEmit >= 16) pump(); else raf = requestAnimationFrame(pump); } // sin esperar a la siguiente imagen
       },
       /* las dos últimas velas de un sondeo: corrigen la anterior y completan la actual sin volver atrás en el tiempo */
       merge(bars, asof, flowing) {
@@ -1739,10 +1750,12 @@
       }
     };
   }
+  /* futuros con segundos: los que tienen su mercado de contado en Dukascopy (la misma lista que FUTPX en «velas») */
+  const FSEC = new Set("NQ MNQ ES MES YM MYM RTY M2K NKD GC MGC SI SIL PL PA HG CL MCL BZ NG 6E 6B 6A 6N 6C 6S 6J BTC MBT ETH MET KC CC SB CT OJ ZS".split(" ")), futSec = s => FSEC.has(String(s || "").toUpperCase().trim().replace(/1!$/, ""));
   const PXT = {}, PXN = { "USATECH.IDX": "el Nasdaq 100 de contado", "USA500.IDX": "el S&P 500 de contado", "USA30.IDX": "el Dow Jones de contado", "USSC2000.IDX": "el Russell 2000 de contado", "JPN.IDX": "el Nikkei de contado", XAU: "el oro de contado", XAG: "la plata de contado", "XPT.CMD": "el platino de contado", "XPD.CMD": "el paladio de contado", "COPPER.CMD": "el cobre de contado", "LIGHT.CMD": "el petróleo WTI de contado", "BRENT.CMD": "el Brent de contado", "GAS.CMD": "el gas natural de contado", EUR: "el euro-dólar", GBP: "la libra-dólar", AUD: "el dólar australiano", NZD: "el dólar neozelandés", USD: "el cambio de contado", BTC: "el bitcoin de contado", ETH: "el ether de contado" };
   function publico(invoke, digits, live) {
     let delayed = false, deep = false, flowAt = 0, fast = ""; // fast: de dónde llega el precio al instante (precios.js)
-    const V = window.TkVivo, canV = (sym, tf) => !!V && V.has(sym) && !isTR(tf) && !(isSec(tf) && /!$/.test(sym)) && (!/!$/.test(sym) || tf === "1d" || (TF_MS[tf] || 0) < 864e5), kOf = tf => t => barKey(t, tf);
+    const V = window.TkVivo, canV = (sym, tf) => !!V && V.has(sym) && !isTR(tf) && (!/!$/.test(sym) || tf === "1d" || (TF_MS[tf] || 0) < 864e5), kOf = tf => t => barKey(t, tf);
     const round = v => +(+v).toFixed(digits);
     const snap = {}; // mercado|marco → última vela de «velas» y hasta qué tick llega (asof)
     const p = {
@@ -1751,15 +1764,16 @@
       get fast() { return fast; },
       get label() { return fast ? "En vivo · " + fast : delayed ? "Precio público · con retraso" : p.live ? "Precio público · en vivo" : "Precio público"; }, get delayed() { return delayed; }, get deep() { return deep; },
       async bars(sym, tf, to, last) {
-        if ((isSec(tf) || isTR(tf)) && /!$/.test(sym)) throw new Error("no disponible: los futuros de la fuente pública no tienen ticks");
+        if ((isTR(tf) || (isSec(tf) && !futSec(sym))) && /!$/.test(sym)) throw new Error("no disponible: los futuros de la fuente pública no tienen ticks");
         const aP = !to && canV(sym, tf) ? Promise.race([V.anchor(sym, invoke, last ? 50000 : 8000), new Promise(z => setTimeout(z, last ? 6000 : 2500))]) : null; // a la vez que las velas, el nivel de la fuente rápida
         const { data, error } = await invoke("velas", { sym, tf, to: to ? Math.floor(to / 1000) - 1 : undefined, toMs: to && isTR(tf) ? to - 1 : undefined, last: last ? 1 : undefined });
         if (error || !data || data.error) throw new Error((data && data.error) || (error && error.message) || "sin datos");
         delayed = !!data.delayed; deep = !!data.deep; if (data.digits != null && window.TkMarkets) TkMarkets.learn(sym, data.digits);
-        if (data.proxy && !PXT[sym + "|" + tf]) { PXT[sym + "|" + tf] = 1; // futuro antiguo en minutos: se dice una vez de dónde salen las velas
+        const pk = sym + "|" + (isSec(tf) ? "s" : tf);
+        if (data.proxy && !PXT[pk]) { PXT[pk] = 1; // futuro antiguo en minutos, o en segundos: se dice una vez de dónde salen las velas
           const nm = PXN[String(data.proxy).split("/")[0]] || data.proxy;
-          try { window.toast && window.toast(`Velas antiguas de ${sym} en ${tf}: Yahoo no las guarda, así que salen de ${nm}, con el mismo movimiento y llevadas cada día al cierre del futuro.`); } catch (e) { /* nada */ } }
-        let bars = tidyBars(data.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })), tf, data.src !== "dukascopy");
+          try { window.toast && window.toast(isSec(tf) ? `${sym} en segundos: se calcula con ${nm}, con el mismo movimiento y llevado al precio del futuro. Puede variar un poco respecto al de la bolsa.` : `Velas antiguas de ${sym} en ${tf}: Yahoo no las guarda, así que salen de ${nm}, con el mismo movimiento y llevadas cada día al cierre del futuro.`); } catch (e) { /* nada */ } }
+        let bars = tidyBars(data.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })), tf, data.src !== "dukascopy" && !(isSec(tf) && data.proxy));
         let asof = +data.asof || 0, full = false;
         if (aP) { // lo que falta hasta ahora mismo, con la fuente rápida
           await aP; const f = isSec(tf) ? null : V.fill(sym, bars.map(b => [b.timestamp, b.open, b.high, b.low, b.close, b.volume]), asof, kOf(tf), tf);
@@ -1816,7 +1830,7 @@
           list.forEach(x => { const v = round(x[1]); dayBar.close = v; dayBar.high = Math.max(dayBar.high, v); dayBar.low = Math.min(dayBar.low, v); }); cb(Object.assign({}, dayBar));
         }, on => {
           up = on; clearTimeout(lateT); slow(!on);
-          if (on) { if (isSec(tf)) fast = V.label(sym); if (!whole) now2(); } else { fast = ""; whole = isSec(tf); now2(); }
+          if (on) { if (isSec(tf)) fast = (V.calc(sym) ? "calculado con " : "") + V.label(sym); if (!whole) now2(); } else { fast = ""; whole = isSec(tf); now2(); }
         }) : null;
         if (!useV) slow(true); else lateT = setTimeout(() => { if (!up) slow(true); }, 5000);
         const poll = async () => {
@@ -1836,6 +1850,20 @@
       }
     };
     return p;
+  }
+
+  /* tus indicadores, los mismos en el gráfico y en la foto de una operación */
+  function indList() {
+    let a = ls.get("tk-ind2", null);
+    if (!a) a = (ls.get("tk-ind", []) || []).filter(n => IND_BY[n]).map(n => ({ n, p: IND_BY[n][5].slice(), c: null }));
+    if (window.TkInd) { const m = TkInd.migrate(a); if (m.changed) { a = m.list; ls.set("tk-ind2", a); } } // indicadores como TradingView (indicadores.js)
+    return a.filter(x => IND_BY[x.n]);
+  }
+  /* los ajustes del gráfico viajan con la cuenta: se recuperan una vez, si los de la nube son más nuevos */
+  let PULLED = false;
+  async function cfgPull(load) {
+    if (PULLED || !load) return; PULLED = true;
+    try { const r = await load("__ajustes"); const d = r && r.list; if (d && d.cfg && (d.cfg.t || 0) > (CFG.t || 0)) { Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, d.cfg); uiMig(CFG, d.cfg); nwMig(CFG, d.cfg); if (d.tpl) ls.set("tk-cfgtpl", d.tpl); ls.set("tk-cfg", CFG); ALL.forEach(x => x.restyle && x.restyle()); } } catch (e) { /* sin conexión */ }
   }
 
   /* ---------- el gráfico ---------- */
@@ -1864,11 +1892,9 @@
         <span class="gx-vs"></span>
         <div class="gx-tfq" role="group" aria-label="Marcos de tiempo favoritos"></div>
         <button type="button" class="gx-tb gx-tfdd" data-menu="tf" title="Todos los marcos (o escribe 5, 15, 1h, 4h, D…)"><b class="gx-tfname">${TF_SHORT[st.tf]}</b>${icon("chev", 14)}</button>
-        <span class="gx-vs"></span>
-        <button type="button" class="gx-tb" data-menu="type" title="Tipo de gráfico"><span class="gx-typeic">${icon(typeIcon(CFG.type), 18)}</span>${icon("chev", 14)}</button>
+        <button type="button" class="gx-tb gx-typeb" data-menu="type" title="Tipo de gráfico"><span class="gx-typeic">${icon(typeIcon(CFG.type), 18)}</span>${icon("chev", 14)}</button>
         <span class="gx-vs"></span>
         <span class="gx-indg"><button type="button" class="gx-tb" data-act="ind" title="Indicadores (/)">${icon("fx", 18)}<span>Indicadores</span></button><button type="button" class="gx-tb gx-ic gx-indtpl" data-menu="indtpl" title="Plantillas de indicadores" aria-label="Plantillas de indicadores">${icon("chev", 14)}</button></span>
-        <span class="gx-vs"></span>
         <span class="gx-alslot"></span>
         <button type="button" class="gx-tb gx-rpbtn" data-mode="bt" aria-pressed="false" title="Reproducción: vuelve atrás en el tiempo y practica vela a vela">${icon("replay", 16)}<span>Reproducción</span></button>
         <span class="gx-vs"></span>
@@ -1878,10 +1904,12 @@
         <span class="gx-src" aria-live="polite"></span>
         <span class="gx-layslot"></span>
         <button type="button" class="gx-tb gx-ic" data-act="qsearch" title="Búsqueda rápida (Ctrl + K)" aria-label="Búsqueda rápida">${icon("qsearch", 18)}</button>
+        <button type="button" class="gx-tb gx-ic" data-act="shot" title="Captura del gráfico" aria-label="Captura del gráfico">${icon("camera", 18)}</button>
         <button type="button" class="gx-tb gx-ic" data-act="settings" title="Ajustes del gráfico" aria-label="Ajustes del gráfico">${icon("gear", 18)}</button>
         <button type="button" class="gx-tb gx-ic" data-act="full" title="Pantalla completa (Mayús + F)" aria-label="Pantalla completa">${icon("full", 18)}</button>
         <span class="gx-fullslot"></span>
-        <button type="button" class="gx-tb gx-ic" data-act="shot" title="Captura del gráfico" aria-label="Captura del gráfico">${icon("camera", 18)}</button>
+        <button type="button" class="gx-tb gx-ic gx-moreb" data-menu="more" aria-haspopup="menu" title="Más: comparar, noticias, varios gráficos, captura…" aria-label="Más opciones del gráfico">${icon("dots", 18)}</button>
+        <span class="gx-acslot"></span>
         <button type="button" class="gx-tb gx-operar" data-act="operar" aria-pressed="false" title="Operar: posiciones, órdenes y cuenta (práctica o tu MT5)">Operar</button>
       </div>
       <div class="gx-body">
@@ -1992,7 +2020,7 @@
     const curColor = () => st.color || pal().cob;
     function pickProv() {
       if (isExpr(st.sym)) return wd(spread(s => binSym(s) ? binance() : publico(opts.invoke, guessDigits(s), opts.ticks)));
-      if (opts.mt5 && opts.mt5.has(st.sym)) return wd(opts.mt5.provider(st.sym));
+      if (opts.mt5 && opts.mt5.has(st.sym) && (KEY === "main" || !(window.TkVivo && TkVivo.has(st.sym)))) return wd(opts.mt5.provider(st.sym));
       if (binSym(st.sym)) return wd(binance());
       return wd(publico(opts.invoke, digits(), opts.ticks));
     }
@@ -2064,12 +2092,12 @@
     }
     /* Movimiento suave de la vela en vivo: entre un precio y el siguiente, el cierre (y con él la mecha, la etiqueta y la
        línea del último precio) se desliza en lo que tarda en llegar el siguiente (de 60 a 260 ms), en vez de saltar.
-       Una vela nueva o una corrección de la anterior se pinta al momento. Se apaga en Ajustes → Símbolo. */
+       Una vela nueva o una corrección de la anterior se pinta al momento. Desde el 2-ene-2027 viene apagado, porque enseña cada precio hasta 0,26 s tarde; se enciende en Ajustes → Símbolo. */
     const GL = { cur: null, from: 0, hi: 0, lo: 0, to: null, t0: 0, dur: 0, raf: 0, cb: null, lastIn: 0, lastF: 0 };
     function glideStop(fin) { if (GL.raf) cancelAnimationFrame(GL.raf); GL.raf = 0; if (fin && GL.to && GL.cb) { GL.cur = Object.assign({}, GL.to); GL.cb(Object.assign({}, GL.to)); } GL.to = null; }
     function glide(bar, cb) {
       const now = performance.now(), gap = GL.lastIn ? now - GL.lastIn : 200; GL.lastIn = now;
-      if (CFG.smooth === false || document.hidden || !GL.cur || bar.timestamp !== GL.cur.timestamp || !isFinite(bar.close)) {
+      if (!CFG.glide || document.hidden || !GL.cur || bar.timestamp !== GL.cur.timestamp || !isFinite(bar.close)) {
         if (GL.cur && bar.timestamp > GL.cur.timestamp) glideStop(true); else glideStop(false);
         if (!GL.cur || bar.timestamp >= GL.cur.timestamp) GL.cur = Object.assign({}, bar);
         cb(bar); return;
@@ -2112,12 +2140,7 @@
     ch.setDataLoader(live);
 
     /* ---------- indicadores ---------- */
-    function activeInd() {
-      let a = ls.get("tk-ind2", null);
-      if (!a) a = (ls.get("tk-ind", []) || []).filter(n => IND_BY[n]).map(n => ({ n, p: IND_BY[n][5].slice(), c: null }));
-      if (window.TkInd) { const m = TkInd.migrate(a); if (m.changed) { a = m.list; ls.set("tk-ind2", a); } } // indicadores como TradingView (indicadores.js)
-      return a.filter(x => IND_BY[x.n]);
-    }
+    const activeInd = indList;
     function applyInd() { setTimeout(() => { try { paintAxis(); } catch (e) { /* aún montando */ } }, 60);
       ch.removeIndicator();
       const def = IND_COLORS();
@@ -2399,10 +2422,9 @@
       favLow();
       const fb = $('[data-act="favbar"]'); if (fb) { fb.setAttribute("aria-pressed", String(st.favShow)); fb.innerHTML = icon(st.favShow ? "starOn" : "star"); }
     }
-    /* con el dedo (móvil y tableta) va abajo, encima del eje de tiempo: arriba tapaba la leyenda y los botones de compra y venta */
-    const FAVLOW = matchMedia("(hover: none)");
+    /* va abajo, encima del eje de tiempo, mientras no la muevas: arriba tapaba la leyenda y los botones de compra y venta */
     function favLow() {
-      const bar = $(".gx-favbar"); if (!bar) return; const low = FAVLOW.matches && !ls.get("tk-favpos", null); bar.classList.toggle("lowfav", low); if (!low) return;
+      const bar = $(".gx-favbar"); if (!bar) return; const low = !ls.get("tk-favpos", null); bar.classList.toggle("lowfav", low); if (!low) return;
       let ax = 30; try { const d = ch.getDom("x_axis_pane", "main") || ch.getDom("x_axis_pane"); if (d) ax = d.getBoundingClientRect().height || ax; } catch (e) { /* lo de siempre */ }
       bar.style.setProperty("--favb", Math.round(ax + 10) + "px");
     }
@@ -2689,14 +2711,14 @@
     function openPop(anchor, html, onPick) {
       POP.innerHTML = html; POP.hidden = false; delete POP.dataset.kind; delete POP.dataset.grp;
       const a = anchor.getBoundingClientRect(), r = el.getBoundingClientRect();
-      const left = Math.min(a.left - r.left, r.width - 260), top = a.bottom - r.top + 4;
+      const left = Math.min(a.left - r.left, r.width - POP.offsetWidth - 6), top = a.bottom - r.top + 4;
       if (anchor.closest(".gx-tools") && window.innerWidth >= 1024) { POP.style.left = (a.right - r.left + 4) + "px"; POP.style.top = (a.top - r.top) + "px"; }
       else { POP.style.left = Math.max(4, left) + "px"; POP.style.top = top + "px"; }
       POP.onclick = e => { const fv = e.target.closest("[data-fav]"); if (fv) { const on = toggleFav(fv.dataset.fav); fv.setAttribute("aria-pressed", String(on)); fv.innerHTML = icon(on ? "starOn" : "star", 15); return; } const b = e.target.closest("[data-pick]"); if (b) { onPick(b.dataset.pick); closePop(); } };
     }
     function closePop() { POP.hidden = true; POP.innerHTML = ""; delete POP.dataset.kind; delete POP.dataset.grp; }
-    function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg"); DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
-    function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg"); }
+    function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg", "cod-dlg"); DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
+    function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg", "cod-dlg"); }
     function typeIcon(t) { return { vcandle: "vcandles", kagi: "kagi", pnf: "pnf", hlc: "hlcArea", renko: "renkoI", footprint: "footprint" }[t] || (t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"); }
     st.tfFav = ls.get("tk-tffav", []); // como TradingView: solo el marco actual; los que marques con la estrella salen al lado
     /* en backtesting con el precio público, los marcos pequeños solo existen para fechas recientes */
@@ -2720,11 +2742,12 @@
     const tfGroupOf = k => { const kd = tfKind(k); if (kd !== "time") return kd; const p = tfParts(k); return !p ? "d" : p.u === "s" ? "s" : p.u === "m" ? "m" : p.u === "h" ? "h" : "d"; };
     function tfOff(k) {
       if (isTR(k) && R.on) return "Los ticks y los rangos no tienen hora fija: en la práctica usa segundos, minutos u horas.";
-      if ((isTR(k) || isSec(k)) && /!$/.test(st.sym)) return "Los futuros de la fuente pública no tienen ticks: sin segundos, ticks ni rangos.";
+      if (isTR(k) && /!$/.test(st.sym)) return "Los futuros de la fuente pública no tienen ticks: sin ticks ni rangos.";
+      if (isSec(k) && /!$/.test(st.sym) && !futSec(st.sym)) return "Este futuro no tiene velas de segundos en la fuente pública: usa 1 minuto o más.";
       return tfNoData(k);
     }
     function menuTf(btn) {
-      const shut = ls.get("tk-tfgrp", { tick: true, s: true, range: true }), mine = ls.get("tk-tfcustom", []); // ticks, segundos y rangos empiezan plegados
+      const shut = ls.get("tk-tfgrp2", { tick: true, range: true }), mine = ls.get("tk-tfcustom", []); // ticks y rangos empiezan plegados; los segundos, a la vista
       const row = ([k, l]) => { const no = tfOff(k); return `<div class="gx-mrow"><button type="button" class="gx-mi${no ? " off" : ""}" data-pick="${k}" aria-pressed="${k === st.tf}"${no ? ` aria-disabled="true" title="${esc(no)}"` : ""}><b style="min-width:42px">${TF_SHORT[k]}</b><span>${l}</span></button>${mine.includes(k) && k !== st.tf ? `<button type="button" class="gx-star gx-tfdel" data-tfdel="${k}" aria-label="Quitar ${esc(l)}" title="Quitar este marco">${icon("x", 13)}</button>` : ""}<button type="button" class="gx-star" data-tfstar="${k}" aria-pressed="${st.tfFav.includes(k)}" aria-label="Mostrar ${esc(l)} en la barra" title="Mostrar en la barra">${icon(st.tfFav.includes(k) ? "starOn" : "star", 15)}</button></div>`; };
       const grp = ([g, l]) => { const L = TFS.filter(t => tfGroupOf(t[0]) === g); if (!L.length) return ""; const open = !shut[g] || L.some(t => t[0] === st.tf);
         return `<button type="button" class="gx-tfg" data-tfg="${g}" aria-expanded="${open}">${l}${icon("chev", 13)}</button><div class="gx-tfgl"${open ? "" : " hidden"}>${L.map(row).join("")}</div>`; };
@@ -2738,7 +2761,7 @@
         const sb = e.target.closest("[data-tfstar]");
         if (sb) { e.stopPropagation(); const k = sb.dataset.tfstar, i = st.tfFav.indexOf(k); if (i >= 0) st.tfFav.splice(i, 1); else st.tfFav.push(k); ls.set("tk-tffav", st.tfFav); sb.setAttribute("aria-pressed", String(i < 0)); sb.innerHTML = icon(i < 0 ? "starOn" : "star", 15); renderTfq(); return; }
         const gb = e.target.closest("[data-tfg]");
-        if (gb) { e.stopPropagation(); const sh = ls.get("tk-tfgrp", { tick: true, s: true, range: true }), open = gb.getAttribute("aria-expanded") !== "true"; sh[gb.dataset.tfg] = !open; ls.set("tk-tfgrp", sh); gb.setAttribute("aria-expanded", String(open)); gb.nextElementSibling.hidden = !open; return; }
+        if (gb) { e.stopPropagation(); const sh = ls.get("tk-tfgrp2", { tick: true, range: true }), open = gb.getAttribute("aria-expanded") !== "true"; sh[gb.dataset.tfg] = !open; ls.set("tk-tfgrp2", sh); gb.setAttribute("aria-expanded", String(open)); gb.nextElementSibling.hidden = !open; return; }
         const db = e.target.closest("[data-tfdel]");
         if (db) { e.stopPropagation(); const k = db.dataset.tfdel; ls.set("tk-tfcustom", ls.get("tk-tfcustom", []).filter(x => x !== k)); st.tfFav = st.tfFav.filter(x => x !== k); ls.set("tk-tffav", st.tfFav); const i = TFS.findIndex(t => t[0] === k); if (i >= 0 && !ALL_TF_IN_USE(k)) TFS.splice(i, 1); renderTfq(); db.closest(".gx-mrow").remove(); return; }
         if (e.target.closest("[data-tfaddgo]")) { e.stopPropagation(); const box = POP.querySelector(".gx-tfadd"), n = Math.floor(+box.querySelector("input").value), u = box.querySelector("select").value;
@@ -2888,6 +2911,24 @@
       const base = POP.onclick; // un solo manejador: antes se sumaba uno cada vez que se abría el menú
       POP.onclick = async e => { const d = e.target.closest("[data-tpldel]"); if (!d) return base && base(e); e.stopPropagation(); const n = d.dataset.tpldel; closePop(); if (!(await tkConfirm(`¿Quitar la plantilla «${n}»?`, { ok: "Quitar", danger: true }))) return; const T2 = ls.get("tk-indtpl", {}); delete T2[n]; ls.set("tk-indtpl", T2); mirrorOut("tk-indtpl"); };
     }
+    /* «Más» (···): la barra de arriba lleva solo lo de cada día y lo demás está aquí, con su nombre. Cada botón sigue en la barra,
+       plegado, y la estrella lo saca (se guarda en tk-toppin). Ajustes y pantalla completa van siempre a la vista: lo pidió el dueño. Los que acaban en 1 solo salen aquí cuando no caben en la barra. Para añadir algo: su botón en la barra, una fila aquí y su regla en extra2.css. */
+    const TOPX = [["undo", "Deshacer", '[data-act="undo"]', "Ctrl + Z", 1], ["redo", "Rehacer", '[data-act="redo"]', "", 1], ["bt", "Reproducción", ".gx-rpbtn", "", 1], ["alr", "Crear una alerta", "[data-alr]", "", 1], ["type", "Tipo de gráfico", ".gx-typeb", "", 1],
+      ["cmp", "Comparar con otro mercado", ".g3-cmpb"], ["news", "Noticias del día", ".gx-nwbtn"], ["tpl", "Plantillas de indicadores", ".gx-indtpl"], ["lay", "Varios gráficos y diseños", "#layBtn"],
+      ["find", "Búsqueda rápida", '[data-act="qsearch"]', "Ctrl + K"], ["shot", "Captura y exportar datos", '[data-act="shot"]'], ["full", "Pantalla completa", "#fullBtn", "Mayús + F", 1], ["set", "Ajustes del gráfico", '[data-act="settings"]', "", 1]];
+    const topPins = () => { const l = ls.get("tk-toppin", []); return Array.isArray(l) ? l : []; }, paintPins = () => { $(".gx-top").dataset.pin = topPins().join(" "); };
+    paintPins();
+    function menuMore(btn) {
+      const top = $(".gx-top"), gone = b => !b.offsetWidth || getComputedStyle(b).visibility === "hidden", pins = topPins();
+      const rows = TOPX.map(x => [x, top.querySelector(x[2])]).filter(([x, b]) => b && !(x[4] && !gone(b))), IC = { tpl: "tplMark" };
+      openPop(btn, rows.map(([x, b]) => { const on = pins.includes(x[0]), t = x[0] === "bt" && R.on ? "Salir de la reproducción" : x[1];
+        return `<div class="gx-mrow"><button type="button" class="gx-mi" data-pick="${x[0]}">${IC[x[0]] ? icon(IC[x[0]], 18) : (b.querySelector("svg") || { outerHTML: "" }).outerHTML}<span>${t}</span>${x[3] ? `<small>${x[3]}</small>` : ""}</button>${x[4] ? "" : `<button type="button" class="gx-star" data-pin="${x[0]}" aria-pressed="${on}" aria-label="${on ? "Quitar de" : "Poner en"} la barra: ${x[1]}" title="${on ? "Quitar de la barra" : "Tenerlo siempre en la barra"}">${icon(on ? "starOn" : "star", 15)}</button>`}</div>`; }).join("")
+        + (window.innerWidth > 860 ? `<div class="gx-mnote">La estrella lo deja siempre en la barra.</div>` : ""), k => {
+        const x = TOPX.find(z => z[0] === k), b = x && top.querySelector(x[2]); if (!b) return;
+        setTimeout(() => { if (k === "tpl") menuIndTpl(btn); else if (k === "type") menuType(btn); else b.click(); }, 0); // después de cerrar este menú
+      });
+      POP.dataset.kind = "more"; const base = POP.onclick; POP.onclick = e => { const s = e.target.closest("[data-pin]"); if (!s) return base(e); e.stopPropagation(); const k = s.dataset.pin, l = topPins(); ls.set("tk-toppin", l.includes(k) ? l.filter(z => z !== k) : l.concat(k)); paintPins(); menuMore(btn); };
+    }
     /* Búsqueda rápida (Ctrl + K): mercados, marcos, herramientas, indicadores y acciones del gráfico */
     function modalQuick() {
       const click = q => () => { const b = el.querySelector(q); if (b) b.click(); };
@@ -2918,7 +2959,7 @@
        el indicador (nombre, para qué sirve y su abreviatura), con la estrella para guardarlo en favoritos. Pulsar una
        fila lo añade y la ventana sigue abierta (se puede añadir el mismo varias veces). El buscador busca en todos;
        ↑ ↓ e Intro también funcionan. En el móvil, los tipos pasan a una fila de botones encima de la lista. */
-    const IND_ICON = { Favoritos: "star", "En el gráfico": "candles", Todos: "fx", Tendencia: "segment", Osciladores: "tkSine", Volatilidad: "tkPriceRange", Volumen: "bars", Niveles: "fibonacciLine" };
+    const IND_ICON = { "Con código": "tkCode", Favoritos: "star", "En el gráfico": "candles", Todos: "fx", Tendencia: "segment", Osciladores: "tkSine", Volatilidad: "tkPriceRange", Volumen: "bars", Niveles: "fibonacciLine" };
     let IND_TAB = "Todos";
     function modalInd(tab, onRef) {
       if (tab) IND_TAB = tab;
@@ -2929,11 +2970,12 @@
       const favs = () => (Array.isArray(CFG.indFav) ? CFG.indFav : []).filter(k => IND_BY[k]);
       let q = "", hi = -1, msgT = 0;
       const count = tb => tb === "Favoritos" ? favs().length : tb === "En el gráfico" ? activeInd().length : tb === "Todos" ? IND.length : IND.filter(m => m[3] === tb).length;
-      const side = () => `<div class="gxi-sh">Lo tuyo</div>${["Favoritos", "En el gráfico"].map(sideBtn).join("")}<div class="gxi-sh">Indicadores técnicos</div>${["Todos"].concat(CATS).map(sideBtn).join("")}`;
+      const side = () => `<div class="gxi-sh">Lo tuyo</div>${["Favoritos", "En el gráfico"].concat(COD() ? ["Con código"] : []).map(sideBtn).join("")}<div class="gxi-sh">Indicadores técnicos</div>${["Todos"].concat(CATS).map(sideBtn).join("")}`;
       const sideBtn = tb => `<button type="button" class="gxi-sb" data-tab="${esc(tb)}" aria-current="${!q && tb === IND_TAB}">${icon(IND_ICON[tb] || "fx", 16)}<span>${esc(tb)}</span><i>${count(tb) || ""}</i></button>`;
+      const COD = () => window.TkCode || null; // indicadores con código del usuario (codigo.js)
       const onCount = n => activeInd().filter(x => x.n === n).length;
       const row = m => { const f = favs().includes(m[0]), k = onCount(m[0]);
-        return `<div class="gxi-row${k ? " on" : ""}"><button type="button" class="gxi-add" data-add="${m[0]}" title="Añadir al gráfico"><span class="gxi-t"><b>${esc(m[2])}</b><small>${esc(m[6])}</small></span>${k ? `<span class="gxi-on" title="${k === 1 ? "Ya está en el gráfico" : `Está ${k} veces en el gráfico`}">${icon("check", 13)}${k > 1 ? k : ""}</span>` : ""}<span class="gxi-code">${esc(m[1])}</span></button>
+        return `<div class="gxi-row${k ? " on" : ""}"><button type="button" class="gxi-add" data-add="${m[0]}" title="Añadir al gráfico"><span class="gxi-t"><b>${esc(m[2])}</b><small>${esc(m[6])}</small></span>${k ? `<span class="gxi-on" title="${k === 1 ? "Ya está en el gráfico" : `Está ${k} veces en el gráfico`}">${icon("check", 13)}${k > 1 ? k : ""}</span>` : ""}${m[1] === m[2] ? "" : `<span class="gxi-code">${esc(m[1])}</span>`}</button>${m[3] === "Con código" ? `<button type="button" class="gxi-ib" data-cod="${esc(m[0])}" title="Ver y cambiar el código" aria-label="Ver y cambiar el código de ${esc(m[2])}">${icon("tkCode", 16)}</button>` : ""}
           <button type="button" class="gxi-star" data-fav="${m[0]}" aria-pressed="${f}" aria-label="${f ? "Quitar de favoritos" : "Añadir a favoritos"}" title="${f ? "Quitar de favoritos" : "Añadir a favoritos"}">${icon(f ? "starOn" : "star", 16)}</button></div>`; };
       const mine = () => { const act = activeInd(); return act.length ? act.map((x, i) => { const m = IND_BY[x.n]; if (!m) return ""; const tv = TV(x.n), lab = tv ? (TkInd.label(x) || "").replace(m[1], "").trim() : "";
           return `<div class="gxi-row gxi-mine"><span class="gxi-t"><b>${esc(m[2])}</b><small>${esc(m[1])}${lab ? " · " + esc(lab) : ""}</small></span>
@@ -2948,7 +2990,8 @@
       };
       const list = () => {
         if (!q && IND_TAB === "En el gráfico") return `<div class="gxi-lh">En el gráfico</div>${mine()}`;
-        const L = items();
+        const L = items(), nw = !q && IND_TAB === "Con código" && COD();
+        if (nw) return `<button type="button" class="cod-new" data-cod="">${icon("tkCode", 20)}<span><b>Nuevo indicador con código</b><small>Escríbelo o pega uno en Pine Script, el lenguaje de TradingView</small></span></button>${L.length ? `<div class="gxi-lh">Tus indicadores · ${L.length}</div>${L.map(row).join("")}` : `<div class="gxi-empty"><b>Aún no has creado ninguno</b><span>Dentro tienes ejemplos y una forma de hacerlo sin saber programar.</span></div>`}`;
         const head = q ? `Resultados · ${L.length}` : IND_TAB === "Todos" ? `Todos los indicadores · ${L.length}` : `${IND_TAB} · ${L.length}`;
         if (!L.length) return `<div class="gxi-lh">${esc(head)}</div><div class="gxi-empty">${q ? `<b>Ningún indicador con «${esc(q)}»</b><span>Prueba con su abreviatura (RSI, MACD, EMA…) o con lo que mide.</span>` : `<b>Aún no tienes favoritos</b><span>Pulsa la estrella de un indicador y saldrá aquí.</span>`}</div>`;
         return `<div class="gxi-lh">${esc(head)}</div>${L.map(row).join("")}`;
@@ -2979,7 +3022,8 @@
           else if (e.key === "Enter") { e.preventDefault(); const R = [...L.querySelectorAll(".gxi-add")], b = R[hi >= 0 ? hi : 0]; if (b && (q || hi >= 0)) add(b.dataset.add); }
         };
         DLG.onclick = e => {
-          const t = e.target.closest("[data-tab],[data-add],[data-del],[data-deli],[data-close],[data-iset],[data-fav]"); if (!t) return;
+          const t = e.target.closest("[data-cod],[data-tab],[data-add],[data-del],[data-deli],[data-close],[data-iset],[data-fav]"); if (!t) return;
+          if (t.dataset.cod != null) { closeModal(); COD().edit(me.X, t.dataset.cod); return; }
           if (t.dataset.fav) { const f = favs(), k = t.dataset.fav, on = f.includes(k); CFG.indFav = on ? f.filter(x => x !== k) : f.concat(k); cfgSave(); paint(true); say(on ? "Quitado de favoritos." : "Guardado en favoritos."); return; }
           if (t.dataset.deli != null) { const a = activeInd(); a.splice(+t.dataset.deli, 1); saveInd(a); paint(true); return; }
           if (t.dataset.iset != null && HK.indDialog) { closeModal(); HK.indDialog(+t.dataset.iset); return; }
@@ -2999,10 +3043,7 @@
     /* ---------- ajustes del gráfico (como en las plataformas profesionales) ---------- */
     let SETTAB = "velas", SETAT = "sec", SETQ = ""; // apartado, si en el móvil se ve la lista o un apartado, y lo escrito en el buscador
     const cfgSave = () => { CFG.t = Date.now(); ls.set("tk-cfg", CFG); try { window.dispatchEvent(new Event("tk-land")); } catch (e) { /* nada */ } clearTimeout(cfgSave.tm); cfgSave.tm = setTimeout(() => { try { opts.saveDrawings && opts.saveDrawings("__ajustes", { cfg: CFG, tpl: ls.get("tk-cfgtpl", {}) }, CFG.t); } catch (e) { /* queda en este navegador */ } }, 800); };
-    async function cfgSync() {
-      if (cfgSync.done || !opts.loadDrawings) return; cfgSync.done = true;
-      try { const r = await opts.loadDrawings("__ajustes"); const d = r && r.list; if (d && d.cfg && (d.cfg.t || 0) > (CFG.t || 0)) { Object.keys(CFG).forEach(k => delete CFG[k]); Object.assign(CFG, CFG_DEF, d.cfg); uiMig(CFG, d.cfg); nwMig(CFG, d.cfg); if (d.tpl) ls.set("tk-cfgtpl", d.tpl); ls.set("tk-cfg", CFG); ALL.forEach(x => x.restyle && x.restyle()); } } catch (e) { /* sin conexión */ }
-    }
+    const cfgSync = () => cfgPull(opts.loadDrawings);
     const restyleAll = () => { ALL.forEach(x => { try { x.restyle(); } catch (e) { /* gráfico cerrado */ } }); };
     let SETSNAP = null; // ajustes al abrir la ventana (para «Cancelar»)
     function modalSettings(again, go) {
@@ -3058,8 +3099,8 @@
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="wick" ${CFG.wick !== false ? "checked" : ""}> Mecha</span>${pair("wUp", CFG.up || upD, "wDown", CFG.down || dnD)}</label>
           <div class="gx-quick"><button type="button" class="gx-btn" data-q="tickora">Tickora</button><button type="button" class="gx-btn" data-q="clasica">Verde y rojo</button><button type="button" class="gx-btn" data-q="mono">Blanco y negro</button><button type="button" class="gx-btn" data-q="hueca">Huecas</button></div>
           ${chk("prevClose", "Colorear según el cierre anterior")}`, "alcista bajista huecas")}
-          ${card("Precio en vivo", `${chk("smooth", "Movimiento suave")}
-          ${desc("La vela se desliza de un precio al siguiente en vez de saltar. Los precios son los mismos.")}
+          ${card("Precio en vivo", `${chk("glide", "Movimiento suave")}
+          ${desc("La vela se desliza de un precio al siguiente en vez de saltar. Apagado va a la máxima velocidad; encendido, cada precio se ve hasta 0,3 segundos más tarde.")}
           ${sel("prec", [["auto", "Automáticos"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [String(n), n === 0 ? "Sin decimales" : n + (n === 1 ? " decimal" : " decimales")])], "Decimales del precio")}`, "precision")}`,
         fondo: `${card("Fondo", `<label class="gx-srow"><span class="gx-sl">Color</span><span class="gx-spair">${selI("bgMode", [["solid", "Liso"], ["grad", "Degradado"]])}${col("bg", p.card.length === 7 ? p.card : (DARK ? "#16161d" : "#ffffff"))}${CFG.bgMode === "grad" ? col("bg2", DARK ? "#1d2333" : "#e9edf6") : ""}</span></label>
           ${chk("ethBg", "Otro color con la bolsa cerrada", col("ethCol", CDK() ? "#2a3045" : "#dfe4ee"))}
@@ -3099,8 +3140,8 @@
           ${card("De los indicadores", `${chk("lgInd", "Nombres")}${chk("lgIp", "Sus números (parámetros)")}${chk("lgIv", "Valores")}`)}
           ${card("Aspecto", chk("lgBg", "Fondo detrás de los datos", range("lgBgOp", 10, 100, " %")))}`,
         operar: `${card("Comprar y vender", `${chk("qoShow", "Botones de comprar y vender")}
-          ${chk("oneClick", "Con un solo clic")}${desc("Compra o vende al momento. Si lo quitas, te pide confirmación antes de cada orden.")}
-          ${desc("Van a la cuenta de práctica. Con tu MT5 conectado (programa 2.2), toca «Práctica» para operar en tu MT5: al principio solo en cuentas demo, siempre con stop y respetando tu plan.")}`, "orden operaciones")}
+          ${chk("quick", "Entrar con un solo toque")}${desc("Sin esto, al pulsar Comprar o Vender ves antes la entrada, el stop y el objetivo sobre el gráfico: los mueves y confirmas. Con esto, entra al momento.")}
+          ${desc("Van a la cuenta de práctica. Con tu MT5 conectado (programa 2.2), toca el botón de la cuenta, en la barra de arriba, y elige la tuya: al principio solo en cuentas demo, siempre con stop y respetando tu plan.")}`, "orden operaciones clic confirmar")}
           ${card("En el gráfico", `${chk("showPos", "Posiciones y órdenes")}
           ${chk("execMk", "Flechas donde entraste y saliste")}${desc("Tus operaciones reales del diario y las de práctica de este mercado.")}
           <div class="gx-sind">${chk("execLbl", "Con su precio y resultado")}</div>`, "marcas etiquetas ejecucion")}
@@ -3202,7 +3243,7 @@
       });
     }
     async function shotCopy() {
-      try { const url = ch.getConvertPictureUrl(true, "png", CFG.bg || pal().card), blob = await (await fetch(url)).blob(); await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); hint("Imagen copiada."); }
+      try { if (HK.photo) await HK.photo(true); const url = ch.getConvertPictureUrl(true, "png", CFG.bg || pal().card); if (HK.photo) HK.photo(false); const blob = await (await fetch(url)).blob(); await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); hint("Imagen copiada."); }
       catch (e) { hint("Este navegador no deja copiar imágenes: usa «Descargar la imagen»."); }
       setTimeout(() => hint(""), 2500);
     }
@@ -3237,12 +3278,14 @@
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       hint(`Exportadas ${list.length.toLocaleString("es-ES")} velas y ${cols.length - 1} columnas.`); setTimeout(() => hint(""), 2500);
     }
-    function shot() {
+    async function shot() {
       try {
+        if (HK.photo) await HK.photo(true);
         const url = ch.getConvertPictureUrl(true, "png", CFG.bg || pal().card);
         const a = document.createElement("a"); a.href = url; a.download = `tickora-${st.sym}-${TF_SHORT[st.tf]}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.png`;
         document.body.appendChild(a); a.click(); a.remove();
       } catch (e) { hint("No se pudo guardar la imagen."); setTimeout(() => hint(""), 2500); }
+      if (HK.photo) HK.photo(false);
     }
 
     /* ---------- volver atrás y simuladas ---------- */
@@ -3522,6 +3565,7 @@
       if (t.closest(".gx-dlg") || t.closest(".gx-pop")) { if (t.dataset.sym) { closeModal(); opts.onSymbol ? opts.onSymbol(t.dataset.sym) : inst.setSymbol(t.dataset.sym); } else if (t.hasAttribute("data-close")) closeModal(); return; }
       if (t.dataset.menu === "tf") { POP.hidden ? menuTf(t) : closePop(); return; }
       if (t.dataset.menu === "indtpl") { POP.hidden ? menuIndTpl(t) : closePop(); return; }
+      if (t.dataset.menu === "more") { POP.hidden ? menuMore(t) : closePop(); return; }
       if (t.dataset.tfq) { setTf(t.dataset.tfq); return; }
       if (t.dataset.menu === "type") { POP.hidden ? menuType(t) : closePop(); return; }
       if (t.dataset.more) { menuGroup(t, t.dataset.more); return; }
@@ -3712,6 +3756,11 @@
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
       TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));
+    /* tu MT5 había dejado de responder y ha vuelto: se vuelve a sus precios sin recargar la página */
+    window.addEventListener("tk-mt5-back", function back(e) {
+      if (!document.body.contains(el)) { window.removeEventListener("tk-mt5-back", back); return; } if (R.on || e.detail !== st.sym) return;
+      const a = viewAnchor(); st.prov = pickProv(); setSrc(); ch.setDataLoader(live); ch.resetData(); if (a) whenLoaded(() => setTimeout(() => goAnchor(a), 30));
+    });
     load(); applyInd(); applyScale(); setTimeout(applyRight, 600); restore(); cfgSync(); renderFav(); applyCursor(); renderTfq();
     if (ls.get("tk-notools", false)) el.querySelector(".gx").classList.add("notools");
     if (st.last.cursor === "eraser" || !st.last.cursor) showInGroup("cursor", st.baseCur);
@@ -3736,6 +3785,44 @@
     return { last: last.close, chg: prev ? (last.close - prev) / prev * 100 : null };
   }
   /* velas sueltas para el cuadro de la portada */
-  function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null); }
-  window.TkChart = { mount, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { hold, use: useAs, T: { GROUPS, TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, posInfo }, TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
+  function bars(sym, tf, o) { o = o || {}; const prov = binSym(sym) ? binance() : publico(o.invoke, o.digits != null ? o.digits : guessDigits(sym)); return prov.bars(sym, tf, null, o.last); }
+  /* Un gráfico quieto con el aspecto de cada uno (colores, fondo, tipo de vela, cuadrícula, escala e indicadores), para hacerle
+     una foto (foto.js). Renko, Kagi y parecidos no tienen hora fija y la huella necesita otros datos: ahí van velas.
+     o: { sym, tf, bars, digits, dark, ind: con indicadores ("price": solo los del precio), fetch(tf): velas de otro marco, right: hueco a la derecha en píxeles,
+          span: velas a la vista, range(lo, hi) → [lo, hi] } → { ch, paint(lienzo): todo junto, close() } */
+  function still(el, o) {
+    DARK = !!o.dark; CUR_DIGITS = o.digits; CUR_TF = o.tf;
+    const own = CFG.type, type = NOTIME.includes(own) || own === "footprint" ? "candle_solid" : own; let Y;
+    CFG.type = type; try { Y = styles(); } finally { CFG.type = own; }
+    Object.assign(Y.candle.priceMark.last, { show: false }); Y.candle.priceMark.high.show = Y.candle.priceMark.low.show = false; Y.candle.tooltip.showRule = Y.indicator.tooltip.showRule = "none";
+    Y.xAxis = Object.assign({}, Y.yAxis); // sin la franja del horario y las noticias, que aquí no va
+    const list = type === "ha" ? haList(o.bars) : o.bars, ch = KC.init(el, { locale: "es-ES", timezone: !CFG.tz || CFG.tz === "auto" ? Intl.DateTimeFormat().resolvedOptions().timeZone : CFG.tz, styles: Y, decimalFold: { threshold: 99 } });
+    ch.setFormatter({ formatDate: fmtDate });
+    ch.setSymbol({ ticker: o.sym, pricePrecision: CFG.prec != null && CFG.prec !== "auto" ? +CFG.prec : o.digits, volumePrecision: 0 }); ch.setPeriod(TFS.find(t => t[0] === o.tf)[2]);
+    ch.setDataLoader({ getBars: ({ type: k, callback }) => callback(k === "init" ? list : [], { forward: false, backward: false }) });
+    if (o.ind) indList().forEach(x => {
+      if (x.h || (x.tfs && x.tfs.length && !x.tfs.includes(o.tf))) return;
+      if (o.ind === "price" && !(x.ov || (window.TkInd && TkInd.has(x.n) ? TkInd.SPECS[x.n].ov : IND_BY[x.n][4]))) return; // en pequeño, solo los que van sobre el precio
+      try {
+        if (window.TkInd && TkInd.has(x.n)) { TkInd.create(ch, x, { tf: o.tf, digits: o.digits, sym: o.sym, fetch: o.fetch, list: indList }); return; }
+        const m = IND_BY[x.n], v = { name: x.n, calcParams: x.p && x.p.length ? x.p : m[5] }; if (m[4] || x.ov) { v.paneId = "candle_pane"; ch.createIndicator(v, true); } else ch.createIndicator(v, false);
+      } catch (e) { console.error("indicador", x.n, e); }
+    });
+    if (DRAWN.includes(type)) ch.createIndicator({ name: "TKTYPE", paneId: "candle_pane", extendData: { t: type } }, true);
+    ch.overrideYAxis({ paneId: "candle_pane", name: "normal", reverse: !!CFG.inv, position: CFG.pos === "left" ? "left" : "right", gap: { top: .08, bottom: .08 },
+      createRange: ({ defaultRange: d }) => { const [a, b] = o.range ? o.range(d.from, d.to) : [d.from, d.to], g = (b - a) * .08, f = a - g, t = b + g; return { from: f, to: t, range: t - f, realFrom: f, realTo: t, realRange: t - f, displayFrom: f, displayTo: t, displayRange: t - f }; } });
+    const W = ch.getSize("candle_pane", "main").width; ch.setLayoutOptions({ barSpaceLimit: { min: .5, max: 50 } });
+    ch.setBarSpace(Math.max(.5, Math.min(26, (W - o.right) / o.span))); ch.setOffsetRightDistance(o.right); ch.scrollToRealTime();
+    return { ch,
+      async paint(cv) {
+        const img = new Image(); img.src = ch.getConvertPictureUrl(true, "png", "rgba(0,0,0,0)"); await img.decode();
+        const g = cv.getContext("2d"), k = img.width / el.clientWidth, p = pal(); cv.width = img.width; cv.height = img.height;
+        const c1 = CFG.bg || o.bg || p.card; g.fillStyle = c1; if (CFG.bgMode === "grad") { const q = g.createLinearGradient(0, 0, 0, cv.height); q.addColorStop(0, c1); q.addColorStop(1, CFG.bg2 || (DARK ? "#1d2333" : "#e9edf6")); g.fillStyle = q; } g.fillRect(0, 0, cv.width, cv.height);
+        if (CFG.axBgMode === "own") { const w = ch.getSize("candle_pane", "yAxis").width * k; g.fillStyle = CFG.axBg || (CDK() ? "#20232c" : "#eef1f7"); g.fillRect(CFG.pos === "left" ? 0 : cv.width - w, 0, w, cv.height); }
+        if (CFG.wm) { g.save(); g.globalAlpha = Math.max(2, Math.min(40, +CFG.wmOp || 8)) / 100; g.fillStyle = p.tinta; g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 ${Math.round(cv.width / 14)}px Inter, system-ui, sans-serif`; g.fillText(o.sym + " · " + (TF_SHORT[o.tf] || o.tf), cv.width / 2, cv.height / 2); g.restore(); }
+        g.drawImage(img, 0, 0);
+      },
+      close() { try { KC.dispose(el); } catch (e) { /* ya no está */ } } };
+  }
+  window.TkChart = { mount, still, indList, cfgPull, destroy, quote, bars, digits: guessDigits, sources: { binance, publico, tickEngine }, U: { D: { hold, use: useAs, T: { GROUPS, TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, posInfo }, textW, TXR, TXE, lineH, posShade, postFig, sty, lineSt, textSt, lineTextFigs, fillCol, alpha, boxText, fmtP: v => fmtP(v), dur, PALETTE, get digits() { return CUR_DIGITS; }, get tf() { return CUR_TF; } }, TFS, TF_MS, TF_SHORT, DERIV, tfKind, tfParts, isTR, trAgg, barKey, isExpr, IND, IND_BY, CATS, CFG, pal, styles, aggBars, tidyBars, fmtR, icon, addTf, withDerived, binSym, posLnEvents, TZS: TZLIST, get DARK() { return DARK; }, get CDARK() { return CDK(); } }, get current() { return inst; }, get all() { return Array.from(ALL); } };
 })();

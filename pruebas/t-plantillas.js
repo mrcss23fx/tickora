@@ -14,7 +14,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // ---------- 1. plantillas de indicadores ----------
   await X(() => TkChart.current.X.saveInd(TkInd.migrate([{ n: "EMA", i: { len: 21 } }, { n: "RSI", i: { len: 9 } }]).list)); await wait(300);
   const indBtn = await page.$('[data-menu="indtpl"]'); ok("botón de plantillas de indicadores", !!indBtn);
-  await page.click('[data-menu="indtpl"]'); await wait(150);
+  await page.evaluate(() => document.querySelector('[data-menu="indtpl"]').click()); await wait(150);
   const m1 = await X(() => [...document.querySelectorAll(".gx-pop .gx-mi span")].map(s => s.textContent));
   ok("menú: guardar, y plantillas de Tickora", m1[0] === "Guardar plantilla de indicadores…" && m1.includes("Momento · RSI y MACD"), m1);
   await page.click('.gx-pop [data-pick="save"]'); await ask("Mis medias", { checks: [0] });
@@ -22,15 +22,15 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok("guardada con su mercado", T1["Mis medias"] && T1["Mis medias"].list.length === 2 && T1["Mis medias"].sym === sym && !T1["Mis medias"].tf, T1);
   ok("va también a la cuenta (con las de dibujos)", await X(() => !!(TkChart.current.X.tplAll()["@ind"] || {})["Mis medias"]));
   await X(() => TkChart.current.X.saveInd([])); await wait(200);
-  await page.click('[data-menu="indtpl"]'); await wait(150); await page.click('.gx-pop [data-pick="use:Mis medias"]'); await wait(400);
+  await page.evaluate(() => document.querySelector('[data-menu="indtpl"]').click()); await wait(150); await page.click('.gx-pop [data-pick="use:Mis medias"]'); await wait(400);
   const a1 = await X(() => TkChart.current.X.activeInd().map(x => x.n + ":" + JSON.stringify(x.i)));
   ok("se carga igual", a1.join() === 'EMA:{"len":21},RSI:{"len":9}', a1);
-  await page.click('[data-menu="indtpl"]'); await wait(150); await page.click('.gx-pop [data-pick="save"]'); await page.fill(".tk-askn input", "Mis medias"); await page.click(".tk-askn-o"); await wait(120);
+  await page.evaluate(() => document.querySelector('[data-menu="indtpl"]').click()); await wait(150); await page.click('.gx-pop [data-pick="save"]'); await page.fill(".tk-askn input", "Mis medias"); await page.click(".tk-askn-o"); await wait(120);
   const sub = await X(() => ({ b: (document.querySelector(".tk-askn-o") || {}).textContent, w: (document.querySelector(".tk-askn-w") || {}).textContent }));
   ok("mismo nombre: pregunta si sustituir", sub.b === "Sustituir" && /sustituirla/.test(sub.w), sub); await page.click(".tk-askn-o"); await wait(120);
-  await page.click('[data-menu="indtpl"]'); await wait(150); await page.click('.gx-pop [data-pick="pre:1"]'); await wait(400);
+  await page.evaluate(() => document.querySelector('[data-menu="indtpl"]').click()); await wait(150); await page.click('.gx-pop [data-pick="pre:1"]'); await wait(400);
   ok("plantilla de Tickora: RSI y MACD", (await X(() => TkChart.current.X.activeInd().map(x => x.n).join())) === "RSI,MACD");
-  await page.click('[data-menu="indtpl"]'); await wait(150); await page.click('.gx-pop [data-tpldel="Mis medias"]'); await yes();
+  await page.evaluate(() => document.querySelector('[data-menu="indtpl"]').click()); await wait(150); await page.click('.gx-pop [data-tpldel="Mis medias"]'); await yes();
   ok("quitar con confirmación", !(await X(() => JSON.parse(localStorage.getItem("tk-indtpl") || "{}")["Mis medias"])));
 
   // ---------- 2. plantillas de ajustes del gráfico ----------
@@ -60,11 +60,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   ok("y los borra", (await X(() => TkChart.current.X.ch.getOverlays({ groupId: "draw" }).length)) === 0);
 
   // ---------- 4. diseños de varios gráficos ----------
-  await page.click("#layBtn").catch(() => {}); await wait(250);
+  await page.evaluate(() => document.querySelector('#layBtn').click()); await wait(250);
   if (await page.$("#laySave")) {
     await page.click("#laySave"); await ask("Mi diseño");
     ok("diseño de gráficos guardado", await X(() => !!JSON.parse(localStorage.getItem("tk-layouts") || "{}")["Mi diseño"]));
-    await page.click("#layBtn").catch(() => {}); await wait(200); if (!(await page.$('[data-laydel="Mi diseño"]'))) { await page.click("#layBtn"); await wait(200); }
+    await page.evaluate(() => document.querySelector('#layBtn').click()); await wait(200); if (!(await page.$('[data-laydel="Mi diseño"]'))) { await page.evaluate(() => document.querySelector('#layBtn').click()); await wait(200); }
     await page.click('[data-laydel="Mi diseño"]'); await yes();
     ok("diseño de gráficos quitado con confirmación", !(await X(() => JSON.parse(localStorage.getItem("tk-layouts") || "{}")["Mi diseño"])));
   } else ok("menú de varios gráficos", false);
