@@ -2267,12 +2267,17 @@ function mt5Provider(sym){
         const un=pub.subscribe(s,tf,cb),tm=setInterval(()=>{const z=TRADE.m[lg];if(z&&z.at>off+2000&&Date.now()-off>Math.min(600000,30000*Math.pow(3,MT5BACK.n))){clearInterval(tm);MT5BACK.n++;window.dispatchEvent(new CustomEvent("tk-mt5-back",{detail:s}))}},5000);
         return()=>{clearInterval(tm);un&&un()};
       }
-      const beat=()=>{TRADE.prov={k:ms+"|"+(lg||""),t:Date.now()};sb.rpc("bridge_watch_set",{p_sym:ms,p_tf:tf,p_login:lg}).then(()=>{},()=>{})},hb=setInterval(beat,20000);
+      let hid=0,asleep=false;const beat=()=>{if(asleep)return;TRADE.prov={k:ms+"|"+(lg||""),t:Date.now()};sb.rpc("bridge_watch_set",{p_sym:ms,p_tf:tf,p_login:lg}).then(()=>{},()=>{})},hb=setInterval(beat,20000);
       // programa 2.1: cada segundo llegan las dos últimas velas y los ticks de ese segundo; los ticks se reproducen con su ritmo
       // y, al acabar, manda la vela de MT5. Con programas anteriores solo llegan las velas (una vez por segundo).
       const E=TkChart.sources.tickEngine(tf,cb,v=>+(+v).toFixed(d));if(lastBar[tf])E.seed(lastBar[tf],0);
       const ch=sb.channel("live-"+S.user.id+"-"+Date.now()).on("postgres_changes",{event:"*",schema:"public",table:"bridge_live",filter:"user_id=eq."+S.user.id},p=>{const r=p.new;if(!r||r.sym!==ms||r.tf!==tf)return;E.ticks(Array.isArray(r.ticks)?r.ticks:[],(r.bars||[]).map(toBar))}).subscribe();
-      return ()=>{clearInterval(hb);TRADE.prov.t=0;sb.removeChannel(ch);E.stop()};
+      // con la página escondida más de 5 minutos dejamos de pedir el precio (cada uno es un mensaje que se paga). Con una entrada de práctica
+      // abierta no, para no perder su stop. Al volver, el gráfico pide otra vez las velas y no queda ningún hueco
+      const rest=()=>{clearTimeout(hid);hid=setTimeout(()=>{if(!document.hidden)return;const c=window.TkChart&&TkChart.current,h=c&&c.hk;if(h&&h.P&&h.P.list.some(p=>p.mode==="live"))return rest();asleep=true;TRADE.prov.t=0},300000)};
+      const vis=()=>{if(document.hidden)return rest();clearTimeout(hid);if(asleep){asleep=false;beat();window.dispatchEvent(new CustomEvent("tk-mt5-back",{detail:s}))}};
+      document.addEventListener("visibilitychange",vis);if(document.hidden)rest();
+      return ()=>{clearTimeout(hid);document.removeEventListener("visibilitychange",vis);clearInterval(hb);TRADE.prov.t=0;sb.removeChannel(ch);E.stop()};
     }
   };
 }

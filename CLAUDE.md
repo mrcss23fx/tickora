@@ -63,6 +63,8 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Un enlace con la sesión de otra persona no cambia de cuenta (`LINK_IN` en `index.html`).
   - Topes por persona, grupos cerrados y tablas sin acceso sin sesión: `supabase/migraciones/2027-01-02_seguridad.sql`.
   - Todo texto que venga de fuera (bróker, mercado, noticias, notas) se pinta con `esc()`.
+- **Gasto de mensajes en vivo** (2-ene-2027): cada escritura en una tabla en directo es un mensaje y el plan tiene un cupo al mes. `bridge_sync` solo escribe si hay algo nuevo (y una señal cada 8 s), y el precio de MetaTrader descansa con la página escondida 5 minutos, salvo con una entrada de práctica abierta (`mt5Provider`). Al volver se piden las velas otra vez. Prueba: `pruebas/t-ahorro.js`.
+- **Copias de seguridad**: función `copia` (una al día, 14 días, almacén privado `copias`) y `copias/recuperar.js`. Lee `copias/LEEME.md`. Una tabla nueva entra sola; si no hace falta guardarla, ponla en `FUERA`. Nunca subas una copia aquí. Prueba: `tests/copias.test.js`.
 - `ajustes-nube.js`: copia a la cuenta los ajustes que solo vivían en el navegador (fondo, colores, tema, vista de Inicio…) y los recupera en uno nuevo. Si añades un ajuste nuevo en `localStorage` que cueste elegir, ponlo en su lista `KEYS`.
 - `foto.js` (`tests/foto.test.js`, `pruebas/t-foto.js`): la foto de cada operación en su ficha (`#op/…`), con el gráfico de Tickora y el aspecto de cada uno: colores, fondo, tipo de vela, indicadores y dibujos (2-ene-2027, lo pidió el dueño en lugar de la captura de MetaTrader).
   - No se guarda: la pinta `TkChart.still` (`grafico.js`) al abrir la ficha. Un ajuste nuevo del gráfico que cambie su aspecto tiene que valer también ahí.
