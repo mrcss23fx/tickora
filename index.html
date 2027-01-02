@@ -2153,6 +2153,7 @@ function calcEntry(){
   const riskMoney=bal*p.riskPct/100, lossPerLot=Math.abs(e-s)/info.ts*info.tv;
   let lots=Math.floor((riskMoney/lossPerLot)/info.vstep+1e-9)*info.vstep;
   if(info.vmax)lots=Math.min(lots,info.vmax);
+  const top=!prac&&lsGet("tk-qomode","sim")==="mt5"&&TRADE.m[bLogin(S.bridge)];if(top&&+top.d.max>0)lots=Math.min(lots,+top.d.max);   // operando en tu MT5, el mismo lote que en el gráfico
   if(lots<info.vmin){out.msg=`El stop está demasiado lejos para tu riesgo: ni el mínimo de ${num(info.vmin,2)} lotes cabe en tu ${fmtPct(p.riskPct)}.`;out.tooFar=true;return out}
   out.ok=true;out.lots=lots;out.riskPct=lots*lossPerLot/bal*100;out.riskMoney=lots*lossPerLot;out.cur=cur;return out;
 }

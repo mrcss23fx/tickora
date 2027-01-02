@@ -219,6 +219,7 @@
       const p = st.prov || {}; if (R.on) return "Práctica · " + ((p.label || "").split(" · ")[0] || "");
       if (p.id === "spread") return "Spread · fórmula entre mercados";
       if (/binance/i.test(p.id || p.label || "")) return "Binance · en vivo";
+      if (/no responde/.test(p.label || "")) return "Precio público"; // tu MT5 está cerrado: lo que se ve no es suyo
       if (/mt5/i.test(p.id || "") || /MT5/.test(p.label || "")) return "Tu MT5 · en vivo";
       if (p.fast) return "En vivo · " + p.fast;
       return p.delayed ? "Precio público · 10–15 min de retraso" : p.live ? "Precio público · en vivo" : "Precio público · al momento";
