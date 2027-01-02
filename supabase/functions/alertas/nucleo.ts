@@ -490,7 +490,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
   /* la pasada de cada minuto */
   const t0 = Date.now();
-  if (S.vapid_public && S.vapid_private) webpush.setVapidDetails("mailto:avisos@tickora.app", S.vapid_public, S.vapid_private);
+  if (S.vapid_public && S.vapid_private) webpush.setVapidDetails("https://mrcss23fx.github.io/tickora/", S.vapid_public, S.vapid_private);
   const q = sb.from("alerts").select("*").eq("active", true);
   const { data: alerts, error } = body.only ? await q.eq("id", body.only) : await q.order("last_check", { ascending: true, nullsFirst: true }).limit(2000);
   if (error) return json({ error: error.message }, 500);

@@ -2203,7 +2203,7 @@ function livePrice(sym,price){
    mercados se miran (si nadie avisa en 45 s, deja de pedirlos). Con la pestaña oculta más de 30 s se suelta el canal. */
 const VIVO={subs:new Map(),timer:null,hid:null};
 function vivoWatch(){const syms=[...VIVO.subs.keys()];if(!syms.length||!S.user||!sb)return;sb.rpc("vivo_watch",{p_syms:syms.slice(0,8)}).then(()=>{},()=>{})}
-function vivoJoin(sym,v){v.ch=sb.channel("vivo:"+sym).on("broadcast",{event:"t"},m=>{const t=m&&m.payload&&m.payload.t;if(Array.isArray(t))v.fns.forEach(f=>{try{f(t)}catch(e){}})}).subscribe()}
+function vivoJoin(sym,v){v.ch=sb.channel("vivo:"+sym,{config:{private:true}}).on("broadcast",{event:"t"},m=>{const t=m&&m.payload&&m.payload.t;if(Array.isArray(t))v.fns.forEach(f=>{try{f(t)}catch(e){}})}).subscribe()}
 const vivoTicks={subscribe(sym,fn){
   if(!sb)return()=>{};sym=String(sym||"").toUpperCase();if(!/^[A-Z0-9._-]{1,24}$/.test(sym))return()=>{};
   let v=VIVO.subs.get(sym);if(!v){v={fns:new Set(),ch:null};VIVO.subs.set(sym,v);if(!document.hidden)vivoJoin(sym,v)}

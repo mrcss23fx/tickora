@@ -1,4 +1,4 @@
-// Seguridad: un enlace con la sesión de otra persona no te cambia de cuenta, y nada se carga de otras webs.
+// Seguridad: un enlace con la sesión de otra persona no te cambia de cuenta, nada se carga de otras webs y el precio en vivo va por canal privado.
 const { open } = require("./harness");
 const b = o => Buffer.from(JSON.stringify(o)).toString("base64url"), now = Math.floor(Date.now() / 1000);
 const OTRO = { id: "00000000-0000-0000-0000-0000000000ff", aud: "authenticated", role: "authenticated", email: "otra@example.invalid", user_metadata: { name: "Otra" }, app_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
@@ -10,6 +10,9 @@ let fail = false; const ok = (c, m, x) => { if (!c) fail = true; console.log(c ?
   const fuera = await page.evaluate(() => [...document.scripts].filter(s => s.src && !s.src.startsWith(location.origin)).map(s => s.src)); ok(!fuera.length, "no se carga código de otras webs", fuera);
   const bloquea = await page.evaluate(() => new Promise(r => { const s = document.createElement("script"); s.src = "https://ejemplo.invalid/x.js"; document.addEventListener("securitypolicyviolation", e => r(e.violatedDirective), { once: true }); s.onload = () => r("cargado"); document.head.append(s); setTimeout(() => r("nada"), 2000); }));
   ok(/script-src/.test(bloquea), "y si alguien lo intenta, el navegador lo impide", bloquea);
+  const ch = await page.evaluate(() => TKAPP.sb.getChannels().filter(c => /vivo:/.test(c.topic)).map(c => c.params.config.private));
+  await page.evaluate(() => { location.hash = "#analizar"; }); await page.waitForTimeout(3000);
+  const ch2 = await page.evaluate(() => TKAPP.sb.getChannels().filter(c => /vivo:/.test(c.topic)).map(c => c.params.config.private)).catch(() => ch); ok(ch2.length && ch2.every(x => x === true), "el precio en vivo usa un canal privado", ch2);
   await ctx.route(/auth\/v1\/user/, r => r.fulfill({ json: (r.request().headers().authorization || "").includes(jwt) ? OTRO : {} }));
   const p2 = await ctx.newPage(); await p2.goto(LINK); await p2.waitForSelector(".tk-askn-m", { timeout: 15000 });
   const s = await p2.evaluate(() => ({ mail: TKAPP.S.user.email, txt: document.querySelector(".tk-askn-m").textContent, hash: location.hash })); ok(s.mail === "demo@tickora.app" && /otra cuenta/.test(s.txt) && !/access_token/.test(s.hash), "con tu sesión abierta, el enlace de otra cuenta no hace nada y avisa", s);
