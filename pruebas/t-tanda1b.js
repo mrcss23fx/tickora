@@ -16,7 +16,7 @@ const { open } = require("./harness");
     const p3 = TkChart.all.find(x => x.key === "p3"); return { principal: X.ch.getOverlays({ groupId: "draw" }).length, panel4: p3.X.ch.getOverlays({ groupId: "draw" }).length }; });
   console.log("con «Dibujos» sincronizados:", JSON.stringify(await draw()));
   await page.evaluate(() => { const L = JSON.parse(localStorage.getItem("tk-lay")); L.sync.draw = 0; localStorage.setItem("tk-lay", JSON.stringify(L)); });
-  await page.click("#layBtn"); await page.waitForTimeout(200);
+  await page.evaluate(() => document.querySelector('#layBtn').click()); await page.waitForTimeout(200);
   await page.evaluate(() => { const c = document.querySelector('[data-sync="draw"]'); c.checked = false; c.dispatchEvent(new Event("change")); }); await page.waitForTimeout(1200);
   console.log("sin sincronizar (el panel 4 tiene los suyos):", JSON.stringify(await page.evaluate(() => { const p3 = TkChart.all.find(x => x.key === "p3"); return { panel4: p3.X.ch.getOverlays({ groupId: "draw" }).length, clave: p3.drawKey }; })));
   console.log("errores:", errors.filter(e => !/TUNNEL|WebSocket|Failed to load|ERR_|503/.test(e)).slice(0, 5));

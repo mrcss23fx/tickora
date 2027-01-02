@@ -31,13 +31,23 @@ async function rutas(ctx) {
   // horario abierto todo el día para que la hora a la que se pasa la prueba no cuente
   const load = async (sel, extra) => { await page.goto("about:blank"); await page.goto("http://localhost:8123/#inicio"); await page.evaluate(([s, x]) => { localStorage.setItem("tk-acct", s); localStorage.setItem("tk-qomode", '"sim"'); Object.entries(x || {}).forEach(([k, v]) => localStorage.setItem(k, JSON.stringify(v))); }, [sel, extra]);
     await page.goto("about:blank"); await page.goto("http://localhost:8123/#analizar"); await page.waitForSelector(".gx-qo .gx-qb", { timeout: 20000 }); await page.waitForTimeout(2200); await page.evaluate(() => { const P = TKAPP.S.basePlan; P.wins = [{ start: "00:00", end: "23:59" }]; P.start = "00:00"; P.end = "23:59"; P.maxTrades = 9; }); };
-  const hint = () => page.$eval(".gx-hint", e => e.textContent), mode = async () => { await page.click(".gx-qo [data-qo=mode]"); await page.waitForTimeout(500); }, bar = () => page.$eval(".gx-qo", e => e.innerText.replace(/\s+/g, " "));
+  const hint = () => page.$eval(".gx-hint", e => e.textContent), menu = async () => { await page.click(".gx-acslot [data-qo=mode]"); await page.waitForTimeout(200); return page.$eval(".gx-pop", e => e.innerText.replace(/\s+/g, " ")); }, mode = async k => { await menu(); await page.click(`.gx-pop [data-pick="${k || "a1"}"]`); await page.waitForTimeout(500); }, bar = () => page.evaluate(() => [".gx-acslot", ".gx-qo"].map(q => document.querySelector(q).innerText.replace(/\s+/g, " ")).join(" "));
   const buy = async () => { await page.click(".gx-qo .gx-qb"); await page.waitForTimeout(700); }, go = async () => { await page.evaluate(() => document.querySelector('[data-en="ok"]').click()); /* el aviso «Cerca de la pérdida diaria» puede estar encima */ await page.waitForTimeout(900); };
 
   const PARTE = process.env.PARTE || "";
   if (PARTE !== "practica") {
-  await load(""); await mode(); ok(/2 cuentas de MetaTrader abiertas/.test(await hint()), "con dos cuentas abiertas pide elegir una: " + await hint());
-  await load("p:live"); await mode(); ok(/cuenta de práctica/.test(await hint()), "con la práctica elegida lo explica: " + await hint());
+  await load(""); const m0 = await menu(); ok(/Práctica Con precios/.test(m0) && /FTMO 100k/.test(m0) && /Demo MetaQuotes/.test(m0) && /Conectar una cuenta/.test(m0), "el botón de la cuenta enseña la práctica y todas las de MetaTrader: " + m0);
+  await page.click(".gx-acslot [data-qo=mode]"); ok(await page.$eval(".gx-pop", e => e.hidden), "tocarlo otra vez cierra la lista");
+  await buy(); ok(await page.evaluate(() => !!TkChart.current.hk.draft()), "hay una entrada preparada en la práctica"); await mode("a1");
+  ok(await page.evaluate(() => !TkChart.current.hk.draft()) && !st.sent.length, "al cambiar de cuenta, lo que estabas preparando se quita y no se envía nada");
+  ok(/MT5 demo FTMO 100k/i.test(await bar()) && await page.evaluate(() => TKAPP.S.acctSel) === "a1", "con dos abiertas, eliges una y el botón lo dice: " + await bar());
+  await page.evaluate(() => { const z = TKAPP.S.accts.find(x => x.id !== "a1" && x.number === "70001234"); window.__d = z.id; }); const dk = await page.evaluate(() => window.__d); await mode(dk); ok(await page.evaluate(() => TkChart.current.X.opts.trade.state("EURUSD").login) === D, "de una cuenta de MetaTrader se pasa a otra de un toque");
+  await mode("p:live"); ok(/Operas en Práctica/i.test(await bar()) && await page.evaluate(() => localStorage.getItem("tk-qomode")) === '"sim"', "y se vuelve a la práctica: " + await bar());
+  const old = st.accts, oldK = st.keys; st.accts = [old[0], Object.assign({}, old[1], { updated_at: iso(Date.now() - 6e5) })]; await load(""); const m1 = await menu(); await page.click('.gx-pop [data-pick="a1"]'); await page.waitForTimeout(300);
+  ok(/MetaTrader cerrado/.test(m1) && /abre MetaTrader/.test(await hint()) && /Operas en Práctica/i.test(await bar()), "una cuenta cerrada lo dice y no te cambia: " + await hint());
+  st.accts = [old[0], Object.assign({}, old[1], { data: Object.assign({}, old[1].data, { demo: 0 }) })]; await load(""); await mode("a1"); ok(/Dinero real FTMO 100k/i.test(await bar()) && /dinero de verdad/.test(await hint()) && await page.$(".gx-acslot .gx-qlive"), "una real se distingue y avisa: " + await hint());
+  await page.evaluate(() => { localStorage.setItem("tk-acct", ""); }); st.accts = old; await page.goto("about:blank"); await page.goto("http://localhost:8123/#analizar"); await page.waitForSelector(".gx-acslot [data-qo=mode]", { timeout: 20000 }); await page.waitForTimeout(3000); ok(/Elige cuenta/.test(await bar()) && !await page.$(".gx-qo .gx-qb"), "si no hay una elegida, no deja comprar: " + await bar());
+  await load("p:live"); await mode("a1"); ok(/FTMO 100k/.test(await bar()), "con la práctica elegida arriba, también se cambia desde aquí");
 
   st.watch.length = 0; await load("a1"); await mode(); ok(/FTMO 100k/.test(await hint() + await bar()), "dice en qué cuenta operas: " + await hint());
   await buy(); const txt = await page.evaluate(() => (document.querySelector(".en-card:not([hidden])") || document.querySelector(".en-en")).innerText.replace(/\s+/g, " ")); await go();

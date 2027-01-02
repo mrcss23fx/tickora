@@ -260,7 +260,7 @@
       if (on) await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     };
 
-    HK.prepare = prepare; HK.draft = () => D;
+    HK.prepare = prepare; HK.draft = () => D; HK.dropDraft = cancel;
     /* menú del gráfico y botón «+» del precio: comprar o vender a ese precio */
     HK.orderItems = (v, pt) => {
       const s = src(), px = s.px(true); if (s.why || px == null) return []; const low = v < px;

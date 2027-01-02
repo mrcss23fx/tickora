@@ -21,7 +21,7 @@
     b0.set(me, () => { try { const L = X.ch.getDataList(), v = X.ch.getVisibleRange(); return [L[Math.max(0, v.from)].timestamp, L[Math.min(L.length - 1, v.to - 1)].timestamp]; } catch (e) { return null; } });
     const { st, $ } = X, top = $(".gx-top"), rp = top && top.querySelector(".gx-rpbtn"); if (!rp) return;
     const b = document.createElement("button"); b.type = "button"; b.className = "gx-tb gx-nwbtn"; b.title = "Noticias del día que elijas"; b.setAttribute("aria-label", "Noticias"); b.setAttribute("aria-haspopup", "dialog"); b.setAttribute("aria-expanded", "false");
-    b.innerHTML = SV(CAL) + "<span>Noticias</span>"; rp.after(b);
+    b.innerHTML = SV(CAL) + "<span>Noticias</span>"; (top.querySelector(".gx-layslot") || rp).before(b);
     const o = { day: null, mine: true, sel: null };
     const now = () => X.R.on ? (X.R.picking || !X.bar() ? null : X.bar().timestamp) : Date.now();
     const cur = e => e.country === "ALL" || !window.TkG2 || TkG2.curOf(st.sym).includes(e.country);

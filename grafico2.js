@@ -559,7 +559,6 @@
     if (main) {
       qo = document.createElement("div"); qo.className = "gx-qo"; canvas.appendChild(qo);
       qo.addEventListener("click", e => { const b = e.target.closest("[data-qo]"); if (!b) return; e.stopPropagation(); const t = b.dataset.qo;
-        if (t === "mode" && HK.qoReal) { HK.qoReal.toggle(); paintQo(); return; }
         if ((t === "buy" || t === "sell") && X.opts.onEnter && canvas.clientWidth >= 700) X.opts.onEnter(t); // en el móvil el panel taparía las líneas
         if (t === "buy" || t === "sell") { HK.enter(t); return; }
         if (HK.qoReal && HK.qoReal.on()) { if (t === "ticket") HK.qoReal.ticket(); return; } // con tu MT5 (grafico4.js)
@@ -570,15 +569,15 @@
     const hold = el => { if (!el) return; el.addEventListener("pointerdown", () => { press = Date.now(); }, true); ["pointerup", "pointercancel"].forEach(n => window.addEventListener(n, offPress, true)); };
     function offPress() { if (press) setTimeout(() => { press = 0; if (document.body.contains(me.el)) paintPanel(); }, 60); } // y lo que no se pintó, ahora
     const pressing = () => press && Date.now() - press < 1500;
-    hold(qo);
+    hold(qo); HK.hold = hold;
     function paintQo() {
-      if (!qo || pressing()) return; qo.hidden = (U.CFG || {}).qoShow === false;
+      if (!qo || pressing()) return; if (HK.qoReal) HK.qoReal.paint(); qo.hidden = (U.CFG || {}).qoShow === false;
       if (U.isExpr && U.isExpr(st.sym)) { qo.innerHTML = `<span class="gx-qi">Spread: solo para analizar, no se opera.</span>`; return; }
       if (HK.qoReal && HK.qoReal.on() && !R.on) { const h = HK.qoReal.html(); if (h != null) { if (qo.innerHTML !== h) qo.innerHTML = h; return; } }
       const px = nowPrice(), a = acct(); if (px == null) { qo.innerHTML = ""; return; }
       const d = (atrNow() || px * 0.002) * 1.5, rm = a.bal * a.riskPct / 100, lots = lotsFor(px, px - d, rm), sp = slipPx();
       const chQ = chNow();
-      qo.innerHTML = `${chQ ? `<span class="gx-qtag gx-qreto" title="${esc(chQ.label)}: estas operaciones cuentan para el reto">Reto</span>` : HK.qoReal && HK.qoReal.avail() && !R.on ? `<button type="button" class="gx-qtag gx-qtog" data-qo="mode" title="Las operaciones de aquí son de práctica. Pulsa para operar en tu MT5">Práctica</button>` : `<span class="gx-qtag" title="Las operaciones de aquí son de práctica: no tocan tu cuenta real">Práctica</span>`}<button type="button" class="gx-qs" data-qo="sell"><small>VENDER</small>${fmtP(px - sp)}</button><span class="gx-qm">${lots ? nf(lots, 2) : "1 R"}</span><button type="button" class="gx-qb" data-qo="buy"><small>COMPRAR</small>${fmtP(px + sp)}</button>
+      qo.innerHTML = `${HK.qoReal && HK.qoReal.avail() && !R.on ? "" : chQ ? `<span class="gx-qtag gx-qreto" title="${esc(chQ.label)}: estas operaciones cuentan para el reto">Reto</span>` : `<span class="gx-qtag" title="Las operaciones de aquí son de práctica: no tocan tu cuenta real">Práctica</span>`}<button type="button" class="gx-qs" data-qo="sell"><small>VENDER</small>${fmtP(px - sp)}</button><span class="gx-qm">${lots ? nf(lots, 2) : "1 R"}</span><button type="button" class="gx-qb" data-qo="buy"><small>COMPRAR</small>${fmtP(px + sp)}</button>
         <button type="button" class="gx-qt" data-qo="ticket" title="Orden con precio, stop y objetivo" aria-label="Nueva orden">${I(IC.ticket, 15)}</button><span class="gx-qi">1 R = ${money(rm, a.cur)}${lots ? "" : " · stop a 1,5 ATR"}</span>`;
     }
     function ticket(btn) {
@@ -609,7 +608,7 @@
       /* plegado no ocupa nada (ni la barra de pestañas): se abre desde el botón «Posiciones y órdenes» de la barra de la derecha */
       X.bpToggle = on => { const o = on == null ? !bp.classList.contains("open") : !!on; bp.classList.toggle("open", o); { const ob = X.$(".gx-operar"); if (ob) ob.setAttribute("aria-pressed", String(o)); } ls.set("tk-bpopen", o); paintPanel(); setTimeout(() => ch.resize(), 50); };
       bp.addEventListener("click", e => {
-        const t = e.target.closest("button,[data-bpt]"); if (!t) return;
+        const t = e.target.closest("button,[data-bpt]"); if (!t) return; if (t.dataset.qo === "mode" && HK.qoReal) { e.stopPropagation(); HK.qoReal.menu(t); return; }
         if (t.dataset.bpt) { tab = t.dataset.bpt; ls.set("tk-bptab", tab); bp.classList.add("open"); ls.set("tk-bpopen", true); paintPanel(); setTimeout(() => ch.resize(), 50); return; }
         if (t.dataset.bptog != null) { bp.classList.toggle("open"); ls.set("tk-bpopen", bp.classList.contains("open")); paintPanel(); setTimeout(() => ch.resize(), 50); return; }
         const p = P.list.find(z => z.id === t.dataset.id);
@@ -631,7 +630,7 @@
       const isOpen = bp.classList.contains("open");
       const tabs = [["pos", `Posiciones${open.length ? " (" + open.length + ")" : ""}`], ["ord", `Órdenes${pend.length ? " (" + pend.length + ")" : ""}`], ["hist", "Historial"], ["acct", "Cuenta"], ["rep", R.on ? "Informe" : "Resumen"]].concat(HK.alertTab ? [["alr", HK.alertTab()]] : []);
       const head = `<div class="gx-bph"><button type="button" class="gx-bpt" data-bptog aria-expanded="${isOpen}" title="${isOpen ? "Plegar" : "Desplegar"}">${I(isOpen ? IC.down : IC.up, 14)}</button>${tabs.map(([k, l]) => `<button type="button" class="gx-bptab" data-bpt="${k}" aria-pressed="${isOpen && tab === k}">${l}</button>`).join("")}
-        <span class="gx-bps">${a.ch ? "Reto · " + esc(a.ch.label) : R.on ? (a.session ? "Sesión «" + esc(a.session.name || "") + "»" : "Backtesting") : "Cuenta de práctica"} · Saldo <b>${money(a.bal, a.cur)}</b>${open.length ? ` · Abiertas <b class="${flo >= 0 ? "up" : "dn"}">${money(flo, a.cur)}</b>` : ""}${day.length ? ` · Hoy <b>${fmtR(dayR)}</b>` : ""}</span></div>`;
+        <span class="gx-bps">${HK.qoReal && HK.qoReal.avail() && !R.on ? HK.qoReal.link() : a.ch ? "Reto · " + esc(a.ch.label) : R.on ? (a.session ? "Sesión «" + esc(a.session.name || "") + "»" : "Backtesting") : "Cuenta de práctica"} · Saldo <b>${money(a.bal, a.cur)}</b>${open.length ? ` · Abiertas <b class="${flo >= 0 ? "up" : "dn"}">${money(flo, a.cur)}</b>` : ""}${day.length ? ` · Hoy <b>${fmtR(dayR)}</b>` : ""}</span></div>`;
       let body = "";
       if (isOpen) {
         const th = cols => `<tr>${cols.map(c => `<th>${c}</th>`).join("")}</tr>`;
