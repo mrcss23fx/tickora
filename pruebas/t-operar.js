@@ -57,6 +57,10 @@ async function rutas(ctx) {
   ok(await page.evaluate(() => TkChart.current.X.opts.trade.half("US100.cash", .1) === 0 && TkChart.current.X.opts.trade.half("US100.cash", .3) === .1), "la mitad respeta el lote mínimo (0,1 no se parte)");
   ok(await page.evaluate(() => TkChart.current.X.opts.trade.state("NAS100", 20900).msym) === "US100.cash", "NAS100 es «US100.cash» en ese bróker"); ok(await page.evaluate(() => !TkChart.current.X.opts.trade.state("NQ1!", 20900).ok), "un futuro no se confunde con el índice");
 
+  // una de fondeo sin el permiso de su empresa: solo se apunta
+  const g = await page.evaluate(() => { const S = TKAPP.S, a = S.accts.find(x => x.id === "a1"), T = TkChart.current.X.opts.trade, cmd = { op: "open", kind: "mkt", side: "buy", sym: "EURUSD.r", e: 1.08425, sl: 1.08325, lots: .1 }, was = a.orders; a.orders = ""; const r = { st: T.state("EURUSD"), ck: T.check(cmd), li: T.accounts().find(x => x.key === "a1"), dm: T.accounts().find(x => x.key !== "a1" && x.mt5) }; a.orders = was; return Object.assign(r, { back: T.state("EURUSD").ok }); });
+  const nS = st.sent.length; ok(!g.st.ok && /solo se apunta/.test(g.st.why) && /tiene que permitir/.test(g.ck) && /solo se apunta/.test(g.li.why) && !g.dm.why && g.back && st.sent.length === nS, "una cuenta de fondeo sin el sí de su empresa no envía órdenes, y lo dice: " + g.st.why);
+
   // la de fondeo, cerca de su pérdida máxima del día (5 % = 5.000): lleva −4.950
   await page.evaluate(n => { const S = TKAPP.S, a = S.accts.find(x => x.number === n); a.dailyDD = 5; a.dailyU = "%"; a.maxDD = 10; a.maxU = "%"; S.basePlan.dayLimitR = 99; const t = new Date(); S.allTrades.push({ id: "mt5:" + n + ":9", account: n, symbol: "EURUSD.r", side: "buy", status: "closed", profit: -4950, commission: 0, swap: 0, r: -9, open_time: t.toISOString(), close_time: t.toISOString() }); }, F);
   const n0 = st.sent.length; await page.waitForTimeout(1100); await page.evaluate(() => { const T = TkChart.current.X.opts.trade; T.state("EURUSD").acct.bal = 95050; }); await buy(); await go();

@@ -31,6 +31,12 @@
     for (let n = Math.max(3, k.length - 4); n < k.length; n++) { const a = k.slice(0, n), b = k.slice(n); if (n >= 6 && !/^\d/.test(b) && has(a)) return a; }
     return s;
   }
+  /* Cuentas de céntimos: MetaTrader llama USC al céntimo de dólar y EUC al de euro, así que 10 $ salen como 1.000 USC.
+     unit("USC") → { cur: "USD", k: 100 }: la moneda de verdad y cuántas unidades de la cuenta hacen una. Las cuentas de MT5 se hacen
+     siempre en lo que manda MT5 (saldo, pérdidas y lotes van en la misma unidad); solo se divide al enseñarlo o al juntarlo con otra cuenta. */
+  const CENT = { USC: "USD", USX: "USD", EUC: "EUR", GBC: "GBP", GBX: "GBP", AUC: "AUD", NZC: "NZD" };
+  const unit = cur => { const c = String(cur || "").toUpperCase(), r = CENT[c]; return r ? { cur: r, k: 100 } : { cur: c, k: 1 }; };
+  const isCent = cur => unit(cur).k > 1;
   /* dinero que se gana o se pierde de un precio a otro */
   const cash = (info, from, to, lots) => info && +info.ts > 0 && +info.tv > 0 && isFinite(from) && isFinite(to) && lots > 0 ? Math.abs(from - to) / info.ts * info.tv * lots : null;
   /* el lote que se puede pedir: redondeado hacia abajo al paso del bróker; 0 si no llega al mínimo */
@@ -63,6 +69,6 @@
     });
     return { list: out, changed: ch };
   }
-  G.TkOperar = { mergePos, symFor, mktOf, cash, step, half, tfNear, limits, WATCH: ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"], DIARY: ["1m", "3m", "5m", "15m", "30m", "45m", "1h", "2h", "4h", "1d", "1w"] };
+  G.TkOperar = { mergePos, symFor, mktOf, unit, isCent, cash, step, half, tfNear, limits, WATCH: ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"], DIARY: ["1m", "3m", "5m", "15m", "30m", "45m", "1h", "2h", "4h", "1d", "1w"] };
   if (typeof module !== "undefined") module.exports = G.TkOperar;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -214,6 +214,7 @@
   let mt = false, d3 = false;
 
   /* ---------- los ejercicios ---------- */
+  const curN = c => TkOperar.isCent(c) ? "céntimos" : esc(c || "");
   const balOf = () => { const b = A.planRiskBal && A.planRiskBal(); return b && +b.bal > 0 ? { bal: +b.bal, cur: b.cur } : { bal: 10000, cur: "USD" }; };
   function newEx(k, only) {
     const kind = M.F[k].ej, w = D && D.cur && D.cur.k === k ? D.cur : null, Tr = w ? scope(w.acct) : S.trades || [], B = balOf(), o = opt(); if (w) o.gap = w.gap; let list;
@@ -235,7 +236,7 @@
   }
   function explain(x, a) {
     if (X.kind === "alejar") return `Con el stop a ${x.a} puntos arriesgabas ${pc(x.rp)}. A ${x.b} puntos la distancia es ${num(x.x, 1).replace(/,0$/, "")} veces mayor, así que la pérdida también: <b>${pc(x.good)}</b>.`;
-    if (X.kind === "lotes") { const m = v => `${num(v, 0)} ${esc(x.cur || "")}`; return `Tu riesgo es ${pc(x.rp)} de ${m(x.bal)}: <b>${m(x.money)}</b>. Con ese stop, cada lote pierde ${m(x.per)}. ${num(x.money, 0)} ÷ ${num(x.per, 0)} = <b>${num(x.lots, 2)} ${esc(x.u)}</b>.${x.did && x.did > x.lots * 1.15 ? ` Ese día pusiste ${num(x.did, 2)}: arriesgaste ${num(x.did / x.lots, 1)} veces más.` : x.opts[a] > x.lots ? ` Con ${num(x.opts[a], 2)} habrías arriesgado ${m(x.opts[a] * x.per)}.` : ""}`; }
+    if (X.kind === "lotes") { const m = v => `${num(v, 0)} ${curN(x.cur)}`; return `Tu riesgo es ${pc(x.rp)} de ${m(x.bal)}: <b>${m(x.money)}</b>. Con ese stop, cada lote pierde ${m(x.per)}. ${num(x.money, 0)} ÷ ${num(x.per, 0)} = <b>${num(x.lots, 2)} ${esc(x.u)}</b>.${x.did && x.did > x.lots * 1.15 ? ` Ese día pusiste ${num(x.did, 2)}: arriesgaste ${num(x.did / x.lots, 1)} veces más.` : x.opts[a] > x.lots ? ` Con ${num(x.opts[a], 2)} habrías arriesgado ${m(x.opts[a] * x.per)}.` : ""}`; }
     const t = x.x.t, res = +t.r > 0 ? `ganaste ${rr(+t.r)}` : +t.r < 0 ? `perdiste ${num(-t.r, 1)} R` : "quedaste en cero";
     if (X.k === "prisa") return x.stop ? `Ese día entraste a los ${pl(Math.round(x.mins), "minuto", "minutos")} de perder y ${res}.${+t.r > 0 ? " Esa vez salió bien, pero fue suerte: juzga la decisión, no el resultado." : ""}` : `Habías esperado y la entrada estaba dentro de tu plan. Ese día ${res}.${+t.r < 0 ? " Perder así también es hacerlo bien." : ""}`;
     const F1 = M.F[X.k], v = VF[t.id];
@@ -262,7 +263,7 @@
     const opts = X.kind === "decide" ? t.ans : X.kind === "alejar" ? x.opts.map(pc) : x.opts.map(v => `${num(v, 2)} ${esc(x.u)}`);
     const main = X.kind === "decide" ? `<div class="mj-chips">${chips(x).map(c => tag(esc(c))).join("")}</div><div class="mj-chart" id="mjChart"></div>`
       : X.kind === "alejar" ? `<div class="mj-case"><p>Entraste con el stop a <b>${x.a} puntos</b> y un riesgo del <b>${pc(x.rp)}</b>.</p><p>El precio va en tu contra y lo alejas a <b>${x.b} puntos</b>.</p><div class="mj-dist"><span>Antes</span><i style="width:${x.a / x.b * 100}%"></i><span>Ahora</span><i class="now" style="width:100%"></i></div></div>`
-      : `<div class="mj-case"><div class="mj-kv"><span>Mercado</span><b>${esc(x.sym)}</b></div><div class="mj-kv"><span>Entrada</span><b>${fp(x.sym, x.e)}</b></div><div class="mj-kv"><span>Stop</span><b>${fp(x.sym, x.s)}</b></div><div class="mj-kv"><span>Cuenta</span><b>${num(x.bal, 0)} ${esc(x.cur || "")}</b></div><div class="mj-kv"><span>Tu riesgo</span><b>${pc(x.rp)}</b></div></div>`;
+      : `<div class="mj-case"><div class="mj-kv"><span>Mercado</span><b>${esc(x.sym)}</b></div><div class="mj-kv"><span>Entrada</span><b>${fp(x.sym, x.e)}</b></div><div class="mj-kv"><span>Stop</span><b>${fp(x.sym, x.s)}</b></div><div class="mj-kv"><span>Cuenta</span><b>${num(x.bal, 0)} ${curN(x.cur)}</b></div><div class="mj-kv"><span>Tu riesgo</span><b>${pc(x.rp)}</b></div></div>`;
     return `<div class="mj mj-ex"><div class="mj-eh">${back}<div><h1>${t.q}</h1><div class="small muted">${X.only ? "Ese momento, otra vez" : `${X.i + 1} de ${n}`} · ${own1 ? "un momento tuyo de verdad" : "ejemplo para practicar"}</div></div></div>
       ${X.only ? "" : `<div class="mj-prog" aria-hidden="true">${X.list.map((_, i) => `<i class="${i <= X.i ? "on" : ""}"></i>`).join("")}</div>`}
       <div class="mj-eg"><div class="mj-em">${main}</div><div class="mj-c mj-ea" aria-live="polite">${done ? `<div class="mj-res"><i class="${ok ? "ok" : "no"}">${I(ok ? CHECK : CROSS, 16)}</i><h2>${X.kind === "decide" ? (ok ? "Bien: " : "No: ") + (M.F[X.k].exit ? ((X.k === "aguantas") === x.stop ? "tocaba cerrarla" : "tocaba dejarla") : x.stop && VERD[X.k] ? VERD[X.k] : x.stop ? (X.k === "prisa" ? "tocaba esperar" : X.k === "cansado" ? "tocaba ir con cuidado" : X.k === "horario" ? "tocaba dejarlo" : "tocaba parar") : X.k === "cansado" ? "podías operar normal" : "podías entrar") : ok ? "Exacto" : `Era ${X.kind === "alejar" ? pc(x.good) : num(x.lots, 2) + " " + esc(x.u)}`}</h2></div><p class="mj-p">${explain(x, a)}</p>${btn(X.i + 1 < n ? "Siguiente" : X.only ? "Terminar" : "Ver cómo ha ido", "data-mjnext", 1)}`

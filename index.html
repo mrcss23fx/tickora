@@ -1009,15 +1009,15 @@ body.bt-mode .live-only{display:none!important}
 <script src="lib/supabase-2.117.3.js"></script>
 <script src="config.js"></script>
 <script src="lib/klinecharts-10.1.0.js"></script>
-<script src="operar-motor.js?v=2"></script>
+<script src="operar-motor.js?v=3"></script>
 <script src="precios-motor.js?v=2"></script>
 <script src="precios.js?v=2"></script>
-<script src="grafico.js?v=97"></script>
+<script src="grafico.js?v=98"></script>
 <script src="noticias-datos.js?v=1"></script>
 <script src="grafico2.js?v=34"></script>
 <script src="grafico3.js?v=27"></script>
-<script src="grafico4.js?v=6"></script>
-<script src="entradas.js?v=3"></script>
+<script src="grafico4.js?v=7"></script>
+<script src="entradas.js?v=4"></script>
 <script src="grafico5.js?v=26"></script>
 <script src="grafico6.js?v=5"></script>
 <script src="indicadores.js?v=17"></script>
@@ -1090,8 +1090,13 @@ function prefU(){const m=(typeof S!=="undefined"&&S.user&&S.user.user_metadata)|
 function fxLoad(){let c=null;try{c=JSON.parse(localStorage.getItem("tk-fx")||"null")}catch(e){}if(c&&c.rates)FXR=c.rates;if(c&&Date.now()-c.t<12*36e5)return;
   const get=u=>fetch(u).then(r=>r.ok?r.json():null);get("https://api.frankfurter.dev/v1/latest").catch(()=>null).then(j=>j&&j.rates?j:get("https://api.frankfurter.app/latest")).then(j=>{if(!j||!j.rates)return;const had=!!FXR;FXR=Object.assign({EUR:1},j.rates);try{localStorage.setItem("tk-fx",JSON.stringify({t:Date.now(),rates:FXR}))}catch(e){}if(!had&&typeof render==="function"&&S.user)render()}).catch(()=>{})}
 let FXR=null;
-function fx(v,from,to){if(v==null||!isFinite(v))return null;from=(from||"").toUpperCase();if(!from||!to||from===to)return v;if(!FXR||!FXR[from]||!FXR[to])return null;return v/FXR[from]*FXR[to]}
-function tradeCur(){const c={};((typeof S!=="undefined"&&S.trades)||[]).forEach(t=>{if(t.currency)c[t.currency.toUpperCase()]=(c[t.currency.toUpperCase()]||0)+1});const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return k||null}
+function fx(v,from,to){if(v==null||!isFinite(v))return null;from=(from||"").toUpperCase();if(!from||!to||from===to)return v;
+  const a=TkOperar.unit(from),b=TkOperar.unit(to);v=v/a.k*b.k;if(a.cur===b.cur)return v;   // cuentas de céntimos: 1.000 USC son 10 $
+  if(!FXR||!FXR[a.cur]||!FXR[b.cur])return null;return v/FXR[a.cur]*FXR[b.cur]}
+function tradeCur(){const c={};((typeof S!=="undefined"&&S.trades)||[]).forEach(t=>{if(t.currency){const k=TkOperar.unit(t.currency).cur;c[k]=(c[k]||0)+1}});const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];return k||null}
+/* ¿lo que se ve es casi todo de céntimos? Entonces los importes pequeños llevan decimales: sin ellos, 0,30 $ saldría como «0 $» */
+function centView(){const T=(typeof S!=="undefined"&&S.trades)||[],m=centView.m;if(m&&m.T===T&&m.n===T.length)return m.v;const v=T.length>0&&T.filter(t=>TkOperar.isCent(t.currency)).length*2>T.length;centView.m={T,n:T.length,v};return v}
+const whole=v=>{const a=Math.abs(v);return centView()&&a<100?num(a,2):num(Math.round(a),0)};
 function dispCur(){const p=prefU(),tc=tradeCur();if(p.cur!=="auto"){if(tc&&tc!==p.cur&&!(FXR&&FXR[tc]&&FXR[p.cur]))return tc;return p.cur}return tc||"EUR"}
 let ONER={k:"",v:null};
 /* 1 R = el riesgo de tu plan (o de la cuenta) × tu saldo real (MT5 o el tamaño de la cuenta). Así el límite del día
@@ -1099,7 +1104,7 @@ let ONER={k:"",v:null};
 let ONERS=null;
 let PRB={t:0,v:null};function planRiskBal(){if(Date.now()-PRB.t<400)return PRB.v;PRB={t:Date.now(),v:planRiskBal0()};return PRB.v}
 function planRiskBal0(){const P=S.basePlan||S.plan||{},L=[];try{const sa=selAcct();if(sa&&sa.a&&sa.a.prac){const v=+sa.a.bal>0?+sa.a.bal:+sa.a.size;if(v)return{risk:+P.riskPct||.5,bal:v,cur:sa.a.currency||"USD"}}else if(sa&&sa.a)L.push(sa.a);acctList().forEach(x=>{if(x&&x.a&&!/archivada|perdida/.test(x.a.status||""))L.push(x.a)})}catch(e){}
-  for(const a of L){const br=bridgeOf(a.number),i=(br&&br.last_info)||{},bal=+i.balance>0?+i.balance:(+a.size>0?+a.size:0);if(bal)return{risk:+a.risk||+P.riskPct||.5,bal,cur:i.currency||a.currency||"USD"}}
+  for(const a of L){const br=bridgeOf(a.number),i=(br&&br.last_info)||{},mt=+i.balance>0,bal=mt?+i.balance:(+a.size>0?+a.size:0);if(bal)return{risk:+a.risk||+P.riskPct||.5,bal,cur:(mt?i.currency:a.currency)||a.currency||"USD"}}
   const b=(S.bridges||[]).find(x=>x.last_info&&+x.last_info.balance>0);if(b)return{risk:+P.riskPct||.5,bal:+b.last_info.balance,cur:b.last_info.currency||"USD"};return null}
 function oneRSrc(){oneR();return ONERS}
 function oneR(){const T=(typeof S!=="undefined"&&S.trades)||[],c=dispCur(),pr=planRiskBal(),k=c+"|"+T.length+"|"+(S.selAcct||"")+"|"+(FXR?1:0)+"|"+JSON.stringify(pr);if(ONER.k===k)return ONER.v;
@@ -1122,8 +1127,8 @@ function mFor(r,m){if(m===undefined){const o=oneR();m=o==null||r==null?null:r*o}
 function fmtV(r,m){if(r==null||!isFinite(r))return "—";if(!moneyOn())return fmtR(r);m=mFor(r,m);if(m==null||!isFinite(m))return fmtR(r);return `<span class="mv">${fmtMoney(m)}<tk-r>${fmtR(r)}</tk-r></span>`}
 function fmtVt(r,m){if(r==null||!isFinite(r))return "—";if(!moneyOn())return fmtR(r);m=mFor(r,m);if(m==null||!isFinite(m))return fmtR(r);return fmtMoney(m)+" ("+fmtR(r)+")"}
 const fmtVabs=r=>fmtV(Math.abs(r)).replace('<span class="mv">+','<span class="mv">').replace("<tk-r>+","<tk-r>").replace(/^\+/,"");
-const fmtMs=(r,m)=>{if(!moneyOn())return fmtR(r);m=mFor(r,m);if(m==null||!isFinite(m))return fmtR(r);const c=dispCur(),v=Math.round(m);return (v>0?"+":v<0?"−":"")+num(Math.abs(v),0)+"\u00a0"+(CURS[c]||c)};
-const fmtLim=(r,short)=>{const o=oneR(),rt=num(r,1).replace(/,0$/,"");if(!(moneyOn()&&o!=null))return num(r,1)+" R";const m=Math.round(r*o),c=dispCur();return num(m,0)+"\u00a0"+(CURS[c]||c)+(short?"":" ("+rt+" R)")};
+const fmtMs=(r,m)=>{if(!moneyOn())return fmtR(r);m=mFor(r,m);if(m==null||!isFinite(m))return fmtR(r);const c=dispCur(),w=whole(m),v=/[1-9]/.test(w)?m:0;return (v>0?"+":v<0?"−":"")+w+"\u00a0"+(CURS[c]||c)};
+const fmtLim=(r,short)=>{const o=oneR(),rt=num(r,1).replace(/,0$/,"");if(!(moneyOn()&&o!=null))return num(r,1)+" R";const c=dispCur();return whole(r*o)+"\u00a0"+(CURS[c]||c)+(short?"":" ("+rt+" R)")};
 fxLoad();
 const fmtPct=p=>p==null?"—":num(p,p<1?2:1).replace(/,?0+$/,"")+" %";
 const hhmm=t=>t?new Date(t).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}):"—";
@@ -1478,7 +1483,9 @@ const SVG=(p,sz=18,w=1.8)=>`<svg width="${sz}" height="${sz}" viewBox="0 0 20 20
 const IC2={chart:'<path d="M6 3v14M14 5v12"/><rect x="4" y="6" width="4" height="7"/><rect x="12" y="8" width="4" height="6"/>',cal:'<rect x="3" y="4" width="14" height="13" rx="2"/><path d="M3 8h14M7 2v4M13 2v4"/>',info:'<circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.5v.01"/>',dots:'<circle cx="10" cy="4.5" r="1.3" fill="currentColor"/><circle cx="10" cy="10" r="1.3" fill="currentColor"/><circle cx="10" cy="15.5" r="1.3" fill="currentColor"/>',arrow:'<path d="M4 10h12M11 5l5 5-5 5"/>',check:'<path d="M4.5 10.5l3.5 3.5 7.5-8"/>',flame:'<path d="M10 2c2 3 5 4.5 5 9a5 5 0 01-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3 0-5 1-7.5z"/>',trophy:'<path d="M6 3h8v4a4 4 0 01-8 0zM6 5H3a3 3 0 003 3M14 5h3a3 3 0 01-3 3M10 11v3M7 17h6"/>',lock:'<rect x="4" y="9" width="12" height="9" rx="2"/><path d="M7 9V6a3 3 0 016 0v3"/>'};
 function greet(){const h=new Date().getHours();return h<14?"Buenos días":h<21?"Buenas tardes":"Buenas noches"}
 function inSession(p){const m=minOfDate(Date.now());return planWins(p).some(([a,b])=>m>=a&&m<b)}
-function money(v,cur){try{return Number(v).toLocaleString("es-ES",{style:"currency",currency:cur||"EUR",maximumFractionDigits:2})}catch(e){return num(v,2)+" "+(cur||"")}}
+/* en la moneda de verdad: lo de una cuenta de céntimos sale en dólares o euros; centsOf añade lo que enseña MetaTrader */
+const centsOf=(v,cur)=>TkOperar.isCent(cur)?`<small> ${num(v,0)} céntimos</small>`:"";
+function money(v,cur){const u=TkOperar.unit(cur);v=v/u.k;cur=u.cur;try{return Number(v).toLocaleString("es-ES",{style:"currency",currency:cur||"EUR",maximumFractionDigits:2})}catch(e){return num(v,2)+" "+(cur||"")}}
 function dayInfo(){
   const byDay={};S.trades.filter(t=>t.status==="closed"&&t.open_time).forEach(t=>{const k=dayKey(t.open_time);(byDay[k]=byDay[k]||[]).push(t)});
   const days=Object.keys(byDay).sort().map(k=>({k,list:byDay[k],r:byDay[k].reduce((a,t)=>a+(t.r||0),0),ok:byDay[k].every(t=>evaluate(t).good)}));
@@ -1709,9 +1716,9 @@ function acctSwitch(cls){
 function acctCard({a,b}){
   const x=acctStats(a), on=isLive(b), hide=inSession(S.plan), i=(b&&b.last_info)||{};
   const head=`<div class="between" style="align-items:flex-start;gap:10px"><div class="row" style="gap:12px;min-width:0"><span class="aic">${SVG(ICA[a.type]||ICA.otra,20)}</span><div style="min-width:0"><b class="anum" style="font-size:17px">${esc(a.name||(a.number?"#"+a.number:"Cuenta"))}</b><div class="abro">${esc(a.broker||"Sin bróker")}${a.number?" · #"+esc(a.number):""}</div></div></div>
-    <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${a.type?`<span class="tag">${ATIPO[a.type]}</span>`:`<span class="tag warn">Sin datos</span>`}${a.type==="fondeo"&&a.phase?`<span class="tag">${AFASE[a.phase]}</span>`:""}${a.status&&a.status!=="activa"?`<span class="tag muted">${AEST[a.status]}</span>`:""}</div></div>`;
+    <div class="row" style="gap:6px;flex-wrap:wrap;justify-content:flex-end">${a.type?`<span class="tag">${ATIPO[a.type]}</span>`:`<span class="tag warn">Sin datos</span>`}${a.type==="fondeo"&&a.phase?`<span class="tag">${AFASE[a.phase]}</span>`:""}${TkOperar.isCent(i.currency||a.currency)?`<span class="tag">Céntimos</span>`:""}${a.status&&a.status!=="activa"?`<span class="tag muted">${AEST[a.status]}</span>`:""}</div></div>`;
   const conn=`<div class="ast ${on?"on":""}" style="font-size:13.5px"><span class="dot" style="${b?"":"background:var(--borde)"}"></span>${b?(on?"Conectada a MT5":"MT5 sin señal"):"Sin conectar a MT5"}</div>`;
-  const nums=`<div class="anums"><div><span>Operaciones</span><b>${x.st.n}</b></div><div><span>Acierto</span><b>${x.st.win==null?"—":num(x.st.win,0)+"%"}</b></div><div><span>Resultado</span><b>${x.st.n?fmtV(x.sum, x.msum):"—"}</b></div><div><span>Saldo</span><b>${hide?SVG(IC2.lock,14)+" Oculto":i.balance!=null?esc(money(i.balance,i.currency)):nOr(a.size)?esc(money(a.size,a.currency))+"<small> inicial</small>":"—"}</b></div></div>`;
+  const nums=`<div class="anums"><div><span>Operaciones</span><b>${x.st.n}</b></div><div><span>Acierto</span><b>${x.st.win==null?"—":num(x.st.win,0)+"%"}</b></div><div><span>Resultado</span><b>${x.st.n?fmtV(x.sum, x.msum):"—"}</b></div><div><span>Saldo</span><b>${hide?SVG(IC2.lock,14)+" Oculto":i.balance!=null?esc(money(i.balance,i.currency))+centsOf(i.balance,i.currency):nOr(a.size)?esc(money(a.size,a.currency))+"<small> inicial</small>":"—"}</b></div></div>`;
   const key=acctKey({a}),cur=S.acctSel===key;
   const acts=a.id?`<div class="row" style="gap:8px;flex-wrap:wrap">${cur?`<span class="tag" style="height:36px;padding:0 14px">${SVG(IC2.check,14,2.4)} La estás viendo</span>`:`<button type="button" class="btn" data-ause="${esc(key)}" style="height:36px;font-size:13.5px">Usar esta cuenta</button>`}<button type="button" class="btn2" data-aedit="${esc(a.id)}" style="height:36px">Editar</button></div>`:`<button type="button" class="btn" data-anew="${esc(a.number)}" style="height:38px">Añadir sus datos</button>`;
   return `<article class="card stack acc2 ${S.acctSel===acctKey({a})?"cur":""}" style="gap:14px">${head}${conn}${nums}${goalsBlock(a,x)}${acts}</article>`;
@@ -1726,7 +1733,10 @@ const ATPL={
   vacio:{target:"",targetU:"%",dailyDD:"",dailyU:"%",maxDD:"",maxU:"%",minDays:"",maxTradesDay:"",goals:[]}
 };
 function acctForm(){
-  const e=S.acctEdit, a=e==="new"?Object.assign({type:"fondeo",status:"activa",currency:"USD",phase:"f1",fresh:1},ATPL.reto):typeof e==="object"?e:(S.accts||[]).find(x=>x.id===e)||{};
+  const e=S.acctEdit, a=e==="new"?Object.assign({type:"fondeo",status:"activa",currency:"USD",phase:"f1",fresh:1},ATPL.reto):{...(typeof e==="object"?e:(S.accts||[]).find(x=>x.id===e)||{})};
+  /* de céntimos: el tamaño se escribe en dólares o euros, no en lo que enseña MetaTrader */
+  const u=TkOperar.unit(a.currency);if(u.k>1){if(nOr(a.size))a.size=String(Math.round(nOr(a.size))/u.k);a.currency=u.cur}
+  const cent=u.k>1||TkOperar.isCent(((bridgeOf(a.number)||{}).last_info||{}).currency);
   const v=k=>esc(a[k]==null?"":String(a[k])), opt=(m,cur)=>Object.entries(m).map(([k,l])=>`<option value="${k}" ${cur===k?"selected":""}>${l}</option>`).join("");
   return `<form class="card stack aform" id="acctForm" data-tipo="${a.type||"fondeo"}" data-fresh="${a.fresh?1:""}" style="gap:16px">
     <div class="between"><h2 class="h2b">${a.id?"Editar cuenta":"Añadir cuenta"}</h2><button type="button" class="link" id="acctCancel">Cancelar</button></div>
@@ -1735,10 +1745,11 @@ function acctForm(){
       <label class="field"><span>Nombre</span><input class="input" name="name" value="${v("name")}" placeholder="p. ej. Reto 100k" maxlength="40"></label>
       <label class="field"><span><span class="only-fondeo">Empresa de fondeo</span><span class="not-fondeo">Bróker</span></span><input class="input" name="broker" value="${v("broker")}" maxlength="40"></label>
       <label class="field"><span>Número de cuenta</span><input class="input" name="number" value="${v("number")}" inputmode="numeric" maxlength="20" placeholder="el de MetaTrader"></label>
-      <label class="field"><span><span class="only-fondeo">Tamaño de la cuenta</span><span class="not-fondeo">Saldo inicial</span></span><input class="input" name="size" value="${v("size")}" inputmode="decimal" placeholder="10000"></label>
+      <label class="field"><span><span class="only-fondeo">Tamaño de la cuenta</span><span class="not-fondeo">Saldo inicial</span></span><input class="input" name="size" value="${v("size")}" inputmode="decimal" placeholder="${cent?"10":"10000"}">${cent?`<small class="muted">Es una cuenta de céntimos: ponlo en ${a.currency==="EUR"?"euros":a.currency==="GBP"?"libras":"dólares"}. Si MetaTrader dice 1.000, son 10.</small>`:""}</label>
       <label class="field"><span>Divisa</span><select class="input" name="currency">${["USD","EUR","GBP","CHF"].map(c=>`<option ${a.currency===c?"selected":""}>${c}</option>`).join("")}</select></label>
       <label class="field"><span>Estado</span><select class="input" name="status">${opt(AEST,a.status||"activa")}</select></label>
     </div>
+    <label class="check only-fondeo" style="cursor:pointer;font-size:14px;gap:12px"><input type="checkbox" name="orders" value="1" ${a.orders?"checked":""} style="width:18px;height:18px;margin:1px 0 0;flex:none"><span><b style="color:var(--tinta)">Mi empresa me deja enviar órdenes desde Tickora</b><br>Márcalo solo si te lo ha confirmado. Si no, Tickora apunta tus operaciones pero no envía ninguna, para que no pierdas la cuenta.</span></label>
     <fieldset class="fset"><legend>Objetivos y límites</legend>
       <div class="row" style="gap:8px;flex-wrap:wrap;align-items:center"><span class="small muted">Empezar con:</span>${[["reto","Reto de fondeo típico"],["propia","Cuenta propia prudente"],["demo","Demo de práctica"],["vacio","Vacío"]].map(([k,l])=>`<button type="button" class="chipb" data-tpl="${k}">${l}</button>`).join("")}</div>
       <div class="fgrid">
@@ -1801,7 +1812,7 @@ function acctRowsHtml(list){const p=S.plan,hide=inSession(p);return list.map(({a
       <a class="amore" href="#cuentas" aria-label="Ver la cuenta">${SVG(IC2.dots,18)}</a></div>`;
     return `<div class="arow"><div style="min-width:0"><div class="row" style="gap:8px;flex-wrap:wrap"><b class="anum">${esc(a.name||"#"+(a.number||"—"))}</b>${a.type?`<span class="tag">${ATIPO[a.type]}${a.type==="fondeo"&&a.phase?" · "+AFASE[a.phase]:""}</span>`:`<a class="tag warn" href="#cuentas">Añadir datos</a>`}</div><div class="abro">${esc(a.broker||i.broker||"Bróker")}${a.name&&a.number?" · #"+esc(a.number):""}</div></div>
       <div class="ast ${on?"on":""}"><span class="dot" style="${b?"":"background:var(--borde)"}"></span>${b?(on?"Conectada":"Sin señal"):"Sin MT5"}</div>
-      <div class="abal2"><div>Saldo: <b>${hide?"———":i.balance!=null?esc(money(i.balance,i.currency)):nOr(a.size)?esc(money(a.size,a.currency)):"—"}</b></div><div>Hoy: <b class="acc">${fmtV(x.today, x.mToday)}</b></div></div>
+      <div class="abal2"><div>Saldo: <b>${hide?"———":i.balance!=null?esc(money(i.balance,i.currency))+centsOf(i.balance,i.currency):nOr(a.size)?esc(money(a.size,a.currency)):"—"}</b></div><div>Hoy: <b class="acc">${fmtV(x.today, x.mToday)}</b></div></div>
       <a class="amore" href="#cuentas" aria-label="Ver la cuenta">${SVG(IC2.dots,18)}</a></div>`}).join("")}
 function acctRows(){
   const one=selAcct();
@@ -2284,6 +2295,8 @@ const TRADE={m:{},started:false,hb:null,hbKey:"",prov:{k:"",t:0},ref:0};   // m:
 const bVer=b=>parseFloat((b&&b.last_info&&b.last_info.version)||"0");
 /* Con varias cuentas de MetaTrader abiertas (la tuya, la de fondeo…), cada orden va a la que tienes elegida arriba.
    Con «Todas las cuentas» solo se opera si hay una abierta: con dos, hay que elegir. Devuelve { b, login, a } o { why }. */
+/* En una cuenta de fondeo solo se envían órdenes si su empresa lo permite: lo marca cada uno en Cuentas. Sin eso, Tickora solo la apunta */
+const noOrders=a=>!!a&&a.type==="fondeo"&&!a.orders;
 function tradeTarget(){
   const sel=selAcct(),reg=n=>(S.accts||[]).find(x=>String(x.number||"")===n)||null,name=a=>"«"+acctName(a)+"»";
   if(sel&&sel.a.prac)return{why:"Tienes elegida una cuenta de práctica. Toca el botón de la cuenta y elige en cuál quieres operar."};
@@ -2324,14 +2337,15 @@ function tradeLimits(t,z,c,day){
   const e=+c.price||+c.e||(q&&q.s===c.sym?+(c.side==="buy"?q.a:q.b):0)||(x?+x.p:0),risk=TkOperar.cash(x,e,+c.sl,+c.lots);if(!(risk>0))return"";
   let at=0;(z.d.pos||[]).forEach(p=>{const m=+p[5]>0?TkOperar.cash(inf(p[1]),+p[4],+p[5],+p[3]):null;at+=Math.min(0,m!=null?m*((+p[5]-+p[4])*(+p[2]===1?-1:1)>=0?1:-1):+p[7]||0)});
   (z.d.ord||[]).forEach(o=>{const m=+o[5]>0?TkOperar.cash(inf(o[1]),+o[4],+o[5],+o[3]):null;if(m)at-=m});
-  const r=TkOperar.limits({bal:+z.d.bal,net:day.net,atStops:at,risk,size:a.size,day:a.dailyDD,dayU:a.dailyU,max:a.maxDD,maxU:a.maxU,one:+z.d.bal*(+day.P.riskPct||.5)/100});if(!r)return"";
-  const f=v=>{try{return v.toLocaleString("es-ES",{style:"currency",currency:z.d.cur||"USD",maximumFractionDigits:0})}catch(er){return Math.round(v)+" "+(z.d.cur||"")}};
+  const r=TkOperar.limits({bal:+z.d.bal,net:day.net,atStops:at,risk,size:fx(nOr(a.size),a.currency,z.d.cur||a.currency)||a.size,day:a.dailyDD,dayU:a.dailyU,max:a.maxDD,maxU:a.maxU,one:+z.d.bal*(+day.P.riskPct||.5)/100});if(!r)return"";
+  const f=v=>{const u=TkOperar.unit(z.d.cur||"USD");v=v/u.k;try{return v.toLocaleString("es-ES",{style:"currency",currency:u.cur,maximumFractionDigits:u.k>1&&v<100?2:0})}catch(er){return Math.round(v)+" "+u.cur}};
   return `si salta el stop, pasas la pérdida máxima ${r.k==="day"?"del día":"total"} de «${acctName(a)}»: te quedan ${f(r.left)} y aquí arriesgas ${f(r.risk)}.`;
 }
 function tradeCheck(c){
   if(c.op!=="open")return "";
   if(!(+c.sl>0))return "Sin stop no se abre: es tu plan.";
   const t=tradeTarget();if(t.why)return t.why;
+  if(noOrders(t.a))return "Tu empresa de fondeo tiene que permitir las órdenes desde Tickora. Si te ha dicho que sí, márcalo en Cuentas.";
   const z=TRADE.m[t.login],D=tradeDay(t),P=D.P,md=(S.user&&S.user.user_metadata)||{},lk=Math.max(+lsGet("tk-lock","0")||0,+md.lockUntil||0);
   if((c.kind||"mkt")==="mkt"&&z&&Date.now()-z.at>15000)return "El precio de tu MT5 lleva "+Math.round((Date.now()-z.at)/1000)+" segundos sin llegar. Espera un momento.";
   if(lk>Date.now())return "Pediste no operar hasta las "+new Date(lk).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})+".";
@@ -2350,7 +2364,8 @@ const mt5Trade={
     acctList().filter(x=>x.a.status!=="archivada").forEach(x=>{
       const a=x.a,z=TRADE.m[String(a.number||"")],d=z&&z.d,up=!!d&&Date.now()-z.at<90000,demo=d?!!+d.demo:null;
       const [why,help]=!a.number?["Falta su número de cuenta","ponle su número en Cuentas para poder operar en ella."]:!x.b?["Sin conectar","conéctala con «Conectar una cuenta»."]:bVer(x.b)<2.2?["Programa de MT5 antiguo","pon el programa de MT5 2.2 para operar desde el gráfico."]:!up?["MetaTrader cerrado","abre MetaTrader con el programa de Tickora y vuelve a tocarla."]:!+d.ok?["Ahora no deja operar",d.why||"tu MT5 no deja operar ahora."]:["",""];
-      L.push({key:acctKey(x),name:acctName(a),mt5:true,demo,why,help,icon:ICA[a.type]||ICA.otra,sub:[a.type==="demo"?"":a.type?ATIPO[a.type]+(a.type==="fondeo"&&a.phase?" · "+AFASE[a.phase]:""):"",demo==null?"":demo?"Demo":"Dinero real"].filter(Boolean).join(" · ")});
+      const fd=noOrders(a)&&(!why||why==="MetaTrader cerrado");
+      L.push({key:acctKey(x),name:acctName(a),mt5:true,demo,why:fd?"Fondeo · solo se apunta":why,help:fd?"para operar desde aquí, tu empresa tiene que permitirlo. Si te ha dicho que sí, márcalo en Cuentas.":help,icon:ICA[a.type]||ICA.otra,sub:[a.type==="demo"?"":a.type?ATIPO[a.type]+(a.type==="fondeo"&&a.phase?" · "+AFASE[a.phase]:""):"",demo==null?"":demo?"Demo":"Dinero real",TkOperar.isCent((d&&d.cur)||((x.b||{}).last_info||{}).currency)?"Céntimos":""].filter(Boolean).join(" · ")});
     });
     const t=tradeTarget(),hit=t.login&&acctList().find(x=>String(x.a.number||"")===t.login);
     L.mt5=hit?acctKey(hit):"";L.prac=S.chLive&&L.some(x=>x.key==="p:"+S.chLive)?"p:"+S.chLive:"p:live";
@@ -2365,6 +2380,7 @@ const mt5Trade={
   state(sym,px){
     if(!S.user||!sb)return{ok:false,why:""};
     tradeStart();const t=tradeTarget();if(t.why)return{ok:false,why:t.why};
+    if(noOrders(t.a))return{ok:false,why:"«"+acctName(t.a)+"» es de fondeo y aquí solo se apunta. Si tu empresa te deja enviar órdenes desde Tickora, márcalo en Cuentas."};
     if(bVer(t.b)<2.2)return{ok:false,why:"Para operar desde el gráfico, pon el programa de MT5 2.2."};
     const z=TRADE.m[t.login],a=z&&z.d,who=t.a?"«"+acctName(t.a)+"»":"Tu MT5";
     if(!a||Date.now()-z.at>90000)return{ok:false,why:who+" no responde: abre MetaTrader con el programa de Tickora."};
@@ -2704,7 +2720,7 @@ function bindView(r){
         d.goals=gv.map((v,i)=>({label:G("g_label")[i],metric:G("g_metric")[i],dir:G("g_dir")[i],value:nOr(v),period:G("g_period")[i]})).filter(g=>g.value!=null);
         if(gv.some(v=>v&&nOr(v)==null)){toast("Revisa el valor de tus metas");return}
         const prev=typeof S.acctEdit==="string"&&S.acctEdit!=="new"?(S.accts||[]).find(x=>x.id===S.acctEdit):null;
-        if(d.type!=="fondeo")delete d.phase;
+        if(d.type!=="fondeo"){delete d.phase;delete d.orders}
         for(const k of ["size","risk","target","dailyDD","maxDD","minDays","maxTradesDay"]){if(d[k]&&nOr(d[k])==null){toast("Revisa el campo numérico: «"+d[k]+"»");return}}
         if(d.number&&(S.accts||[]).some(x=>x.id!==(prev&&prev.id)&&String(x.number)===d.number)){toast("Ya tienes una cuenta con ese número");return}
         const id=prev?prev.id:"a"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -2862,10 +2878,10 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
   let k=null,u="lotes";if(per==null){const C=posContract(sym);k=C.k;u=C.u||"lotes";if(C.step){step=C.step;min=C.min}per=fx(d*(contract||C.c),C.q,cur);src=contract?"manual":"est";if(per==null&&C.q!==cur)return{noFx:true,k,u,min,q:C.q}}
   if(per==null||!(per>0))return null;let l=Math.floor(risk/per/step+1e-9)*step;if(max)l=Math.min(l,max);l=+l.toFixed(2);
   return{lots:l,per,small:l<min,src,k,u,min}}
-window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,refreshBridges,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
+window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,whole,centView,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,refreshBridges,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1206">
+<link rel="stylesheet" href="extra2.css?v=1207">
 <script src="hoja-motor.js?v=4"></script>
 <script src="hoja-dib.js?v=2"></script>
 <script src="hoja-kits.js?v=1"></script>
@@ -2880,20 +2896,21 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="extra7.js?v=4"></script>
 <script src="extra8.js?v=5"></script>
 <script src="extra9.js?v=16"></script>
-<script src="extra10.js?v=4"></script>
+<script src="extra10.js?v=5"></script>
 <script src="extra11.js?v=4"></script>
 <script src="extra12.js?v=4"></script>
-<script src="extra13.js?v=6"></script>
-<script src="reglas.js?v=3"></script>
+<script src="extra13.js?v=7"></script>
+<script src="reglas.js?v=4"></script>
 <script src="retos.js?v=3"></script>
 <script src="fondo.js?v=7" defer></script>
 <script src="extra14.js?v=4"></script>
 <script src="extra15.js?v=8"></script>
 <script src="analizador.js?v=2"></script>
 <script src="mejorar-motor.js?v=2"></script>
-<script src="mejorar.js?v=2"></script>
+<script src="mejorar.js?v=3"></script>
 <script src="manual.js?v=3"></script>
-<script src="conectar.js?v=1"></script>
+<script src="fondeo.js?v=1"></script>
+<script src="conectar.js?v=2"></script>
 <script src="progreso.js?v=3"></script>
 <script src="hoy.js?v=2"></script>
 <script src="noticias.js?v=1"></script>

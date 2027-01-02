@@ -46,3 +46,7 @@ test("el nombre del bróker, dicho como en Tickora", () => {
   assert.equal(f("EURUSD"), "EURUSD"); assert.equal(f("EURUSD.r"), "EURUSD"); assert.equal(f("GBPJPYm"), "GBPJPY"); assert.equal(f("US100.cash"), "NAS100"); assert.equal(f("USTEC"), "NAS100");
   assert.equal(f("GOLD"), "XAUUSD"); assert.equal(f("XAUUSD.pro"), "XAUUSD"); assert.equal(f("MNQH7"), "MNQ1!"); assert.equal(f("ESZ26"), "ES1!"); assert.equal(f("NVDA.US"), "NVDA.US"); assert.equal(f("US500"), "US500"); assert.equal(f("RAROUSD"), "RAROUSD");
 });
+test("céntimos: reconoce las cuentas en USC y EUC, y no toca las demás", () => {
+  assert.deepEqual(O.unit("USC"), { cur: "USD", k: 100 }); assert.deepEqual(O.unit("euc"), { cur: "EUR", k: 100 });
+  assert.deepEqual(O.unit("USD"), { cur: "USD", k: 1 }); assert.deepEqual(O.unit(""), { cur: "", k: 1 }); assert.equal(O.isCent("USDC"), false, "USDC es una criptomoneda, no céntimos");
+});

@@ -97,7 +97,7 @@
     /* límite de pérdida del día (con lo ya cerrado) */
     const sumR = closed.reduce((a, t) => a + (+t.r || 0), 0), used = Math.max(0, -sumR), lim = +plan.dayLimitR || 0;
     if (cfg.loss && lim > 0 && used > 0) {
-      const pct = used / lim * 100, money = ctx.oneR ? ` (${nf(used * ctx.oneR, 0)} ${ctx.cur || "€"} de ${nf(lim * ctx.oneR, 0)} ${ctx.cur || "€"})` : "";
+      const pct = used / lim * 100, dz = lim * ctx.oneR < 10 ? 2 : 0, money = ctx.oneR ? ` (${nf(used * ctx.oneR, dz)} ${ctx.cur || "€"} de ${nf(lim * ctx.oneR, dz)} ${ctx.cur || "€"})` : "";
       if (pct >= 100 - 1e-9) add({ rule: "loss", key: `loss:100:${today}`, prio: 100, level: "stop", action: "end", title: "Has llegado a tu límite del día", msg: `Has perdido ${fR(used)} hoy y tu límite es ${fR(lim)}${money}. Fin de sesión: cierra la plataforma y escribe tu cierre.` });
       else {
         const steps = (cfg.lossSteps || []).map(Number).filter(x => x > 0 && x < 100).sort((a, b) => b - a), st = steps.find(x => pct >= x);
