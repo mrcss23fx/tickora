@@ -1452,6 +1452,7 @@
     clock: "<circle cx=\"10\" cy=\"10\" r=\"7\"/><path d=\"M10 6v4l2.5 2\"/>",
     undo: "<path d=\"M7 5L3 9l4 4\"/><path d=\"M3 9h9a5 5 0 0 1 0 10H9\"/>",
     redo: "<path d=\"M13 5l4 4-4 4\"/><path d=\"M17 9H8a5 5 0 0 0 0 10h3\"/>",
+    dots: "<circle cx=\"4.5\" cy=\"10\" r=\"1.1\" fill=\"currentColor\"/><circle cx=\"10\" cy=\"10\" r=\"1.1\" fill=\"currentColor\"/><circle cx=\"15.5\" cy=\"10\" r=\"1.1\" fill=\"currentColor\"/>",
     gear: "<path d=\"M10 2.5l1.3 2.1 2.4-.5.5 2.4 2.1 1.3-1.2 2.2 1.2 2.2-2.1 1.3-.5 2.4-2.4-.5L10 17.5l-1.3-2.1-2.4.5-.5-2.4-2.1-1.3L4.9 10 3.7 7.8l2.1-1.3.5-2.4 2.4.5z\"/><circle cx=\"10\" cy=\"10\" r=\"2.6\"/>",
     camera: "<path d=\"M3 6.5h3l1.5-2h5l1.5 2h3v9.5H3z\"/><circle cx=\"10\" cy=\"11\" r=\"3\"/>",
     copyI: "<rect x=\"6.5\" y=\"6.5\" width=\"10\" height=\"10\" rx=\"1.5\"/><path d=\"M13.5 6.5V4.5A1.5 1.5 0 0 0 12 3H4.5A1.5 1.5 0 0 0 3 4.5V12a1.5 1.5 0 0 0 1.5 1.5h2\"/>",
@@ -1877,11 +1878,9 @@
         <span class="gx-vs"></span>
         <div class="gx-tfq" role="group" aria-label="Marcos de tiempo favoritos"></div>
         <button type="button" class="gx-tb gx-tfdd" data-menu="tf" title="Todos los marcos (o escribe 5, 15, 1h, 4h, D…)"><b class="gx-tfname">${TF_SHORT[st.tf]}</b>${icon("chev", 14)}</button>
-        <span class="gx-vs"></span>
-        <button type="button" class="gx-tb" data-menu="type" title="Tipo de gráfico"><span class="gx-typeic">${icon(typeIcon(CFG.type), 18)}</span>${icon("chev", 14)}</button>
+        <button type="button" class="gx-tb gx-typeb" data-menu="type" title="Tipo de gráfico"><span class="gx-typeic">${icon(typeIcon(CFG.type), 18)}</span>${icon("chev", 14)}</button>
         <span class="gx-vs"></span>
         <span class="gx-indg"><button type="button" class="gx-tb" data-act="ind" title="Indicadores (/)">${icon("fx", 18)}<span>Indicadores</span></button><button type="button" class="gx-tb gx-ic gx-indtpl" data-menu="indtpl" title="Plantillas de indicadores" aria-label="Plantillas de indicadores">${icon("chev", 14)}</button></span>
-        <span class="gx-vs"></span>
         <span class="gx-alslot"></span>
         <button type="button" class="gx-tb gx-rpbtn" data-mode="bt" aria-pressed="false" title="Reproducción: vuelve atrás en el tiempo y practica vela a vela">${icon("replay", 16)}<span>Reproducción</span></button>
         <span class="gx-vs"></span>
@@ -1891,10 +1890,12 @@
         <span class="gx-src" aria-live="polite"></span>
         <span class="gx-layslot"></span>
         <button type="button" class="gx-tb gx-ic" data-act="qsearch" title="Búsqueda rápida (Ctrl + K)" aria-label="Búsqueda rápida">${icon("qsearch", 18)}</button>
+        <button type="button" class="gx-tb gx-ic" data-act="shot" title="Captura del gráfico" aria-label="Captura del gráfico">${icon("camera", 18)}</button>
         <button type="button" class="gx-tb gx-ic" data-act="settings" title="Ajustes del gráfico" aria-label="Ajustes del gráfico">${icon("gear", 18)}</button>
         <button type="button" class="gx-tb gx-ic" data-act="full" title="Pantalla completa (Mayús + F)" aria-label="Pantalla completa">${icon("full", 18)}</button>
         <span class="gx-fullslot"></span>
-        <button type="button" class="gx-tb gx-ic" data-act="shot" title="Captura del gráfico" aria-label="Captura del gráfico">${icon("camera", 18)}</button>
+        <button type="button" class="gx-tb gx-ic gx-moreb" data-menu="more" aria-haspopup="menu" title="Más: comparar, noticias, varios gráficos, captura…" aria-label="Más opciones del gráfico">${icon("dots", 18)}</button>
+        <span class="gx-acslot"></span>
         <button type="button" class="gx-tb gx-operar" data-act="operar" aria-pressed="false" title="Operar: posiciones, órdenes y cuenta (práctica o tu MT5)">Operar</button>
       </div>
       <div class="gx-body">
@@ -2412,10 +2413,9 @@
       favLow();
       const fb = $('[data-act="favbar"]'); if (fb) { fb.setAttribute("aria-pressed", String(st.favShow)); fb.innerHTML = icon(st.favShow ? "starOn" : "star"); }
     }
-    /* con el dedo (móvil y tableta) va abajo, encima del eje de tiempo: arriba tapaba la leyenda y los botones de compra y venta */
-    const FAVLOW = matchMedia("(hover: none)");
+    /* va abajo, encima del eje de tiempo, mientras no la muevas: arriba tapaba la leyenda y los botones de compra y venta */
     function favLow() {
-      const bar = $(".gx-favbar"); if (!bar) return; const low = FAVLOW.matches && !ls.get("tk-favpos", null); bar.classList.toggle("lowfav", low); if (!low) return;
+      const bar = $(".gx-favbar"); if (!bar) return; const low = !ls.get("tk-favpos", null); bar.classList.toggle("lowfav", low); if (!low) return;
       let ax = 30; try { const d = ch.getDom("x_axis_pane", "main") || ch.getDom("x_axis_pane"); if (d) ax = d.getBoundingClientRect().height || ax; } catch (e) { /* lo de siempre */ }
       bar.style.setProperty("--favb", Math.round(ax + 10) + "px");
     }
@@ -2702,7 +2702,7 @@
     function openPop(anchor, html, onPick) {
       POP.innerHTML = html; POP.hidden = false; delete POP.dataset.kind; delete POP.dataset.grp;
       const a = anchor.getBoundingClientRect(), r = el.getBoundingClientRect();
-      const left = Math.min(a.left - r.left, r.width - 260), top = a.bottom - r.top + 4;
+      const left = Math.min(a.left - r.left, r.width - POP.offsetWidth - 6), top = a.bottom - r.top + 4;
       if (anchor.closest(".gx-tools") && window.innerWidth >= 1024) { POP.style.left = (a.right - r.left + 4) + "px"; POP.style.top = (a.top - r.top) + "px"; }
       else { POP.style.left = Math.max(4, left) + "px"; POP.style.top = top + "px"; }
       POP.onclick = e => { const fv = e.target.closest("[data-fav]"); if (fv) { const on = toggleFav(fv.dataset.fav); fv.setAttribute("aria-pressed", String(on)); fv.innerHTML = icon(on ? "starOn" : "star", 15); return; } const b = e.target.closest("[data-pick]"); if (b) { onPick(b.dataset.pick); closePop(); } };
@@ -2901,6 +2901,24 @@
       });
       const base = POP.onclick; // un solo manejador: antes se sumaba uno cada vez que se abría el menú
       POP.onclick = async e => { const d = e.target.closest("[data-tpldel]"); if (!d) return base && base(e); e.stopPropagation(); const n = d.dataset.tpldel; closePop(); if (!(await tkConfirm(`¿Quitar la plantilla «${n}»?`, { ok: "Quitar", danger: true }))) return; const T2 = ls.get("tk-indtpl", {}); delete T2[n]; ls.set("tk-indtpl", T2); mirrorOut("tk-indtpl"); };
+    }
+    /* «Más» (···): la barra de arriba lleva solo lo de cada día y lo demás está aquí, con su nombre. Cada botón sigue en la barra,
+       plegado, y la estrella lo saca (se guarda en tk-toppin). Ajustes y pantalla completa van siempre a la vista: lo pidió el dueño. Los que acaban en 1 solo salen aquí cuando no caben en la barra. Para añadir algo: su botón en la barra, una fila aquí y su regla en extra2.css. */
+    const TOPX = [["undo", "Deshacer", '[data-act="undo"]', "Ctrl + Z", 1], ["redo", "Rehacer", '[data-act="redo"]', "", 1], ["bt", "Reproducción", ".gx-rpbtn", "", 1], ["alr", "Crear una alerta", "[data-alr]", "", 1], ["type", "Tipo de gráfico", ".gx-typeb", "", 1],
+      ["cmp", "Comparar con otro mercado", ".g3-cmpb"], ["news", "Noticias del día", ".gx-nwbtn"], ["tpl", "Plantillas de indicadores", ".gx-indtpl"], ["lay", "Varios gráficos y diseños", "#layBtn"],
+      ["find", "Búsqueda rápida", '[data-act="qsearch"]', "Ctrl + K"], ["shot", "Captura y exportar datos", '[data-act="shot"]'], ["full", "Pantalla completa", "#fullBtn", "Mayús + F", 1], ["set", "Ajustes del gráfico", '[data-act="settings"]', "", 1]];
+    const topPins = () => { const l = ls.get("tk-toppin", []); return Array.isArray(l) ? l : []; }, paintPins = () => { $(".gx-top").dataset.pin = topPins().join(" "); };
+    paintPins();
+    function menuMore(btn) {
+      const top = $(".gx-top"), gone = b => !b.offsetWidth || getComputedStyle(b).visibility === "hidden", pins = topPins();
+      const rows = TOPX.map(x => [x, top.querySelector(x[2])]).filter(([x, b]) => b && !(x[4] && !gone(b))), IC = { tpl: "tplMark" };
+      openPop(btn, rows.map(([x, b]) => { const on = pins.includes(x[0]), t = x[0] === "bt" && R.on ? "Salir de la reproducción" : x[1];
+        return `<div class="gx-mrow"><button type="button" class="gx-mi" data-pick="${x[0]}">${IC[x[0]] ? icon(IC[x[0]], 18) : (b.querySelector("svg") || { outerHTML: "" }).outerHTML}<span>${t}</span>${x[3] ? `<small>${x[3]}</small>` : ""}</button>${x[4] ? "" : `<button type="button" class="gx-star" data-pin="${x[0]}" aria-pressed="${on}" aria-label="${on ? "Quitar de" : "Poner en"} la barra: ${x[1]}" title="${on ? "Quitar de la barra" : "Tenerlo siempre en la barra"}">${icon(on ? "starOn" : "star", 15)}</button>`}</div>`; }).join("")
+        + (window.innerWidth > 860 ? `<div class="gx-mnote">La estrella lo deja siempre en la barra.</div>` : ""), k => {
+        const x = TOPX.find(z => z[0] === k), b = x && top.querySelector(x[2]); if (!b) return;
+        setTimeout(() => { if (k === "tpl") menuIndTpl(btn); else if (k === "type") menuType(btn); else b.click(); }, 0); // después de cerrar este menú
+      });
+      POP.dataset.kind = "more"; const base = POP.onclick; POP.onclick = e => { const s = e.target.closest("[data-pin]"); if (!s) return base(e); e.stopPropagation(); const k = s.dataset.pin, l = topPins(); ls.set("tk-toppin", l.includes(k) ? l.filter(z => z !== k) : l.concat(k)); paintPins(); menuMore(btn); };
     }
     /* Búsqueda rápida (Ctrl + K): mercados, marcos, herramientas, indicadores y acciones del gráfico */
     function modalQuick() {
@@ -3117,7 +3135,7 @@
           ${card("Aspecto", chk("lgBg", "Fondo detrás de los datos", range("lgBgOp", 10, 100, " %")))}`,
         operar: `${card("Comprar y vender", `${chk("qoShow", "Botones de comprar y vender")}
           ${chk("quick", "Entrar con un solo toque")}${desc("Sin esto, al pulsar Comprar o Vender ves antes la entrada, el stop y el objetivo sobre el gráfico: los mueves y confirmas. Con esto, entra al momento.")}
-          ${desc("Van a la cuenta de práctica. Con tu MT5 conectado (programa 2.2), toca «Práctica» para operar en tu MT5: al principio solo en cuentas demo, siempre con stop y respetando tu plan.")}`, "orden operaciones clic confirmar")}
+          ${desc("Van a la cuenta de práctica. Con tu MT5 conectado (programa 2.2), toca el botón de la cuenta, en la barra de arriba, y elige la tuya: al principio solo en cuentas demo, siempre con stop y respetando tu plan.")}`, "orden operaciones clic confirmar")}
           ${card("En el gráfico", `${chk("showPos", "Posiciones y órdenes")}
           ${chk("execMk", "Flechas donde entraste y saliste")}${desc("Tus operaciones reales del diario y las de práctica de este mercado.")}
           <div class="gx-sind">${chk("execLbl", "Con su precio y resultado")}</div>`, "marcas etiquetas ejecucion")}
@@ -3541,6 +3559,7 @@
       if (t.closest(".gx-dlg") || t.closest(".gx-pop")) { if (t.dataset.sym) { closeModal(); opts.onSymbol ? opts.onSymbol(t.dataset.sym) : inst.setSymbol(t.dataset.sym); } else if (t.hasAttribute("data-close")) closeModal(); return; }
       if (t.dataset.menu === "tf") { POP.hidden ? menuTf(t) : closePop(); return; }
       if (t.dataset.menu === "indtpl") { POP.hidden ? menuIndTpl(t) : closePop(); return; }
+      if (t.dataset.menu === "more") { POP.hidden ? menuMore(t) : closePop(); return; }
       if (t.dataset.tfq) { setTf(t.dataset.tfq); return; }
       if (t.dataset.menu === "type") { POP.hidden ? menuType(t) : closePop(); return; }
       if (t.dataset.more) { menuGroup(t, t.dataset.more); return; }

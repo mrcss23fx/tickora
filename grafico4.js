@@ -1,5 +1,5 @@
 /* Tickora · gráfico, parte 4: operar en tu MT5 desde el gráfico, como en TradingView con un bróker conectado.
-   - En la barra de comprar y vender, la etiqueta «Práctica» pasa a «MT5 demo» (o «MT5 real») al pulsarla.
+   - En la barra de arriba, el botón de la cuenta (arriba) abre la lista: la práctica y tus cuentas de MT5.
    - Comprar y Vender mandan una orden a mercado a tu MT5 con stop a 1,5 ATR, objetivo a 2 R y el lote de tu riesgo.
    - Tus posiciones y órdenes de MT5 salen en el gráfico: arrastra el stop o el objetivo para cambiarlos;
      selecciónalas y pulsa Supr para cerrarlas o anularlas. También en el panel de posiciones.
@@ -58,12 +58,11 @@
     /* ===== la barra de comprar y vender ===== */
     function html() {
       const s = S0();
-      const tag = `<button type="button" class="gx-qtag gx-qtog gx-qreal${s.ok && !s.demo ? " gx-qlive" : ""}" data-qo="mode" title="Operas en tu MT5${s.ok ? (s.demo ? " (cuenta demo)" : " (cuenta REAL)") : ""}. Pulsa para volver a la práctica">${s.ok ? label(s) : "MT5"}</button>`;
-      if (!s.ok) return `${tag}<span class="gx-qi gx-qwarn">${esc(s.why || "Tu MT5 no está listo.")}</span>`;
+      if (!s.ok) return `<span class="gx-qi gx-qwarn">${esc(s.why || "Tu MT5 no está listo.")}</span>`;
       const q = quote(s), p = plan("buy", s), a = s.acct, dis = busy ? " disabled" : "";
       const info = busy || (a.lock ? "Tu plan lo bloquea ahora: " + a.lock
-        : (p && p.lots ? `${s.name ? s.name + " · " : ""}1 R = ${money(p.riskM, a.cur)} · stop a 1,5 ATR${p.capped ? " · lote limitado a " + nf(a.max, 2) : ""}` : p && p.lots === 0 ? "Con tu riesgo no llegas al lote mínimo de " + s.msym : "Sin lote: tu MT5 aún no ha mandado los datos de " + s.msym));
-      return `${tag}<button type="button" class="gx-qs" data-qo="sell"${dis}><small>VENDER</small>${q ? fp(q.b, s) : "—"}</button><span class="gx-qm" title="Lotes">${p && p.lots ? nf(p.lots, 2) : "—"}</span><button type="button" class="gx-qb" data-qo="buy"${dis}><small>COMPRAR</small>${q ? fp(q.a, s) : "—"}</button>
+        : (p && p.lots ? `1 R = ${money(p.riskM, a.cur)}${p.capped ? " · lote limitado a " + nf(a.max, 2) : ""}` : p && p.lots === 0 ? "Con tu riesgo no llegas al lote mínimo de " + s.msym : "Sin lote: tu MT5 aún no ha mandado los datos de " + s.msym));
+      return `<button type="button" class="gx-qs" data-qo="sell"${dis}><small>VENDER</small>${q ? fp(q.b, s) : "—"}</button><span class="gx-qm" title="Lotes">${p && p.lots ? nf(p.lots, 2) : "—"}</span><button type="button" class="gx-qb" data-qo="buy"${dis}><small>COMPRAR</small>${q ? fp(q.a, s) : "—"}</button>
         <button type="button" class="gx-qt" data-qo="ticket" title="Orden con precio, stop y objetivo en tu MT5" aria-label="Nueva orden en tu MT5"${dis}>${SV(IC.ticket, 15)}</button><span class="gx-qi">${esc(info)}</span>`;
     }
     function setMode(m) {
@@ -72,17 +71,46 @@
       if (HK.onRestyle) HK.onRestyle(); else redraw(); // quita o vuelve a poner las de práctica y pone las de MT5
       refresh();
     }
+    /* ===== en qué cuenta operas =====
+       Un solo botón, en la barra de arriba (lo eligió el dueño) y en el panel «Operar», que dice la cuenta y abre la lista de todas:
+       la práctica y cada cuenta de MetaTrader. Lo que eliges aquí es adónde van tus órdenes. */
+    const where = () => {
+      const A = T.accounts(), on = mode === "mt5", x = A.find(z => z.key === (on ? A.mt5 : A.prac));
+      return { A, on, x, name: x ? x.name : on ? "Elige cuenta" : "Práctica", top: !on ? (x && x.reto ? "Reto de práctica" : "Operas en") : !x ? "MT5" : x.demo == null ? "MT5" : x.demo ? "MT5 demo" : "Dinero real" };
+    };
+    const CH = `<svg class="gx-qch" width="12" height="12" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8l5 5 5-5"/></svg>`;
+    function btn() {
+      const w = where();
+      return `<button type="button" class="gx-qacc${w.on ? " gx-qreal" : ""}${w.x && w.x.demo === false && w.on ? " gx-qlive" : ""}" data-qo="mode" aria-haspopup="menu" title="${esc(w.name)}: aquí van tus órdenes. Toca para cambiar de cuenta"><span><small>${esc(w.top)}</small><b>${esc(w.name)}</b></span>${CH}</button>`;
+    }
+    const slot = X.$(".gx-acslot");
+    function paint() { if (!slot) return; const h = !R.on && HK.qoReal.avail() ? btn() : ""; if (slot.__h !== h) { slot.__h = h; slot.innerHTML = h; } } // en la reproducción siempre es práctica: no hay nada que elegir
+    if (slot) { HK.hold && HK.hold(slot); slot.addEventListener("click", e => { const b = e.target.closest("[data-qo]"); if (b) { e.stopPropagation(); menu(b); } }); }
+    const link = () => { const w = where(); return `<button type="button" class="gx-bpacc" data-qo="mode" aria-haspopup="menu" title="Cambiar de cuenta">${esc(w.on ? w.top + " · " + w.name : w.name)} ${CH}</button>`; };
+    function menu(b) {
+      const P = X.$(".gx-pop"); if (!P.hidden && P.dataset.kind === "acct") { X.closePop(); return; }
+      const w = where(), cur = w.on ? w.A.mt5 : w.A.prac, ck = '<svg class="ck" width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 10.5l3.5 3.5 7.5-8"/></svg>';
+      const row = x => `<button type="button" class="gx-mi gx-ac${x.why ? " no" : ""}" data-pick="${esc(x.key)}" aria-current="${x.key === cur}">${SV(x.icon, 18)}<span><b>${esc(x.name)}</b><small>${esc(x.why || x.sub)}</small></span>${x.mt5 ? `<i class="${x.why ? "" : "on"}" aria-hidden="true"></i>` : ""}${x.key === cur ? ck : ""}</button>`;
+      const pr = w.A.filter(x => !x.mt5), re = w.A.filter(x => x.mt5);
+      X.openPop(b, `<div class="gx-ach">¿En qué cuenta quieres operar?</div><div class="gx-mh">Práctica, sin dinero</div>${pr.map(row).join("")}<div class="gx-mh">Tus cuentas de MetaTrader</div>${re.map(row).join("") || `<div class="gx-msub">Aún no tienes ninguna conectada.</div>`}<div class="gx-msep"></div><button type="button" class="gx-mi" data-pick="+">${SV('<path d="M10 4v12M4 10h12"/>', 18)}<span>Conectar una cuenta</span></button>`, pick);
+      P.dataset.kind = "acct"; const up = b.closest(".gx-bp"); if (up) P.style.top = Math.max(4, b.getBoundingClientRect().top - me.el.getBoundingClientRect().top - P.offsetHeight - 6) + "px";
+    }
+    function pick(k) {
+      if (k === "+") { location.hash = "#conectar"; return; }
+      const x = T.accounts().find(z => z.key === k); if (!x) return;
+      if (busy) { say("Espera: hay una orden enviándose."); return; }
+      if (x.mt5 && x.why) { say(`«${x.name}»: ${x.help || x.why}`, 6000); return; } // sin conexión no se cambia: sigues donde estabas
+      if (HK.dropDraft) HK.dropDraft(); // lo que estabas preparando era para la otra cuenta
+      if (!x.mt5) { if (T.use(k)) return; setMode("sim"); say(`Operas en «${x.name}». No usa dinero de verdad.`); return; }
+      T.use(k); Object.keys(ov).forEach(id => { try { ch.removeOverlay({ id: ov[id] }); } catch (e) { /* nada */ } delete ov[id]; }); sel = null; setMode("mt5");
+      const s = S0(), ln = s.reg === false ? " Apúntala en Cuentas para que respete también sus límites." : "";
+      say((x.demo ? `Operas en «${x.name}», tu cuenta demo de MT5. Cada orden lleva stop y respeta tu plan.` : `Cuidado: operas en «${x.name}», con dinero de verdad. Cada orden lleva stop y respeta tu plan.`) + ln, 6000);
+    }
     HK.qoReal = {
       avail() { const s = S0(); return !R.on && (s.ok || !!s.why); },
       on() { return mode === "mt5" && !R.on; },
       label() { return label(last || S0()); },
-      toggle() {
-        if (mode === "mt5") { setMode("sim"); say("Vuelves a la cuenta de práctica."); return; }
-        const s = S0(); if (!s.ok) { say(s.why || "Tu MT5 no está listo.", 5000); return; }
-        setMode("mt5");
-        const ln = s.reg === false ? " Apúntala en Cuentas para que respete también sus límites." : "";
-        say((s.demo ? `Operas en tu ${full(s)}. Cada orden lleva stop y respeta tu plan.` : `Cuidado: operas en tu ${full(s)}, con dinero de verdad. Cada orden lleva stop y respeta tu plan.`) + ln, 6000);
-      },
+      paint, link, menu,
       html,
       click: side => openMkt(side),
       ticket: () => ticketDlg()
@@ -250,7 +278,7 @@
       prev && prev(bp, tab);
       if (mode !== "mt5" || R.on) return;
       const s = S0(), bps = bp.querySelector(".gx-bps");
-      if (bps) bps.innerHTML = s.ok ? `Tu ${esc(full(s))} · Saldo <b>${money(s.acct.bal, s.acct.cur)}</b> · Patrimonio <b>${money(s.acct.eq, s.acct.cur)}</b>` : "Tu MT5 no está listo";
+      if (bps) bps.innerHTML = s.ok ? `${link()} · Saldo <b>${money(s.acct.bal, s.acct.cur)}</b> · Patrimonio <b>${money(s.acct.eq, s.acct.cur)}</b>` : link() + " · Tu MT5 no está listo";
       if (s.ok) { const L = items(s), np = L.filter(o => o.kind === "pos").length, no = L.length - np;
         bp.querySelectorAll("[data-bpt]").forEach(b => { if (b.dataset.bpt === "pos") b.textContent = "Posiciones" + (np ? " (" + np + ")" : ""); if (b.dataset.bpt === "ord") b.textContent = "Órdenes" + (no ? " (" + no + ")" : ""); }); }
       if (tab !== "pos" && tab !== "ord") return;
