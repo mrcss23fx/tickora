@@ -91,7 +91,7 @@
   function exportData(D, kind) {
     const head = ["#", "Entrada", "Salida", "Mercado", "Marco", "Lado", "Precio entrada", "Stop", "Objetivo", "Precio salida", "Motivo", "R", "Resultado", "Máx. a favor (R)", "Máx. en contra (R)", "Comisión", "Modo"];
     const rows = D.L.map((t, i) => [i + 1, new Date(t.entry_time).toISOString(), new Date(t.exit_time).toISOString(), t.symbol, t.tf, t.side === "buy" ? "Compra" : "Venta", t.entry, t.stop, t.tp, t.exit, t.x.why === "stop" ? "Stop" : t.x.why === "tp" ? "Objetivo" : t.x.why === "manual" ? "A mano" : "", t.r, Math.round(t.m * 100) / 100, t.x.mfe != null ? t.x.mfe : "", t.x.mae != null ? t.x.mae : "", t.x.com || 0, t.x.mode === "live" ? "Práctica en vivo" : "Backtesting"]);
-    const name = "tickora-backtesting-" + new Date().toISOString().slice(0, 10);
+    const name = "tickstride-backtesting-" + new Date().toISOString().slice(0, 10);
     if (kind === "csv") { const csv = [head].concat(rows).map(r => r.map(v => { const s = String(v == null ? "" : v); return /[;"\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(";")).join("\n");
       const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = name + ".csv"; document.body.appendChild(a); a.click(); a.remove(); return; }
     const go = () => { const X = window.XLSX, ws = X.utils.aoa_to_sheet([head].concat(rows)), wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "Operaciones"); X.writeFile(wb, name + ".xlsx"); };

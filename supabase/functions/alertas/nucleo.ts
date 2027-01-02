@@ -269,7 +269,7 @@ export const symOk = (s: unknown) => typeof s === "string" && /^[A-Za-z0-9._!\/-
 /* ---------- avisos ---------- */
 async function sendEmail(S: Record<string, string>, to: string, subject: string, text: string): Promise<string> {
   const key = S.email_key; if (!key) return "sin configurar"; if (!to) return "sin correo";
-  const from = S.email_from || "Tickora <avisos@tickora.app>";
+  const from = S.email_from || "Tickstride <avisos@tickstride.com>";
   try {
     if (key.startsWith("xkeysib-")) { // Brevo
       const m = from.match(/^(.*)<(.+)>$/), sender = m ? { name: m[1].trim().replace(/^"|"$/g, ""), email: m[2].trim() } : { email: from.trim() };
@@ -422,7 +422,7 @@ async function fire(a: any, X: Ctx, sym: string, conds: Cond[], r: ReturnType<ty
     const { count } = await X.sb.from("alert_events").select("id", { count: "exact", head: true }).eq("user_id", a.user_id).gte("created_at", iso(now - 864e5)).eq("info->>email", "ok");
     if ((count || 0) >= 100) { info.email = "límite diario"; return; }
     let to = X.mails.get(a.user_id) ?? null; if (to == null) { const { data } = await X.sb.auth.admin.getUserById(a.user_id); to = String(data?.user?.email || ""); X.mails.set(a.user_id, to); }
-    info.email = await sendEmail(X.S, to, "Alerta de Tickora · " + (a.name || sym), appMsg + `\n\n${sym} · ${mainTf} · ${new Date(now).toUTCString()}\n\nRecibes este correo porque activaste «Correo» en esta alerta de Tickora. Para dejar de recibirlo, quítalo en la alerta.`);
+    info.email = await sendEmail(X.S, to, "Alerta de Tickstride · " + (a.name || sym), appMsg + `\n\n${sym} · ${mainTf} · ${new Date(now).toUTCString()}\n\nRecibes este correo porque activaste «Correo» en esta alerta de Tickstride. Para dejar de recibirlo, quítalo en la alerta.`);
   })());
   if (N.webhook) jobs.push((async () => {
     const n = (X.hooks.get(a.user_id) || 0) + 1; X.hooks.set(a.user_id, n);
@@ -471,12 +471,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         if (limited("w" + user.id, 5, 6e4)) return json({ error: "Demasiadas pruebas seguidas. Espera un minuto." }, 429);
         const sym = symOk(body.sym) ? body.sym : "EURUSD", D = new Data(), b = (await D.get(sym, "1m", 60)).at(-1), d = Number.isInteger(+body.d) ? +body.d : 5;
         const vars = { ticker: sym, exchange: D.src.get(sym) || "", interval: String(body.tf || "1m"), open: plain(b?.open, d), high: plain(b?.high, d), low: plain(b?.low, d), close: plain(b?.close, d), volume: plain(b?.volume, 2), time: iso(b?.timestamp || Date.now()), timenow: iso(Date.now()) };
-        const msg = render(String(body.msg || "Prueba del webhook de Tickora · {{ticker}} {{close}}").slice(0, 2000), vars, []);
+        const msg = render(String(body.msg || "Prueba del webhook de Tickstride · {{ticker}} {{close}}").slice(0, 2000), vars, []);
         return json({ status: await sendHook(String(body.url || ""), msg), sent: msg });
       }
       if (body.test === "email") {
         if (limited("e" + user.id, 2, 6e4)) return json({ error: "Demasiadas pruebas seguidas. Espera un minuto." }, 429);
-        return json({ status: await sendEmail(S, user.email || "", "Correo de prueba de Tickora", "Así te llegarán las alertas que tengan activado «Correo».\n\nTickora") });
+        return json({ status: await sendEmail(S, user.email || "", "Correo de prueba de Tickstride", "Así te llegarán las alertas que tengan activado «Correo».\n\nTickstride") });
       }
     } catch (e) { return json({ error: (e as Error).message }, 400); }
     return json({ error: "Petición no válida" }, 400);

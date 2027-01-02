@@ -53,7 +53,7 @@
   function versions(R, F) {
     const need = 20;
     if (R.length < need || !F.some(f => f.gap >= .2)) {
-      return `<div class="cf-wait dj-c"><span class="dj-k">Tus dos versiones</span><h2>Aún te estoy conociendo</h2><p>Con ${need} operaciones cerradas Tickora podrá enseñarte al trader que cumple su plan y al que no, y qué los separa. Llevas ${R.length}.</p><div class="cf-bar"><i style="width:${Math.min(100, R.length / need * 100)}%"></i></div></div>`;
+      return `<div class="cf-wait dj-c"><span class="dj-k">Tus dos versiones</span><h2>Aún te estoy conociendo</h2><p>Con ${need} operaciones cerradas Tickstride podrá enseñarte al trader que cumple su plan y al que no, y qué los separa. Llevas ${R.length}.</p><div class="cf-bar"><i style="width:${Math.min(100, R.length / need * 100)}%"></i></div></div>`;
     }
     const fv = id => F.find(f => f.id === id && f.gap >= .15);
     const match = (r, which) => F.filter(f => f.gap >= .15).filter(f => { const v = f.key(r); return v != null && String(v) === String(f[which].v); }).length;
@@ -100,9 +100,9 @@
       out.push({ id: k, title: lab(PTRIG, k), metric: d ? `${d.bad} de ${d.n}` : "", w: d ? d.bad / d.n : 0, sub: d ? `${d.bad} de ${d.n} ${d.txt}` : "Lo dijiste en el Conócete. Lo confirmaré con tus operaciones.", src: d ? (d.bad / d.n >= .4 ? "Lo dijiste tú y lo confirman tus operaciones" : "Lo dijiste tú, pero tus operaciones dicen que lo llevas bien") : "Lo dijiste tú" });
     });
     const wd = F.find(f => f.id === "wd" && f.gap >= .2), h = F.find(f => f.id === "h" && f.gap >= .2), n = F.find(f => f.id === "n" && f.gap >= .2 && f.worst.v === "3+");
-    if (wd && !hide.includes("wd")) out.push({ id: "wd", title: `Los ${WD[wd.worst.v]}`, metric: `${d10(wd.worst.p)} de 10`, w: 1 - wd.worst.p, sub: `Cumples el plan ${d10(wd.worst.p)} de cada 10 veces; tu mejor día, ${d10(wd.best.p)}`, src: "Descubierto por Tickora" });
-    if (h && !hide.includes("h")) out.push({ id: "h", title: `A partir de las ${hh(h.worst.v)}`, metric: `${d10(h.worst.p)} de 10`, w: 1 - h.worst.p, sub: `De ${hh(h.worst.v)} a ${hh(h.worst.v + 1)} cumples ${d10(h.worst.p)} de cada 10`, src: "Descubierto por Tickora" });
-    if (n && !hide.includes("n")) out.push({ id: "n", title: "Operar de más", metric: `${d10(n.worst.p)} de 10`, w: 1 - n.worst.p, sub: `Desde tu tercera operación del día cumples ${d10(n.worst.p)} de cada 10`, src: "Descubierto por Tickora" });
+    if (wd && !hide.includes("wd")) out.push({ id: "wd", title: `Los ${WD[wd.worst.v]}`, metric: `${d10(wd.worst.p)} de 10`, w: 1 - wd.worst.p, sub: `Cumples el plan ${d10(wd.worst.p)} de cada 10 veces; tu mejor día, ${d10(wd.best.p)}`, src: "Descubierto por Tickstride" });
+    if (h && !hide.includes("h")) out.push({ id: "h", title: `A partir de las ${hh(h.worst.v)}`, metric: `${d10(h.worst.p)} de 10`, w: 1 - h.worst.p, sub: `De ${hh(h.worst.v)} a ${hh(h.worst.v + 1)} cumples ${d10(h.worst.p)} de cada 10`, src: "Descubierto por Tickstride" });
+    if (n && !hide.includes("n")) out.push({ id: "n", title: "Operar de más", metric: `${d10(n.worst.p)} de 10`, w: 1 - n.worst.p, sub: `Desde tu tercera operación del día cumples ${d10(n.worst.p)} de cada 10`, src: "Descubierto por Tickstride" });
     if (!out.length) return `<p class="cf-p">${(P.trig || []).length ? "Has quitado todo lo de esta lista." : "Haz el Conócete y opera unos días: aquí aparecerá lo que más te saca del plan."}</p>`;
     return out.slice(0, 5).map(o => `<div class="cf-tgc"><div class="cf-tt"><b>${esc(o.title)}</b>${o.metric ? `<span class="mono">${o.metric}</span>` : ""}</div>${o.metric ? `<div class="cf-m"><i style="width:${Math.round(o.w * 100)}%"></i></div>` : ""}<small>${esc(o.sub)}</small><div class="cf-yn"><span>${o.src}</span>${ok.includes(o.id) ? `<em>Confirmado por ti</em>` : `<button type="button" data-cfyes="${o.id}">Es verdad</button>`}<button type="button" data-cfno="${o.id}">No es así</button></div></div>`).join("");
   }
@@ -123,8 +123,8 @@
   function helps(R) {
     const H = S.helps || [], P = S.menteP || {}, calm = (P.calm || [])[0];
     const res = k => { const E = H.filter(e => e.k === k); if (!E.length) return null; let w = 0; E.forEach(e => { const nx = R.find(r => new Date(r.t.open_time).getTime() > e.ts && dayKey(r.t.open_time) === dayKey(new Date(e.ts))); if (!nx || nx.good) w++; }); return [w, E.length]; };
-    const L = [["pausa", "Pausa recomendada"], ["bloqueo", "Bloquear Tickora"]].map(([k, l]) => { const r = res(k); return r ? `<div class="cf-w"><span>${l}</span><b class="mono">${r[0]} de ${r[1]}</b><i><u style="width:${Math.round(r[0] / r[1] * 100)}%"></u></i></div>` : ""; }).join("");
-    return `${L || `<p class="cf-p">Aún no has usado ninguna pausa ni bloqueo. Cuando lo hagas, Tickora mirará si tu siguiente operación fue dentro del plan, y aquí verás qué te funciona.</p>`}
+    const L = [["pausa", "Pausa recomendada"], ["bloqueo", "Bloquear Tickstride"]].map(([k, l]) => { const r = res(k); return r ? `<div class="cf-w"><span>${l}</span><b class="mono">${r[0]} de ${r[1]}</b><i><u style="width:${Math.round(r[0] / r[1] * 100)}%"></u></i></div>` : ""; }).join("");
+    return `${L || `<p class="cf-p">Aún no has usado ninguna pausa ni bloqueo. Cuando lo hagas, Tickstride mirará si tu siguiente operación fue dentro del plan, y aquí verás qué te funciona.</p>`}
       ${L ? `<p class="cf-p">Cuenta como «funcionó» si tu siguiente operación ese día fue dentro del plan, o si no volviste a operar.</p>` : ""}
       ${calm ? `<div class="cf-calm"><small>Lo que me dijiste que te calma</small>${esc(lab(PCALM, calm))}</div>` : ""}`;
   }
@@ -133,7 +133,7 @@
   function know(R) {
     const ch = Object.values(S.mente || {}).filter(m => mDone(m)).length, ci = Object.entries(S.dlog || {}).filter(([k, d]) => /^d/.test(k) && d && d.close && (d.close.bien || d.close.mejor || d.close.manana)).length, tot = R.length + ch + ci;
     const lv = tot < 25 ? "Empezando a conocerte" : tot < 80 ? "Bastante" : tot < 160 ? "Bien" : "De verdad";
-    return `<div class="dj-c"><span class="dj-k">Cuánto te conozco</span><b class="cf-lv">${lv}</b><div class="cf-bar"><i style="width:${Math.min(100, tot / 160 * 100)}%"></i></div><p class="cf-p">${R.length} operaciones, ${ch} chequeos y ${ci} cierres. ${tot < 160 ? "Cuanto más uses Tickora, mejor te conoceré." : "Ya te conozco bien."}</p></div>`;
+    return `<div class="dj-c"><span class="dj-k">Cuánto te conozco</span><b class="cf-lv">${lv}</b><div class="cf-bar"><i style="width:${Math.min(100, tot / 160 * 100)}%"></i></div><p class="cf-p">${R.length} operaciones, ${ch} chequeos y ${ci} cierres. ${tot < 160 ? "Cuanto más uses Tickstride, mejor te conoceré." : "Ya te conozco bien."}</p></div>`;
   }
   function week(R) {
     const now = Date.now(), a = R.filter(r => now - new Date(r.t.open_time) < 7 * 864e5), b = R.filter(r => { const d = now - new Date(r.t.open_time); return d >= 7 * 864e5 && d < 14 * 864e5; });
@@ -146,7 +146,7 @@
   function ficha(R, P) {
     const nm = S.name || "Tú", ini = nm.split(/\s+/).map(w => w[0]).join("").slice(0, 2).toUpperCase();
     const sy = {}; R.slice(-60).forEach(r => sy[r.t.symbol] = (sy[r.t.symbol] || 0) + 1); const mk = Object.entries(sy).sort((a, b) => b[1] - a[1]).slice(0, 2).map(e => e[0]).join(", ");
-    if (P.v !== 2) return `<div class="cn-card"><div class="cn-hd"><span class="cn-ph">${esc(ini)}</span><div><b>${esc(nm)}</b><small>Tu ficha está sin hacer</small></div></div><p class="cf-p" style="margin-top:12px">Con el Conócete (2 minutos) Tickora sabrá qué te saca del plan, qué te calma y cómo quieres que te hable.</p><a class="x-ch pri" href="#conocete" style="margin-top:12px;display:inline-flex">Hacer el Conócete</a></div>`;
+    if (P.v !== 2) return `<div class="cn-card"><div class="cn-hd"><span class="cn-ph">${esc(ini)}</span><div><b>${esc(nm)}</b><small>Tu ficha está sin hacer</small></div></div><p class="cf-p" style="margin-top:12px">Con el Conócete (2 minutos) Tickstride sabrá qué te saca del plan, qué te calma y cómo quieres que te hable.</p><a class="x-ch pri" href="#conocete" style="margin-top:12px;display:inline-flex">Hacer el Conócete</a></div>`;
     return `<div class="cn-card"><div class="cn-hd"><span class="cn-ph">${esc(ini)}</span><div><b>${esc(nm)}</b><small>Trader · ${esc((EXP[P.exp] || "").toLowerCase())}</small></div></div>
       <div class="cn-st"><div><small>Objetivo</small>${esc(GOAL[P.goal] || "—")}</div><div><small>Tono</small>${esc(lab(PTONE, P.tone) || "—")}</div><div><small>Te calma</small>${esc(lab(PCALM, (P.calm || [])[0]) || "—")}</div><div><small>Mercados</small>${esc(mk || "—")}</div></div>
       ${P.why ? `<div class="cn-why">«${esc(P.why)}»</div>` : ""}<a class="cf-edit" href="#conocete">Cambiar mi ficha</a></div>`;
@@ -154,7 +154,7 @@
   function phraseCard() {
     let s = phraseOf(false), from = "Lo escribiste tras una operación fuera del plan";
     if (!s) { const D = Object.entries(S.dlog || {}).filter(([k, d]) => /^d/.test(k) && d && d.close && d.close.manana).sort((a, b) => a[0] < b[0] ? 1 : -1)[0]; if (D) { s = D[1].close.manana; from = "Tu «una cosa para mañana» más reciente"; } }
-    return `<div class="dj-c"><span class="dj-k">Tu frase clave</span>${s ? `<p class="cf-q">«${esc(s)}»</p><p class="cf-p">${from}. Tickora te la recordará cuando vuelvas a esa situación.</p>` : `<p class="cf-p">Cuando escribas por qué entraste o tu cierre del día, aquí aparecerá la frase que más te puede ayudar.</p>`}</div>`;
+    return `<div class="dj-c"><span class="dj-k">Tu frase clave</span>${s ? `<p class="cf-q">«${esc(s)}»</p><p class="cf-p">${from}. Tickstride te la recordará cuando vuelvas a esa situación.</p>` : `<p class="cf-p">Cuando escribas por qué entraste o tu cierre del día, aquí aparecerá la frase que más te puede ayudar.</p>`}</div>`;
   }
   let loading = false;
   function ensure() {
@@ -169,17 +169,17 @@
     view() {
       ensure();
       const R = rowsOf(), F = factors(R), P = S.menteP || {};
-      return `<div class="stack cf" style="gap:18px"><div class="xhead"><div><h1>Cómo funcionas <em>tú</em></h1><div class="small muted">Todo lo que Tickora sabe de ti, calculado con tus operaciones${healthOk() ? ", tus chequeos" : ""} y lo que escribes. Se actualiza solo</div></div></div>
+      return `<div class="stack cf" style="gap:18px"><div class="xhead"><div><h1>Cómo funcionas <em>tú</em></h1><div class="small muted">Todo lo que Tickstride sabe de ti, calculado con tus operaciones${healthOk() ? ", tus chequeos" : ""} y lo que escribes. Se actualiza solo</div></div></div>
         ${versions(R, F)}
         <div class="cf-g"><div class="cf-col">${ficha(R, P)}${know(R)}${week(R)}</div>
           <div class="cf-col"><div class="dj-c"><span class="dj-k">Lo que te saca del plan</span><div class="cf-tgl">${triggers(R, F, P)}</div></div><div class="dj-c"><span class="dj-k">Dónde cumples tu plan</span>${heat(R)}</div></div>
-          <div class="cf-col"><div class="dj-c"><span class="dj-k">Lo que funciona contigo</span>${helps(R)}</div>${phraseCard()}<p class="cf-p cf-ctl">Lo que marques como «No es así» deja de usarse. <button type="button" data-cfreset>Borrar lo que Tickora ha deducido de ti</button></p></div></div></div>`;
+          <div class="cf-col"><div class="dj-c"><span class="dj-k">Lo que funciona contigo</span>${helps(R)}</div>${phraseCard()}<p class="cf-p cf-ctl">Lo que marques como «No es así» deja de usarse. <button type="button" data-cfreset>Borrar lo que Tickstride ha deducido de ti</button></p></div></div></div>`;
     },
     bind() {
       const P = () => Object.assign({}, S.menteP || {}), save = async p => { S.menteP = p; if (!healthOk()) { S.lastView = null; re(); return; } const { error } = await sb.from("docs").upsert({ user_id: S.user.id, col: "mente", id: "perfil", data: p, updated_at: new Date().toISOString() }); if (error) toast("No se pudo guardar"); S.lastView = null; re(); };
-      document.querySelectorAll("[data-cfno]").forEach(b => b.onclick = () => { const p = P(), k = b.dataset.cfno; p.hide = [...new Set((p.hide || []).concat(k))]; p.trig = (p.trig || []).filter(x => x !== k); p.ok = (p.ok || []).filter(x => x !== k); save(p); toast("Quitado: Tickora deja de usarlo"); });
+      document.querySelectorAll("[data-cfno]").forEach(b => b.onclick = () => { const p = P(), k = b.dataset.cfno; p.hide = [...new Set((p.hide || []).concat(k))]; p.trig = (p.trig || []).filter(x => x !== k); p.ok = (p.ok || []).filter(x => x !== k); save(p); toast("Quitado: Tickstride deja de usarlo"); });
       document.querySelectorAll("[data-cfyes]").forEach(b => b.onclick = () => { const p = P(), k = b.dataset.cfyes; p.ok = [...new Set((p.ok || []).concat(k))]; save(p); });
-      const rs = document.querySelector("[data-cfreset]"); if (rs) rs.onclick = async () => { if (!(await tkConfirm("¿Borrar lo que Tickora ha deducido de ti (confirmaciones y lo que quitaste)? Tu ficha del Conócete se queda.", { ok: "Borrar", danger: true }))) return; const p = P(); delete p.hide; delete p.ok; save(p); };
+      const rs = document.querySelector("[data-cfreset]"); if (rs) rs.onclick = async () => { if (!(await tkConfirm("¿Borrar lo que Tickstride ha deducido de ti (confirmaciones y lo que quitaste)? Tu ficha del Conócete se queda.", { ok: "Borrar", danger: true }))) return; const p = P(); delete p.hide; delete p.ok; save(p); };
     }
   };
 })();

@@ -1,6 +1,6 @@
 {
-  "name": "Tickora",
-  "short_name": "Tickora",
+  "name": "Tickstride",
+  "short_name": "Tickstride",
   "description": "Tu diario de trading centrado en la disciplina.",
   "start_url": "./",
   "scope": "./",

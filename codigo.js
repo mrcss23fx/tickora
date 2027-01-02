@@ -217,7 +217,7 @@ if zonas.size() > 0
             zonas.remove(i)
 `]
   ];
-  const PROMPT = `Escríbeme un indicador en Pine Script versión 6 para el gráfico de Tickora.
+  const PROMPT = `Escríbeme un indicador en Pine Script versión 6 para el gráfico de Tickstride.
 
 Normas para que funcione:
 - Tiene que empezar por indicator("Nombre", overlay = true) si va sobre las velas, o sin overlay si va en un panel aparte.
@@ -246,7 +246,7 @@ Lo que quiero que haga el indicador:
         <section class="tvd-card"><h4>¿No sabes programar?</h4><ol class="cod-ol"><li>Copia estas instrucciones y pégalas en la inteligencia artificial que uses (Claude, ChatGPT…).</li><li>Al final, escribe con tus palabras qué quieres ver.</li><li>Trae aquí el código que te dé y pégalo en «Código».</li></ol><button type="button" class="tvd-tplb cod-cp" data-cprompt>Copiar las instrucciones</button></section>
         <section class="tvd-card"><h4>Si ya tienes uno de TradingView</h4><p>Copia su código y pégalo entero en «Código». Funcionan la mayoría de los que pintan líneas, señales, niveles, fondos, cajas y etiquetas. Usa solo código tuyo o que su autor deje usar.</p></section>
         <section class="tvd-card"><h4>Lo que todavía no funciona</h4><p>Las estrategias (strategy), los datos de otros mercados, las tablas, las bibliotecas (import), los tipos propios (type) y las alertas del código. Si algo no vale, te decimos en qué línea está.</p></section>
-        <section class="tvd-card"><h4>Tu código es tuyo</h4><p>Se guarda en tu cuenta y nadie más lo ve. Solo puede hacer cuentas con las velas: no puede abrir operaciones, ni leer tu diario, ni salir a internet.</p><p>Un indicador no dice qué va a hacer el precio. Tickora no revisa los tuyos ni los recomienda. Pine Script y TradingView son marcas de TradingView, que no tiene relación con Tickora.</p></section></div>
+        <section class="tvd-card"><h4>Tu código es tuyo</h4><p>Se guarda en tu cuenta y nadie más lo ve. Solo puede hacer cuentas con las velas: no puede abrir operaciones, ni leer tu diario, ni salir a internet.</p><p>Un indicador no dice qué va a hacer el precio. Tickstride no revisa los tuyos ni los recomienda. Pine Script y TradingView son marcas de TradingView, que no tiene relación con Tickstride.</p></section></div>
       <div class="tvd-f">${it ? `<button type="button" class="tvd-tplb" data-cdel aria-label="Borrar indicador">Borrar</button>` : ""}<span class="tvd-sp"></span><button type="button" class="tvd-cn" data-ccan>${it ? "Descartar" : "Cancelar"}</button><button type="button" class="tvd-ok" data-csave>${it ? "Guardar" : "Poner en el gráfico"}</button></div></div>`, () => {
       DLG.classList.add("cod-dlg"); const q = s => DLG.querySelector(s), ta = q(".cod-ta"), hl = q(".cod-hl"), ln = q(".cod-ln"), box = q(".cod-ed"), stt = q(".cod-st"), save = q("[data-csave]");
       const draw = () => { hl.innerHTML = paintCode(code) + "\n"; const n = code.split("\n").length; ln.innerHTML = Array.from({ length: n }, (_, i) => bad && bad.line === i + 1 ? `<b>${i + 1}</b>` : i + 1).join("\n"); };

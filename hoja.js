@@ -416,7 +416,7 @@
       try {
         const k = Math.min(2, 5000 / Math.max(v.w, v.h)), o = H.svg({ it: L }, tp, { size: [Math.round(v.w * k), Math.round(v.h * k)] }), url = URL.createObjectURL(new Blob([o.s], { type: "image/svg+xml" })), im = new Image(); im.src = url; await im.decode();
         const c = document.createElement("canvas"); c.width = Math.round(v.w * k); c.height = Math.round(v.h * k); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-        const bl = await new Promise(r => c.toBlob(r, "image/png")), a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = (title.value.trim() || "Hoja de Tickora").replace(/[\\/:*?"<>|]/g, "") + ".png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+        const bl = await new Promise(r => c.toBlob(r, "image/png")), a = document.createElement("a"); a.href = URL.createObjectURL(bl); a.download = (title.value.trim() || "Hoja de Tickstride").replace(/[\\/:*?"<>|]/g, "") + ".png"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       } catch (x) { toast("No se pudo crear la imagen"); }
     }
 

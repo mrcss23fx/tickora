@@ -81,12 +81,12 @@
       font(46, 700); if (b.ok) { x.fillStyle = "#c49dff"; x.fillRect(72, y - 38, 6, b.w.length * 64 - 14); } x.fillStyle = "#f2f2f3"; b.w.forEach(l => { x.fillText(l, 104, y); y += 64; });
       font(30, 500); x.fillStyle = "#a9a9b2"; x.fillText(b.ok ? `Me pasaba ${of(b.r.before)} veces. Con la regla, ${of(b.r.after)}.${prac(b.r) ? " En práctica." : ""}` : "En prueba", 104, y + 2); y += 104;
     });
-    font(38, 700); x.fillStyle = "#f2f2f3"; x.fillText("Tickora", 72, c.height - 62); return c;
+    font(38, 700); x.fillStyle = "#f2f2f3"; x.fillText("Tickstride", 72, c.height - 62); return c;
   }
   function bind() {
     const $ = q => document.querySelector(q), r = $("[data-mnre]"), g = $("[data-mnimg]"); if (r) r.onclick = () => { tries = 0; re(); };
     document.querySelectorAll("[data-mnsit]").forEach(b => b.onclick = () => { S.mnSit = +b.dataset.mnsit; re(); const n = $(`[data-mnsit="${S.mnSit}"]`); if (n) n.focus({ preventScroll: true }); });
-    if (g) g.onclick = async () => { g.disabled = true; try { await send(image(), "mi-manual-tickora.png"); } catch (e) { if (!e || e.name !== "AbortError") toast("No se pudo crear la imagen. Prueba otra vez"); } g.disabled = false; };
+    if (g) g.onclick = async () => { g.disabled = true; try { await send(image(), "mi-manual-tickstride.png"); } catch (e) { if (!e || e.name !== "AbortError") toast("No se pudo crear la imagen. Prueba otra vez"); } g.disabled = false; };
   }
   V.manual = { view, bind };
   if (S.loaded && window.tkOn("manual")) re();

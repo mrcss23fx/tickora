@@ -223,7 +223,7 @@
         const all = $("[data-hselall]"); if (all) all.onchange = () => { const L = histRows().slice(h.page * h.per, (h.page + 1) * h.per); L.forEach(t => all.checked ? h.sel.add(t.id) : h.sel.delete(t.id)); paint(); };
         const per = $("#hPer"); if (per) per.onchange = () => { h.per = +per.value; h.page = 0; lsSet("tk-hist-per", h.per); paint(); };
         $$("[data-hadd]").forEach(b => b.onclick = addTradeModal);
-        const sc = $("[data-hselcsv]"); if (sc) sc.onclick = () => download("tickora-operaciones-" + todayKey() + ".csv", csvOf(S.trades.filter(t => h.sel.has(t.id))));
+        const sc = $("[data-hselcsv]"); if (sc) sc.onclick = () => download("tickstride-operaciones-" + todayKey() + ".csv", csvOf(S.trades.filter(t => h.sel.has(t.id))));
         const sx = $("[data-hselclear]"); if (sx) sx.onclick = () => { h.sel.clear(); paint(); };
         const sd = $("[data-hseldel]"); if (sd) sd.onclick = async () => {
           const ids = S.allTrades.filter(t => h.sel.has(t.id) && t.source === "manual").map(t => t.id);
@@ -235,7 +235,7 @@
       const on = (id, k) => { const x = $(id); if (!x) return; x.oninput = x.onchange = () => { h[k] = x.value; h.page = 0; paint(); }; };
       on("#hQ", "q"); on("#hFrom", "from"); on("#hTo", "to"); on("#hSide", "side"); on("#hSess", "sess"); on("#hSt", "st"); on("#hPlan", "plan");
       $("#hReset").onclick = () => { Object.assign(h, { q: "", from: "", to: "", side: "", st: "", plan: "", quick: "", page: 0 }); S.lastView = null; render(); };
-      $("#hCsv").onclick = () => download("tickora-operaciones-" + todayKey() + ".csv", csvOf(histRows()));
+      $("#hCsv").onclick = () => download("tickstride-operaciones-" + todayKey() + ".csv", csvOf(histRows()));
       $("#hImp").onclick = importCsv;
       const cb = $("#hColsB"), cm = $("#hCols");
       cb.onclick = e => { e.stopPropagation(); cm.hidden = !cm.hidden; cb.setAttribute("aria-expanded", String(!cm.hidden)); };
@@ -364,7 +364,7 @@
     semana: { when: "El fin de semana", time: "10 min", why: "Ves la semana entera de un vistazo y eliges un solo objetivo de proceso para la siguiente. Complementa al repaso automático de la pestaña Semana.", guide: [["La semana en números", "Copia los datos de Progreso › Números: resultado, operaciones, acierto y días en plan."], ["Mejor y peor día", "Qué los hizo distintos."], ["El patrón que se repite", "Lo que te pasó más de una vez, bueno o malo."], ["Un objetivo de proceso", "Algo que dependa de ti, no del dinero. Ejemplo: «no paso de 3 operaciones»."]] },
     plan: { when: "Una vez, y cuando cambies tu forma de operar", time: "20 min", why: "Tu manual personal: qué mercados, en qué horario, con qué estrategias y qué haces en cada situación. Si dudas en mitad de la sesión, lo relees.", guide: [["Mercados", "Los que operas y conoces bien. Cuantos menos, mejor."], ["Horario", "Ya viene de Mi plan."], ["Setups", "Tus estrategias. También puedes crearlas en Mi plan › Estrategias."], ["Gestión del riesgo", "Riesgo por operación, máximo y límite del día."], ["Reglas si → entonces", "Qué haces cuando pasa algo concreto."]] },
     perdida: { when: "Justo después de una pérdida que te escueza", time: "3 min", why: "Un freno para no entrar por venganza. Te obliga a parar, respirar y mirar si la pérdida fue buena antes de volver a operar.", guide: [["Para", "Hazlo de verdad y marca cada casilla."], ["¿Fue una pérdida buena?", "Si cumpliste tu plan, sí. Escríbelo para que tu cabeza lo crea."], ["Antes de la siguiente", "Escribe qué tiene que pasar para volver a entrar."]] },
-    reto: { when: "Al empezar un reto de fondeo", time: "10 min", why: "Pasa las reglas de la empresa a tu riesgo: cuánto puedes perder hoy, cuánto te falta y a qué ritmo ir sin prisas.", guide: [["El reto", "Copia las reglas de la empresa."], ["En R, con mi riesgo", "Tickora ya pone tu riesgo; calcula cuántas R son el objetivo y los límites."], ["Mi ritmo", "Cuántos días quieres tardar y cuánto necesitas al día."]] },
+    reto: { when: "Al empezar un reto de fondeo", time: "10 min", why: "Pasa las reglas de la empresa a tu riesgo: cuánto puedes perder hoy, cuánto te falta y a qué ritmo ir sin prisas.", guide: [["El reto", "Copia las reglas de la empresa."], ["En R, con mi riesgo", "Tickstride ya pone tu riesgo; calcula cuántas R son el objetivo y los límites."], ["Mi ritmo", "Cuántos días quieres tardar y cuánto necesitas al día."]] },
     bt: { when: "Al empezar y al terminar una sesión de práctica", time: "10 min", why: "Convierte tu backtesting en un experimento: una pregunta, unas condiciones fijas y una conclusión honesta.", guide: [["Hipótesis", "La pregunta que quieres responder. Ejemplo: «¿funciona mi ruptura a las 15:30?»."], ["Condiciones", "Mercado, marco, fechas y reglas de entrada y salida. No las cambies a mitad."], ["Resultados", "Copia los datos de Progreso › Números, con la cuenta Backtesting."], ["Conclusión", "¿Funciona, no funciona o necesitas más operaciones?"]] }
   };
   const meta = id => TPLM[id] || {};
@@ -541,7 +541,7 @@
       { t: "Cómo me siento", h: "Sin juzgarte: solo mírate.", f: [{ id: "calm", type: "scale", l: "Calma", lo: "Muy nervioso", hi: "Muy tranquilo" }, { id: "mood", type: "choice", l: "Ahora mismo estoy", o: MOODS }, { id: "worry", type: "area", l: "Lo que me puede sacar de mi plan hoy", ph: "Ej.: tengo prisa por recuperar lo de ayer" }] },
       { t: "Mi decisión", h: "Según lo anterior, ¿cómo vas a operar hoy?", f: [{ id: "dec", type: "choice", o: ["Opero normal", "Opero con medio riesgo", "Una operación menos", "Solo miro"] }] }],
     sesion: () => [
-      { t: "Resumen", h: "Lo ha puesto Tickora con tus operaciones de hoy.", f: [{ id: "sum", type: "text", pre: daySummary() }] },
+      { t: "Resumen", h: "Lo ha puesto Tickstride con tus operaciones de hoy.", f: [{ id: "sum", type: "text", pre: daySummary() }] },
       { t: "Lo que hice bien", h: "Hasta tres cosas, aunque hayas perdido dinero.", f: [{ id: "b1", type: "text", ph: "Ej.: respeté el stop", sug: ["Respeté el stop", "Esperé mi setup", "No pasé de mi máximo", "Paré a la hora", "Acepté la pérdida"] }, { id: "b2", type: "text", ph: "Otra cosa (opcional)" }, { id: "b3", type: "text", ph: "Otra cosa (opcional)" }] },
       { t: "Una cosa a mejorar", h: "Solo una. Si pones muchas, no mejorarás ninguna.", f: [{ id: "m", type: "text", ph: "Ej.: esperar 10 minutos después de perder", sug: ["Esperar tras perder", "Entrar con menos prisa", "No mover el stop", "Operar menos"] }] },
       { t: "Emoción dominante", h: "La que más pesó hoy.", f: [{ id: "emo", type: "choice", o: MOODS }] },
@@ -553,7 +553,7 @@
       { t: "Gestión", h: "Qué hiciste mientras estaba abierta.", f: [{ id: "g", type: "multi", o: ["No toqué nada", "Moví el stop a favor", "Moví el stop en contra", "Cerré antes de tiempo", "Añadí más tamaño"] }, { id: "gtx", type: "area", ph: "Ej.: cerré la mitad en +1 R y dejé el resto" }] },
       { t: "¿Cumplí el plan?", h: "Sí o no. Y qué aprendo.", f: [{ id: "ok", type: "choice", o: ["Sí", "No"] }, { id: "learn", type: "area", l: "Lo que aprendo", ph: "Ej.: cuando entro sin confirmación, suelo salir en pérdida" }] }],
     semana: () => [
-      { t: "La semana en números", h: "Lo ha puesto Tickora.", f: [{ id: "n", type: "text", pre: weekSummary() }] },
+      { t: "La semana en números", h: "Lo ha puesto Tickstride.", f: [{ id: "n", type: "text", pre: weekSummary() }] },
       { t: "Mejor y peor día", h: "Qué los hizo distintos.", f: [{ id: "best", type: "text", l: "Mi mejor día", ph: "Ej.: el jueves, esperé y solo entré dos veces" }, { id: "worst", type: "text", l: "Mi peor día", ph: "Ej.: el miércoles, entré con prisa tras perder" }] },
       { t: "El patrón que se repite", h: "Lo que te pasó más de una vez, bueno o malo.", f: [{ id: "pat", type: "area", ph: "Ej.: después de las 17:00 me aburro y entro sin setup" }] },
       { t: "Un objetivo de proceso", h: "Algo que dependa de ti, no del dinero.", f: [{ id: "goal", type: "text", ph: "Ej.: no paso de 3 operaciones", sug: ["No paso de mi máximo", "Paro a la hora", "Espero 10 min tras perder", "Solo mi setup"] }] }],
@@ -903,7 +903,7 @@
         ${f ? `<div class="rtlab">Programa</div><div class="xseg rtprogs" role="group" aria-label="Programa">${f.programs.map(x => `<button type="button" data-prog="${x.id}" aria-pressed="${d.prog === x.id}">${esc(x.name)}</button>`).join("")}</div>
         <div class="rtlab">Tamaño de la cuenta</div><div class="xseg rtsizes" role="group" aria-label="Tamaño de la cuenta">${pr.sizes.map(n => `<button type="button" data-size="${n}" aria-pressed="${d.size === n}">${(n / 1000).toLocaleString("es-ES")}K</button>`).join("")}</div>
         <dl class="rtrules">${RT.rules(pr, d.size).map(([a, b]) => `<div><dt>${esc(a)}</dt><dd>${esc(b)}</dd></div>`).join("")}</dl>
-        <p class="small muted rtsrc">Normas de la web de ${esc(f.name)}, comprobadas el ${new Date(RT.CHECKED + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })} (<a href="${esc(pr.src[0])}" target="_blank" rel="noopener">ver la fuente</a>). Tickora no tiene relación con ${esc(f.name)}: esto es una práctica gratis con sus normas. Antes de pagar un reto real, compruébalas en su web: cambian a menudo.</p>` : ""}`;
+        <p class="small muted rtsrc">Normas de la web de ${esc(f.name)}, comprobadas el ${new Date(RT.CHECKED + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })} (<a href="${esc(pr.src[0])}" target="_blank" rel="noopener">ver la fuente</a>). Tickstride no tiene relación con ${esc(f.name)}: esto es una práctica gratis con sus normas. Antes de pagar un reto real, compruébalas en su web: cambian a menudo.</p>` : ""}`;
     };
     const MKN = { EURUSD: "Euro / dólar", GBPUSD: "Libra / dólar", USDJPY: "Dólar / yen", AUDUSD: "Dólar australiano / dólar", USDCAD: "Dólar / dólar canadiense", USDCHF: "Dólar / franco suizo", EURJPY: "Euro / yen", GBPJPY: "Libra / yen", NAS100: "Nasdaq 100", US500: "S&P 500", US30: "Dow Jones", GER40: "DAX de Alemania", UK100: "FTSE 100", XAUUSD: "Oro", XAGUSD: "Plata", USOIL: "Petróleo WTI", BTCUSD: "Bitcoin", ETHUSD: "Ethereum", SOLUSD: "Solana" };
     const mkName = s => MKN[String(s).toUpperCase()] || "";
@@ -925,7 +925,7 @@
         <div class="xdr-h"><div class="xdr-tabs" role="tablist"><button type="button" role="tab" data-tab="desc" aria-selected="${d.tab === "desc"}">Cómo funciona</button><button type="button" role="tab" data-tab="crear" aria-selected="${d.tab === "crear"}">Crear sesión</button></div><button type="button" class="xib" data-x aria-label="Cerrar">${I(IC.x, 18, 2)}</button></div>
         <div class="xdr-b">${d.tab === "desc" ? `<div class="stack" style="gap:14px;font-size:14px;line-height:1.6;color:var(--tinta2)">
             <p><b style="color:var(--tinta)">Una sesión</b> es una práctica con nombre, mercado y fechas. El gráfico se abre en backtesting en la fecha de inicio y no te deja ver más allá de la fecha final.</p>
-            <p><b style="color:var(--tinta)">Modo clásico:</b> practicas con tu saldo y tu riesgo. <b style="color:var(--tinta)">Reto de fondeo:</b> además tienes un objetivo y dos límites (diario y total). Tickora los convierte en R con tu riesgo por operación y te avisa si los tocas.</p>
+            <p><b style="color:var(--tinta)">Modo clásico:</b> practicas con tu saldo y tu riesgo. <b style="color:var(--tinta)">Reto de fondeo:</b> además tienes un objetivo y dos límites (diario y total). Tickstride los convierte en R con tu riesgo por operación y te avisa si los tocas.</p>
             <p>Cada sesión guarda dónde lo dejaste, sus operaciones simuladas y sus estadísticas. Nada de esto se mezcla con tus operaciones reales.</p>
             <button type="button" class="btn" data-tab="crear" style="align-self:flex-start;height:40px">Crear sesión</button></div>` : `
           <div class="xseg" role="group" aria-label="Modo"><button type="button" data-mode="clasico" aria-pressed="${d.mode === "clasico"}">Modo clásico</button><button type="button" data-mode="fondeo" aria-pressed="${d.mode === "fondeo"}">Reto de fondeo</button></div>
@@ -1310,7 +1310,7 @@
         <div class="asthread" id="asT" aria-live="polite">${th.map(m => `<div class="asmsg ${m.me ? "me" : ""}">${m.me ? esc(m.t) : m.t}</div>`).join("")}</div>
         <form class="asbox" id="asF"><div class="ascmd" id="asCmd" hidden role="listbox" aria-label="Comandos"></div><textarea id="asQ" rows="1" placeholder="Pregunta sobre tus operaciones, o escribe / para comandos" aria-label="Pregunta"></textarea><button type="submit" class="btn" style="height:40px;width:40px;padding:0" aria-label="Enviar">${I(IC.send, 18)}</button></form>
         <div class="assug">${SUG.slice(0, 6).map(s => `<button type="button" class="chipb" data-ask="${esc(s)}">${esc(s)}</button>`).join("")}</div>
-        <div class="small muted" style="text-align:center">Las respuestas salen de tus datos guardados en Tickora; no es una IA externa y no da consejos de inversión.</div>
+        <div class="small muted" style="text-align:center">Las respuestas salen de tus datos guardados en Tickstride; no es una IA externa y no da consejos de inversión.</div>
       </div></div>`;
     },
     bind() {

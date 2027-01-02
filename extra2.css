@@ -1607,7 +1607,7 @@ button.mc-d:focus-visible{outline:2px solid var(--cobalto);outline-offset:1px}
 .au{position:relative;min-height:100vh;min-height:100dvh;display:flex;align-items:center;justify-content:center;padding:40px 16px;overflow:hidden;background:var(--hb-bg);color:var(--hb-ink)}
 .au-bg{position:absolute;inset:0;pointer-events:none}
 .au-c{position:relative;z-index:1;width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;text-align:center;animation:auIn .6s cubic-bezier(.2,.8,.2,1) both}
-.au-logo{display:inline-flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.1em;font-size:14px;color:var(--hb-ink)}
+.au-logo{display:inline-flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.02em;font-size:18px;color:var(--hb-ink)}
 .au-logo svg{width:26px;height:22px}
 .au-h{margin:26px 0 0;font-size:clamp(40px,5vw,58px);line-height:1.04;font-weight:400;letter-spacing:-.035em;color:var(--hb-ink)}
 .au-h em{font-family:"Instrument Serif",Georgia,serif;font-style:italic;color:color-mix(in srgb,var(--hb-ink) 72%,transparent);letter-spacing:-.02em}
@@ -4624,3 +4624,10 @@ html[data-theme="light"] .nt-pop{background:#fff;color:#17171a;border-color:rgba
 .fo-im{position:relative;display:grid;place-items:center;aspect-ratio:25/14;border-radius:12px;overflow:hidden;border:1px solid var(--linea);background:var(--sub)}.fo-im img{display:block;width:100%;height:100%;object-fit:cover}.fo-w{font-size:13px;color:var(--suave)}
 .fo-b{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px 14px}.fo-b[hidden]{display:none}.fo-sp{flex:1}.fo-b .link{display:inline-flex;align-items:center;gap:6px;min-height:36px}
 @media (max-width:520px){.fo-b{justify-content:flex-start}.fo-im{aspect-ratio:25/23}.fo-sp{flex:0 0 100%;height:0;margin-top:-8px}}
+
+/* aviso de mudanza (mudanza.js): el mismo cartel que el de versión nueva, con dos renglones */
+.tk-mud{flex-direction:column;align-items:stretch;gap:10px;padding:14px 16px;width:min(420px,calc(100vw - 24px))}
+.tk-mud span{white-space:normal;display:grid;gap:4px}.tk-mud small{color:var(--suave);font-size:13px;line-height:1.45}
+.tk-mud div{display:flex;gap:8px}
+.tk-mud a{border-radius:10px;background:var(--tinta);color:var(--card);font-weight:600;padding:8px 14px;text-decoration:none}
+.tk-mud button{background:none;color:var(--suave)}

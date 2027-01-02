@@ -78,12 +78,12 @@
     try {
       if (!S.loaded || !(S.trades || []).length) return "";
       if (evs === null) loadEvents(); if (!S.helps && window.tkHelpsLoad) window.tkHelpsLoad().then(rep).catch(() => 0);
-      const Mo = model(); if (Mo.state === "conociendo") { const f = Math.max(0, MIN_T - Mo.n); return `<a class="sv-strip lite" href="#ahorro"><span class="sv-ic">${ic("lock")}</span><span><b>Te estoy conociendo.</b> ${f ? `En ${f} operaciones más` : `En ${MIN_W - Mo.wk} semana${MIN_W - Mo.wk === 1 ? "" : "s"} más`} verás cada semana lo que te ahorras con Tickora.</span></a>`; }
+      const Mo = model(); if (Mo.state === "conociendo") { const f = Math.max(0, MIN_T - Mo.n); return `<a class="sv-strip lite" href="#ahorro"><span class="sv-ic">${ic("lock")}</span><span><b>Te estoy conociendo.</b> ${f ? `En ${f} operaciones más` : `En ${MIN_W - Mo.wk} semana${MIN_W - Mo.wk === 1 ? "" : "s"} más`} verás cada semana lo que te ahorras con Tickstride.</span></a>`; }
       if (Mo.state !== "ok") return "";
       const W = week(Mo, Mo.tw);
-      if (!W.L.length) return Mo.total > 0 ? `<a class="sv-strip" href="#ahorro"><span class="sv-ic">${ic("lock")}</span><span class="sv-st"><small>Con Tickora, desde que empezaste</small><span><b class="sv-n">${fmt(Mo.total)}</b> que antes perdías en errores evitables</span></span><span class="sv-go">Ver tu parte</span></a>` : "";
-      return W.saved > 0 ? `<a class="sv-strip" href="#ahorro"><span class="sv-ic">${ic("lock")}</span><span class="sv-st"><small>Con Tickora, esta semana</small><span><b class="sv-n">${fmt(W.saved)}</b> que antes perdías${Mo.total > W.saved ? ` · ${fmt(Mo.total)} desde que empezaste` : ""}</span></span><span class="sv-go">Ver de dónde sale</span></a>`
-        : `<a class="sv-strip lite" href="#ahorro"><span class="sv-ic">${ic("lock")}</span><span>Esta semana tus errores evitables te han costado <b>${fmt(W.cost)}</b>. ${Mo.pre ? "Antes de Tickora" : "Al empezar"}, ${fmt(Mo.bWeek)} por semana.</span></a>`;
+      if (!W.L.length) return Mo.total > 0 ? `<a class="sv-strip" href="#ahorro"><span class="sv-ic">${ic("lock")}</span><span class="sv-st"><small>Con Tickstride, desde que empezaste</small><span><b class="sv-n">${fmt(Mo.total)}</b> que antes perdías en errores evitables</span></span><span class="sv-go">Ver tu parte</span></a>` : "";
+      return W.saved > 0 ? `<a class="sv-strip" href="#ahorro"><span class="sv-ic">${ic("lock")}</span><span class="sv-st"><small>Con Tickstride, esta semana</small><span><b class="sv-n">${fmt(W.saved)}</b> que antes perdías${Mo.total > W.saved ? ` · ${fmt(Mo.total)} desde que empezaste` : ""}</span></span><span class="sv-go">Ver de dónde sale</span></a>`
+        : `<a class="sv-strip lite" href="#ahorro"><span class="sv-ic">${ic("lock")}</span><span>Esta semana tus errores evitables te han costado <b>${fmt(W.cost)}</b>. ${Mo.pre ? "Antes de Tickstride" : "Al empezar"}, ${fmt(Mo.bWeek)} por semana.</span></a>`;
     } catch (e) { return ""; }
   };
 
@@ -92,20 +92,20 @@
   function bars(Mo, w) {
     const W = []; for (let i = 5; i >= 0; i--) W.push(addW(w, -i));
     const C = W.map(x => { const L = Mo.R.filter(r => r.w === x); return L.length ? costOf(L) : null; }), mx = Math.max(Mo.bWeek, ...C.filter(c => c != null), 1);
-    return `<div class="sv-bars" style="--base:${(Mo.bWeek / mx * 100).toFixed(1)}"><i class="sv-base"><span>${Mo.pre ? "Antes de Tickora" : "Al empezar"} · ${fmt(Mo.bWeek)}</span></i>${W.map((x, i) => { const c = C[i], now = x === w, pre = x <= Mo.bEnd; return `<div class="${now ? "now" : ""}${pre ? " pre" : ""}"><em>${c == null ? "—" : c ? "−" + fmt(c) : fmt(0)}</em><b style="height:${c == null ? 0 : Math.max(2, c / mx * 100)}%"></b><span>${now ? "Esta" : short(x)}</span></div>`; }).join("")}</div>`;
+    return `<div class="sv-bars" style="--base:${(Mo.bWeek / mx * 100).toFixed(1)}"><i class="sv-base"><span>${Mo.pre ? "Antes de Tickstride" : "Al empezar"} · ${fmt(Mo.bWeek)}</span></i>${W.map((x, i) => { const c = C[i], now = x === w, pre = x <= Mo.bEnd; return `<div class="${now ? "now" : ""}${pre ? " pre" : ""}"><em>${c == null ? "—" : c ? "−" + fmt(c) : fmt(0)}</em><b style="height:${c == null ? 0 : Math.max(2, c / mx * 100)}%"></b><span>${now ? "Esta" : short(x)}</span></div>`; }).join("")}</div>`;
   }
   function viewAhorro() {
     if (evs === null) loadEvents(); if (!S.helps && window.tkHelpsLoad) window.tkHelpsLoad().then(rep).catch(() => 0);
     const Mo = model();
     const head = `<div class="xhead"><div><h1>Lo que te <em>ahorras</em></h1><div class="small muted">Tu parte de la semana: lo que te cuestan tus errores evitables, comparado contigo mismo</div></div></div>`;
-    if (Mo.state === "vacio") return `<div class="stack sv" style="gap:18px">${head}<div class="card sv-empty"><h3>Aún no hay operaciones</h3><p class="muted">Cuando operes, aquí verás cada semana cuánto te ahorras con tus normas. Si subes tu historial de MetaTrader, Tickora sabrá desde el primer día cuánto te costaban tus errores antes.</p><a class="btn" href="#bienvenida">Subir mi historial</a></div></div>`;
+    if (Mo.state === "vacio") return `<div class="stack sv" style="gap:18px">${head}<div class="card sv-empty"><h3>Aún no hay operaciones</h3><p class="muted">Cuando operes, aquí verás cada semana cuánto te ahorras con tus normas. Si subes tu historial de MetaTrader, Tickstride sabrá desde el primer día cuánto te costaban tus errores antes.</p><a class="btn" href="#bienvenida">Subir mi historial</a></div></div>`;
     if (Mo.state === "conociendo") return `<div class="stack sv" style="gap:18px">${head}<div class="card sv-empty"><h3>Te estoy conociendo</h3><p class="muted">Para decirte cuánto te ahorras necesito saber cuánto te costaban tus errores al principio: al menos ${MIN_T} operaciones en ${MIN_W} semanas. No te voy a enseñar un número inventado.</p>
       <div class="sv-prog"><span>Operaciones</span><i><u style="width:${Math.min(100, Mo.n / MIN_T * 100)}%"></u></i><b>${Math.min(Mo.n, MIN_T)} de ${MIN_T}</b></div><div class="sv-prog"><span>Semanas</span><i><u style="width:${Math.min(100, Mo.wk / MIN_W * 100)}%"></u></i><b>${Math.min(Mo.wk, MIN_W)} de ${MIN_W}</b></div>
       <p class="muted small">¿Tienes historial de antes en MetaTrader? <a href="#bienvenida">Súbelo</a> y lo tendrás al momento.</p></div></div>`;
     const AW = [...new Set(Mo.after.map(r => r.w))]; let w = selW != null ? selW : (Mo.R.some(r => r.w === Mo.tw) || new Date().getDay() >= 3 || new Date().getDay() === 0 ? Mo.tw : addW(Mo.tw, -1));
     if (w <= Mo.bEnd) w = Mo.tw;
     const W = week(Mo, w), first = Math.min(...AW.concat([Mo.tw])), canPrev = addW(w, -1) > Mo.bEnd && addW(w, -1) >= first, canNext = w < Mo.tw;
-    const ref = Mo.pre ? "antes de Tickora" : "en tus primeras semanas";
+    const ref = Mo.pre ? "antes de Tickstride" : "en tus primeras semanas";
     const title = !W.L.length ? `Esta semana aún no has operado.` : W.saved > 0.5 ? `${w === Mo.tw ? "Esta semana" : "Esa semana"} no perdiste <em>${fmt(W.saved)}</em> que antes sí perdías.` : `${w === Mo.tw ? "Esta semana" : "Esa semana"} tus errores evitables te costaron <em class="sv-neg">${fmt(W.cost)}</em>.`;
     const sub = !W.L.length ? `Operar menos cuando no toca también es ahorrar. ${ref[0].toUpperCase() + ref.slice(1)}, tus errores evitables te costaban ${fmt(Mo.bWeek)} por semana.`
       : W.saved > 0.5 ? `Tus errores evitables te costaron ${fmt(W.cost)}. ${ref[0].toUpperCase() + ref.slice(1)} te costaban ${fmt(Mo.bWeek)} por semana. No depende del mercado: depende de ti.`
@@ -123,9 +123,9 @@
       <div class="sv-hero"><h2>${title}</h2><p>${sub}</p></div>
       <div class="sv-g2"><div class="card sv-c"><div class="sv-k">Lo que te costaron tus errores evitables, semana a semana</div>${bars(Mo, w)}</div><div class="card sv-c">${why}</div></div>
       <div class="sv-g3">
-        <div class="card sv-c"><div class="sv-k">Dentro del plan</div><div class="sv-stat">${pp(W.plan)}</div><div class="sv-meter"><i style="width:${Math.round((W.plan || 0) * 100)}%" class="t"></i></div><small class="muted">${Mo.pre ? "Antes de Tickora" : "Al empezar"}: ${pp(Mo.bPlan)}</small></div>
+        <div class="card sv-c"><div class="sv-k">Dentro del plan</div><div class="sv-stat">${pp(W.plan)}</div><div class="sv-meter"><i style="width:${Math.round((W.plan || 0) * 100)}%" class="t"></i></div><small class="muted">${Mo.pre ? "Antes de Tickstride" : "Al empezar"}: ${pp(Mo.bPlan)}</small></div>
         <div class="card sv-c"><div class="sv-k">Partidas ganadas</div><div class="sv-stat">${W.won} de ${W.days}</div><div class="sv-meter"><i style="width:${W.days ? Math.round(W.won / W.days * 100) : 0}%" class="v"></i></div><small class="muted">Días de la semana sin ninguna operación fuera del plan</small></div>
-        <div class="card sv-c"><div class="sv-k">Errores evitables</div><div class="sv-stat">${W.evN}</div><div class="sv-meter"><i style="width:${Math.min(100, W.evN / Math.max(1, Mo.bEvN, W.evN) * 100)}%" class="r"></i></div><small class="muted">${Mo.pre ? "Antes de Tickora" : "Al empezar"}: ${num(Mo.bEvN, 1).replace(/,0$/, "")} por semana</small></div>
+        <div class="card sv-c"><div class="sv-k">Errores evitables</div><div class="sv-stat">${W.evN}</div><div class="sv-meter"><i style="width:${Math.min(100, W.evN / Math.max(1, Mo.bEvN, W.evN) * 100)}%" class="r"></i></div><small class="muted">${Mo.pre ? "Antes de Tickstride" : "Al empezar"}: ${num(Mo.bEvN, 1).replace(/,0$/, "")} por semana</small></div>
       </div>
       <div class="sv-acts"><a class="btn" href="#errores">Ver mis errores</a><button type="button" class="btn ghost" data-svsave>Guardar en mi diario</button></div>
       <p class="muted small" style="margin:0">Desde que empezaste: ${Mo.total >= 0 ? `${fmt(Mo.total)} menos en errores evitables que ${ref}` : `tus errores evitables te han costado ${fmt(-Mo.total)} más que ${ref}`}.</p></div>`;

@@ -29,10 +29,10 @@
   /* ---------- 6 · primeros pasos ---------- */
   function steps() {
     const P = S.menteP || {}, acc = (S.accts || []).length > 0, mt5 = (S.bridges || []).length > 0, planOk = !!S.planDoc;
-    const L = [["Hacer el Conócete", "#conocete", P.v === 2, "2 minutos para que Tickora te conozca"], ["Poner tu plan", "#plan", planOk, "Tus normas: operaciones, límite y horario"],
-      ["Subir tu historial", "#bienvenida", acc || (S.allTrades || []).length > 0, "30 segundos: Tickora ve cómo operas"], ["Conectar tu MT5", "#conectar", mt5, "Se apuntan solas y activas tu candado"]];
+    const L = [["Hacer el Conócete", "#conocete", P.v === 2, "2 minutos para que Tickstride te conozca"], ["Poner tu plan", "#plan", planOk, "Tus normas: operaciones, límite y horario"],
+      ["Subir tu historial", "#bienvenida", acc || (S.allTrades || []).length > 0, "30 segundos: Tickstride ve cómo operas"], ["Conectar tu MT5", "#conectar", mt5, "Se apuntan solas y activas tu candado"]];
     const done = L.filter(x => x[2]).length; if (done === L.length || lsGet("tk-steps-off", "")) return "";
-    return `<section class="f9-steps" aria-label="Primeros pasos"><div class="f9-row"><span class="f9-tag t">Primeros pasos · ${done} de ${L.length}</span><span class="f9-m">Así Tickora funciona de verdad contigo</span><button type="button" class="f9-x" data-f9="stepsoff" aria-label="Ocultar primeros pasos">${I('<path d="M5 5l10 10M15 5L5 15"/>', 14)}</button></div>
+    return `<section class="f9-steps" aria-label="Primeros pasos"><div class="f9-row"><span class="f9-tag t">Primeros pasos · ${done} de ${L.length}</span><span class="f9-m">Así Tickstride funciona de verdad contigo</span><button type="button" class="f9-x" data-f9="stepsoff" aria-label="Ocultar primeros pasos">${I('<path d="M5 5l10 10M15 5L5 15"/>', 14)}</button></div>
       <div class="f9-sg">${L.map(([t, h, ok, d], i) => `<a class="f9-st${ok ? " ok" : ""}" href="${h}"><i>${ok ? I('<path d="M5 10.5l3 3 7-7"/>', 13) : i + 1}</i><span>${t}<small>${ok ? "Hecho" : d}</small></span></a>`).join("")}</div></section>`;
   }
   /* ---------- 3 · cuadros sencillos ---------- */
@@ -53,7 +53,7 @@
     const a = h.indexOf('<div class="hx-car"'), z = h.indexOf('<div class="hx-cats" id="hxcats"></div>');
     if (a < 0 || z < 0) return tiles(D);
     if (A.NAV_SIMPLE) return `<section class="hx f9-carw fD-car" aria-label="Tus apartados">${h.slice(a, z + '<div class="hx-cats" id="hxcats"></div>'.length)}</section>`;
-    return `<section class="hx f9-carw" aria-label="Todo lo que puedes hacer en Tickora"><h2 class="f9-lbl">Todo lo que puedes hacer en Tickora</h2>${h.slice(a, z + '<div class="hx-cats" id="hxcats"></div>'.length)}</section>`;
+    return `<section class="hx f9-carw" aria-label="Todo lo que puedes hacer en Tickstride"><h2 class="f9-lbl">Todo lo que puedes hacer en Tickstride</h2>${h.slice(a, z + '<div class="hx-cats" id="hxcats"></div>'.length)}</section>`;
   }
   /* ---------- 5 · para aprender: solo lo que ya tiene algo que decir ---------- */
   function learn(D) {
@@ -75,7 +75,7 @@
   function rules(D) {
     const p = D.p, acc = (S.accts || []).length > 0;
     return `<div class="f9-card"><h2 class="f9-lbl">Tus normas de hoy</h2><ul class="f9-rules"><li>Máximo <b>${p.maxTrades || 3} operaciones</b></li><li>Límite del día <b>${fmtLim(p.dayLimitR || 2)}</b></li><li>Horario <b>${esc(A.winsTxt ? A.winsTxt(p) : p.start + " – " + p.end)}</b></li></ul>
-      ${A.moneyOn && A.moneyOn() && A.oneRSrc && A.oneRSrc() !== "plan" ? `<p class="f9-note">Tickora aún no sabe tu saldo, así que el dinero es una estimación. <a href="#cartera">Añade tu cuenta</a> o conecta tu MT5 para que salga de tu plan.</p>` : A.oneRSrc && A.oneRSrc() === "plan" && A.planRiskBal() ? `<p class="f9-note">1 R = ${A.num(A.planRiskBal().risk, 2).replace(/,?0+$/, "")} % de tu saldo (${esc(A.money(A.planRiskBal().bal, A.planRiskBal().cur))}).</p>` : ""}<a class="f9-link" href="#plan">Ver mi plan →</a></div>`;
+      ${A.moneyOn && A.moneyOn() && A.oneRSrc && A.oneRSrc() !== "plan" ? `<p class="f9-note">Tickstride aún no sabe tu saldo, así que el dinero es una estimación. <a href="#cartera">Añade tu cuenta</a> o conecta tu MT5 para que salga de tu plan.</p>` : A.oneRSrc && A.oneRSrc() === "plan" && A.planRiskBal() ? `<p class="f9-note">1 R = ${A.num(A.planRiskBal().risk, 2).replace(/,?0+$/, "")} % de tu saldo (${esc(A.money(A.planRiskBal().bal, A.planRiskBal().cur))}).</p>` : ""}<a class="f9-link" href="#plan">Ver mi plan →</a></div>`;
   }
   /* ---------- tu mañana (versión sencilla; la «parte de la mañana» completa llegará después) ---------- */
   function morning(D) {
@@ -84,7 +84,7 @@
     const rule = (S.basePlan && S.basePlan.rules || [])[0];
     const head = inS.length ? `Hoy hay ${inS.length === 1 ? "una noticia fuerte" : inS.length + " noticias fuertes"} dentro de tu horario: ${inS.slice(0, 2).map(e => `${esc(e.title)} a las ${new Date(e.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`).join(" y ")}.`
       : nh.length ? "Las noticias fuertes de hoy caen fuera de tu horario." : "Hoy no hay noticias fuertes.";
-    return `<div class="f9-card f9-morn"><h2 class="f9-lbl">Tu mañana · la escribe Tickora</h2><p class="f9-serif">${head}</p>
+    return `<div class="f9-card f9-morn"><h2 class="f9-lbl">Tu mañana · la escribe Tickstride</h2><p class="f9-serif">${head}</p>
       ${window.tkCoachLines ? window.tkCoachLines() : ""}
       <p class="f9-p">${rule ? `Tu regla: si ${esc(rule.si)} ${esc(rule.entonces)}` : ""}${ayer ? ` Ayer te dijiste: <i>«${esc(ayer)}»</i>.` : ""}</p>
       <div class="f9-row">${S.planOk && S.planOk.day === todayKey() ? `<span class="f9-ok">${I('<path d="M5 10.5l3 3 7-7"/>', 14)} Te comprometiste a las ${new Date(S.planOk.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</span>` : `<button type="button" class="x-ch pri" data-pcommit>Me comprometo hoy</button>`}<a class="f9-link" href="#hoy">Ver Mi día</a></div></div>`;
@@ -130,7 +130,7 @@
       const rule = (S.basePlan && S.basePlan.rules || [])[0];
       const head = inS.length ? `Hoy hay ${inS.length === 1 ? "una noticia fuerte" : inS.length + " noticias fuertes"} en tu horario: ${inS.slice(0, 2).map(e => `${esc(e.title)} a las ${new Date(e.ts).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}`).join(" y ")}.`
         : nh.length ? "Las noticias fuertes de hoy caen fuera de tu horario." : "Hoy no hay noticias fuertes.";
-      return `<section class="fD-strip"><div class="fD-tx"><h2 class="f9-lbl">${D.wi ? "Entre tus horarios · la escribe Tickora" : "Tu mañana · la escribe Tickora"}</h2><p class="f9-serif">${head}${rule ? ` Tu regla: si ${esc(String(rule.si || "").replace(/[\s,.;:]+$/, ""))}, ${esc(String(rule.entonces || "").replace(/[\s,.;:]+$/, ""))}.` : ""}</p>${ayer ? `<p class="f9-p">Ayer te dijiste: <i>«${esc(ayer)}»</i></p>` : ""}${window.tkCoachLines ? window.tkCoachLines() : ""}</div>
+      return `<section class="fD-strip"><div class="fD-tx"><h2 class="f9-lbl">${D.wi ? "Entre tus horarios · la escribe Tickstride" : "Tu mañana · la escribe Tickstride"}</h2><p class="f9-serif">${head}${rule ? ` Tu regla: si ${esc(String(rule.si || "").replace(/[\s,.;:]+$/, ""))}, ${esc(String(rule.entonces || "").replace(/[\s,.;:]+$/, ""))}.` : ""}</p>${ayer ? `<p class="f9-p">Ayer te dijiste: <i>«${esc(ayer)}»</i></p>` : ""}${window.tkCoachLines ? window.tkCoachLines() : ""}</div>
         <div class="fD-act">${okLine()}<a class="f9-link" href="#hoy">Ver Mi día</a></div></section>`;
     }
     if (ph === "en") {
@@ -182,7 +182,7 @@
       if (k === "stepsoff") { lsSet("tk-steps-off", "1"); rep(); }
       else if (k === "openclose") { S.fDclose = true; rep(); setTimeout(() => { const t = document.querySelector(".fD-close textarea"); t && t.focus(); }, 60); }
       else if (k === "emo") { if (window.tkEmoModal) window.tkEmoModal(); }
-      else if (k === "name") { const n = await tkAsk({ title: "Tu nombre", label: "¿Cómo quieres que te llame Tickora?", value: S.name || "", okTxt: "Guardar" }); if (!n) return; S.name = n; S.user.user_metadata = Object.assign({}, S.user.user_metadata, { name: n }); await sb.auth.updateUser({ data: { name: n } }); toast("Encantado, " + n.split(" ")[0]); rep(); }
+      else if (k === "name") { const n = await tkAsk({ title: "Tu nombre", label: "¿Cómo quieres que te llame Tickstride?", value: S.name || "", okTxt: "Guardar" }); if (!n) return; S.name = n; S.user.user_metadata = Object.assign({}, S.user.user_metadata, { name: n }); await sb.auth.updateUser({ data: { name: n } }); toast("Encantado, " + n.split(" ")[0]); rep(); }
       else if (k === "close") {
         const v = {}; root.querySelectorAll("[data-f9c]").forEach(t => { v[t.dataset.f9c] = t.value.trim(); });
         if (!v.bien && !v.mejor && !v.manana) { toast("Escribe al menos una cosa"); return; }

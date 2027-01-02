@@ -44,7 +44,7 @@
     return `<div class="stack nt" style="gap:22px"><div class="xhead"><div><h1>Tus <em>hojas</em></h1><div class="small muted">Tu cuaderno: escribe, dibuja y analiza el gráfico en una hoja en blanco</div></div>${n > 3 || S.ntQ ? `<label class="nt-q">${ic(LUPA, 16)}<input id="ntQ" type="search" placeholder="Buscar en tus hojas" value="${esc(S.ntQ || "")}" aria-label="Buscar en tus hojas"></label>` : ""}</div>
       ${N.on.length ? `<section class="nt-s"><h2>Hojas ya empezadas</h2><div class="nt-new">${starts()}</div></section>` : ""}
       <div id="ntL" class="nt-l">${list()}</div>
-      <details class="nt-old"${S.ntOld ? " open" : ""}><summary>${ic(GO, 16)}<span><b>Lo de antes</b><small>Tus notas anteriores siguen aquí, no se ha borrado nada</small></span></summary><div class="nt-og">${old.map(([k, t, d]) => `<a href="#diario/${k}"><b>${t}</b><small>${d}</small></a>`).join("")}</div></details></div>`;
+      ${nt || (S.trades || []).length || (S.btTrades || []).length ? `<details class="nt-old"${S.ntOld ? " open" : ""}><summary>${ic(GO, 16)}<span><b>Lo de antes</b><small>Tus notas anteriores siguen aquí, no se ha borrado nada</small></span></summary><div class="nt-og">${old.map(([k, t, d]) => `<a href="#diario/${k}"><b>${t}</b><small>${d}</small></a>`).join("")}</div></details>` : ""}</div>`;
   }
 
   /* ---------- acciones ---------- */

@@ -295,7 +295,7 @@
   function view() {
     const sc = cur(), cols = colsOf(sc);
     return `<div class="stack az" style="gap:16px">
-      <div class="xhead"><div><h1>Analizador de mercados</h1><div class="small muted">Filtra y ordena mercados con los indicadores de Tickora. Describe lo que pasa en el gráfico: no es una recomendación.</div></div>
+      <div class="xhead"><div><h1>Analizador de mercados</h1><div class="small muted">Filtra y ordena mercados con los indicadores de Tickstride. Describe lo que pasa en el gráfico: no es una recomendación.</div></div>
         <div class="az-hb"><button type="button" class="btn2 az-mine" id="azMine" aria-haspopup="menu" aria-expanded="false">${svg(IC.list, 16)}<span>${esc(sc.name)}</span>${svg(IC.chev, 14)}</button></div></div>
       <div class="card xcard az-card">
         <div class="az-bar">
@@ -383,7 +383,7 @@
     const M = TM(), head = ["Mercado", "Nombre"].concat(cols.map(c => colText(c, sc.tf, false)));
     const lines = [head.map(q).join(sep)].concat(rows.map(([s, r]) => { const m = M && M.info ? M.info(s) : null; return [q(s), q(m && m.n ? m.n : "")].concat(cols.map((c, i) => { const v = r.v ? r.v[i] : null; return c.pat ? q(fmtVal(v, "pat")) : n(v); })).join(sep); }));
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = "tickora-analizador-" + new Date().toISOString().slice(0, 10) + ".csv"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    a.href = URL.createObjectURL(blob); a.download = "tickstride-analizador-" + new Date().toISOString().slice(0, 10) + ".csv"; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
     toast("Exportados " + rows.length + " mercados");
   }
 

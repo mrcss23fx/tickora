@@ -7,7 +7,9 @@
   "use strict";
   const A = window.TKAPP; if (!A) return; const { S, sb } = A, MARK = "tk-ajnube";
   const LOOK = ["bt-tema2", "tk-style", "tk-bg", "tk-bg5", "tk-bgint", "tk-bgmove", "tk-pal2", "tk-pal3", "tk-pal4"];
-  const KEYS = LOOK.concat(["tk-home", "tk-home3", "tk-home5", "tk-nav", "tk-watch", "tk-hcols-off", "tk-hist-per", "tk-progper", "tk-fincur", "tk-onb-done", "tk-tipseen", "tk-guide-ok", "tk-guide-off", "tk-steps-off", "tk-hoja", "tk-hoja-tpl", "tk-nfil", "tk-ntz", "tk-toppin"]);
+  const KEYS = LOOK.concat(["tk-home", "tk-home3", "tk-home5", "tk-nav", "tk-watch", "tk-hcols-off", "tk-hist-per", "tk-progper", "tk-fincur", "tk-onb-done", "tk-tipseen", "tk-guide-ok", "tk-guide-off", "tk-steps-off", "tk-hoja", "tk-hoja-tpl", "tk-nfil", "tk-ntz", "tk-toppin",
+    /* el gráfico: lo que no tenía ya su copia (dibujos, plantillas, ajustes del gráfico y diseños con nombre van aparte) */
+    "tk-ind2", "tk-fav", "tk-favshow", "tk-favpos", "tk-tf", "tk-tffav", "tk-tfcustom", "tk-tfgrp2", "tk-lay", "tk-laycur", "tk-magnet", "tk-stay", "tk-foto"]);
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set = (k, v) => { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } };
   const kind = matchMedia("(pointer:coarse)").matches && Math.min(screen.width, screen.height) < 820 ? "web-movil" : "web-pc", other = kind === "web-pc" ? "web-movil" : "web-pc";
   const take = () => { const o = {}; KEYS.forEach(k => { const v = get(k); if (v != null && v.length < 2e4) o[k] = v; }); return o; };

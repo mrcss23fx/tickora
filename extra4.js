@@ -92,7 +92,7 @@
       const p = []; if (auto.length) { const L = auto.map(id => ERRK[id].tu.toLowerCase()); p.push(L.length > 1 ? L.slice(0, -1).join(", ") + " y " + L[L.length - 1] : L[0]); }
       const said = X3.saidOf(t.review || {}); const mot = ((t.review || {}).mot || []).filter(m => X3.WHY_BAD.has(m));
       if (mot.length) p.push("marcaste «" + mot.join(", ").toLowerCase() + "»");
-      return p.length ? `Tickora ya ve una pista: ${esc(p.join("; "))}.${said ? ` Escribiste: «${esc(said)}».` : ""}` : said ? `Escribiste: «${esc(said)}».` : "Tus reglas no detectan nada raro: piensa qué pasó de verdad.";
+      return p.length ? `Tickstride ya ve una pista: ${esc(p.join("; "))}.${said ? ` Escribiste: «${esc(said)}».` : ""}` : said ? `Escribiste: «${esc(said)}».` : "Tus reglas no detectan nada raro: piensa qué pasó de verdad.";
     };
     const n30 = () => { if (!st.id) return 0; const since = Date.now() - 30 * DAY; return 1 + allClosed().filter(x => x.id !== t.id && tsOf(x) >= since && errorsOf(x).includes(st.id)).length; };
     const paint = () => {
@@ -182,7 +182,7 @@
       const ok = days.filter(d => d === "on").length, tr = days.filter(d => d === "on" || d === "bad").length;
       hero = `<div class="er-hero"><div><span class="dj-k">Tu error número 1</span><h2>${esc(e.name)}</h2><p>${top.np} ${top.np === 1 ? "vez" : "veces"} en ${perTxt()}.${wy ? ` ${wy[1] === top.np ? "Todas" : wy[1] + " de ellas"} dijiste «${esc(WHYK[wy[0]][1].toLowerCase())}».` : ""} ${esc(e.les)}</p></div>
         <div class="er-goal"><span class="dj-k">Esta semana, con este error</span><div class="er-days">${days.map((d, i) => `<i class="${d}" title="${"LMXJV"[i]}"></i>`).join("")}</div><small>${tr ? `${ok} de ${tr} ${tr === 1 ? "día" : "días"} cumplidos` : "Aún no has operado esta semana"}</small><p>En qué centrarte y cómo entrenarlo, en <a href="#mejorar">Mejorar</a>.</p></div></div>`;
-    } else hero = `<div class="er-hero empty"><div><span class="dj-k">Tu catálogo está vacío</span><h2>${allClosed().length ? "Ningún error en " + perTxt() : "Aún no hay errores"}</h2><p>Los errores llegan aquí de dos formas: Tickora detecta solo los que rompen tus reglas (stop, riesgo, horario, máximo, límite) y tú añades los demás con el <b>detective del error</b> después de cada operación fuera del plan.</p></div></div>`;
+    } else hero = `<div class="er-hero empty"><div><span class="dj-k">Tu catálogo está vacío</span><h2>${allClosed().length ? "Ningún error en " + perTxt() : "Aún no hay errores"}</h2><p>Los errores llegan aquí de dos formas: Tickstride detecta solo los que rompen tus reglas (stop, riesgo, horario, máximo, límite) y tú añades los demás con el <b>detective del error</b> después de cada operación fuera del plan.</p></div></div>`;
     const rows = list.map(m => { const e = ERRK[m.id], [sc, sl] = status(m), mx = Math.max(1, ...m.w), open = S.erOpen === m.id;
       return `<div class="er-row${open ? " open" : ""}"><button type="button" class="er-rb" data-eropen="${m.id}" aria-expanded="${open}"><span class="er-n mono">${m.np}</span><span class="er-t"><b>${esc(e.name)}</b><small>${AREA[e.a][1]}${Object.keys(m.why).length ? " · " + esc(WHYK[Object.entries(m.why).sort((a, b) => b[1] - a[1])[0][0]][1].toLowerCase()) : ""}</small></span><span class="er-sp" aria-hidden="true">${m.w.map((v, i) => `<i class="${i === 7 ? "l" : ""}" style="height:${v ? Math.max(12, Math.round(v / mx * 100)) : 4}%"></i>`).join("")}</span><span class="er-st ${sc}">${sl}</span><span class="er-ev"><b>${m.np} ${m.np === 1 ? "evitable" : "evitables"}</b>última: ${ago(m.last)}</span></button>
         ${open ? `<div class="er-more"><p><b>Por qué importa:</b> ${esc(e.les)}</p><div class="dt-rule"><div>Regla: <b>${esc(e.rule)}</b></div><button type="button" class="x-ch pri" data-errule="${m.id}" ${inPlan(e.rule) ? "disabled" : ""}>${inPlan(e.rule) ? "Ya está en tu plan" : "Añadir a mi plan"}</button></div></div>` : ""}</div>`; }).join("");
@@ -235,13 +235,13 @@
   }
   function bookHead() {
     const B = bookData(), f = B.days[0];
-    return `<div class="xhead"><div><h1>Tu historia <em>como trader</em></h1><div class="small muted">Se escribe sola cada día con todo lo que haces en Tickora${f ? ` · Empezaste el ${new Date(f + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" })} · ${B.days.length} ${B.days.length === 1 ? "día escrito" : "días escritos"}` : ""}</div></div></div>`;
+    return `<div class="xhead"><div><h1>Tu historia <em>como trader</em></h1><div class="small muted">Se escribe sola cada día con todo lo que haces en Tickstride${f ? ` · Empezaste el ${new Date(f + "T12:00").toLocaleDateString("es-ES", { day: "numeric", month: "long" })} · ${B.days.length} ${B.days.length === 1 ? "día escrito" : "días escritos"}` : ""}</div></div></div>`;
   }
   function dayColor(T) { const ty = closed(T).map(typeOf); return ty.includes("er") ? "er" : ty.includes("su") ? "su" : ty.length ? (ty.includes("ok") ? "ok" : "bp") : "wr"; }
   function bookView() {
     if (!S.pagesLoaded && window.TK_DIARIO && !S.bkPgTry) { S.bkPgTry = true; window.TK_DIARIO.loadPages().then(() => { if (S.djTab === "libro") re(); }); }
     const B = bookData(), D = B.days;
-    if (!D.length) return `<div class="bk-empty dj-c"><span class="dj-k">Tu libro está en blanco</span><p class="ap-big">Empieza el primer día que operes o escribas en Tickora.</p><p class="ap-sm">Cada día se añade una página sola: tu plan, tus operaciones, cómo te sentiste, lo que escribiste y lo que aprendiste. Con el tiempo verás tu progreso desde el principio.</p></div>`;
+    if (!D.length) return `<div class="bk-empty dj-c"><span class="dj-k">Tu libro está en blanco</span><p class="ap-big">Empieza el primer día que operes o escribas en Tickstride.</p><p class="ap-sm">Cada día se añade una página sola: tu plan, tus operaciones, cómo te sentiste, lo que escribiste y lo que aprendiste. Con el tiempo verás tu progreso desde el principio.</p></div>`;
     const sel = D.includes(S.bkDay) ? S.bkDay : D[D.length - 1], si = D.indexOf(sel);
     /* capítulos */
     const ch = []; D.forEach(k => { const m = k.slice(0, 7); let c = ch[ch.length - 1]; if (!c || c.m !== m) { c = { m, keys: [] }; ch.push(c); } c.keys.push(k); });

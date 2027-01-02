@@ -193,7 +193,7 @@
         <span class="ob-di">${I('<path d="M10 13V3M6 7l4-4 4 4"/><path d="M3 13v2.5A1.5 1.5 0 004.5 17h11a1.5 1.5 0 001.5-1.5V13"/>', 26)}</span>
         <b>${o.busy ? "Leyendo tu historial…" : "Arrastra aquí tu historial de MT5"}</b><small>${o.busy ? "Un momento" : "o toca para elegir el archivo · HTML o Excel"}</small></label>
       ${o.err ? `<div class="ob-err" role="alert">${esc(o.err)}</div>` : ""}
-      <div class="ob-priv">${I('<rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6a3 3 0 016 0v3"/>', 15)}<span>Tickora solo guarda tus operaciones. No necesita ninguna contraseña y no puede tocar tu cuenta.</span></div>
+      <div class="ob-priv">${I('<rect x="4" y="9" width="12" height="8" rx="2"/><path d="M7 9V6a3 3 0 016 0v3"/>', 15)}<span>Tickstride solo guarda tus operaciones. No necesita ninguna contraseña y no puede tocar tu cuenta.</span></div>
       <div class="ob-alt"><small>¿Otra forma?</small><a class="chip" href="#conectar" data-obskip>Conectar MT5 para que se apunten solas</a><button type="button" class="chip" data-obman>Apuntar a mano</button><button type="button" class="chip" data-obskip>Entrar sin datos</button></div></div>
       <aside class="ob-pv"><div class="ob-pvh"><b>Cómo sacarlo de MT5</b><span class="ob-tag">2 clics</span></div>${howTo}
         <div class="ob-mini" aria-hidden="true"><div class="ob-mtb"><span>Operaciones</span><span>Exposición</span><span class="on">Historial</span><span>Noticias</span></div><div class="ob-mtr"></div><div class="ob-mtr"></div><div class="ob-mtr"></div><div class="ob-menu"><span>Todo el historial</span><span class="sep"></span><span class="on">Informe ›</span><em>HTML · Open XML</em></div></div>
@@ -216,7 +216,7 @@
       <div class="ob-chips">${Object.entries(OFFS).map(([k, v]) => `<button type="button" class="chip${o.mode === k ? " on" : ""}" data-obmode="${k}">${v[0]}</button>`).join("")}</div>
       ${ex ? `<div class="ob-hint">Tu última operación (${esc(ex.symbol)}) quedaría a las <b>${new Date(ex.open_time).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</b> de tu hora. Si no te cuadra, cambia la opción.</div>` : ""}
       <div class="ob-foot"><button type="button" class="btn ob-btn" data-obgo ${o.busy ? "disabled" : ""}>${o.busy ? "Importando…" : "Importar y ver mis números"}</button><button type="button" class="btn2" data-obback>Elegir otro archivo</button></div></div>
-      <aside class="ob-pv"><div class="ob-pvh"><b>Qué hará Tickora</b></div>
+      <aside class="ob-pv"><div class="ob-pvh"><b>Qué hará Tickstride</b></div>
         <div class="ob-row"><span>Guardar tus operaciones</span><b>${T.length}</b></div>
         <div class="ob-row"><span>Crear tu cuenta</span><b>${info.number && !(S.accts || []).some(a => String(a.number) === info.number) ? "Sí" : "Ya la tienes"}</b></div>
         <div class="ob-row"><span>Proponerte un plan</span><b>${S.planDoc && S.planDoc.current ? "Ya tienes uno" : "Con lo que ya haces"}</b></div>
@@ -236,7 +236,7 @@
         ${top.length ? `<div><i>✓</i>Operas sobre todo ${top.map(esc).join(" y ")}, ${window.TKAPP && window.TKAPP.planWins && window.TKAPP.planWins(R.plan).length > 1 ? "en tu horario (" + window.TKAPP.winsTxt(R.plan) + ")" : "de " + R.plan.start + " a " + R.plan.end}</div>` : ""}
       </div>
       <p class="ob-lead">${R.planSet ? "Te he dejado un plan con lo que ya haces: máximo " + R.plan.maxTrades + " operaciones al día, límite de 2 R y tu horario. Cámbialo cuando quieras." : "Tu plan sigue como lo tenías."}</p>
-      <div class="ob-foot"><a class="btn ob-btn" href="#inicio" data-obend>Ver mi Tickora →</a><a class="btn2" href="#plan" data-obend>Revisar mi plan</a></div>
+      <div class="ob-foot"><a class="btn ob-btn" href="#inicio" data-obend>Ver mi Tickstride →</a><a class="btn2" href="#plan" data-obend>Revisar mi plan</a></div>
       <div class="ob-next">${I('<path d="M4 10h12M12 6l4 4-4 4"/>', 15)}<span><b>Siguiente paso, cuando quieras:</b> conecta el programa de MT5 para que tus operaciones se apunten solas y para activar tu candado. <a href="#conectar" data-obend>Ver cómo (2 min)</a></span></div></div>
       <aside class="ob-ins">${rest.slice(0, 2).map(c => `<div class="ob-in"><div class="k">${esc(c.k)}</div><div class="v">${esc(c.v)}</div><div class="t">${esc(c.t)}</div></div>`).join("")}
         ${q ? `<div class="ob-in q wide"><div class="k">${esc(q.k)}</div><div class="v">${esc(q.v)}</div><div class="t">${esc(q.t)}</div></div>` : ""}

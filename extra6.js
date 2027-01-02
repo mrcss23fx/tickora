@@ -25,14 +25,14 @@
     let box = document.getElementById("tk-lock");
     const P = S.menteP || {}, calmT = { respirar: "Respira despacio: 5 segundos dentro, 5 fuera.", escribir: "Escribe en un papel cómo te sientes.", mover: "Levántate y camina unos minutos.", plan: "Relee tu plan con calma.", pausa: "Aléjate de la pantalla.", hablar: "Habla con alguien un rato." }[(P.calm || [])[0]] || "Levántate, bebe agua y aléjate de la pantalla.";
     if (!box) {
-      box = document.createElement("div"); box.id = "tk-lock"; box.className = "lk"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Tickora está bloqueada");
+      box = document.createElement("div"); box.id = "tk-lock"; box.className = "lk"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Tickstride está bloqueada");
       document.body.appendChild(box); document.body.classList.add("lk-on");
     }
-    box.innerHTML = `<div class="lk-in"><span class="lk-k">Tickora está en pausa</span><div class="lk-ring" aria-hidden="true"><i></i></div>
+    box.innerHTML = `<div class="lk-in"><span class="lk-k">Tickstride está en pausa</span><div class="lk-ring" aria-hidden="true"><i></i></div>
       <div class="lk-t mono" id="lk-t" aria-live="off"></div><p class="lk-s">Bloqueada hasta las <b>${fmtT(until)}</b>. Lo pediste tú, en frío, para un momento como este.</p>
       ${P.why ? `<p class="lk-why">«${esc(P.why)}»<small>Tu porqué</small></p>` : ""}
       <p class="lk-do"><b>Mientras tanto:</b> ${esc(calmT)}</p>
-      <details class="lk-esc"><summary>Desbloquear antes</summary><p>Para desbloquear, escribe exactamente: <b>quiero saltarme mi pausa</b></p><div class="lk-row"><input id="lk-in" class="input" autocomplete="off" spellcheck="false" aria-label="Escribe la frase para desbloquear"><button type="button" class="x-ch" id="lk-go" disabled>Desbloquear</button></div><small>Tickora lo anotará.</small></details></div>`;
+      <details class="lk-esc"><summary>Desbloquear antes</summary><p>Para desbloquear, escribe exactamente: <b>quiero saltarme mi pausa</b></p><div class="lk-row"><input id="lk-in" class="input" autocomplete="off" spellcheck="false" aria-label="Escribe la frase para desbloquear"><button type="button" class="x-ch" id="lk-go" disabled>Desbloquear</button></div><small>Tickstride lo anotará.</small></details></div>`;
     const inp = box.querySelector("#lk-in"), go = box.querySelector("#lk-go");
     inp.oninput = () => { go.disabled = inp.value.trim().toLowerCase() !== "quiero saltarme mi pausa"; };
     go.onclick = () => endLock(true);
@@ -58,8 +58,8 @@
   function askLock() {
     if (document.getElementById("lk-ask")) return;
     const c = cfg(); let sel = c.min;
-    const box = document.createElement("div"); box.id = "lk-ask"; box.className = "lk-ask"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Bloquear Tickora");
-    const paint = () => { box.innerHTML = `<div class="lk-box"><b class="lk-h">¿Cuánto tiempo bloqueo Tickora?</b><p>No podrás usar Tickora hasta que acabe. Es tu decisión, tomada ahora en frío.</p><div class="lk-opts">${MINS.map(m => `<button type="button" class="dj-chip${sel === m ? " on" : ""}" data-lm="${m}" aria-pressed="${sel === m}">${m} min</button>`).join("")}<button type="button" class="dj-chip${sel === "dia" ? " on" : ""}" data-lm="dia" aria-pressed="${sel === "dia"}">El resto del día</button></div><div class="lk-acts"><button type="button" class="x-ch" data-lx>Cancelar</button><button type="button" class="x-ch pri" data-lgo>Bloquear ${sel === "dia" ? "hasta mañana" : sel + " minutos"}</button></div></div>`;
+    const box = document.createElement("div"); box.id = "lk-ask"; box.className = "lk-ask"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Bloquear Tickstride");
+    const paint = () => { box.innerHTML = `<div class="lk-box"><b class="lk-h">¿Cuánto tiempo bloqueo Tickstride?</b><p>No podrás usar Tickstride hasta que acabe. Es tu decisión, tomada ahora en frío.</p><div class="lk-opts">${MINS.map(m => `<button type="button" class="dj-chip${sel === m ? " on" : ""}" data-lm="${m}" aria-pressed="${sel === m}">${m} min</button>`).join("")}<button type="button" class="dj-chip${sel === "dia" ? " on" : ""}" data-lm="dia" aria-pressed="${sel === "dia"}">El resto del día</button></div><div class="lk-acts"><button type="button" class="x-ch" data-lx>Cancelar</button><button type="button" class="x-ch pri" data-lgo>Bloquear ${sel === "dia" ? "hasta mañana" : sel + " minutos"}</button></div></div>`;
       box.querySelectorAll("[data-lm]").forEach(b => b.onclick = () => { sel = b.dataset.lm === "dia" ? "dia" : +b.dataset.lm; paint(); });
       box.querySelector("[data-lx]").onclick = close; box.querySelector("[data-lgo]").onclick = () => { close(); lock(sel); logHelp("bloqueo", sel); }; };
     const close = () => { box.remove(); document.removeEventListener("keydown", ek); };
@@ -80,7 +80,7 @@
   window.tkHelpsLoad = loadHelps;
   /* la función que usan todos los botones de pausa de la app */
   window.tkPause = () => { const c = cfg(); if (c.mode === "bloqueo") { askLock(); return true; } S.pauseUntil = Date.now() + c.min * 6e4; toast(`Pausa de ${c.min} minutos. Aléjate de la pantalla`); logHelp("pausa", c.min); return false; };
-  window.tkPauseLabel = () => { const c = cfg(); return c.mode === "bloqueo" ? "Bloquear Tickora" : `Pausa ${c.min} min`; };
+  window.tkPauseLabel = () => { const c = cfg(); return c.mode === "bloqueo" ? "Bloquear Tickstride" : `Pausa ${c.min} min`; };
 
   /* bloqueo automático tras dos pérdidas seguidas (solo si el usuario lo eligió) */
   setInterval(() => {
@@ -88,7 +88,7 @@
     const tk = todayKey(), C = S.trades.filter(t => t.status === "closed" && t.close_time && dayKey(t.close_time) === tk).sort((a, b) => new Date(a.close_time) - new Date(b.close_time)), l2 = C.slice(-2);
     if (l2.length < 2 || !l2.every(t => +t.r < 0)) return;
     const last = l2[1]; if (lsGet("tk-lockauto", "") === last.id || Date.now() - new Date(last.close_time) > 30 * 6e4) return;
-    lsSet("tk-lockauto", last.id); lock(c.min); logHelp("bloqueo", c.min); toast("Dos pérdidas seguidas: Tickora se bloquea, como pediste");
+    lsSet("tk-lockauto", last.id); lock(c.min); logHelp("bloqueo", c.min); toast("Dos pérdidas seguidas: Tickstride se bloquea, como pediste");
   }, 15000);
 
   /* comprobar al cargar y al volver a la pestaña (el bloqueo sigue aunque recargues) */
@@ -98,12 +98,12 @@
 
   /* ---------- Ajustes: «Cuando necesites parar» ---------- */
   const card = () => { const c = cfg(); return `<div class="card stack lk-cfg" style="gap:12px" id="pausa"><h2>Cuando necesites parar</h2>
-    <div class="small muted">Tras dos pérdidas seguidas o con el calentón, Tickora te propone parar. Elige cómo.</div>
-    <div class="seg" role="group" aria-label="Qué hace Tickora" style="width:max-content">${[["aviso", "Recomendármelo"], ["bloqueo", "Bloquear Tickora"]].map(([k, l]) => `<button type="button" data-lkmode="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>
-    <div class="small muted">${c.mode === "bloqueo" ? "Tickora tapará toda su pantalla con una cuenta atrás. Solo se puede quitar antes escribiendo una frase, y queda anotado." : "Tickora te recomendará una pausa y te dejará seguir usando la app."}</div>
+    <div class="small muted">Tras dos pérdidas seguidas o con el calentón, Tickstride te propone parar. Elige cómo.</div>
+    <div class="seg" role="group" aria-label="Qué hace Tickstride" style="width:max-content">${[["aviso", "Recomendármelo"], ["bloqueo", "Bloquear Tickstride"]].map(([k, l]) => `<button type="button" data-lkmode="${k}" aria-pressed="${c.mode === k}">${l}</button>`).join("")}</div>
+    <div class="small muted">${c.mode === "bloqueo" ? "Tickstride tapará toda su pantalla con una cuenta atrás. Solo se puede quitar antes escribiendo una frase, y queda anotado." : "Tickstride te recomendará una pausa y te dejará seguir usando la app."}</div>
     <div><div style="font-weight:600;font-size:14px;margin-bottom:8px">Tiempo por defecto</div><div class="row" style="gap:6px;flex-wrap:wrap">${MINS.map(m => `<button type="button" class="dj-chip${c.min === m ? " on" : ""}" data-lkmin="${m}" aria-pressed="${c.min === m}">${m} min</button>`).join("")}</div><div class="small muted" style="margin-top:6px">Al bloquear podrás elegir otro tiempo en ese momento, o el resto del día.</div></div>
-    ${c.mode === "bloqueo" ? `<label class="row" style="gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-lkauto ${c.auto ? "checked" : ""} style="width:18px;height:18px;margin-top:2px"><span><b style="font-size:14px">Bloquear solo tras dos pérdidas seguidas</b><br><span class="small muted">Si en la misma sesión pierdes dos operaciones seguidas, Tickora se bloquea ${c.min} minutos sin preguntarte.</span></span></label>` : ""}
-    <div class="small muted" style="border-top:1px solid var(--linea);padding-top:10px">Esto bloquea la pantalla de Tickora. Para que tu MetaTrader también se bloquee, activa <a href="#ajustes" onclick="setTimeout(()=>document.getElementById('candado')?.scrollIntoView({behavior:'smooth'}),50)">tu candado</a>: el bloqueo que pidas aquí también vale allí.</div></div>`; };
+    ${c.mode === "bloqueo" ? `<label class="row" style="gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" data-lkauto ${c.auto ? "checked" : ""} style="width:18px;height:18px;margin-top:2px"><span><b style="font-size:14px">Bloquear solo tras dos pérdidas seguidas</b><br><span class="small muted">Si en la misma sesión pierdes dos operaciones seguidas, Tickstride se bloquea ${c.min} minutos sin preguntarte.</span></span></label>` : ""}
+    <div class="small muted" style="border-top:1px solid var(--linea);padding-top:10px">Esto bloquea la pantalla de Tickstride. Para que tu MetaTrader también se bloquee, activa <a href="#ajustes" onclick="setTimeout(()=>document.getElementById('candado')?.scrollIntoView({behavior:'smooth'}),50)">tu candado</a>: el bloqueo que pidas aquí también vale allí.</div></div>`; };
   const V0 = V.ajustes;
   V.ajustes = {
     view(r) {

@@ -175,7 +175,7 @@
     /\b(recomi[eé]nda(me|s)?|recomiendas|me recomiendas)\b[^?.!]{0,30}\b(par|activo|mercado|acci[oó]n|cripto|invertir|operar|comprar|vender)\b/i,
     /\b(en qu[eé]|qu[eé] (par|activo|mercado))\s+(invierto|opero|meto|entro)\b/i
   ];
-  const ADVICE_REPLY = "Eso no te lo puedo decir: Tickora no da recomendaciones de inversión, ni señales, niveles u opiniones sobre el mercado. Lo que sí puedo hacer es ayudarte con tu plan y tu forma de operar: por ejemplo, «¿cómo voy esta semana?», «¿a qué hora opero mejor?» o «¿qué norma rompo más?».";
+  const ADVICE_REPLY = "Eso no te lo puedo decir: Tickstride no da recomendaciones de inversión, ni señales, niveles u opiniones sobre el mercado. Lo que sí puedo hacer es ayudarte con tu plan y tu forma de operar: por ejemplo, «¿cómo voy esta semana?», «¿a qué hora opero mejor?» o «¿qué norma rompo más?».";
   /* preguntas sobre tu forma de operar («¿por qué entro tarde en el mercado?») no son pedir consejo de inversión */
   const SELF = /\b(por qu[eé]|c[oó]mo (voy|me va|lo hago|hago|mejoro|evito|dejo)|cu[aá]nt[oa]s?|cu[aá]ndo (suelo|pierdo|gano|entro|fallo)|qu[eé] (norma|regla|hora|d[ií]a|emoci[oó]n|error)|mi plan|mis (normas|reglas|operaciones|resultados|errores)|suelo|me cuesta|me va (mejor|peor)|me sale|hice|hago mal)(?![a-záéíóúñ])/i;
   const HARD = [ADV[2], ADV[3], ADV[4], ADV[5]], SOFT = [ADV[0], ADV[1], ADV[6], ADV[7]];
