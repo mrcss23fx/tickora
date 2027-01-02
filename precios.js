@@ -6,19 +6,21 @@
   "use strict";
   const T = window.TkFast; if (!T) return;
   /* ---------- conexiones ---------- */
-  const n = v => +v, SRC = {
+  const DAY0 = {}, n = v => +v, SRC = {
     kr: { url: "wss://ws.kraken.com/v2", sub: (c, on) => [{ method: on ? "subscribe" : "unsubscribe", params: { channel: "ticker", event_trigger: "bbo", symbol: c } }], ping: { method: "ping" },
       read: m => m.channel === "ticker" && Array.isArray(m.data) ? m.data.map(d => [d.symbol, Date.parse(d.timestamp) || Date.now(), (n(d.bid) + n(d.ask)) / 2]) : null },
     bt: { url: "wss://fstream.binance.com/public/stream", sub: (c, on) => [{ method: on ? "SUBSCRIBE" : "UNSUBSCRIBE", params: c.map(x => x.toLowerCase() + "@bookTicker"), id: ++ID }], ping: { method: "LIST_SUBSCRIPTIONS", id: 1 },
-      read: m => { const d = m.data; return d && d.e === "bookTicker" ? [[d.s, n(d.T || d.E), (n(d.b) + n(d.a)) / 2]] : null; } },
+      read: m => { const d = m.data; return d && d.e === "bookTicker" ? [[d.s, n(d.T || d.E), (n(d.b) + n(d.a)) / 2, (n(d.a) - n(d.b)) / n(d.b)]] : null; } },
     bi: { url: "wss://fstream.binance.com/market/stream", sub: (c, on) => [{ method: on ? "SUBSCRIBE" : "UNSUBSCRIBE", params: c.map(x => x.toLowerCase() + "@markPrice@1s"), id: ++ID }], ping: { method: "LIST_SUBSCRIPTIONS", id: 1 },
       read: m => { const d = m.data; return d && d.e === "markPriceUpdate" ? [[d.s, n(d.E), n(d.i)]] : null; } },
-    bs: { url: "wss://data-stream.binance.vision/stream", sub: (c, on) => [{ method: on ? "SUBSCRIBE" : "UNSUBSCRIBE", params: c.map(x => x.toLowerCase() + "@miniTicker"), id: ++ID }], ping: { method: "LIST_SUBSCRIPTIONS", id: 1 },
-      read: m => { const d = m.data; return d && d.e === "24hrMiniTicker" ? [[d.s, n(d.E), n(d.c), n(d.o)]] : null; } },
+    bs: { url: "wss://data-stream.binance.vision/stream", sub: (c, on) => [{ method: on ? "SUBSCRIBE" : "UNSUBSCRIBE", params: c.flatMap(x => [x.toLowerCase() + "@miniTicker", x.toLowerCase() + "@aggTrade"]), id: ++ID }], ping: { method: "LIST_SUBSCRIPTIONS", id: 1 },
+      read: m => { const d = m.data; if (d && d.e === "24hrMiniTicker") { DAY0[d.s] = n(d.o); return [[d.s, n(d.E), n(d.c), n(d.o)]]; } return d && d.e === "aggTrade" ? [[d.s, n(d.T), n(d.p), DAY0[d.s]]] : null; } }, // cada operación, al momento; la apertura del día, cada segundo
     hl: { url: "wss://api.hyperliquid.xyz/ws", sub: (c, on) => c.map(x => ({ method: on ? "subscribe" : "unsubscribe", subscription: { type: "bbo", coin: x } })), ping: { method: "ping" },
       read: m => { const d = m.channel === "bbo" && m.data; return d && d.bbo && d.bbo[0] && d.bbo[1] ? [[d.coin, n(d.time), (n(d.bbo[0].px) + n(d.bbo[1].px)) / 2]] : null; } },
     gt: { url: "wss://fx-ws.gateio.ws/v4/ws/usdt", sub: (c, on) => [{ time: Math.floor(Date.now() / 1000), channel: "futures.tickers", event: on ? "subscribe" : "unsubscribe", payload: c }], ping: { time: 0, channel: "futures.ping" },
-      read: m => m.channel === "futures.tickers" && m.event === "update" && Array.isArray(m.result) ? m.result.map(d => [d.contract, n(d.t) || n(m.time_ms) || Date.now(), n(d.index_price)]) : null }
+      read: m => m.channel === "futures.tickers" && m.event === "update" && Array.isArray(m.result) ? m.result.map(d => [d.contract, n(d.t) || n(m.time_ms) || Date.now(), n(d.index_price)]) : null },
+    gb: { url: "wss://fx-ws.gateio.ws/v4/ws/usdt", sub: (c, on) => [{ time: Math.floor(Date.now() / 1000), channel: "futures.book_ticker", event: on ? "subscribe" : "unsubscribe", payload: c }], ping: { time: 0, channel: "futures.ping" },
+      read: m => { const d = m.channel === "futures.book_ticker" && m.event === "update" && m.result; return d && n(d.b) > 0 && n(d.a) > 0 ? [[d.s, n(d.t) || Date.now(), (n(d.b) + n(d.a)) / 2, (n(d.a) - n(d.b)) / n(d.b)]] : null; } }
   };
   let ID = 1; const POKE = new Set(); // al darse por caída una fuente, cada mercado que la usa busca la de reserva al momento
   Object.keys(SRC).forEach(k => Object.assign(SRC[k], { subs: new Map(), ws: null, open: false, seen: 0, fails: 0, downTill: 0, re: null }));
@@ -39,6 +41,13 @@
     if (!f) { f = { fns: new Set(), last: null }; s.subs.set(code, f); if (s.open) send(s, s.sub([code], true)); else connect(k); }
     f.fns.add(fn); if (f.last) { const l = f.last; setTimeout(() => { if (f.fns.has(fn)) fn(l[0], l[1], l[2]); }, 0); }
     return () => { f.fns.delete(fn); setTimeout(() => { if (f.fns.size || s.subs.get(code) !== f) return; s.subs.delete(code); if (s.subs.size) send(s, s.sub([code], false)); else drop(k); }, 4000); }; // un cambio de marco no corta la conexión
+  }
+  /* fuentes que dan el índice cada segundo: entre uno y otro se mueve con el libro de órdenes del mismo mercado (T.blend) */
+  const MIX = { bi: "bt", gt: "gb" };
+  function follow(k, code, fn) {
+    if (!MIX[k]) return listen(k, code, fn);
+    const X = T.blend(), a = listen(k, code, (t, p) => { const v = X.index(p, Date.now()); if (v) fn(t, v); }), b = listen(MIX[k], code, (t, p, s) => { const v = X.book(p, s, Date.now()); if (v) fn(t, v); });
+    return () => { a(); b(); };
   }
   let hiddenLong = false, hidT = null;
   setInterval(() => { Object.keys(SRC).forEach(k => { const s = SRC[k]; if (!s.ws) return; const q = Date.now() - s.seen; if (q > 20000) lost(k); else if (q > 8000) send(s, [s.ping]); }); }, 5000);
@@ -95,13 +104,13 @@
   /* ---------- seguir un mercado ----------
      cb([[ms, precio, 0], …]) ya en el nivel de siempre; onState(true | false): si llega precio al instante o hay que usar el otro */
   function subscribe(sym, invoke, cb, onState, o) {
-    o = o || {}; const F = T.feedOf(sym); let alive = true, legs = null, offs = [], px = [], up = null, tm = null, buf = null, bt = null, lastT = 0, lastIn = 0;
+    o = o || {}; const F = T.feedOf(sym); let alive = true, legs = null, offs = [], px = [], up = null, tm = null, buf = null, bt = null, lastT = 0, lastF = 0; const every = o.every || 33;
     const say = v => { if (alive && up !== v) { up = v; try { onState && onState(v); } catch (e) { /* nada */ } } };
-    const flush = () => { bt = null; const b = buf; buf = null; if (!alive || !b) return; const L = live(sym); if (!L || !T.isOpen(F.cat, Date.now())) return;
+    const flush = () => { clearTimeout(bt); bt = null; lastF = performance.now(); const b = buf; buf = null; if (!alive || !b) return; const L = live(sym); if (!L || !T.isOpen(F.cat, Date.now())) return;
       // en una tanda van el máximo, el mínimo y el último, para no perder ninguna mecha
       const v = [b.hi, b.lo, b.p].filter((x, i, a) => i === 2 || (x !== b.p && a.indexOf(x) === i)), t0 = Math.max(lastT + 1, b.t - v.length + 1); lastT = t0 + v.length - 1; cb(v.map((x, i) => [t0 + i, x * L.lv.base, 0])); };
-    const tick = i => (t, p) => { px[i] = p; lastIn = Date.now(); if (px.length < legs.length || px.some(x => !x)) return; const v = legs.reduce((a, l, j) => a * (l[2] > 0 ? px[j] : 1 / px[j]), 1);
-      if (!buf) buf = { t, p: v, hi: v, lo: v }; else { buf.t = Math.max(buf.t, t); buf.p = v; buf.hi = Math.max(buf.hi, v); buf.lo = Math.min(buf.lo, v); } if (!bt) bt = setTimeout(flush, o.every || 60); };
+    const tick = i => (t, p) => { px[i] = p; if (px.length < legs.length || px.some(x => !x)) return; const v = legs.reduce((a, l, j) => a * T.up(px[j], l[2]), 1);
+      if (!buf) buf = { t, p: v, hi: v, lo: v }; else { buf.t = Math.max(buf.t, t); buf.p = v; buf.hi = Math.max(buf.hi, v); buf.lo = Math.min(buf.lo, v); } if (bt) return; const w = every - (performance.now() - lastF); if (w <= 0) flush(); else bt = setTimeout(flush, w); }; // el primer precio pasa sin esperar; si llegan muchos seguidos, como mucho 30 veces por segundo
     const unwire = () => { offs.forEach(f => f()); offs = []; legs = null; px = []; };
     const poke = () => { if (legs && legs.some(l => isDown(l[0]))) check(); };
     const check = async () => {
@@ -109,7 +118,7 @@
       if (!document.hidden) {
         const v = await anchor(sym, invoke, o.maxAge); if (!alive) return;
         if (!v.ok) { unwire(); say(false); }
-        else { if (JSON.stringify(legs) !== JSON.stringify(v.legs)) { unwire(); legs = v.legs; px = new Array(legs.length).fill(0); lastIn = Date.now(); legs.forEach((l, i) => offs.push(listen(l[0], l[1], tick(i)))); }
+        else { if (JSON.stringify(legs) !== JSON.stringify(v.legs)) { unwire(); legs = v.legs; px = new Array(legs.length).fill(0); legs.forEach((l, i) => offs.push((o.lite ? listen : follow)(l[0], l[1], tick(i)))); }
           say(!v.legs.some(l => isDown(l[0]))); }
       }
       clearTimeout(tm); if (alive) tm = setTimeout(check, !up ? 9000 : o.maxAge ? 60000 : 15000);
@@ -120,7 +129,7 @@
   /* completa las velas de «velas» hasta ahora mismo. Devuelve null si no se puede */
   function fill(sym, bars, asof, key, tf) {
     const v = live(sym), F = T.feedOf(sym); if (!v || !F || !bars.length || v.old || Date.now() - v.at > 90000) return null; const now = Date.now(), end = Math.max(+asof || 0, v.refEnd);
-    const out = T.complete(bars, v.fast, v.lv, end, now, F.cat, key, F.fut && tf === "1d"); return { bars: out, asof: Math.max(end, v.fast[v.fast.length - 1][0]), label: T.labelOf(v.legs), fut: F.fut };
+    const out = T.complete(bars, v.fast, v.lv, end, now, F.cat, key, F.fut && tf === "1d"); return { bars: out, asof: Math.max(end, v.fast[v.fast.length - 1][0]), label: T.labelOf(v.legs), fut: F.fut || !!F.calc };
   }
 
   /* ---------- la lista de seguimiento: precio y cambio del día al momento ---------- */
@@ -133,9 +142,9 @@
     });
     const next = () => { if (!alive || !queue.length) return; const sym = queue.shift(); // de uno en uno, para no pedir todos los niveles a la vez
       let prev = null; // cierre de ayer, sacado del último precio y su cambio
-      offs.push(subscribe(sym, invoke, L => { const q = getQ(sym), p = L[L.length - 1][1]; if (prev == null && q && q.chg != null && q.last) prev = q.last / (1 + q.chg / 100); cb(sym, p, prev ? (p - prev) / prev * 100 : null); }, null, { every: 500, maxAge: 20 * 6e4 })); setTimeout(next, 700); };
+      offs.push(subscribe(sym, invoke, L => { const q = getQ(sym), p = L[L.length - 1][1]; if (prev == null && q && q.chg != null && q.last) prev = q.last / (1 + q.chg / 100); cb(sym, p, prev ? (p - prev) / prev * 100 : null); }, null, { every: 100, maxAge: 20 * 6e4, lite: true })); setTimeout(next, 700); };
     next();
     return () => { alive = false; offs.forEach(f => f()); };
   }
-  window.TkVivo = { has: s => !!T.feedOf(s), open: s => { const F = T.feedOf(s); return !!F && T.isOpen(F.cat, Date.now()); }, anchor, live, subscribe, fill, watch, label: s => { const v = live(s); return v ? T.labelOf(v.legs) : ""; }, SRC };
+  window.TkVivo = { calc: s => { const F = T.feedOf(s); return !!F && !!(F.fut || F.calc); }, has: s => !!T.feedOf(s), open: s => { const F = T.feedOf(s); return !!F && T.isOpen(F.cat, Date.now()); }, anchor, live, subscribe, fill, watch, label: s => { const v = live(s); return v ? T.labelOf(v.legs) : ""; }, SRC };
 })();

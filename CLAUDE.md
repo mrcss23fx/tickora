@@ -82,8 +82,13 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - **Precios al instante** (desde el 30-dic-2026). Dukascopy llega a ir 10 minutos tarde (las acciones, 15) y Yahoo da los futuros 10 minutos tarde. Las velas siguen saliendo de ahí; lo último, de fuentes públicas rápidas a las que se conecta el navegador.
   - `precios-motor.js` (solo cuentas, `tests/precios.test.js`): de dónde sale cada mercado (`feedOf`, con reserva), horarios, el «nivel» (se comparan los mismos minutos en las dos fuentes y se multiplica) y el relleno de lo que falta. Cada año hay que añadir las fiestas de la bolsa de EE. UU. (`NOSTK`).
   - `precios.js`: conexiones a Kraken, Binance, Hyperliquid y Gate, una por fuente. `publico()` de `grafico.js` y la lista (`wlLive` en `index.html`) lo usan; si falla, vuelve al precio de siempre (función `vivo`). Prueba: `pruebas/t-precios.js`.
+  - **Máxima velocidad** (2-ene-2027, lo pidió el dueño; no vuelvas a meter esperas). Medido desde España: Kraken 0,04 s, libro de Binance 0,13 s, Gate 0,2 s, Hyperliquid 0,38 s. Por eso el Nasdaq y el S&P (y sus futuros) van con Binance (QQQ y SPY) e Hyperliquid queda de reserva.
+    - Del precio a la vela no hay esperas: el primero pasa al momento y, si llegan muchos, 30 por segundo. «Movimiento suave» (`CFG.glide`) viene apagado porque enseña el precio hasta 0,26 s tarde.
+    - `T.blend`: donde la fuente da el índice una vez por segundo (`bi`, `gt`), la vela se mueve con el libro de órdenes y el índice corrige el nivel. La lista usa solo el índice, para no gastar datos.
+    - Índice del dólar: su fórmula con cinco divisas (`DX`), y se dice que es un cálculo.
+    - Con varios gráficos, solo el principal usa el precio de MetaTrader si el mercado tiene fuente rápida (`bridge_watch` guarda un solo mercado).
   - Los futuros son un cálculo a partir del contado y se dice («calculado con»): el precio oficial al instante es de pago. No lo presentes como el de la bolsa.
-  - Sin fuente rápida: IBEX, CAC, Euro Stoxx, DXY, VIX, dólar neozelandés y divisas raras, acciones europeas, café, cacao… Antes de añadir una, mide su diferencia con 1.000 velas de 1 minuto.
+  - Sin fuente rápida: IBEX, CAC, Euro Stoxx, VIX, dólar neozelandés y divisas raras, acciones europeas, café, cacao… Antes de añadir una, mide su diferencia con 1.000 velas de 1 minuto.
   - La función `alertas` usa el mismo motor (`fresh` en `nucleo.ts`). El analizador no.
 - **Indicadores con código** (31-dic-2026): cada persona escribe o pega los suyos en Pine Script (Indicadores › Con código).
   - `codigo-motor.js` (solo cuentas, `tests/codigo.test.js`): lee el código y lo calcula vela a vela. **Nunca uses `eval` ni `Function`, ni le des acceso a nada de fuera**: el código solo llega a las funciones de las tablas `F`, `BV`, `BS` y `OUT`. Una función nueva se añade ahí; lo que recuerde se guarda por vela (`put`, `prev`). Tiene topes de tiempo, memoria y tamaño.
