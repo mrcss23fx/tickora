@@ -136,7 +136,7 @@
     out.push({ k: "Resultado del periodo", v: fm(tot), t: `${totR >= 0 ? "+" : ""}${totR.toFixed(1).replace(".", ",")} R en ${T.length} operaciones` });
     return out;
   }
-  const fmtM = (v, cur) => { try { return new Intl.NumberFormat("es-ES", { style: "currency", currency: cur || "USD", maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 }).format(v); } catch (e) { return Math.round(v) + " " + (cur || ""); } };
+  const fmtM = (v, cur) => { const u = TkOperar.unit(cur); v = v / u.k; cur = u.cur; try { return new Intl.NumberFormat("es-ES", { style: "currency", currency: cur || "USD", maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 }).format(v); } catch (e) { return Math.round(v) + " " + (cur || ""); } };
 
   /* ---------- guardar ---------- */
   async function doImport() {
@@ -154,8 +154,9 @@
     let acct = info.number && (S.accts || []).find(a => String(a.number) === info.number), created = false;
     const plan = proposePlan(T), prop = PROP.test(info.company + " " + info.server);
     if (info.number && !acct) {
+      const U = TkOperar.unit(info.currency); // de céntimos: se guarda en dólares o euros
       const type = prop ? "fondeo" : info.kind === "demo" ? "demo" : "propia";
-      const d = Object.assign({ type, status: "activa", broker: info.company || info.server, number: info.number, currency: info.currency || "USD", size: String(Math.round(B.deposit || B.lastBal || 0) || ""), risk: String(plan.riskPct), note: "Creada al subir tu historial de MT5", created: Date.now() },
+      const d = Object.assign({ type, status: "activa", broker: info.company || info.server, number: info.number, currency: U.cur || "USD", size: String(Math.round(B.deposit || B.lastBal || 0) / U.k || ""), risk: String(plan.riskPct), note: "Creada al subir tu historial de MT5", created: Date.now() },
         type === "fondeo" ? { target: "10", targetU: "%", dailyDD: "5", dailyU: "%", maxDD: "10", maxU: "%", minDays: "4", goals: [] } : { targetU: "R", dailyDD: "2", dailyU: "R", maxU: "%", maxTradesDay: String(plan.maxTrades), goals: [] });
       const id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const { error } = await sb.from("docs").upsert({ user_id: S.user.id, col: "acct", id, data: d, updated_at: new Date().toISOString() });
@@ -207,7 +208,7 @@
     const prop = PROP.test(info.company + " " + info.server);
     return `<div class="ob-wz"><div><div class="ob-eye">Lo he leído · ${esc(o.file || "")}</div><h1 class="ob-h">He encontrado <em>${T.length} operaciones.</em></h1>
       <div class="ob-found">
-        ${info.number ? `<div><i>✓</i>Cuenta ${esc(info.number)} · ${esc(info.company || info.server)}${info.currency ? " · " + esc(info.currency) : ""}${prop ? " · reto de fondeo" : info.kind === "demo" ? " · demo" : ""}</div>` : ""}
+        ${info.number ? `<div><i>✓</i>Cuenta ${esc(info.number)} · ${esc(info.company || info.server)}${info.currency ? " · " + (TkOperar.isCent(info.currency) ? "céntimos" : esc(info.currency)) : ""}${prop ? " · reto de fondeo" : info.kind === "demo" ? " · demo" : ""}</div>` : ""}
         ${first ? `<div><i>✓</i>Del ${fd(first)} al ${fd(last)}</div>` : ""}
         ${B.lastBal ? `<div><i>✓</i>Saldo ${fmtM(B.lastBal, info.currency)}</div>` : ""}
         ${B.nEst ? `<div class="w"><i>!</i>${B.nEst} sin stop o con el stop movido a ganancias: su R es aproximada</div>` : ""}
@@ -267,4 +268,5 @@
   const V0 = V.inicio;
   if (V0) V.inicio = Object.assign({}, V0, { view(r) { if (fresh()) setTimeout(check, 0); return V0.view(r); } });
   setTimeout(check, 0);
+  if (S.loaded && location.hash.startsWith("#bienvenida")) { S.lastView = null; window.TKAPP.render(); } // al recargar aquí, se quedaba en «Cargando…»
 })();

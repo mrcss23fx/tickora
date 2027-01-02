@@ -30,7 +30,7 @@
     const dg = s => (s && s.d != null ? s.d : X.digits());
     const rd = (v, s) => +(+v).toFixed(dg(s));
     const fp = (v, s) => (v == null || !isFinite(v)) ? "—" : nf(v, dg(s));
-    const money = (v, c) => { try { return Number(v).toLocaleString("es-ES", { style: "currency", currency: c || "USD", maximumFractionDigits: 2 }); } catch (e) { return nf(v, 2) + " " + (c || ""); } };
+    const money = (v, c) => { const u = TkOperar.unit(c); v = v / u.k; c = u.cur; /* una cuenta de céntimos se enseña en dólares o euros */ try { return Number(v).toLocaleString("es-ES", { style: "currency", currency: c || "USD", maximumFractionDigits: 2 }); } catch (e) { return nf(v, 2) + " " + (c || ""); } };
     const label = s => (s && s.demo === false ? "MT5 real" : "MT5 demo");
     const full = s => label(s) + (s && s.name ? " «" + s.name + "»" : ""); // en las preguntas se dice en qué cuenta
     const loss = (s, sym, e, sl, lots) => (T.loss ? T.loss(sym, e, sl, lots) : null); // dinero de verdad entre dos precios, con ese lote

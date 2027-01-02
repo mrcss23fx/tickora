@@ -1128,7 +1128,8 @@
     ex = ex || {};
     const A = (() => { try { const h = TkChart.current && TkChart.current.hk; return h && h.acct ? h.acct() : null; } catch (x) { return null; } })();
     const T = window.TKAPP, R0 = A && A.ch ? null : (() => { try { return T && T.planRiskBal ? T.planRiskBal() : null; } catch (x) { return null; } })();
-    const B = R0 ? { bal: R0.bal, cur: R0.cur, riskPct: R0.risk, src: "cuenta" } : A ? { bal: A.bal, cur: A.cur, riskPct: A.riskPct, src: A.ch ? "reto" : "práctica" } : { bal: 10000, cur: "USD", riskPct: 1, src: "" };
+    const u0 = R0 && window.TkOperar ? TkOperar.unit(R0.cur) : null; // una cuenta de céntimos, en dólares o euros
+    const B = R0 ? { bal: u0 ? R0.bal / u0.k : R0.bal, cur: u0 ? u0.cur : R0.cur, riskPct: R0.risk, src: "cuenta" } : A ? { bal: A.bal, cur: A.cur, riskPct: A.riskPct, src: A.ch ? "reto" : "práctica" } : { bal: 10000, cur: "USD", riskPct: 1, src: "" };
     const cur = String(ex.accCur || B.cur || "USD").toUpperCase(), acc = ex.acc || B.bal || 10000, rk = ex.risk == null ? (B.riskPct != null ? B.riskPct : 1) : ex.risk;
     const riskAmt = ex.riskU === "$" ? rk : acc * rk / 100, risk = Math.abs(e - s), rr = t != null && risk ? Math.abs(t - e) / risk : null;
     let sym = null; try { sym = chart && chart.getSymbol ? (chart.getSymbol() || {}).ticker : null; } catch (x) { /* nada */ }

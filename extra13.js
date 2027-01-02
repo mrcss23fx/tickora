@@ -17,7 +17,7 @@
   const monday = t => { const d = new Date(t); d.setHours(0, 0, 0, 0); const w = (d.getDay() + 6) % 7; d.setDate(d.getDate() - w); return d.getTime(); };
   const M = () => moneyOn();
   const val = t => { if (M()) { const m = mOf(t); return m == null ? null : m; } return t.r == null ? null : +t.r; };
-  const fmt = (v, sign) => { if (v == null || !isFinite(v)) return "—"; const s = sign && v > 0.5 ? "+" : sign && v < -0.5 ? "−" : ""; if (!M()) return s + num(Math.abs(v), 1).replace(/,0$/, "") + " R"; const c = dispCur(); return s + num(Math.round(Math.abs(v)), 0) + " " + (CURS[c] || c); };
+  const fmt = (v, sign) => { if (v == null || !isFinite(v)) return "—"; const z = M() && A.centView() ? 0.004 : 0.5, s = sign && v > z ? "+" : sign && v < -z ? "−" : ""; if (!M()) return s + num(Math.abs(v), 1).replace(/,0$/, "") + " R"; const c = dispCur(); return s + A.whole(v) + " " + (CURS[c] || c); };
   const RULE = [["stop", /sin stop|moviste el stop/i, "poner y respetar el stop"], ["riesgo", /arriesgaste/i, "tu riesgo por operación"], ["horario", /horario/i, "tu horario"], ["maxops", /operación número/i, "tu máximo de operaciones"], ["limite", /límite/i, "tu límite del día"]];
   const fmtWeek = w => { const a = new Date(w), b = new Date(w + 6 * DAY), m = d => d.toLocaleDateString("es-ES", { month: "long" }); return a.getMonth() === b.getMonth() ? `del ${a.getDate()} al ${b.getDate()} de ${m(b)}` : `del ${a.getDate()} de ${m(a)} al ${b.getDate()} de ${m(b)}`; };
   const short = w => new Date(w).toLocaleDateString("es-ES", { day: "numeric", month: "short" }).replace(".", "");

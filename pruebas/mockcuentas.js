@@ -11,7 +11,7 @@ for (let i = 0; i < 4; i++) sim.push(mk("rl" + i, null, "live", i + 0.5, [1.5, -
 for (let i = 0; i < 5; i++) sim.push(mk("bt" + i, "b2", "replay", 300 + i, [2, -1][i % 2]));
 for (let i = 0; i < 3; i++) sim.push(mk("rp" + i, "b1", "replay", 40 + i, -1));
 const DOCS = {
-  acct: [{ id: "a1", data: { type: "fondeo", name: "FTMO 100k", broker: "FTMO", number: "5012345", size: 100000, currency: "USD", status: "activa", phase: "f1", created: now - 9e8 } },
+  acct: [{ id: "a1", data: { type: "fondeo", name: "FTMO 100k", broker: "FTMO", number: "5012345", size: 100000, currency: "USD", status: "activa", phase: "f1", orders: "1", created: now - 9e8 } },
          { id: "a2", data: { type: "demo", name: "Demo MetaQuotes", broker: "MetaQuotes", number: "70001234", size: 10000, currency: "USD", status: "activa", created: now - 8e8 } }],
   paper: [{ id: "acct", data: { n: 6, bal: 10150, com: 0, cur: "USD", slip: 0.2, start: 10000, riskPct: 0.5 } }],
   bts: [{ id: "b1", data: { name: "Estrategia TJR", mode: "fondeo", size: 25000, balance: 25000, from: "2026-11-01", to: "2026-11-30", syms: ["EURUSD"], created: now - 5e8, updated: now - 4e8, risk: 0.5, target: 6, daily: 5, max: 10 } },

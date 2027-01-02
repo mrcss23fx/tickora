@@ -20,7 +20,7 @@
   const UA = navigator.userAgent, PHONE = /iPhone|iPad|Android/.test(UA) || matchMedia("(max-width:760px) and (pointer:coarse)").matches || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const load = () => { try { return JSON.parse(localStorage.getItem("tk-cx") || "{}") || {}; } catch (e) { return {}; } };
   const C = () => S.cx || (S.cx = Object.assign({ os: PHONE ? "" : /Mac/.test(UA) ? "mac" : "win", step: 0 }, load(), { had: null, ok: null, wait: 0, add: false }));
-  const save = () => { try { localStorage.setItem("tk-cx", JSON.stringify({ os: C().os, step: C().step })); } catch (e) { /* nada */ } };
+  const save = () => { try { localStorage.setItem("tk-cx", JSON.stringify({ os: C().os, step: C().step, fund: C().fund || null, firm: C().firm || "" })); } catch (e) { /* nada */ } };
   const ago = t => { const s = Math.max(0, (Date.now() - new Date(t)) / 1e3); return s < 90 ? "hace un momento" : s < 5400 ? `hace ${Math.round(s / 60)} minutos` : s < 129600 ? `hace ${Math.round(s / 3600)} horas` : `hace ${Math.round(s / 86400)} días`; };
   const who = b => { const i = (b && b.last_info) || {}; return i.account ? `Cuenta ${esc(i.account)}${i.broker ? ` · ${esc(i.broker)}` : ""}` : "Cuenta nueva"; };
 
@@ -81,6 +81,7 @@
     const c = C(), pick = `<div class="cx-os" role="group" aria-label="Dónde usas MetaTrader">${[["mac", "Mac"], ["win", "Windows"], ["phone", "Solo móvil"]].map(([k, l]) => `<button type="button" class="mj-b${c.os === k ? " pri" : ""}" aria-pressed="${c.os === k}" data-cxos="${k}">${l}</button>`).join("")}</div>`;
     if (!c.os) return `<section class="mj-c"><h2>¿Dónde usas MetaTrader?</h2>${pick}</section>`;
     if (c.os === "phone") return pick + phone();
+    if (window.TkFondeo && TkFondeo.need(c)) return pick + TkFondeo.card(c); // las de fondeo, con permiso de su empresa
     const L = steps(c.os), i = Math.min(Math.max(0, c.step), L.length - 1), s = L[i];
     const wait = c.wait ? `<div class="cx-wait" role="status"><i></i><span><b>Código correcto. Esperando la señal de MetaTrader…</b><small>${Date.now() - c.wait > 45e3 ? "Está tardando. Mira que MetaTrader siga abierto y que Tickora siga en el gráfico." : "Suele tardar unos segundos. No cierres MetaTrader."}</small></span></div>` : "";
     return `${pick}${PHONE ? `<p class="mj-c cx-tip">Estos pasos se hacen en el ordenador. Lo más cómodo es abrir allí ${esc(WEB.replace(/^https:\/\/|\/$/g, ""))} con esta misma cuenta de Tickora.</p>` : ""}
@@ -102,7 +103,7 @@
     try { await refreshBridges(); } catch (e) { /* se prueba en la siguiente vuelta */ }
     busy = false; if (!window.tkOn("conectar")) return;
     const n = c.had && fresh(S.bridges, c.had, Date.now());
-    if (n) { Object.assign(c, { ok: n.key_hash, add: false, wait: 0, step: 0, had: null }); save(); re(); toast("¡Conectado!"); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+    if (n) { Object.assign(c, { ok: n.key_hash, add: false, wait: 0, step: 0, had: null, fund: null, firm: "" }); save(); re(); toast("¡Conectado!"); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     const late = c.wait && Date.now() - c.wait > 45e3 && !c.late; if (late) c.late = true;
     if (say) { re(); toast(state(S.bridges, Date.now()) === "on" ? "Conectado" : "Todavía no llega señal"); } else if ((sig() !== last && !document.getElementById("cxCode")) || late) re();
   }
@@ -111,12 +112,13 @@
     const on = (q, f) => R.querySelectorAll(q).forEach(b => b.onclick = () => f(b));
     if (!c.had) c.had = (S.bridges || []).filter(b => isLive(b, Date.now())).map(b => b.key_hash);
     clearInterval(timer);
-    const st = state(S.bridges, Date.now()), guiding = (st === "none" || c.add) && !c.ok, s = guiding && c.os && c.os !== "phone" ? steps(c.os)[Math.min(c.step, 9)] : null;
+    const st = state(S.bridges, Date.now()), guiding = (st === "none" || c.add) && !c.ok, s = guiding && c.os && c.os !== "phone" && !(window.TkFondeo && TkFondeo.need(c)) ? steps(c.os)[Math.min(c.step, 9)] : null;
     if (c.wait || (s && s.poll) || (!guiding && st !== "on")) timer = setInterval(() => { if (!window.tkOn("conectar")) return clearInterval(timer); if (!document.hidden) check(); }, 4000);
     on("[data-cxos]", b => { c.os = b.dataset.cxos; c.step = 0; c.wait = 0; save(); re(); });
+    if (window.TkFondeo) TkFondeo.bind(R, x => { Object.assign(c, x); save(); re(); }, toast);
     on("[data-cxgo]", b => { c.step = +b.dataset.cxgo; c.wait = 0; save(); re(); const g = document.querySelector(".cx-s"); if (g && g.getBoundingClientRect().top < 0) g.scrollIntoView({ block: "start" }); });
     on("[data-cxcopy]", async b => { try { await navigator.clipboard.writeText(b.dataset.cxcopy); toast("Copiado"); } catch (e) { const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); getSelection().removeAllRanges(); getSelection().addRange(r); toast("Selecciónalo y cópialo"); } });
-    on("[data-cxadd]", () => { Object.assign(c, { add: true, ok: null, step: 0, wait: 0, had: null }); save(); re(); });
+    on("[data-cxadd]", () => { Object.assign(c, { add: true, ok: null, step: 0, wait: 0, had: null, fund: null, firm: "" }); save(); re(); });
     on("[data-cxend]", () => { c.add = false; c.wait = 0; re(); });
     on("[data-cxcheck]", () => check(true));
     on("[data-cxup]", () => { S.onb = { step: "drop" }; location.hash = "#bienvenida"; });

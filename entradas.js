@@ -14,7 +14,7 @@
   const SV = d => `<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = { x: SV('<path d="M5 5l10 10M15 5L5 15"/>'), rev: SV('<path d="M6 16V4M3 7l3-3 3 3M14 4v12M11 13l3 3 3-3"/>'), dn: SV('<path d="M6 8l4 4 4-4"/>'), more: SV('<path d="M5 10h.01M10 10h.01M15 10h.01" stroke-width="2.4"/>') };
   const fR = r => (r >= .05 ? "+" : r <= -.05 ? "−" : "") + nf(Math.abs(r), Math.abs(r - Math.round(r)) < .05 ? 0 : 1) + " R";
-  const cash = (v, cur, sign) => { let t; const a = Math.abs(v); try { t = a.toLocaleString("es-ES", { style: "currency", currency: cur || "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 0, maximumFractionDigits: a >= 100 || a % 1 < .005 ? 0 : 2 }); } catch (e) { t = nf(a, 2) + " " + (cur || ""); } return (sign ? (v > 0 ? "+" : v < 0 ? "−" : "") : "") + t; };
+  const cash = (v, cur, sign) => { const u = TkOperar.unit(cur); v = v / u.k; cur = u.cur; let t; const a = Math.abs(v); try { t = a.toLocaleString("es-ES", { style: "currency", currency: cur || "USD", currencyDisplay: "narrowSymbol", minimumFractionDigits: 0, maximumFractionDigits: a >= 100 || a % 1 < .005 ? 0 : 2 }); } catch (e) { t = nf(a, 2) + " " + (cur || ""); } return (sign ? (v > 0 ? "+" : v < 0 ? "−" : "") : "") + t; };
   const tone = r => r >= .05 ? "u" : r <= -.05 ? "d" : "n"; // a favor, en contra o casi igual
   const KIND = { mkt: "A mercado", lim: "Límite", stp: "Stop" };
 
