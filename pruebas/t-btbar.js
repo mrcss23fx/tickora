@@ -23,7 +23,7 @@ const { open } = require("./harness");
     await page.click('.gx-replay [data-act="fwd10"]'); await page.waitForTimeout(400);
     await page.click('.gx-replay [data-act="back10"]'); await page.waitForTimeout(400);
     await page.screenshot({ path: `/tmp/b2-${tag}.png` });
-    await page.click('.gx-replay [data-sim="buy"]'); await page.waitForTimeout(400);
+    await page.click('.gx-replay [data-sim="buy"]'); await page.waitForTimeout(400); await page.click('[data-en="ok"]'); await page.waitForTimeout(600);
     chk(await page.evaluate(() => TkChart.current.X.HK.P.list.length > 0), tag + ": C abre una simulada");
     await page.click('.gx-replay [data-act="pmore"]'); await page.waitForTimeout(250);
     const mo = await page.evaluate(() => { const m = document.querySelector(".gx-pmenu"), r = m.getBoundingClientRect(); return { open: !m.hidden, inView: r.top >= 0 && r.bottom <= innerHeight, txt: m.innerText.replace(/\s+/g, " ") }; });

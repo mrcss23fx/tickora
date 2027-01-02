@@ -38,7 +38,7 @@ function bars(sym, tf, toSec, n) {
   const vol = p0 * 0.0009 * Math.sqrt(ms / 3e5), out = [];
   let p = p0;
   for (let i = n - 1; i >= 0; i--) {
-    const t = end - i * ms; if (ms < 864e5) { const d = new Date(t).getUTCDay(); if (d === 6) continue; }
+    const t = end - i * ms; if (ms < 864e5 && new Date(end).getUTCDay() !== 6) { const d = new Date(t).getUTCDay(); if (d === 6) continue; } // si hoy es sábado, hay velas igual: las pruebas no pueden depender del día
     const o = p, drift = Math.sin(i / 37) * vol * 0.35, c = o + drift + (r() - 0.5) * vol * 2;
     const h = Math.max(o, c) + r() * vol * 0.9, l = Math.min(o, c) - r() * vol * 0.9;
     const f = v => +v.toFixed(dg); out.push([t, f(o), f(h), f(l), f(c), Math.round(200 + r() * 1800)]); p = c;

@@ -6,7 +6,8 @@ const V = ["inicio","hoy","noticias","analizar","analizador","backtest","btanali
   const { browser, ctx, page, errors } = await open({ mobile: false, hash: "#inicio", ls: { "tk-tipseen": 1, "tk-onb-done": 1 } });
   await routeAll(ctx); await page.reload(); await page.waitForTimeout(3500);
   const res = []; const ok = (c, m) => { res.push(!!c); console.log((c ? "OK  " : "NO  ") + m); };
-  for (const acc of ["p:live", "p:rlive", "p:bt", "a1", ""]) {
+  const SEL = process.env.SEL; // SEL=todas (o una cuenta) hace solo esa: se pueden lanzar varias a la vez
+  for (const acc of ["p:live", "p:rlive", "p:bt", "a1", ""].filter(a => !SEL || (a || "todas") === SEL)) {
     await page.evaluate(a => window.TKAPP.setAcct(a, true), acc); await page.waitForTimeout(500);
     const e0 = errors.length, bad = [];
     for (const v of V) { await page.evaluate(v => { location.hash = "#" + v; }, v); await page.waitForTimeout(v === "analizar" ? 3000 : 700);

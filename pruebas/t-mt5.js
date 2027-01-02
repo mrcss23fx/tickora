@@ -27,10 +27,11 @@ const init = () => {
   const panel = await page.$eval(".gx-bp", e => e.innerText.replace(/\s+/g, " ").slice(0, 300));
   console.log("panel:", panel);
   await page.screenshot({ path: "mt5-1.png" });
-  await page.click(".gx-qo .gx-qb"); await page.waitForTimeout(600);
+  await page.click(".gx-qo .gx-qb"); await page.waitForTimeout(600); await page.click('[data-en="ok"]'); await page.waitForTimeout(600);
   console.log("orden:", JSON.stringify(await page.evaluate(() => window.__sent[0])), "· aviso:", await page.$eval(".gx-hint", e => e.textContent));
-  await page.evaluate(() => { window.__block = true; }); await page.click(".gx-qo .gx-qs"); await page.waitForTimeout(600);
+  await page.evaluate(() => { window.__block = true; }); await page.click(".gx-qo .gx-qs"); await page.waitForTimeout(600); await page.click('[data-en="ok"]'); await page.waitForTimeout(600);
   console.log("bloqueada:", await page.$eval(".gx-hint", e => e.textContent));
+  await page.click('[data-en="no"]'); await page.waitForTimeout(300); // la entrada bloqueada sigue preparada: se cancela
   // seleccionar la posición y Supr
   const xy = await page.evaluate(() => { const X = TkChart.current.X, o = X.ch.getOverlays({ groupId: "mt5" }).find(z => !z.extendData.pend);
     const c = X.ch.convertToPixel({ value: o.points[0].value }, { paneId: "candle_pane", absolute: true }); const r = X.ch.getDom().getBoundingClientRect(); return { x: r.left + 200, y: r.top + c.y }; });
@@ -40,6 +41,11 @@ const init = () => {
   await page.evaluate(() => { window.__block = false; });
   const go = await page.$(".gx-dlg [data-go]"); if (go) { await go.click(); await page.waitForTimeout(500); }
   console.log("cerrar:", JSON.stringify(await page.evaluate(() => window.__sent[window.__sent.length - 1])));
+  // los botones del cartel: la mitad, quitar el objetivo y dar la vuelta (cierra y, si se cerró, abre al revés)
+  const last = () => page.evaluate(() => JSON.stringify(window.__sent.slice(-2)));
+  const pos = '.en-en:has-text("12,50")'; await page.hover(pos + " .en-t"); await page.click(pos + ' [data-en="half"]'); await page.waitForTimeout(400); console.log("mitad:", await last());
+  await page.click('.en-tp [data-en="rmTp"] >> nth=0'); await page.waitForTimeout(400); console.log("sin objetivo:", await last());
+  await page.hover(pos + " .en-t"); await page.click(pos + ' [data-en="rev"]'); await page.waitForTimeout(300); console.log("pregunta:", await page.$eval(".gx-dlg", e => e.innerText.replace(/\s+/g, " "))); await page.click(".gx-dlg [data-go]"); await page.waitForTimeout(700); console.log("vuelta:", await last());
   // botón Anular del panel (pestaña órdenes)
   await page.evaluate(() => TkChart.current.X.bpToggle(true)); await page.waitForTimeout(300); await page.evaluate(() => document.querySelector('[data-bpt="pos"]').click()); await page.waitForTimeout(400);
   console.log("posiciones:", await page.$eval(".gx-bpb", e => e.innerText.replace(/\s+/g, " ")));

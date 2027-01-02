@@ -18,7 +18,7 @@ const { open } = require("./harness");
   console.log("panel:", await page.evaluate(() => (document.getElementById("rtLive") || {}).innerText));
   await page.screenshot({ path: "retos-live.png" });
   // comprar en práctica dentro del reto
-  await page.click(".gx-qo .gx-qb"); await page.waitForTimeout(800);
+  await page.click(".gx-qo .gx-qb"); await page.waitForTimeout(800); await page.click('[data-en="ok"]'); await page.waitForTimeout(600);
   console.log("posición del reto:", await page.evaluate(() => { const x = JSON.parse(localStorage.getItem("tk-paper-pos") || "[]"); return x.map(p => p.ch && p.ch.sid ? "reto" : "práctica").join(","); }));
   // simulamos una caída por debajo de la pérdida diaria
   const r = await page.evaluate(() => { const a = tkReto.acct("live"); return tkReto.equity({ mode: "live", ts: Date.now(), bal: a.bal, eq: a.bal - 3100, eqLow: a.bal - 3100, nOpen: 1 }); });
