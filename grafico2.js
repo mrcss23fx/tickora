@@ -78,7 +78,20 @@
   /* ---------- cuenta de práctica ---------- */
   const PAPER_DEF = { start: 10000, bal: 10000, cur: "USD", riskPct: 0.5, com: 0, slip: 0.2, n: 0 };
   const paper = () => Object.assign({}, PAPER_DEF, ls.get("tk-paper", {}));
-  const savePaper = p => { ls.set("tk-paper", p); const A = APP(); if (A && A.S.user) A.sb.from("docs").upsert({ user_id: A.S.user.id, col: "paper", id: "acct", data: p, updated_at: new Date().toISOString() }).then(() => {}, () => {}); };
+  /* La cuenta de práctica es la misma en el móvil y en el ordenador: se guarda en tu cuenta (docs: paper/acct) y «t» dice cuál es la última.
+     add: dinero de una operación que aún no está en la nube. Se suma a lo último que haya allí, no a lo que recordaba este aparato. */
+  let add = 0, addN = 0, line = Promise.resolve();
+  const uidOf = () => { const A = APP(); return A && A.S.user ? A.S.user.id : null; }, setLocal = p => { ls.set("tk-paper", p); const A = APP(); if (A) A.S.paperDoc = p; };
+  const docGet = async id => { const A = APP(), { data, error } = await A.sb.from("docs").select("data").eq("col", "paper").eq("id", id).maybeSingle(); if (error) throw error; return (data && data.data) || null; };
+  const docSet = async (id, data) => { const A = APP(), { error } = await A.sb.from("docs").upsert({ user_id: A.S.user.id, col: "paper", id, data, updated_at: new Date().toISOString() }); if (error) throw error; };
+  function paperGot(d) {
+    const u = uidOf(), was = ls.get("tk-paper-u", null), L = ls.get("tk-paper", null); if (!u) return;
+    const otro = was && was !== u; if (was !== u) ls.set("tk-paper-u", u); if (otro) { ls.set("tk-paper-pos", []); ls.set("tk-paper-gone", {}); } // otra persona en este navegador
+    if (d && (!L || otro || (d.t || 0) > (L.t || 0) || ((d.t || 0) === (L.t || 0) && (d.n || 0) > (L.n || 0)))) setLocal(Object.assign({}, d, { bal: Math.round(((+d.bal || 0) + add) * 100) / 100, n: (d.n || 0) + addN })); else setLocal(otro ? Object.assign({}, PAPER_DEF) : paper());
+  }
+  const paperAdd = (v, n) => { const p = paper(); add += v; addN += n; p.bal = Math.round((p.bal + v) * 100) / 100; p.n = Math.max(0, (p.n || 0) + n); setLocal(p); };
+  const paperFlush = () => { line = line.then(async () => { if (!uidOf() || !addN) return; let d = null; try { d = await docGet("acct"); } catch (e) { /* sin conexión: se guarda lo de aquí */ } if (d) paperGot(d); add = 0; addN = 0; savePaper(paper()); }); return line; };
+  const savePaper = p => { p.t = Date.now(); setLocal(p); if (uidOf()) docSet("acct", p).catch(() => {}); };
   const pipOf = (digits, sym) => /^(BTC|ETH)/.test(sym) ? 1 : digits >= 3 ? Math.pow(10, -(digits - 1)) : Math.pow(10, -digits) * (digits === 0 ? 1 : 1);
 
   /* ---------- indicadores nuevos ---------- */
@@ -325,10 +338,32 @@
     const slipPx = () => (acct().slip || 0) * pipOf(X.digits(), st.sym);
     const rd = v => +(+v).toFixed(X.digits());
     function atrNow() { const l = ch.getDataList(), n = 14; if (l.length < 3) return null; let a = null; for (let k = Math.max(1, l.length - 120); k < l.length; k++) { const c = l[k], pc = l[k - 1].close, tr = Math.max(c.high - c.low, Math.abs(c.high - pc), Math.abs(c.low - pc)); a = a == null ? tr : (a * (n - 1) + tr) / n; } return a; }
-    const lotsFor = (e, s, money) => opts.lotsFor ? opts.lotsFor(st.sym, e, s, money) : null;
+    const lotsFor = (e, s, money) => opts.lotsFor ? opts.lotsFor(st.sym, e, s, money, acct().cur) : null;
     /* se guardan las de este gráfico y las que haya abierto otra ventana; las que ya se vieron aquí y se cerraron no vuelven */
     const known = new Set(P.list.map(p => p.id));
-    function persist() { if (!main) return; P.list.forEach(p => known.add(p.id)); const keep = (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live" && !known.has(p.id)); ls.set("tk-paper-pos", keep.concat(P.list.filter(p => p.mode === "live"))); }
+    function persist() { if (!main) return; P.list.forEach(p => known.add(p.id)); const keep = (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live" && !known.has(p.id)); ls.set("tk-paper-pos", keep.concat(P.list.filter(p => p.mode === "live"))); cloudMark(); }
+    /* Las abiertas también se guardan en tu cuenta (docs: paper/pos): las abres en el ordenador y las cierras en el móvil.
+       Las de un reto no: su saldo y sus límites viven con el reto. */
+    const shared = p => p.mode === "live" && !p.ch, sigOf = p => JSON.stringify([p.status, p.kind, p.entry, p.stop, p.stop0, p.tp, p.frac, p.parts, p.lots]);
+    let had = new Set(P.list.filter(shared).map(p => p.id)), cT = 0, cBusy = null;
+    function cloudMark() {
+      let ch = false; const g = ls.get("tk-paper-gone", {}) || {}, now = new Date().getTime(), ids = new Set();
+      P.list.filter(shared).forEach(p => { ids.add(p.id); const s = sigOf(p); if (p.sig !== s) { p.sig = s; p.rev = now; ch = true; } });
+      had.forEach(id => { if (!ids.has(id)) { g[id] = now; ch = true; } }); had = ids; if (!ch) return;
+      ls.set("tk-paper-gone", g); ls.set("tk-paper-pos", (ls.get("tk-paper-pos", []) || []).map(z => P.list.find(p => p.id === z.id) || z)); clearTimeout(cT); cT = setTimeout(() => cloudSync(), 400);
+    }
+    function cloudTake(d) { // lo que hay en la nube, aquí
+      const g = Object.assign({}, d.gone, ls.get("tk-paper-gone", {})), old = Object.keys(g).sort((a, b) => g[b] - g[a]); old.slice(200).forEach(id => delete g[id]); ls.set("tk-paper-gone", g);
+      if (P.drag) return g; const r = TkOperar.mergePos(P.list.filter(shared), d.list, g); if (!r.changed) return g;
+      P.list.filter(p => shared(p) && !r.list.includes(p)).forEach(p => { known.add(p.id); undraw(p); });
+      P.list = P.list.filter(p => !shared(p)).concat(r.list); r.list.forEach(p => { p.sig = sigOf(p); known.add(p.id); }); had = new Set(r.list.map(p => p.id));
+      const keep = (ls.get("tk-paper-pos", []) || []).filter(p => p.mode === "live" && !known.has(p.id)); ls.set("tk-paper-pos", keep.concat(P.list.filter(p => p.mode === "live"))); redrawAll(); paintPanel(); return g;
+    }
+    function cloudSync(only) { // only: solo traer
+      if (!main || !uidOf()) return Promise.resolve(); if (cBusy) return cBusy.then(() => cloudSync(only));
+      cBusy = (async () => { try { const d = (await docGet("pos")) || {}, g = cloudTake(d), L = P.list.filter(shared); if (only && !L.some(p => !(d.list || []).some(q => q.id === p.id))) return; if (L.length || (d.list || []).length) await docSet("pos", { list: L, gone: g, t: new Date().getTime() }); } catch (e) { /* sin conexión: se intenta con el próximo cambio o al volver */ } })();
+      return cBusy.then(() => { cBusy = null; });
+    }
     function drawPos(p) {
       if (p.sym !== st.sym || (HK.qoReal && HK.qoReal.on() && !R.on)) return; // operando en tu MT5 se ven sus posiciones, no las de práctica
       const ms = TF_MS[st.tf] || 3e5, t0 = p.openTime || p.created, tw = Math.max(ms * 20, (nowTs() - t0) + ms * 8);
@@ -378,6 +413,7 @@
       if (U.isExpr && U.isExpr(st.sym)) return; // en un spread no se opera
       const a = acct(), px = nowPrice(); if (px == null) return null;
       if (a.ch && a.ch.blocked) { X.hint(a.ch.blocked); setTimeout(() => X.hint(""), 4000); return null; }
+      if (!(a.bal > 0)) { X.hint(HK.noBal); setTimeout(() => X.hint(""), 5000); return null; }
       const buy = o.side === "buy", kind = o.kind || "mkt", e0 = kind === "mkt" ? rd(px + (buy ? 1 : -1) * slipPx()) : rd(o.price);
       const d = o.dist || (atrNow() || px * 0.002) * 1.5, stop = rd(o.stop != null ? o.stop : (buy ? e0 - d : e0 + d)), tp = o.tp === null ? null : rd(o.tp != null ? o.tp : (buy ? e0 + 2 * Math.abs(e0 - stop) : e0 - 2 * Math.abs(e0 - stop)));
       if (buy ? stop >= e0 : stop <= e0) { X.hint("El stop tiene que ir " + (buy ? "por debajo" : "por encima") + " de la entrada."); setTimeout(() => X.hint(""), 2500); return null; }
@@ -400,16 +436,19 @@
     }
     function settle(p, price, b, why) {
       const r = Math.round(((price - p.entry) / p.risk * (p.side === "buy" ? 1 : -1)) * 100) / 100;
-      const a = acct(), parts = p.parts.concat([{ f: p.frac, r, price }]), rTot = Math.round(parts.reduce((s, x) => s + x.f * x.r, 0) * 100) / 100;
+      const a = shared(p) ? paper() : acct(), parts = p.parts.concat([{ f: p.frac, r, price }]), rTot = Math.round(parts.reduce((s, x) => s + x.f * x.r, 0) * 100) / 100;
       const com = +a.com || 0, moneyV = Math.round((rTot * p.riskMoney - com) * 100) / 100;
       undraw(p); P.list = P.list.filter(z => z.id !== p.id);
-      const rec = { id: "sim:" + (p.openTime || p.created) + ":" + p.id, symbol: p.sym, tf: p.tf, side: p.side, entry_time: new Date(p.openTime || p.created).toISOString(), entry: p.entry, stop: p.stop0 || p.stop, tp: p.tp, exit_time: new Date(b ? b.timestamp : nowTs()).toISOString(), exit: price, r: rTot,
+      const rec = { id: "sim:" + p.created + ":" + p.id, // el mismo en todos tus aparatos: si dos la cierran a la vez, se apunta una
+         symbol: p.sym, tf: p.tf, side: p.side, entry_time: new Date(p.openTime || p.created).toISOString(), entry: p.entry, stop: p.stop0 || p.stop, tp: p.tp, exit_time: new Date(b ? b.timestamp : nowTs()).toISOString(), exit: price, r: rTot,
         x: { mode: p.mode, kind: p.kind, why, money: moneyV, ch: p.ch || undefined, com, slip: a.slip || 0, risk_money: Math.round(p.riskMoney * 100) / 100, risk_pct: p.riskPct, lots: p.lots, mfe: p.mfe, mae: p.mae, parts: p.parts.length ? parts : undefined, bal_before: Math.round(a.bal * 100) / 100 } };
       P.hist.unshift(Object.assign({ money: moneyV, mode: p.mode }, rec));
-      if (p.mode === "live" && !p.ch) { const pp = paper(); pp.bal = Math.round((pp.bal + moneyV) * 100) / 100; pp.n = (pp.n || 0) + 1; savePaper(pp); }
+      if (shared(p)) paperAdd(moneyV, 1);
       if (p.ch && opts.onSimClose) opts.onSimClose({ ts: b ? b.timestamp : nowTs(), money: moneyV, mode: p.mode, ch: p.ch, nOpen: P.list.filter(z => z.status === "open" && z.mode === p.mode && z.ch).length });
       if (R.on) R.trades.push(rec);
-      opts.saveSim && opts.saveSim(rec);
+      Promise.resolve(opts.saveSim && opts.saveSim(rec)).catch(() => null).then(r => {
+        if (!shared(p)) return; if (r && r.dup) { paperAdd(-moneyV, -1); P.hist = P.hist.filter(h => h.id !== rec.id); docGet("acct").then(paperGot, () => {}).then(() => paintPanel()); return; } // ya la habías cerrado en otro aparato
+        paperFlush().then(() => paintPanel()); });
       X.hint(`Práctica cerrada${p.sym !== st.sym ? " en " + p.sym : ""} (${why === "stop" ? "stop" : why === "tp" ? "objetivo" : "a mano"}): ${fmtR(rTot)} · ${money(moneyV, a.cur)}`); setTimeout(() => X.hint(""), 3000);
       persist(); paintPanel(); X.stats();
     }
@@ -496,6 +535,7 @@
     /* Comprar o Vender: se prepara la entrada sobre el gráfico (entradas.js) o, si se eligió «un solo toque», entra ya */
     HK.enter = side => { if (!main) return; if (HK.prepare && !(U.CFG || {}).quick) { HK.prepare(side); return; } if (HK.qoReal && HK.qoReal.on()) HK.qoReal.click(side); else place({ side }); };
     HK.openSim = side => HK.enter(side);
+    HK.noBal = "Tu cuenta de práctica se ha quedado sin saldo. Reiníciala en «Posiciones y órdenes» › Cuenta para seguir practicando.";
     HK.sim = { lotsFor, slipPx, nowPrice, fmtP, rd, money, redrawAll };
     /* Supr o Retroceso con una posición de práctica seleccionada: la cierra a mercado (o anula la orden pendiente) */
     me.el.addEventListener("pointerdown", () => { P.sel = null; }, true); // un clic en otro sitio quita la selección (el de la línea la vuelve a poner)
@@ -650,13 +690,15 @@
     const slow = setInterval(() => { if (!document.body.contains(me.el)) return; paintNews(); }, 60000);
     /* las de otros mercados también se vigilan: cada minuto se miran sus velas */
     const watch = main ? setInterval(() => { if (!document.body.contains(me.el)) return; const o = P.list.filter(p => p.mode === "live" && p.sym !== st.sym); if (o.length) Promise.all(o.map(catchUp)).then(() => paintPanel(true)); }, 60000) : 0;
-    if (main) setTimeout(() => P.list.filter(p => p.mode === "live" && p.sym !== st.sym).forEach(catchUp), 2500);
-    HK.destroy = () => { clearInterval(tick); clearInterval(slow); clearInterval(watch); ["pointerup", "pointercancel"].forEach(n => window.removeEventListener(n, offPress, true)); };
+    if (main) setTimeout(() => cloudSync(true).then(() => P.list.filter(p => p.mode === "live" && p.sym !== st.sym).forEach(catchUp)), 1500);
+    const onPaper = e => { if (e.detail && e.detail.id === "pos") cloudTake(e.detail.data || {}); else paintPanel(); }, onBack = () => { if (!document.hidden) cloudSync(true); };
+    if (main) { window.addEventListener("tk-paper", onPaper); document.addEventListener("visibilitychange", onBack); }
+    HK.destroy = () => { clearInterval(tick); clearInterval(slow); clearInterval(watch); window.removeEventListener("tk-paper", onPaper); document.removeEventListener("visibilitychange", onBack); ["pointerup", "pointercancel"].forEach(n => window.removeEventListener(n, offPress, true)); };
     HK.repaint = () => { paintLegend(); paintPanel(); paintCd(); };
     setTimeout(() => { redrawAll(); paintNews(); paintLegend(); paintPanel(); }, 400);
     (window.TkChartExt2 || []).forEach(f => { try { f(me, X, HK); } catch (e) { console.error("TkChartExt2", e); } });
     try { X.applyInd(); } catch (e) { /* sin indicadores */ }
   }
   window.TkChartExt = (window.TkChartExt || []).concat([ext]);
-  window.TkG2 = { esc, nf, fmtR, money, ls, I, IC, curOf, newsFor, newsList, paper };
+  window.TkG2 = { esc, nf, fmtR, money, ls, I, IC, curOf, newsFor, newsList, paper, paperGot };
 })();

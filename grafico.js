@@ -3727,6 +3727,11 @@
       quickLine, getOv, save, setTool, modalInd, modalSettings, modalTree, goAnchor, applyScale, applyRight, showFloat, hideFloat, crossBar, whenLoaded, removeSel, dupSel, cfgSave, restyleAll, openSearch, pasteClip, viewAnchor, PUB_DAYS, MOD, POP, F, HK, get lastCross() { return lastCross; },
       TOOL_NAME, TEXTABLE, FILLABLE, LINE_TEXT, patchSel, menuTpl, menuText, tplAll, tplPush, pickStyle, tplOf, tplApply, tplRemember, newStyle, tplFactory, tplSaveAs, tplSorted, askName, applyTfVis, queueSave, DLG };
     ALL.add(me); ALL.forEach(x => x.el.classList.toggle("tk-act", x === me));
+    /* tu MT5 había dejado de responder y ha vuelto: se vuelve a sus precios sin recargar la página */
+    window.addEventListener("tk-mt5-back", function back(e) {
+      if (!document.body.contains(el)) { window.removeEventListener("tk-mt5-back", back); return; } if (R.on || e.detail !== st.sym) return;
+      const a = viewAnchor(); st.prov = pickProv(); setSrc(); ch.setDataLoader(live); ch.resetData(); if (a) whenLoaded(() => setTimeout(() => goAnchor(a), 30));
+    });
     load(); applyInd(); applyScale(); setTimeout(applyRight, 600); restore(); cfgSync(); renderFav(); applyCursor(); renderTfq();
     if (ls.get("tk-notools", false)) el.querySelector(".gx").classList.add("notools");
     if (st.last.cursor === "eraser" || !st.last.cursor) showInGroup("cursor", st.baseCur);

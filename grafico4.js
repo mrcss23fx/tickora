@@ -26,12 +26,15 @@
     let mode = ls.get("tk-qomode", "sim") === "mt5" ? "mt5" : "sim";
     let busy = "", sel = null, dragging = false, last = null;
     const ov = {};
-    const S0 = () => { last = T.state(st.sym) || { ok: false, why: "" }; return last; };
+    const S0 = () => { last = T.state(st.sym, st.price || (st.lastBar && st.lastBar.close)) || { ok: false, why: "" }; return last; };
     const dg = s => (s && s.d != null ? s.d : X.digits());
     const rd = (v, s) => +(+v).toFixed(dg(s));
     const fp = (v, s) => (v == null || !isFinite(v)) ? "—" : nf(v, dg(s));
     const money = (v, c) => { try { return Number(v).toLocaleString("es-ES", { style: "currency", currency: c || "USD", maximumFractionDigits: 2 }); } catch (e) { return nf(v, 2) + " " + (c || ""); } };
     const label = s => (s && s.demo === false ? "MT5 real" : "MT5 demo");
+    const full = s => label(s) + (s && s.name ? " «" + s.name + "»" : ""); // en las preguntas se dice en qué cuenta
+    const loss = (s, sym, e, sl, lots) => (T.loss ? T.loss(sym, e, sl, lots) : null); // dinero de verdad entre dos precios, con ese lote
+    const half = o => (T.half ? T.half(o.sym, o.lots) : o.lots >= 0.02 ? Math.floor(o.lots * 50) / 100 : 0);
     function say(t, ms) { X.hint(t); clearTimeout(say.t); say.t = setTimeout(() => X.hint(""), ms || 3500); }
     const refresh = () => { try { HK.paintQo && HK.paintQo(); HK.stats && HK.stats(); } catch (e) { /* aún montando */ } };
 
@@ -49,7 +52,7 @@
       const riskM = (+s.acct.bal || 0) * T.riskPct() / 100;
       let lots = T.lots(s.msym, e, sl, riskM), capped = false; const max = +s.acct.max || 0;
       if (lots && max && lots > max) { lots = max; capped = true; }
-      return { e, sl, tp, lots, riskM, capped };
+      return { e, sl, tp, lots, riskM: lots ? loss(s, s.msym, e, sl, lots) || riskM : riskM, capped };
     }
 
     /* ===== la barra de comprar y vender ===== */
@@ -59,7 +62,7 @@
       if (!s.ok) return `${tag}<span class="gx-qi gx-qwarn">${esc(s.why || "Tu MT5 no está listo.")}</span>`;
       const q = quote(s), p = plan("buy", s), a = s.acct, dis = busy ? " disabled" : "";
       const info = busy || (a.lock ? "Tu plan lo bloquea ahora: " + a.lock
-        : (p && p.lots ? `1 R = ${money(p.riskM, a.cur)} · stop a 1,5 ATR${p.capped ? " · lote limitado a " + nf(a.max, 2) : ""}` : "Sin lote: tu MT5 aún no ha mandado los datos de " + s.msym));
+        : (p && p.lots ? `${s.name ? s.name + " · " : ""}1 R = ${money(p.riskM, a.cur)} · stop a 1,5 ATR${p.capped ? " · lote limitado a " + nf(a.max, 2) : ""}` : p && p.lots === 0 ? "Con tu riesgo no llegas al lote mínimo de " + s.msym : "Sin lote: tu MT5 aún no ha mandado los datos de " + s.msym));
       return `${tag}<button type="button" class="gx-qs" data-qo="sell"${dis}><small>VENDER</small>${q ? fp(q.b, s) : "—"}</button><span class="gx-qm" title="Lotes">${p && p.lots ? nf(p.lots, 2) : "—"}</span><button type="button" class="gx-qb" data-qo="buy"${dis}><small>COMPRAR</small>${q ? fp(q.a, s) : "—"}</button>
         <button type="button" class="gx-qt" data-qo="ticket" title="Orden con precio, stop y objetivo en tu MT5" aria-label="Nueva orden en tu MT5"${dis}>${SV(IC.ticket, 15)}</button><span class="gx-qi">${esc(info)}</span>`;
     }
@@ -77,7 +80,8 @@
         if (mode === "mt5") { setMode("sim"); say("Vuelves a la cuenta de práctica."); return; }
         const s = S0(); if (!s.ok) { say(s.why || "Tu MT5 no está listo.", 5000); return; }
         setMode("mt5");
-        say(s.demo ? "Operas en tu MT5 (cuenta demo). Cada orden lleva stop y respeta tu plan." : "Cuidado: operas en tu cuenta REAL de MT5. Cada orden lleva stop y respeta tu plan.", 5000);
+        const ln = s.reg === false ? " Apúntala en Cuentas para que respete también sus límites." : "";
+        say((s.demo ? `Operas en tu ${full(s)}. Cada orden lleva stop y respeta tu plan.` : `Cuidado: operas en tu ${full(s)}, con dinero de verdad. Cada orden lleva stop y respeta tu plan.`) + ln, 6000);
       },
       html,
       click: side => openMkt(side),
@@ -95,8 +99,8 @@
     async function openMkt(side) {
       const s = S0(); if (!s.ok) { say(s.why || "Tu MT5 no está listo.", 5000); return; }
       const p = plan(side, s); if (!p) { say("Aún no hay precio."); return; }
-      if (!p.lots) { say("No puedo calcular el lote de " + s.msym + ": tu MT5 aún no ha mandado sus datos."); return; }
-      await send({ op: "open", sym: s.msym, side, kind: "mkt", lots: p.lots, sl: p.sl, tp: p.tp },
+      if (!p.lots) { say(p.lots === 0 ? "Con tu riesgo no llegas al lote mínimo de " + s.msym + "." : "No puedo calcular el lote de " + s.msym + ": tu MT5 aún no ha mandado sus datos."); return; }
+      await send({ op: "open", sym: s.msym, side, kind: "mkt", lots: p.lots, sl: p.sl, tp: p.tp, e: p.e },
         r => `MT5: ${side === "buy" ? "compra" : "venta"} de ${nf(p.lots, 2)} ${s.msym}${r.res && +r.res.p ? " a " + fp(+r.res.p, s) : ""} · stop ${fp(p.sl, s)} · objetivo ${fp(p.tp, s)}`);
     }
 
@@ -110,12 +114,12 @@
         const buy = o.side === "buy", e = o.kind === "mkt" ? (buy ? q.a : q.b) : (o.price != null ? o.price : rd(buy ? (o.kind === "lim" ? q.a - d / 2 : q.a + d / 2) : (o.kind === "lim" ? q.b + d / 2 : q.b - d / 2), s));
         const sl = o.sl != null ? o.sl : rd(buy ? e - d : e + d, s), tp = o.tp != null ? o.tp : rd(buy ? e + 2 * Math.abs(e - sl) : e - 2 * Math.abs(e - sl), s);
         const rm = (+s.acct.bal || 0) * o.risk / 100; let lots = T.lots(s.msym, e, sl, rm); const max = +s.acct.max || 0; if (lots && max && lots > max) lots = max;
-        return { e, sl, tp, rm, lots, rr: Math.abs(e - sl) ? Math.abs(tp - e) / Math.abs(e - sl) : 0 };
+        return { e, sl, tp, rm: lots ? loss(s, s.msym, e, sl, lots) || rm : rm, lots, rr: Math.abs(e - sl) ? Math.abs(tp - e) / Math.abs(e - sl) : 0 };
       };
       const sum = () => { const c = calc(); return `<span>Arriesgas <b>${money(c.rm, s.acct.cur)}</b> (1 R)</span><span>Objetivo <b>+${nf(c.rr, 1)} R</b></span><span><b>${c.lots ? nf(c.lots, 2) : "—"}</b> lotes</span>`; };
       const paint = () => {
         const c = calc();
-        X.openModal(`<div class="gx-dh"><h3>Nueva orden en tu ${esc(label(s))}</h3><button type="button" class="gx-tb gx-ic" data-x aria-label="Cerrar">${SV(IC.x, 18)}</button></div>
+        X.openModal(`<div class="gx-dh"><h3>Nueva orden en tu ${esc(full(s))}</h3><button type="button" class="gx-tb gx-ic" data-x aria-label="Cerrar">${SV(IC.x, 18)}</button></div>
           <div class="gx-ot"><p class="gx-muted" style="margin:0">${esc(s.msym)} · se envía a tu MetaTrader y respeta tu plan.</p>
           <div class="gx-seg">${[["buy", "Comprar"], ["sell", "Vender"]].map(([k, l]) => `<button type="button" data-os="${k}" aria-pressed="${o.side === k}">${l}</button>`).join("")}</div>
           <div class="gx-seg">${[["mkt", "A mercado"], ["lim", "Límite"], ["stp", "Stop"]].map(([k, l]) => `<button type="button" data-ok="${k}" aria-pressed="${o.kind === k}">${l}</button>`).join("")}</div>
@@ -137,7 +141,7 @@
             if (o.kind === "stp" && (buy ? c.e <= q.a : c.e >= q.b)) { say("Una stop de " + (buy ? "compra va por encima" : "venta va por debajo") + " del precio."); return; }
             if (!c.lots) { say("No puedo calcular el lote de " + s.msym + "."); return; }
             X.closeModal();
-            send({ op: "open", sym: s.msym, side: o.side, kind: o.kind, lots: c.lots, price: o.kind === "mkt" ? 0 : c.e, sl: c.sl, tp: c.tp },
+            send({ op: "open", sym: s.msym, side: o.side, kind: o.kind, lots: c.lots, price: o.kind === "mkt" ? 0 : c.e, sl: c.sl, tp: c.tp, e: c.e },
               () => `MT5: ${o.kind === "mkt" ? (buy ? "compra" : "venta") : "orden " + (o.kind === "lim" ? "límite" : "stop") + " de " + (buy ? "compra" : "venta") + " a " + fp(c.e, s)} · ${nf(c.lots, 2)} lotes · stop ${fp(c.sl, s)}`);
           }
         };
@@ -161,9 +165,12 @@
       const id = o.kind + o.ticket, ms = (U.TF_MS && U.TF_MS[st.tf]) || 3e5, t0 = o.t0 || Date.now(), tw = Math.max(ms * 20, Date.now() - t0 + ms * 8);
       const noSl = !(o.sl > 0), noTp = !(o.tp > 0);
       const pts = [{ timestamp: t0, value: o.entry }, { timestamp: t0 + tw, value: noSl ? o.entry : o.sl }, { timestamp: t0 + tw, value: noTp ? o.entry : o.tp }];
-      const ex = { side: o.side, real: true, lots: o.lots, pend: o.pend || null, noSl, noTp, closable: true, plTxt: o.kind === "pos" ? money(o.pl, s.acct.cur) : null,
+      // lo que arriesgabas al entrar (diario): así la R no cambia al mover el stop
+      const d = o.kind === "pos" && T.trade ? T.trade(o.ticket) : null, k = o.side === "buy" ? 1 : -1, sl0 = d && +d.sl > 0 && (o.entry - d.sl) * k > 0 ? +d.sl : o.sl > 0 && (o.entry - o.sl) * k > 0 ? o.sl : 0;
+      const risk = sl0 ? Math.abs(o.entry - sl0) : 0, rm = risk ? loss(s, o.sym, o.entry, sl0, o.lots) : null, rTxt = rm ? (r => (r > 0 ? "+" : r < 0 ? "−" : "") + nf(Math.abs(r), 1) + " R · ")(Math.round(o.pl / rm * 10) / 10) : "";
+      const ex = { side: o.side, real: true, lots: o.lots, risk: risk || undefined, money: rm || undefined, cur: s.acct.cur, pend: o.pend || null, noSl, noTp, closable: true, plTxt: o.kind === "pos" ? rTxt + money(o.pl, s.acct.cur) : null,
         pill: !!HK.pills, id, plUp: o.pl >= 0, hold: on => { dragging = on; }, sel: () => { sel = o.ticket + "|" + o.kind; }, drop: P => moved(o.kind, o.ticket, P),
-        acts: { close: () => now(closeAsk), half: o.lots >= 0.02 ? () => now(z => doClose(z, 0.5)) : null, be: () => now(toBE), rev: () => now(reverseAsk), rmTp: () => now(z => setLv(z, z.sl, 0)), addTp: () => now(z => setLv(z, z.sl, side2(z, 2))), addSl: () => now(z => setLv(z, side2(z, -1), z.tp)) } };
+        acts: { close: () => now(closeAsk), half: half(o) ? () => now(z => doClose(z, 0.5)) : null, be: () => now(toBE), rev: () => now(reverseAsk), rmTp: () => now(z => setLv(z, z.sl, 0)), addTp: () => now(z => setLv(z, z.sl, side2(z, 2))), addSl: () => now(z => setLv(z, side2(z, -1), z.tp)) } };
       if (ov[id] && ch.getOverlays({ id: ov[id] })[0]) { if (!dragging) { try { ch.overrideOverlay({ id: ov[id], extendData: ex, points: pts }); } catch (e) { /* nada */ } } return id; }
       // como en TradingView: entrada, stop en rojo y objetivo en verde; cada línea se arrastra por separado y la «×» cierra
       const evs = U.posLnEvents({
@@ -200,13 +207,13 @@
       const s = S0(); if (!s.ok) { say(s.why || "Tu MT5 no está listo."); return; }
       const what = o.kind === "pos" ? `${o.side === "buy" ? "Compra" : "Venta"} de ${nf(o.lots, 2)} ${esc(o.sym)} · ${money(o.pl, s.acct.cur)}` : `Orden ${o.pend === "lim" ? "límite" : "stop"} de ${o.side === "buy" ? "compra" : "venta"} · ${nf(o.lots, 2)} ${esc(o.sym)} a ${fp(o.entry, s)}`;
       X.openModal(`<div class="gx-dh"><h3>${o.kind === "pos" ? "¿Cerrar la posición?" : "¿Anular la orden?"}</h3><button type="button" class="gx-tb gx-ic" data-x aria-label="Cerrar">${SV(IC.x, 18)}</button></div>
-        <p style="margin:0 0 6px">${what}</p><p class="gx-muted" style="margin:0">En tu ${esc(label(s))}, ${o.kind === "pos" ? "a precio de mercado" : "al momento"}.</p>
+        <p style="margin:0 0 6px">${what}</p><p class="gx-muted" style="margin:0">En tu ${esc(full(s))}, ${o.kind === "pos" ? "a precio de mercado" : "al momento"}.</p>
         <div class="gx-dact"><button type="button" class="gx-btn" data-x>Cancelar</button><button type="button" class="gx-btn gx-pri" data-go>${o.kind === "pos" ? "Cerrar en MT5" : "Anular en MT5"}</button></div>`, () => {
         X.$(".gx-dlg").onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x != null) X.closeModal(); if (b.dataset.go != null) { X.closeModal(); doClose(o); } };
       });
     }
     function doClose(o, frac) {
-      const s = S0(), lots = frac ? Math.max(0.01, Math.floor(o.lots * frac * 100) / 100) : 0;
+      const s = S0(), lots = frac ? half(o) : 0; if (frac && !lots) { say("Es el lote mínimo de " + o.sym + ": no se puede cerrar la mitad, solo entera."); return; }
       if (o.kind === "pos") send({ op: "close", sym: o.sym, ticket: o.ticket, lots }, r => `MT5: ${lots ? "cerrada una parte (" + nf(lots, 2) + ")" : "posición cerrada"}${r.res && +r.res.p ? " a " + fp(+r.res.p, s) : ""}`);
       else send({ op: "cancel", sym: o.sym, ticket: o.ticket }, () => "MT5: orden anulada");
     }
@@ -217,14 +224,16 @@
     function reverseAsk(o) {
       const s = S0(); if (!s.ok || o.kind !== "pos") return; const side = o.side === "buy" ? "sell" : "buy", p = plan(side, s);
       if (!p || !p.lots) { say("No puedo calcular el lote de " + o.sym + "."); return; }
+      const no = T.check({ op: "open", sym: s.msym, side, kind: "mkt", lots: p.lots, sl: p.sl, tp: p.tp, e: p.e }); // si luego no vas a poder entrar, no se cierra
+      if (no) { say("No se puede dar la vuelta: " + no, 6500); return; }
       X.openModal(`<div class="gx-dh"><h3>¿Dar la vuelta?</h3><button type="button" class="gx-tb gx-ic" data-x aria-label="Cerrar">${SV(IC.x, 18)}</button></div>
-        <div class="gx-ot"><p style="margin:0">Cierra tu ${o.side === "buy" ? "compra" : "venta"} de ${nf(o.lots, 2)} ${esc(o.sym)} (${money(o.pl, s.acct.cur)}) y abre una ${side === "buy" ? "compra" : "venta"} de ${nf(p.lots, 2)}, con stop en ${fp(p.sl, s)} y objetivo en ${fp(p.tp, s)}.</p><p class="gx-muted" style="margin:0">En tu ${esc(label(s))}, a precio de mercado.</p>
+        <div class="gx-ot"><p style="margin:0">Cierra tu ${o.side === "buy" ? "compra" : "venta"} de ${nf(o.lots, 2)} ${esc(o.sym)} (${money(o.pl, s.acct.cur)}) y abre una ${side === "buy" ? "compra" : "venta"} de ${nf(p.lots, 2)}, con stop en ${fp(p.sl, s)} y objetivo en ${fp(p.tp, s)}.</p><p class="gx-muted" style="margin:0">En tu ${esc(full(s))}, a precio de mercado.</p>
         <div class="gx-dact"><button type="button" class="gx-btn" data-x>Cancelar</button><button type="button" class="gx-btn gx-pri" data-go>Dar la vuelta en MT5</button></div></div>`, () => {
         X.$(".gx-dlg").onclick = async e => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.x != null) X.closeModal(); if (b.dataset.go == null) return; X.closeModal();
           const r = await send({ op: "close", sym: o.sym, ticket: o.ticket, lots: 0 }, () => "MT5: posición cerrada"); if (r && r.ok) openMkt(side); };
       });
     }
-    HK.mt5 = { state: S0, quote, send, say, money, label, lots: (s, e, sl, m) => T.lots(s.msym, e, sl, m), riskPct: () => T.riskPct() };
+    HK.mt5 = { state: S0, quote, send, say, money, label, full, check: c => T.check(c), loss: (s, e, sl, l) => loss(s, s.msym, e, sl, l), lots: (s, e, sl, m) => T.lots(s.msym, e, sl, m), riskPct: () => T.riskPct() };
     function toBE(o) {
       const s = S0(), q = quote(s), buy = o.side === "buy"; if (!q) return;
       if (buy ? q.b <= o.entry : q.a >= o.entry) { say("Para mover el stop a la entrada, el precio tiene que ir a tu favor."); return; }
@@ -241,7 +250,7 @@
       prev && prev(bp, tab);
       if (mode !== "mt5" || R.on) return;
       const s = S0(), bps = bp.querySelector(".gx-bps");
-      if (bps) bps.innerHTML = s.ok ? `Tu ${esc(label(s))} · Saldo <b>${money(s.acct.bal, s.acct.cur)}</b> · Patrimonio <b>${money(s.acct.eq, s.acct.cur)}</b>` : "Tu MT5 no está listo";
+      if (bps) bps.innerHTML = s.ok ? `Tu ${esc(full(s))} · Saldo <b>${money(s.acct.bal, s.acct.cur)}</b> · Patrimonio <b>${money(s.acct.eq, s.acct.cur)}</b>` : "Tu MT5 no está listo";
       if (s.ok) { const L = items(s), np = L.filter(o => o.kind === "pos").length, no = L.length - np;
         bp.querySelectorAll("[data-bpt]").forEach(b => { if (b.dataset.bpt === "pos") b.textContent = "Posiciones" + (np ? " (" + np + ")" : ""); if (b.dataset.bpt === "ord") b.textContent = "Órdenes" + (no ? " (" + no + ")" : ""); }); }
       if (tab !== "pos" && tab !== "ord") return;
@@ -251,9 +260,9 @@
       else {
         const L = items(s).filter(o => o.kind === (tab === "pos" ? "pos" : "ord")), c = s.acct.cur;
         const th = cols => `<tr>${cols.map(x => `<th>${x}</th>`).join("")}</tr>`;
-        h = L.length ? `<table>${tab === "pos" ? th(["Mercado", "Lado", "Lotes", "Entrada", "Stop", "Objetivo", "Resultado", ""]) : th(["Mercado", "Tipo", "Lotes", "Precio", "Stop", "Objetivo", ""])}${L.map(o => `<tr><td><b>${esc(o.sym)}</b></td><td class="${o.side === "buy" ? "up" : ""}">${o.kind === "ord" ? (o.pend === "lim" ? "Límite" : "Stop") + " de " : ""}${o.side === "buy" ? (o.kind === "ord" ? "compra" : "Compra") : (o.kind === "ord" ? "venta" : "Venta")}</td><td>${nf(o.lots, 2)}</td><td>${fp(o.entry, s)}</td><td>${o.sl > 0 ? fp(o.sl, s) : "Sin stop"}</td><td>${o.tp > 0 ? fp(o.tp, s) : "—"}</td>${o.kind === "pos" ? `<td class="${o.pl >= 0 ? "up" : "dn"}">${money(o.pl, c)}</td>` : ""}<td class="gx-pa">${o.kind === "pos" ? `<button type="button" class="gx-link" data-rt="be" data-tk="${esc(o.ticket)}">Stop a entrada</button><button type="button" class="gx-link" data-rt="half" data-tk="${esc(o.ticket)}">Cerrar la mitad</button><button type="button" class="gx-link" data-rt="close" data-tk="${esc(o.ticket)}">Cerrar</button>` : `<button type="button" class="gx-link" data-rt="cancel" data-tk="${esc(o.ticket)}">Anular</button>`}</td></tr>`).join("")}</table>`
+        h = L.length ? `<table>${tab === "pos" ? th(["Mercado", "Lado", "Lotes", "Entrada", "Stop", "Objetivo", "Resultado", ""]) : th(["Mercado", "Tipo", "Lotes", "Precio", "Stop", "Objetivo", ""])}${L.map(o => `<tr><td><b>${esc(o.sym)}</b></td><td class="${o.side === "buy" ? "up" : ""}">${o.kind === "ord" ? (o.pend === "lim" ? "Límite" : "Stop") + " de " : ""}${o.side === "buy" ? (o.kind === "ord" ? "compra" : "Compra") : (o.kind === "ord" ? "venta" : "Venta")}</td><td>${nf(o.lots, 2)}</td><td>${fp(o.entry, s)}</td><td>${o.sl > 0 ? fp(o.sl, s) : "Sin stop"}</td><td>${o.tp > 0 ? fp(o.tp, s) : "—"}</td>${o.kind === "pos" ? `<td class="${o.pl >= 0 ? "up" : "dn"}">${money(o.pl, c)}</td>` : ""}<td class="gx-pa">${o.kind === "pos" ? `<button type="button" class="gx-link" data-rt="be" data-tk="${esc(o.ticket)}">Stop a entrada</button>${half(o) ? `<button type="button" class="gx-link" data-rt="half" data-tk="${esc(o.ticket)}">Cerrar la mitad</button>` : ""}<button type="button" class="gx-link" data-rt="close" data-tk="${esc(o.ticket)}">Cerrar</button>` : `<button type="button" class="gx-link" data-rt="cancel" data-tk="${esc(o.ticket)}">Anular</button>`}</td></tr>`).join("")}</table>`
           : `<p class="gx-bpe">${tab === "pos" ? "Sin posiciones abiertas en tu MT5." : "Sin órdenes pendientes en tu MT5."}</p>`;
-        h = `<p class="gx-muted gx-mt5h">Tu ${esc(label(s))} · Saldo <b>${money(s.acct.bal, c)}</b> · Patrimonio <b>${money(s.acct.eq, c)}</b></p>` + h;
+        h = `<p class="gx-muted gx-mt5h">Tu ${esc(full(s))} · Saldo <b>${money(s.acct.bal, c)}</b> · Patrimonio <b>${money(s.acct.eq, c)}</b></p>` + h;
       }
       body.innerHTML = h;
       if (!bp.__tkRt) { bp.__tkRt = true; bp.addEventListener("click", e => {

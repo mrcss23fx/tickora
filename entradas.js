@@ -33,12 +33,13 @@
     /* ===== de dónde salen el precio, el saldo y el lote: la práctica o tu MT5 ===== */
     function src() {
       if (real()) {
-        const M = HK.mt5, s = M.state(), a = s.acct || {}, max = +a.max || 0;
+        const M = HK.mt5, s = M.state(), a = s.acct || {}, max = +a.max || 0, raw = (e, sl, m) => M.lots(s, e, sl, m);
         return { mt5: true, why: !s.ok ? s.why || "Tu MT5 no está listo." : a.lock ? "Tu plan lo bloquea ahora: " + a.lock : "", px: buy => { const q = M.quote(s); return q ? (buy ? q.a : q.b) : null; },
-          rd: v => +(+v).toFixed(s.d != null ? s.d : X.digits()), dg: s.d != null ? s.d : X.digits(), bal: +a.bal || 0, cur: a.cur, risk: M.riskPct(), lots: (e, sl, m) => { const l = M.lots(s, e, sl, m); return l && max ? Math.min(l, max) : l; }, need: true, name: M.label(s), s };
+          rd: v => +(+v).toFixed(s.d != null ? s.d : X.digits()), dg: s.d != null ? s.d : X.digits(), bal: +a.bal || 0, cur: a.cur, risk: M.riskPct(), lots: (e, sl, m) => { const l = raw(e, sl, m); return l && max ? Math.min(l, max) : l; }, need: true, name: M.full ? M.full(s) : M.label(s), s,
+          loss: (e, sl, l) => (M.loss ? M.loss(s, e, sl, l) : null), cap: (e, sl, m) => max && raw(e, sl, m) > max ? max : 0, check: c => (M.check ? M.check(c) : "") };
       }
       const a = HK.acct(), S = HK.sim;
-      return { why: U.isExpr && U.isExpr(st.sym) ? "En un spread no se opera." : a.ch && a.ch.blocked || "", px: buy => { const p = S.nowPrice(); return p == null ? null : p + (buy ? 1 : -1) * S.slipPx(); },
+      return { why: U.isExpr && U.isExpr(st.sym) ? "En un spread no se opera." : a.ch && a.ch.blocked || (a.bal > 0 ? "" : HK.noBal), px: buy => { const p = S.nowPrice(); return p == null ? null : p + (buy ? 1 : -1) * S.slipPx(); },
         rd: S.rd, dg: X.digits(), bal: a.bal, cur: a.cur, risk: a.riskPct, lots: S.lotsFor, name: a.ch ? "Reto" : "Práctica" };
     }
 
@@ -77,13 +78,17 @@
     }
     function cancel() { closePop(); if (D && D.id) { try { ch.removeOverlay({ id: D.id }); } catch (e) { /* ya no está */ } } D = null; paint(); }
     const riskMoney = s => s.bal * D.risk / 100;
+    /* lo que pierdes de verdad si salta el stop: con el lote redondeado o limitado es menos que el riesgo pedido */
+    const inPlay = (s, v) => { const m = riskMoney(s), [e, sl] = v || [D.e, D.s], l = s.lots(e, sl, m); return l && s.loss ? s.loss(e, sl, l) || m : m; };
+    const order = (s, v) => ({ op: "open", sym: s.s.msym, side: D.side, kind: D.kind, lots: s.lots(v[0], v[1], riskMoney(s)), price: D.kind === "mkt" ? 0 : v[0], sl: v[1], tp: D.noTp ? 0 : v[2], e: v[0] });
     function problem(s, v) {
       const k = D.side === "buy" ? 1 : -1, px = s.px(k > 0), [e, sl, tp] = v || [D.e, D.s, D.t], b = k > 0;
       if (s.why) return s.why;
       if ((e - sl) * k <= 0) return "El stop tiene que ir " + (b ? "por debajo" : "por encima") + " de la entrada.";
       if (!D.noTp && (tp - e) * k <= 0) return "El objetivo tiene que ir " + (b ? "por encima" : "por debajo") + " de la entrada.";
       if (D.kind === "lim" && (px - e) * k <= 0 || D.kind === "stp" && (e - px) * k <= 0) return "El precio ya ha pasado por tu entrada. Muévela o entra a mercado.";
-      if (s.need && !s.lots(e, sl, riskMoney(s))) return "No puedo calcular el lote: arriesgas muy poco para este stop o tu MT5 aún no ha mandado los datos.";
+      if (s.need && !s.lots(e, sl, riskMoney(s))) return s.lots(e, sl, riskMoney(s)) === 0 ? "Con este stop y este riesgo no llegas al lote mínimo: acerca el stop o arriesga un poco más." : "No puedo calcular el lote: tu MT5 aún no ha mandado los datos de este mercado.";
+      if (s.check) { const no = s.check(order(s, [e, sl, tp])); if (no) return no.charAt(0).toUpperCase() + no.slice(1); } // tu plan y los límites de la cuenta, antes de pulsar
       return "";
     }
     async function confirm() {
@@ -91,7 +96,7 @@
       const d = D, buy = d.side === "buy";
       if (!s.mt5) { const p = HK.place({ side: d.side, kind: d.kind, price: d.e, stop: d.s, tp: d.noTp ? null : d.t, riskPct: d.risk }); if (p) { quiet = Date.now() + 800; cancel(); } return; }
       d.sending = true; const lots = s.lots(d.e, d.s, riskMoney(s)), f = v => nf(v, s.dg);
-      const r = await HK.mt5.send({ op: "open", sym: s.s.msym, side: d.side, kind: d.kind, lots, price: d.kind === "mkt" ? 0 : d.e, sl: d.s, tp: d.noTp ? 0 : d.t },
+      const r = await HK.mt5.send(order(s, [d.e, d.s, d.t]),
         () => `MT5: ${d.kind === "mkt" ? (buy ? "compra" : "venta") : "orden " + KIND[d.kind].toLowerCase() + " de " + (buy ? "compra" : "venta") + " a " + f(d.e)} · ${nf(lots, 2)} lotes · stop ${f(d.s)}`);
       d.sending = false; if (r && r.ok && D === d) { quiet = Date.now() + 800; cancel(); }
     }
@@ -109,7 +114,7 @@
       if (pop) { closePop(); return; } const s = src(), has = !!s.lots(D.e, D.s, s.bal / 100), t = v => String(+(+v).toFixed(2)).replace(".", ",");
       pop = document.createElement("div"); pop.className = "en-pop"; pop.dataset.dark = U.CDARK ? 1 : 0; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Cuánto arriesgas");
       pop.innerHTML = `<div class="en-chips">${[0.25, 0.5, 1, 2].map(v => `<button type="button" data-rk="${v}">${t(v)} %</button>`).join("")}</div><div class="en-f"><label>Riesgo %<input inputmode="decimal" data-ri="risk"></label>${has ? `<label>Lotes<input inputmode="decimal" data-ri="lots"></label>` : ""}</div><p></p>`;
-      const fill = no => { const m = riskMoney(s), l = has ? s.lots(D.e, D.s, m) : null; pop.querySelectorAll("[data-ri]").forEach(i => { if (i !== no) i.value = i.dataset.ri === "risk" ? t(D.risk) : l ? nf(l, 2) : "0"; }); pop.querySelectorAll("[data-rk]").forEach(q => q.setAttribute("aria-pressed", String(+q.dataset.rk === D.risk))); pop.querySelector("p").textContent = `Si salta el stop pierdes ${cash(m, s.cur)}.`; paint(); };
+      const fill = no => { const m = riskMoney(s), l = has ? s.lots(D.e, D.s, m) : null; pop.querySelectorAll("[data-ri]").forEach(i => { if (i !== no) i.value = i.dataset.ri === "risk" ? t(D.risk) : l ? nf(l, 2) : "0"; }); pop.querySelectorAll("[data-rk]").forEach(q => q.setAttribute("aria-pressed", String(+q.dataset.rk === D.risk))); const top = s.cap && s.cap(D.e, D.s, m); pop.querySelector("p").textContent = `Si salta el stop pierdes ${cash(inPlay(s), s.cur)}.${top ? ` El programa de MT5 tiene un máximo de ${nf(top, 2)} lotes.` : ""}`; paint(); };
       pop.addEventListener("click", e => { const q = e.target.closest("[data-rk]"); if (q) { D.risk = +q.dataset.rk; fill(); } });
       pop.addEventListener("input", e => { const i = e.target, v = U.numIn(i.value, 0); if (!(v > 0)) return;
         if (i.dataset.ri === "risk") D.risk = Math.min(5, v); else { const one = s.lots(D.e, D.s, s.bal); if (one) D.risk = Math.min(5, Math.max(.01, v / one * 100 + 1e-6)); } fill(i); });
@@ -125,7 +130,7 @@
     function parts(o, s) {
       const x = o.extendData, v = o.points.map(p => p.value), k = x.side === "buy" ? 1 : -1, dr = !!x.draft, wide = !small(), open = !dr && !x.pend, A = x.acts || {}, on = sel === o.id;
       const f = x.frac || 1, prot = (v[1] - v[0]) * k >= 0, risk = x.risk || (prot ? 0 : Math.abs(v[0] - v[1])), rOf = y => (y - v[0]) * k / risk;
-      const lots = dr ? s.lots(v[0], v[1], riskMoney(s)) : x.lots ? x.lots * f : null, m = dr ? riskMoney(s) : x.money ? x.money * f : null, cur = dr ? s.cur : x.cur;
+      const lots = dr ? s.lots(v[0], v[1], riskMoney(s)) : x.lots ? x.lots * f : null, m = dr ? inPlay(s, v) : x.money ? x.money * f : null, cur = dr ? s.cur : x.cur;
       const val = y => risk ? fR(rOf(y)) + (m ? " · " + cash(rOf(y) * m, cur, true) : "") : "", side = x.side === "buy" ? "Compra" : "Venta", L = lots ? nf(lots, 2) : "";
       const out = [];
       if (!x.noSl) out.push({ k: "sl", i: 1, v: v[1], b: [["t", "Stop"], ["s", Math.abs(v[1] - v[0]) < 1e-9 ? "en la entrada" : val(v[1])]] });
@@ -187,7 +192,7 @@
       const q = small() ? (D ? L.find(z => z.x.draft) : L.find(z => z.o.id === sel)) : null; card.hidden = !q; if (!q) return; card.dataset.dark = U.CDARK ? 1 : 0;
       let rows;
       if (q.x.draft) rows = [[["b", `${q.side} ${IC.rev}`, "flip", "Cambiar entre compra y venta"], ["b", `${KIND[D.kind]} ${IC.dn}`, "kind", "Tipo de orden"], ["b", `1 R · ${cash(q.m, q.cur)} ${IC.dn}`, "risk", "Cuánto arriesgas"]],
-        [["s", problem(s, q.v) || (q.x.noTp ? "Sin objetivo: la cierras tú." : "Mueve las líneas con el dedo. El lote se calcula solo.")]], [["b", "Cancelar", "no"]].concat(q.x.noTp ? [["b", "+ Objetivo", "addTp"]] : [], [["go", (q.x.side === "buy" ? "Comprar" : "Vender") + (q.L ? " " + q.L : ""), "ok"]])];
+        [["s", problem(s, q.v) || (s.mt5 ? "Va a tu " + s.name + "." : q.x.noTp ? "Sin objetivo: la cierras tú." : "Mueve las líneas con el dedo. El lote se calcula solo.")]], [["b", "Cancelar", "no"]].concat(q.x.noTp ? [["b", "+ Objetivo", "addTp"]] : [], [["go", (q.x.side === "buy" ? "Comprar" : "Vender") + (q.L ? " " + q.L : ""), "ok"]])];
       else {
         const A = q.x.acts || {}, r = q.x.live || 0, mid = [], hs = Math.abs(q.v[1] - q.v[0]) > 1e-9;
         if (q.open && A.half) mid.push(["b", "Cerrar ½", "half"]); if (q.open && !q.x.noSl && hs) mid.push(["b", "Stop a entrada", "be"]); if (q.x.noSl && A.addSl) mid.push(["b", "+ Stop", "addSl"]); if (q.x.noTp && A.addTp) mid.push(["b", "+ Objetivo", "addTp"]); if (q.open) mid.push(["b", "Dar la vuelta", "rev"]);
