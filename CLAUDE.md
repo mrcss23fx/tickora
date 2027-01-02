@@ -56,6 +56,10 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Guías e imán: `snap`, `snapPt` y `align` en `hoja-motor.js`. Se quitan con Alt o en el menú de los tres puntos. Prueba: `pruebas/t-herramientas.js`.
 - `hoja-kits.js` (solo cuentas, con `tests/kits.test.js`): qué lleva cada hoja preparada (gráfico, operación, plan del día, semana, patrón y ejemplo). Son hojas normales. Un hueco por rellenar es un texto con `ph`; una casilla es un renglón que empieza por «☐ » o «☑ ». Lo tuyo que ya sale escrito (límites del plan, números de la semana) lo da `TK_HOJA.kitOpts()`.
 - `notas.js`: la página Diario › Notas (`#diario`). Son solo las hojas en blanco. El dueño quiere perfeccionarla **añadiendo opciones de una en una**, empezando por la hoja básica: enséñale una sola cosa cada vez y no pases a la siguiente hasta que le guste. Las hojas preparadas (`hoja-kits.js`) están guardadas y no se enseñan: para sacar una, añade su clave a `TK_NOTAS.on`. No vuelvas a poner ahí pestañas ni páginas de preguntas. Lo anterior sigue vivo en `#diario/dia`, `/semana`, `/libro` y `/textos` (lo pintan `extra3.js`, `extra4.js` y `extra.js`), con enlaces en «Lo de antes». Para crear una hoja desde otra página: `window.TK_NOTAS.create()`. Prueba: `pruebas/t-notas.js`.
+- **Seguridad** (2-ene-2027):
+  - `lib/`: supabase-js y KLineChart van dentro del repositorio. No cargues código de otras webs: la norma de la cabecera de `index.html` (Content-Security-Policy) lo impide.
+  - Un enlace con la sesión de otra persona no cambia de cuenta (`LINK_IN` en `index.html`).
+  - Todo texto que venga de fuera (bróker, mercado, noticias, notas) se pinta con `esc()`.
 - `ajustes-nube.js`: copia a la cuenta los ajustes que solo vivían en el navegador (fondo, colores, tema, vista de Inicio…) y los recupera en uno nuevo. Si añades un ajuste nuevo en `localStorage` que cueste elegir, ponlo en su lista `KEYS`.
 - `foto.js` (`tests/foto.test.js`, `pruebas/t-foto.js`): la foto de cada operación en su ficha (`#op/…`), con el gráfico de Tickora y el aspecto de cada uno: colores, fondo, tipo de vela, indicadores y dibujos (2-ene-2027, lo pidió el dueño en lugar de la captura de MetaTrader).
   - No se guarda: la pinta `TkChart.still` (`grafico.js`) al abrir la ficha. Un ajuste nuevo del gráfico que cambie su aspecto tiene que valer también ahí.
@@ -64,7 +68,7 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
 - `extra16.js`: Tickora como aplicación (tarjeta en Ajustes e invitación única en el móvil). `sw.js` solo guarda `sin-conexion.html`: no guardes ahí la app ni los datos, porque sin internet el diario saldría vacío. Prueba: `pruebas/t-app.js`.
 - **Tus objetivos** (`goalsPanel` en `extra2.js`): hasta 5 en cada plazo (`GMAX`). Se guardan en `docs` (`metas/obj`): el primero de cada plazo en `c`, `m` o `l`, como siempre, y los demás en `mas`. Léelos con `gList(plazo)`, nunca con `S.goals.c`. Las barras pequeñas enseñan la media de cada plazo. Prueba: `pruebas/t-objetivos.js`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.
-- `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 desde jsDelivr.
+- `grafico*.js`: el gráfico, sobre KLineChart 10.1.0 (`lib/`).
   - `grafico.js`: núcleo, herramientas, backtesting y velas públicas.
   - `grafico2.js`: práctica y órdenes.
   - `grafico3.js`: franja del eje y barra de abajo.

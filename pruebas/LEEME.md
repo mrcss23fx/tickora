@@ -35,6 +35,7 @@
 
 Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el repositorio es público.
 - `t-ajustes.js`: el fondo y los ajustes viajan con la cuenta a otra dirección de la web, y no se pisan en un navegador que ya se usaba.
+- `t-seguridad.js`: un enlace con la sesión de otra persona no cambia de cuenta, y la web no carga código de fuera.
 - `t-orden.js` (`m` para el móvil): los ajustes por partes, el buscador, «Dejar como venía», Cancelar y las ventanas de cada dibujo.
 - `t-gesto.js`: dibujar apretando, estirando y soltando, con el dedo y con el ratón, y a toques sueltos.
 - `t-texto.js` (`m` para el móvil): el texto de un cuadrado o una línea no se queda solo en un marco donde el dibujo ya no se ve, y los dibujos siguen en sus precios y horas.

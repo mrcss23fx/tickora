@@ -8,6 +8,7 @@
 <meta name="description" content="Tickora: tu diario de trading. Tus operaciones se apuntan solas desde MT5 y la app te ayuda a cumplir tu plan.">
 <meta name="theme-color" content="#f2f4f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0e1526" media="(prefers-color-scheme: dark)">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="referrer" content="strict-origin-when-cross-origin">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><meta name="apple-mobile-web-app-title" content="Tickora">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2314213a'/%3E%3Crect x='15' y='6' width='2' height='20' fill='%23fff'/%3E%3Crect x='12' y='11' width='8' height='10' rx='2' fill='%23fbe27a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1005,9 +1006,9 @@ body.bt-mode .live-only{display:none!important}
 @media (min-width:1024px){.toast{bottom:24px}}
 .mv{white-space:nowrap;font-variant-numeric:tabular-nums}.xbar-v .mv{display:inline-flex;flex-direction:column;align-items:flex-end;line-height:1.15}.xbar-v tk-r{margin:0}tk-r{display:inline;font-size:max(.56em,9.5px);font-weight:500;opacity:.58;margin-left:.42em;letter-spacing:0;vertical-align:.08em}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script src="lib/supabase-2.117.3.js"></script>
 <script src="config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
+<script src="lib/klinecharts-10.1.0.js"></script>
 <script src="operar-motor.js?v=2"></script>
 <script src="precios-motor.js?v=2"></script>
 <script src="precios.js?v=2"></script>
@@ -1058,6 +1059,11 @@ body.bt-mode .live-only{display:none!important}
 const LEGAL_VERSION="2026-10-30";
 const $app=document.getElementById("app");
 const SB_OK=!!(window.supabase&&window.SUPA_URL&&window.SUPA_KEY);
+/* un enlace con la sesión de otra persona (#access_token=…) no puede cambiarte de cuenta: si ya hay una abierta y no es la misma, se ignora */
+let LINK_IN=false;(()=>{const m=location.hash.match(/[#&]access_token=([^&]+)/);if(!m)return;
+  const sub=t=>{try{return JSON.parse(atob(String(t).split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).sub||""}catch(e){return ""}};
+  let cur="";try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(/^sb-.+-auth-token$/.test(k)){const v=JSON.parse(localStorage.getItem(k)||"null");cur=v&&v.access_token?sub(v.access_token):""}}}catch(e){}
+  if(cur&&cur!==sub(m[1])){history.replaceState(null,"",location.pathname+"#inicio");LINK_IN="otra"}else if(!cur)LINK_IN="nueva"})();
 const sb=SB_OK?window.supabase.createClient(window.SUPA_URL,window.SUPA_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 const MEDIA=(window.SUPA_URL||"").replace(/\/$/,"")+"/storage/v1/object/public/media/";
 const DEFAULT_PLAN={riskPct:0.5,maxTrades:3,dayLimitR:2,start:"15:30",end:"17:30",rules:[{si:"pierdo dos seguidas,",entonces:"me levanto 15 minutos."},{si:"la entrada no está en mi estrategia,",entonces:"no entro y lo apunto."}],strategy:"",tone:"cercano"};
@@ -1072,7 +1078,7 @@ const tvTheme=()=>isDark()?"dark":"light";
 applyTheme(getThemePref());
 function applyBg(){let b={};try{b=JSON.parse(localStorage.getItem("tk-bg")||"{}")||{}}catch(e){}try{if(!localStorage.getItem("tk-bg5")){if(b.n&&b.n!=="malla"){b.n="malla";localStorage.setItem("tk-bg",JSON.stringify(b))}localStorage.setItem("tk-bg5","1")}}catch(e){}const r=document.documentElement;r.dataset.bgd=b.d||"niebla";r.dataset.bgn=b.n||"malla";try{const st=JSON.parse(localStorage.getItem("tk-style")||"null");r.classList.toggle("tk-aurora",!!st&&st.id==="aurora")}catch(e){}}applyBg();window.tkApplyBg=applyBg;
 window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change",()=>{if(getThemePref()==="system")refreshWidgets()});
-function refreshWidgets(){const t=document.getElementById("ticker");if(t)t.dataset.theme="";if(location.hash.startsWith("#analizar")){mountTicker();if(window.TkChart)TkChart.all.forEach(x=>x.setTheme(isDark()))}}
+function refreshWidgets(){if(location.hash.startsWith("#analizar")){if(window.TkChart)TkChart.all.forEach(x=>x.setTheme(isDark()))}}
 
 /* ---------- utilidades ---------- */
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -2186,14 +2192,6 @@ function paintAnalizar(){
   const st=document.getElementById("anStrat");if(st)st.onchange=()=>{a.strategy=st.checked;paintAnalizar()};
   const cp=document.getElementById("anCopy");if(cp)cp.onclick=async()=>{const txt=`${a.sym} ${a.side==="buy"?"Compra":"Venta"} ${num(r.lots,2)} lotes · Entrada ${a.entry} · Stop ${a.stop}${a.tp?" · Objetivo "+a.tp:""}`;try{await navigator.clipboard.writeText(txt);toast("Copiado")}catch(e){toast(txt)}};
 }
-function mountTicker(){
-  const box=document.getElementById("ticker");if(!box||box.dataset.theme===tvTheme())return;
-  box.dataset.theme=tvTheme();
-  box.querySelector(".tradingview-widget-container__widget").innerHTML="";box.querySelectorAll("script").forEach(x=>x.remove());
-  const sc=document.createElement("script");sc.src="https://s3.tradingview.com/external-embedding/embed-widget-ticker-tape.js";sc.async=true;
-  sc.text=JSON.stringify({symbols:[{proName:"FX:EURUSD",title:"EUR/USD"},{proName:"FX:GBPUSD",title:"GBP/USD"},{proName:"FX:USDJPY",title:"USD/JPY"},{proName:"OANDA:XAUUSD",title:"Oro"},{proName:"OANDA:NAS100USD",title:"Nasdaq 100"},{proName:"OANDA:SPX500USD",title:"S&P 500"},{proName:"OANDA:DE30EUR",title:"DAX"},{proName:"TVC:USOIL",title:"Petróleo"},{proName:"BITSTAMP:BTCUSD",title:"Bitcoin"},{proName:"BITSTAMP:ETHUSD",title:"Ethereum"}],showSymbolLogo:true,isTransparent:true,displayMode:"adaptive",colorTheme:tvTheme(),locale:"es"});
-  box.appendChild(sc);
-}
 function livePrice(sym,price){
   const info=symbolsInfo().find(x=>x.s===sym);const d=info&&info.d!=null?info.d:null;
   const txt=d!=null?Number(price).toFixed(d):String(price);
@@ -2456,7 +2454,7 @@ async function mountChart(){
 }
 
 function viewSoon(title,text){
-  return `<div class="stack"><h1>${title}</h1><div class="card stack" style="gap:10px"><div>${text}</div><div><a class="btn2" href="antigua/">Abrir la versión anterior</a></div></div></div>`;
+  return `<div class="stack"><h1>${title}</h1><div class="card stack" style="gap:10px"><div>${text}</div></div></div>`;
 }
 
 function viewPlan(mode){
@@ -2605,7 +2603,7 @@ function render(){
   const NEWV=["app","analizador","backtest","historial","diario","noticias","asistente","inicio","btanalisis","btops","btcal","btnotas","rendimiento","mejorar","manual","progreso","mente","calendario","informe","finanzas","bienvenida","conectar"];
   if(NEWV.includes(r.view)&&!XV&&document.readyState==="complete"&&!S.loadWarn){S.loadWarn=setTimeout(()=>{S.lastView=null;render()},2500)}
   const content=(window.tkCrumb&&!["analizar","inicio","app"].includes(r.view)?tkCrumb(r.view):"")+(XV?XV.view(r):NEWV.includes(r.view)?`<div class="stack" style="gap:12px;max-width:520px;padding:40px 0"><div class="muted">Cargando…</div>${document.readyState==="complete"?`<div class="small muted">Si tarda mucho, recarga la página sin caché: Ctrl + F5 (en Mac, ⌘ + Mayús + R).</div><button type="button" class="btn" onclick="location.replace(location.pathname+'?r='+Date.now()+location.hash)" style="height:40px;align-self:flex-start">Recargar ahora</button>`:""}</div>`:r.view==="mas"?viewMas():r.view==="op"?viewOp(r.id):r.view==="analizar"?viewAnalizar():r.view==="plan"?viewPlan("plan"):r.view==="ajustes"?viewPlan("ajustes"):r.view==="cuentas"?viewCuentas():
-    r.view==="grupo"?viewSoon("Grupo","Los grupos nuevos, donde solo se comparte disciplina y nunca dinero, llegan en el último paso de esta versión. Mientras tanto, tus grupos siguen en la versión anterior."):
+    r.view==="grupo"?viewSoon("Grupo","Los grupos nuevos, donde solo se comparte disciplina y nunca dinero, todavía no están listos."):
     viewHoy());
   $app.innerHTML=r.view==="inicio"||r.view==="app"?homeShell(content):r.view==="analizar"?shell("analizar",content):homeShell(content,r.view==="op"?"historial":r.view);
   {const savePref=async patch=>{S.user.user_metadata=Object.assign({},S.user.user_metadata||{},patch);ONER.k="";render();const {error}=await sb.auth.updateUser({data:patch});toast(error?"No se pudo guardar":"Guardado")};
@@ -2829,6 +2827,9 @@ async function onSession(session,event){
   if(S.user&&S.user.id===u.id)return;
   S.user=u;S.name=(u.user_metadata&&u.user_metadata.name)||(u.email||"").split("@")[0]||"Trader";S.loaded=false;render();
   await loadAll();subscribe();render();
+  const li=LINK_IN;LINK_IN=false;
+  if(li==="otra")tkConfirm("El enlace que has abierto es de otra cuenta y no se ha usado. Sigues en la tuya ("+(u.email||"")+").",{title:"Enlace de otra cuenta",ok:"Entendido"});
+  else if(li==="nueva"&&await tkConfirm("Has entrado con la cuenta "+(u.email||"")+". ¿Es la tuya?",{title:"Comprueba tu cuenta",ok:"No es mía, salir",cancel:"Sí, es la mía",danger:true}))sb.auth.signOut();
 }
 if(SB_OK){
   sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>onSession(session,event),0)});
