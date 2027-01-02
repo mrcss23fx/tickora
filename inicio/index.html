@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tickstride · El diario de trading que te ayuda a cumplir tu plan</title>
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
 <meta name="description" content="Tus operaciones de MetaTrader 5 se apuntan solas, con la foto del gráfico. Tickstride revisa cada una contra tu plan, te frena a tiempo y mide tu disciplina en R.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500..800&family=Inter:wght@300..700&display=swap">
@@ -63,8 +64,7 @@ section{position:relative}
 .nav{position:sticky;top:12px;z-index:50;margin:12px auto 0;max-width:var(--maxw);padding:0 12px}
 .nav-in{display:flex;align-items:center;gap:18px;height:62px;padding:0 10px 0 18px;border-radius:18px;background:color-mix(in srgb,var(--card) 72%,transparent);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 .logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em;text-decoration:none}
-.logo i{width:30px;height:30px;border-radius:9px;background:var(--ink);display:flex;align-items:center;justify-content:center}
-.logo i::after{content:"";width:6px;height:16px;border-radius:2px;background:#fbe27a;box-shadow:0 -4px 0 -2px #fbe27a,0 4px 0 -2px #fbe27a}
+.logo i,.app-side .lg i{--t:url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 28 24%22%3E%3Cpath transform=%27translate(.5 2.274) scale(0.2161)%27 d=%27M25.90 23.00L40.54 3.22Q42.92 0.00 46.92 0.00L124.92 0.00L110.28 19.78Q107.90 23.00 103.90 23.00ZM0.00 58.00L14.64 38.22Q17.02 35.00 21.02 35.00L47.02 35.00L32.38 54.78Q30.00 58.00 26.00 58.00ZM21.25 90.00L60.05 37.57Q61.95 35.00 65.15 35.00L90.56 35.00L49.86 90.00Z%27/%3E%3C/svg%3E");width:30px;height:26px;background:var(--ink);-webkit-mask:var(--t) center/contain no-repeat;mask:var(--t) center/contain no-repeat;flex:none}
 .links{display:flex;gap:4px;margin-left:12px}
 .links a{font-size:14px;color:var(--ink2);text-decoration:none;padding:8px 12px;border-radius:10px;white-space:nowrap}
 .btn{white-space:nowrap}
@@ -101,7 +101,7 @@ section{position:relative}
 .app{position:relative;border-radius:14px;background:var(--bg);overflow:hidden;display:grid;grid-template-columns:190px minmax(0,1fr);min-height:520px;text-align:left}
 .app-side{border-right:1px solid var(--line);background:var(--card);padding:16px 12px;display:flex;flex-direction:column;gap:4px}
 .app-side .lg{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;padding:4px 6px 14px}
-.app-side .lg i{width:22px;height:22px;border-radius:7px;background:var(--ink)}
+.app-side .lg i{width:22px;height:19px}
 .app-side a{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--ink2);padding:8px 10px;border-radius:9px;text-decoration:none}
 .app-side a.on{background:var(--accC);color:var(--acc);font-weight:700}
 .app-side a i{width:14px;height:14px;border-radius:4px;border:1.6px solid currentColor}
@@ -347,7 +347,7 @@ footer{padding:70px 0 40px;color:var(--soft);font-size:14px}
             <div class="app-grid">
               <div>
                 <div class="tk">
-                  <div class="tk-h"><b>TICKSTRIDE</b><span>Tu día en R · 2 de 3</span></div>
+                  <div class="tk-h"><b>Tickstride</b><span>Tu día en R · 2 de 3</span></div>
                   <div class="cut"></div>
                   <div class="ldr"><span>15:42 NAS100 VENTA</span><i></i><b>+1,8 R</b></div>
                   <div class="sub"><span style="color:var(--acc)">✓</span>15:42 → 15:57 · dentro del pacto</div>
