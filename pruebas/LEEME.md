@@ -49,3 +49,4 @@ Los datos de ejemplo son inventados: no pongas aquí datos reales, porque el rep
 - `t-segundos.js`: velas de 15 y 30 segundos, a la vista en el menú y también en futuros (MNQ). `MOB=1`, `SHOT=carpeta`.
 - `t-abrir.js`: preparar la entrada con sus líneas, confirmar, cerrar la mitad, stop a la entrada, dar la vuelta, cerrar, y el stop que salta aunque se mire otro mercado. `MOB=1`, `SHOT=carpeta`. En otras pruebas, para abrir una entrada: pulsa Comprar y luego `[data-en="ok"]`.
 - `t-operar.js`: que los datos cuadren al operar: la orden va a la cuenta elegida, límites de la de fondeo, riesgo con el lote de verdad, y la práctica igual en dos aparatos. `PARTE=mt5` o `PARTE=practica` hacen la mitad; también con `MOB=1`.
+- `t-foto.js`: la foto de cada operación con el gráfico de Tickora (colores de cada uno, indicadores, dibujos, otro precio en el bróker, sin velas y «Ver en el gráfico»). `MOB=1`, `THEME=light`, `SHOT=carpeta`.

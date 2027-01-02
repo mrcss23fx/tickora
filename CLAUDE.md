@@ -61,6 +61,10 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Un enlace con la sesión de otra persona no cambia de cuenta (`LINK_IN` en `index.html`).
   - Todo texto que venga de fuera (bróker, mercado, noticias, notas) se pinta con `esc()`.
 - `ajustes-nube.js`: copia a la cuenta los ajustes que solo vivían en el navegador (fondo, colores, tema, vista de Inicio…) y los recupera en uno nuevo. Si añades un ajuste nuevo en `localStorage` que cueste elegir, ponlo en su lista `KEYS`.
+- `foto.js` (`tests/foto.test.js`, `pruebas/t-foto.js`): la foto de cada operación en su ficha (`#op/…`), con el gráfico de Tickora y el aspecto de cada uno: colores, fondo, tipo de vela, indicadores y dibujos (2-ene-2027, lo pidió el dueño en lugar de la captura de MetaTrader).
+  - No se guarda: la pinta `TkChart.still` (`grafico.js`) al abrir la ficha. Un ajuste nuevo del gráfico que cambie su aspecto tiene que valer también ahí.
+  - `TkOperar.mktOf` dice cómo se llama en Tickora un mercado del bróker. Si el precio del bróker va a otra altura, las velas se mueven y se dice; si no se parece, no se pinta.
+  - La captura de MetaTrader (`opShots` en `index.html`) solo sale si no hay velas de ese mercado.
 - `extra16.js`: Tickora como aplicación (tarjeta en Ajustes e invitación única en el móvil). `sw.js` solo guarda `sin-conexion.html`: no guardes ahí la app ni los datos, porque sin internet el diario saldría vacío. Prueba: `pruebas/t-app.js`.
 - **Tus objetivos** (`goalsPanel` en `extra2.js`): hasta 5 en cada plazo (`GMAX`). Se guardan en `docs` (`metas/obj`): el primero de cada plazo en `c`, `m` o `l`, como siempre, y los demás en `mas`. Léelos con `gList(plazo)`, nunca con `S.goals.c`. Las barras pequeñas enseñan la media de cada plazo. Prueba: `pruebas/t-objetivos.js`.
 - `extra*.js`: vistas por tandas; `extra2.css`: estilos nuevos, que se añaden al final.

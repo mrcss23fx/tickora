@@ -4619,3 +4619,8 @@ html[data-theme="light"] .nt-pop{background:#fff;color:#17171a;border-color:rgba
   .gx-pop:is([data-kind="more"],[data-kind="acct"]) .gx-mi{min-height:44px}.gx-pop[data-kind="more"] .gx-mi>small{display:none}
 }
 @media (max-width:380px){.gx-top .gx-tfdd svg{display:none}.gx-top .gx-sym{padding:0 4px}.gx-top{gap:1px}.gx-qacc b{max-width:70px}.gx-top .gx-symname{max-width:66px}}
+
+/* la foto de cada operación, en tu gráfico (foto.js) */
+.fo-im{position:relative;display:grid;place-items:center;aspect-ratio:25/14;border-radius:12px;overflow:hidden;border:1px solid var(--linea);background:var(--sub)}.fo-im img{display:block;width:100%;height:100%;object-fit:cover}.fo-w{font-size:13px;color:var(--suave)}
+.fo-b{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px 14px}.fo-b[hidden]{display:none}.fo-sp{flex:1}.fo-b .link{display:inline-flex;align-items:center;gap:6px;min-height:36px}
+@media (max-width:520px){.fo-b{justify-content:flex-start}.fo-im{aspect-ratio:25/23}.fo-sp{flex:0 0 100%;height:0;margin-top:-8px}}

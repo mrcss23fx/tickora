@@ -1009,13 +1009,13 @@ body.bt-mode .live-only{display:none!important}
 <script src="lib/supabase-2.117.3.js"></script>
 <script src="config.js"></script>
 <script src="lib/klinecharts-10.1.0.js"></script>
-<script src="operar-motor.js?v=1"></script>
+<script src="operar-motor.js?v=2"></script>
 <script src="precios-motor.js?v=2"></script>
 <script src="precios.js?v=2"></script>
-<script src="grafico.js?v=96"></script>
+<script src="grafico.js?v=97"></script>
 <script src="noticias-datos.js?v=1"></script>
 <script src="grafico2.js?v=34"></script>
-<script src="grafico3.js?v=26"></script>
+<script src="grafico3.js?v=27"></script>
 <script src="grafico4.js?v=6"></script>
 <script src="entradas.js?v=3"></script>
 <script src="grafico5.js?v=26"></script>
@@ -1859,11 +1859,15 @@ function viewHoy(){
     </div>
   </div>`;
 }
+/* las capturas de MetaTrader: solo si Tickora no tiene velas de ese momento (ver foto.js) */
+function opShots(t){
+  const img=(k,lab)=>t[k]?`<figure style="margin:0" class="stack"><div class="thumb" style="aspect-ratio:16/9;width:100%"><a href="${esc(MEDIA+t[k].split("/").map(encodeURIComponent).join("/"))}" target="_blank" rel="noopener"><img src="${esc(MEDIA+t[k].split("/").map(encodeURIComponent).join("/"))}" alt="Captura de ${esc(t.symbol)} ${lab.toLowerCase()}"></a></div><figcaption class="lbl" style="margin-top:-6px">${lab}</figcaption></figure>`:"";
+  return t.capture_entry||t.capture_exit?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px">${img("capture_entry","Entrada · "+hhmm(t.open_time))}${img("capture_exit",t.close_time?"Salida · "+hhmm(t.close_time):"Salida")}</div><p class="small muted" style="margin:10px 0 0">Captura de MetaTrader: Tickora no tiene velas de ${esc(t.symbol)} de ese momento.</p>`:"";
+}
 function viewOp(id){
   const t=S.trades.find(x=>x.id===id);
   if(!t)return `<div class="stack"><a href="#hoy" class="row link">${ico("back",18)}Hoy</a><div class="card">No encuentro esta operación.</div></div>`;
   const ev=evaluate(t), rv=t.review||{};
-  const img=(k,lab)=>{const path=t[k];return `<figure style="margin:0" class="stack" ${""}><div class="thumb" style="aspect-ratio:16/9;width:100%">${path?`<a href="${esc(MEDIA+path.split("/").map(encodeURIComponent).join("/"))}" target="_blank" rel="noopener"><img src="${esc(MEDIA+path.split("/").map(encodeURIComponent).join("/"))}" alt="Captura de ${esc(t.symbol)} ${lab.toLowerCase()}"></a>`:`<div class="small muted" style="height:100%;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px">${t.status!=="closed"&&k==="capture_exit"?"Aún abierta":k==="capture_entry"&&t.capture_exit?"Hecha con MetaTrader cerrado o desde el móvil: la foto de al lado enseña la operación entera, rehecha con el historial.":"Sin captura todavía. Llegará en unos minutos."}</div>`}</div><figcaption class="lbl" style="margin-top:-6px">${lab}</figcaption></figure>`};
   const health=S.consents.health===true;
   const feels=FEELS;
   const bien=ev.checks.filter(c=>c.ok).slice(0,3);
@@ -1871,7 +1875,7 @@ function viewOp(id){
     <div class="between" style="align-items:center"><a href="#hoy" class="row" style="gap:6px;font-weight:600;font-size:14px;text-decoration:none">${ico("back",18,2.2)}Hoy</a><span class="lbl">${t.source==="mt5"?"Entró sola desde MT5":"Apuntada a mano"}</span></div>
     <div class="row" style="gap:14px">${vela(t.r,56)}<div style="flex:1;min-width:0"><h1 style="font-size:24px">${esc(t.symbol)} · ${t.side==="buy"?"Compra":"Venta"}</h1><div class="mono small muted">${fechaCorta(t.open_time)} · ${hhmm(t.open_time)}${t.close_time?" → "+hhmm(t.close_time):""} · ${t.volume!=null?num(t.volume,2)+" lotes":""}${t.risk_pct!=null?" · riesgo "+fmtPct(t.risk_pct):""}</div></div><div class="mono" style="font-weight:700;font-size:22px">${t.status==="closed"?fmtV(t.r, mOf(t)):"abierta"}</div></div>
     ${t.rEst!=null&&t.rEst===t.r?`<div class="small muted">Entraste sin stop, así que la R se calcula con el riesgo de tu plan. El dinero es el de tu cuenta.</div>`:""}
-    <div class="card stack" style="gap:10px"><div class="between"><h2>Así estaba el gráfico</h2><span class="small muted">captura automática</span></div><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${img("capture_entry","Entrada · "+hhmm(t.open_time))}${img("capture_exit",t.close_time?"Salida · "+hhmm(t.close_time):"Salida")}</div></div>
+    ${window.TkFoto?TkFoto.card(t):""}
     <div class="card stack" style="gap:10px">
       <div class="between" style="align-items:center"><h2>${ev.title}</h2><span class="badge" style="color:var(--cobalto);background:var(--cobaltoC)">${ev.okCount} de ${ev.total} normas</span></div>
       ${bien.length?`<div class="lbl">Lo que hiciste bien</div><div class="stack" style="gap:7px;margin-top:-4px">${bien.map(c=>`<div class="check">${ico("check",16,2.6,"var(--cobalto)")}${esc(c.good)}</div>`).join("")}</div>`:""}
@@ -2734,6 +2738,7 @@ function bindView(r){
   if(r.view==="hoy"){document.querySelectorAll(".heat").forEach(h=>h.scrollLeft=h.scrollWidth);document.querySelectorAll("[data-acctf]").forEach(b=>b.onclick=()=>{S.acctF=b.dataset.acctf;S.lastView=null;render()})}
   if(r.view==="op"){
     const t=S.trades.find(x=>x.id===r.id);if(!t)return;
+    if(window.TkFoto)TkFoto.bind(t,opShots(t));
     const saveReview=async patch=>{t.review=Object.assign({},t.review||{},patch);const {error}=await saveTradeReview(t);if(error)toast("No se pudo guardar")};
     document.querySelectorAll("[data-int]").forEach(b=>b.onclick=()=>{const n=+b.dataset.int;saveReview({int:(t.review||{}).int===n?null:n});document.querySelectorAll("[data-int]").forEach(x=>x.setAttribute("aria-pressed",String(+x.dataset.int===(t.review||{}).int)))});
     document.querySelectorAll("[data-feel]").forEach(b=>b.onclick=()=>{const f=b.dataset.feel;saveReview({feel:(t.review||{}).feel===f?null:f});document.querySelectorAll("[data-feel]").forEach(x=>x.setAttribute("aria-pressed",String(x.dataset.feel===(t.review||{}).feel)))});
@@ -2860,7 +2865,7 @@ function posLots(sym,e,s,risk,cur,contract){const d=Math.abs(e-s);if(!d||!(risk>
 window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer,inPer,perT,perTxt,disciplina,posLots,posContract,fx,APP_DEFS,NAV_SIMPLE,planWins,inPlanWin,winsTxt,winNow,winsOf,newsAffects,myMarkets,newsMine,hhmmM,savePlan,planFor,S,sb,esc,SVG,fmtR,fmtV,fmtVt,fmtMoney,mOf,sumM,oneR,oneRSrc,planRiskBal,dispCur,moneyOn,prefU,CURS,fmtVabs,fmtLim,fmtMs,num,fmtPct,dayKey,todayKey,evaluate,tradeStats,toast,render,spark,MARKETS,symbolsInfo,refreshBridges,lsGet,lsSet,acctName,selAcct,pracList,isPrac,realSel,setAcct,saveTradeReview,loadPrac,acctList,FEELS,greet,initials,minOf,minOfDate,money,inSession,MESES_L,NAV_APPS,appOf,ico,isDark,refreshWidgets,effectivePlan,applyAcct,thumb,addWatch,delWatch,marketsCloud};
 })();
 </script>
-<link rel="stylesheet" href="extra2.css?v=1205">
+<link rel="stylesheet" href="extra2.css?v=1206">
 <script src="hoja-motor.js?v=4"></script>
 <script src="hoja-dib.js?v=2"></script>
 <script src="hoja-kits.js?v=1"></script>
@@ -2892,6 +2897,7 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="progreso.js?v=3"></script>
 <script src="hoy.js?v=2"></script>
 <script src="noticias.js?v=1"></script>
+<script src="foto.js?v=1"></script>
 <script src="ajustes-nube.js?v=4"></script>
 <script src="extra16.js?v=1"></script>
 <script>/* versión nueva publicada: la app abierta horas o días (sobre todo en el móvil) no se entera sola; se mira al volver a ella y cada 10 min, y se avisa para recargar */
