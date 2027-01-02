@@ -27,14 +27,15 @@ const init = () => {
   const panel = await page.$eval(".gx-bp", e => e.innerText.replace(/\s+/g, " ").slice(0, 300));
   console.log("panel:", panel);
   await page.screenshot({ path: "mt5-m1.png" });
-  await page.click(".gx-qo .gx-qb"); await page.waitForTimeout(600);
+  await page.click(".gx-qo .gx-qb"); await page.waitForTimeout(600); await page.click('[data-en="ok"]'); await page.waitForTimeout(600);
   console.log("orden:", JSON.stringify(await page.evaluate(() => window.__sent[0])), "· aviso:", await page.$eval(".gx-hint", e => e.textContent));
-  await page.evaluate(() => { window.__block = true; }); await page.click(".gx-qo .gx-qs"); await page.waitForTimeout(600);
+  await page.evaluate(() => { window.__block = true; }); await page.click(".gx-qo .gx-qs"); await page.waitForTimeout(600); await page.click('[data-en="ok"]'); await page.waitForTimeout(600);
   console.log("bloqueada:", await page.$eval(".gx-hint", e => e.textContent));
+  await page.click('[data-en="no"]'); await page.waitForTimeout(300); // la entrada bloqueada sigue preparada: se cancela
   // seleccionar la posición y Supr
   const xy = await page.evaluate(() => { const X = TkChart.current.X, o = X.ch.getOverlays({ groupId: "mt5" }).find(z => !z.extendData.pend);
     const c = X.ch.convertToPixel({ timestamp: o.points[0].timestamp, value: (o.points[0].value + o.points[2].value) / 2 }, { paneId: "candle_pane", absolute: true }); const r = X.ch.getDom().getBoundingClientRect(); return { x: r.left + c.x + 30, y: r.top + c.y }; });
-  await page.mouse.click(xy.x, xy.y); await page.waitForTimeout(300); await page.keyboard.press("Delete"); await page.waitForTimeout(400);
+  await page.tap('.en-en:has-text("Compra"):has-text("12,50") .en-t'); await page.waitForTimeout(300); console.log("tarjeta:", await page.$eval(".en-card", e => e.innerText.replace(/\s+/g, " "))); await page.tap('.en-card [data-en="close"]'); await page.waitForTimeout(400);
   const dlg = await page.$eval(".gx-dlg", e => e.innerText.replace(/\s+/g, " ")).catch(() => "sin ventana");
   console.log("ventana:", dlg);
   await page.evaluate(() => { window.__block = false; });

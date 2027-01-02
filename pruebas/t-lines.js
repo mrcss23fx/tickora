@@ -9,7 +9,7 @@ const { open } = require("./harness");
   await page.waitForTimeout(300);
   console.log("panel tras dibujar:", await side());
   // 2) comprar: el panel se abre y salen tres líneas
-  await page.click(".gx-qo .gx-qb"); await page.waitForTimeout(700);
+  await page.click(".gx-qo .gx-qb"); await page.waitForTimeout(700); await page.click('[data-en="ok"]'); await page.waitForTimeout(600);
   const ln = () => page.evaluate(() => { const X = TkChart.current.X, o = X.ch.getOverlays({ name: "tkPosLn" })[0], p = X.HK.P.list[0]; return { n: X.ch.getOverlays({ name: "tkPosLn" }).length, cajas: X.ch.getOverlays({ name: "tkPos", groupId: "sim" }).length, pts: o && o.points.map(q => +q.value.toFixed(5)), pos: p && [p.entry, p.stop, p.tp] }; });
   console.log("panel tras comprar:", await side(), JSON.stringify(await ln()));
   await page.screenshot({ path: "lines-1.png" });
@@ -23,7 +23,7 @@ const { open } = require("./harness");
   console.log("tras mover la entrada:", JSON.stringify(await ln()));
   // 5) la × cierra
   const xb = await page.evaluate(() => { const X = TkChart.current.X, p = X.HK.P.list[0], r = X.ch.getDom().getBoundingClientRect(), W = X.ch.getSize("candle_pane", "main").width, c = X.ch.convertToPixel({ value: p.entry }, { paneId: "candle_pane", absolute: true }); return { x: r.left + W - 72, y: r.top + c.y }; });
-  await page.mouse.click(xb.x, xb.y); await page.waitForTimeout(500);
+  await page.click('.en-en [data-en="close"]'); await page.waitForTimeout(500);
   console.log("tras la ×:", JSON.stringify(await ln()), await page.evaluate(() => TkChart.current.X.HK.P.hist.map(h => h.x.why)));
   await page.screenshot({ path: "lines-2.png" });
   console.log("errores:", errors.filter(e => !/TUNNEL|WebSocket|Failed to load/.test(e)).slice(0, 5));

@@ -12,7 +12,7 @@ const { open } = require("./harness");
   await page.click("[data-go]"); await page.waitForTimeout(6000);
   const st0 = await page.evaluate(() => ({ bt: document.body.classList.contains("bt-mode"), acct: tkReto.acct("replay"), live: tkReto.acct("live") }));
   console.log("backtesting:", st0.bt, "| reto:", st0.acct && st0.acct.label, st0.acct && st0.acct.size, "| en directo:", st0.live);
-  await page.click(".gx-replay .gx-pq[data-sim=\"buy\"]"); await page.waitForTimeout(500);
+  await page.click(".gx-replay .gx-pq[data-sim=\"buy\"]"); await page.waitForTimeout(500); await page.click('[data-en="ok"]'); await page.waitForTimeout(600);
   await page.focus("#tvcard").catch(() => {}); await page.mouse.click(600, 400);
   for (let i = 0; i < 12; i++) { await page.keyboard.press("ArrowRight"); await page.waitForTimeout(120); }
   const s1 = await page.evaluate(() => { const x = TKAPP.S.bts.find(y => y.id === TKAPP.S.btRun.id); return { days: x.ch.days, day: x.ch.day && x.ch.day.k, bal: x.ch.bal, panel: (document.getElementById("rtLive") || {}).innerText }; });

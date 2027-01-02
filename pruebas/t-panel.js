@@ -32,7 +32,7 @@ const log = (...a) => console.log(...a);
     const s3 = await st(); log(tag, "posiciones abiertas:", s3.bp, "· lienzo", JSON.stringify(s3.canvas));
     await page.screenshot({ path: `panel-${mobile ? "m" : "pc"}-3.png` });
     await page.click('#bpBtn'); await page.waitForTimeout(400);
-    await page.evaluate(() => { const b = document.querySelector('.gx-qo [data-qo="buy"]'); b && b.click(); }); await page.waitForTimeout(800);
+    await page.evaluate(() => { const b = document.querySelector('.gx-qo [data-qo="buy"]'); b && b.click(); }); await page.waitForTimeout(800); await page.click('[data-en="ok"]'); await page.waitForTimeout(600);
     const cf = await page.$('.g3-cm button'); if (cf) { await page.evaluate(() => { const b = [...document.querySelectorAll('.g3-cm button')].find(x => /Comprar|Confirmar/.test(x.textContent)); b && b.click(); }); await page.waitForTimeout(600); }
     const s4 = await st(); log(tag, "tras comprar en práctica:", s4.bp, "· contador", JSON.stringify(s4.badge));
     all.push(...errors); await browser.close();
