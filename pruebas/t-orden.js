@@ -19,7 +19,7 @@ const mobile = process.argv.includes("m"); let bad = 0; const ok = (c, t) => { i
   const k = await $(() => [...document.querySelectorAll(".gx-sbody .gx-srow")].find(r => /Movimiento suave/.test(r.textContent)).querySelector("[data-cfg]").dataset.cfg), v0 = await cfg(k);
   await page.click(`.gx-sbody [data-cfg="${k}"]`); ok(await cfg(k) !== v0, "se cambia desde el buscador");
   await page.click(".gx-sgo"); await W(80); ok(await cfg(k) !== v0 && await $(() => document.querySelector(".gx-stabs [aria-selected=true]").dataset.stab) === "velas", "y lleva a su apartado con el cambio puesto");
-  await page.click("[data-sreset]"); await W(80); ok(await cfg(k) === true, "«Dejar Velas como venía» lo devuelve");
+  await page.click("[data-sreset]"); await W(80); ok(await cfg(k) === v0, "«Dejar Velas como venía» lo devuelve");
   await page.click(`.gx-sbody [data-cfg="${k}"]`); await page.click(".gx-dlg [data-cancel]"); await W(120);
   await $(() => TkChart.current.X.modalSettings(false, "velas")); await W(80); ok(await cfg(k) === v0, "Cancelar no guarda nada"); await page.click(".gx-dlg [data-cancel]"); await W(80);
   // cada dibujo

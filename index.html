@@ -1009,12 +1009,12 @@ body.bt-mode .live-only{display:none!important}
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.0/dist/umd/klinecharts.min.js"></script>
 <script src="operar-motor.js?v=1"></script>
-<script src="precios-motor.js?v=1"></script>
-<script src="precios.js?v=1"></script>
-<script src="grafico.js?v=94"></script>
+<script src="precios-motor.js?v=2"></script>
+<script src="precios.js?v=2"></script>
+<script src="grafico.js?v=95"></script>
 <script src="noticias-datos.js?v=1"></script>
 <script src="grafico2.js?v=33"></script>
-<script src="grafico3.js?v=25"></script>
+<script src="grafico3.js?v=26"></script>
 <script src="grafico4.js?v=5"></script>
 <script src="entradas.js?v=2"></script>
 <script src="grafico5.js?v=26"></script>
@@ -1990,7 +1990,7 @@ async function refreshQuotes(force){
   for(const sym of w.list){
     const q=S.quotes[sym];if(!force&&q&&now-q.t<60000&&!(q.live&&(q.chg==null||now-(q.st||0)>36e5)))continue;
     const mi=symbolsInfo().find(x=>x.s===sym);
-    if(mt5Live(sym)&&mi&&mi.p){S.quotes[sym]={last:+mi.p,chg:q&&q.chg!=null?q.chg:null,t:now};continue}
+    if(mt5Live(sym)&&mi&&mi.p&&!(q&&q.live&&now-q.t<15000)){S.quotes[sym]={last:+mi.p,chg:q&&q.chg!=null?q.chg:null,t:now};continue}
     need.push(sym);
   }
   if(need.length){
@@ -2005,12 +2005,12 @@ async function refreshQuotes(force){
 /* La lista, al momento (precios.js): cada mercado con fuente rápida cambia solo en su fila, como mucho dos veces por segundo.
    En tu MT5 manda tu bróker. Se para al cerrar la lista o al salir del gráfico. */
 function wlLive(){
-  if(!window.TkVivo||!sb)return;const w=watchState(),on=w.open&&!!document.getElementById("wlList")&&!document.hidden,list=on?w.list.filter(x=>!mt5Live(x)&&(TkVivo.has(x)||TkMarkets.binSym(x))):[],k=list.join("|")+"@"+Math.floor(Date.now()/36e5);   // cada hora se repasa el cierre de ayer (para el cambio del día)
+  if(!window.TkVivo||!sb)return;const w=watchState(),on=w.open&&!!document.getElementById("wlList")&&!document.hidden,list=on?w.list.filter(x=>TkVivo.has(x)||!mt5Live(x)&&TkMarkets.binSym(x)):[],k=list.join("|")+"@"+Math.floor(Date.now()/36e5);   // cada hora se repasa el cierre de ayer (para el cambio del día)
   if(S.wlv&&S.wlv.k===k)return;if(S.wlv){S.wlv.off();S.wlv=null}if(!list.length)return;const dirty=new Set();let tm=null;
   const paint=()=>{tm=null;const el=document.getElementById("wlList");if(!el||!watchState().open){S.wlv&&S.wlv.off();S.wlv=null;return}
     dirty.forEach(s=>{const b=el.querySelector(`[data-wl="${CSS.escape(s)}"]`),q=S.quotes[s];if(!b||!q)return;const p=b.querySelector(".wl-p"),c=b.querySelector(".wl-c"),t=fmtQ(s,q.last);if(p.textContent!==t)p.textContent=t;
       if(q.chg!=null){c.textContent=(q.chg>=0?"+":"−")+num(Math.abs(q.chg),2)+" %";c.classList.toggle("up",q.chg>=0);c.classList.toggle("dn",q.chg<0)}});dirty.clear()};
-  const off=TkVivo.watch(list,(n,b)=>sb.functions.invoke(n,{body:b}),s=>(S.quotes||{})[s],(s,p,chg)=>{const q=(S.quotes=S.quotes||{})[s]||{};S.quotes[s]={last:p,chg:chg!=null?chg:q.chg!=null?q.chg:null,t:Date.now(),live:1,st:q.st||Date.now()};dirty.add(s);if(!tm)tm=setTimeout(paint,500)},TkMarkets.binSym);
+  const off=TkVivo.watch(list,(n,b)=>sb.functions.invoke(n,{body:b}),s=>(S.quotes||{})[s],(s,p,chg)=>{const q=(S.quotes=S.quotes||{})[s]||{};S.quotes[s]={last:p,chg:chg!=null?chg:q.chg!=null?q.chg:null,t:Date.now(),live:1,st:q.st||Date.now()};dirty.add(s);if(!tm)tm=setTimeout(paint,50)},TkMarkets.binSym);
   S.wlv={k,off:()=>{clearTimeout(tm);off()}};
 }
 function setPaneSym(inst,sym){
@@ -2844,7 +2844,7 @@ window.viewPlan=viewPlan;window.TKAPP={simAll,pracTrades,PERS,progPer,setProgPer
 <script src="hoja-kits.js?v=1"></script>
 <script src="hoja.js?v=5"></script>
 <script src="extra.js?v=41"></script>
-<script src="extra2.js?v=98"></script>
+<script src="extra2.js?v=99"></script>
 <script src="extra3.js?v=13"></script>
 <script src="extra4.js?v=3"></script>
 <script src="notas.js?v=3"></script>

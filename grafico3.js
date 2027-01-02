@@ -434,7 +434,7 @@
     /* ===== comparar con otros mercados ===== */
     function provFor(sym) {
       const wd = U.withDerived;
-      if (opts.mt5 && opts.mt5.has && opts.mt5.has(sym)) return wd(opts.mt5.provider(sym));
+      if (opts.mt5 && opts.mt5.has && opts.mt5.has(sym) && !(window.TkVivo && TkVivo.has(sym))) return wd(opts.mt5.provider(sym));
       if (U.binSym(sym)) return wd(TK.sources.binance());
       return wd(TK.sources.publico(opts.invoke, digitsOf(sym)));
     }

@@ -188,7 +188,7 @@
   /* ---------- colores ---------- */
   let DARK = false, BGC = null; // BGC: color de fondo real del gráfico (para el texto «en la línea»)
   const CFG_DEF = { up: null, down: null, bg: null, grid: true, type: "candle_solid",
-    prevClose: false, smooth: true, body: true, border: true, bUp: null, bDown: null, wick: true, wUp: null, wDown: null, prec: "auto",
+    prevClose: false, glide: false, body: true, border: true, bUp: null, bDown: null, wick: true, wUp: null, wDown: null, prec: "auto",
     lgSym: true, lgSrc: true, lgOhlc: true, lgChg: true, lgInd: true, lgIv: true, lgNews: true,
     pos: "right", lastLbl: true, lastLine: true, lastStyle: "dashed", cd: true, hl: true, axSize: null, axCol: null, tz: "auto",
     bgMode: "solid", bg2: null, gridV: true, gridH: true, gridCol: null, gridStyle: "dashed", crossCol: null, crossStyle: "dashed", sepCol: null,
@@ -1563,8 +1563,8 @@
         }
         /* la vela llega cada 2 s por «kline»; entre medias, cada operación («aggTrade») mueve la vela al momento, como en MT5 */
         let ws = null, alive = true, cur = null, lastT = 0, raf = 0, dirty = false, lastEmit = 0;
-        const flush = () => { raf = 0; if (!alive || !cur || !dirty) return; const now = performance.now(); if (now - lastEmit < 50 && !document.hidden) { raf = requestAnimationFrame(flush); return; } dirty = false; lastEmit = now; cb(Object.assign({}, cur)); };
-        const kick = () => { dirty = true; if (document.hidden) flush(); else if (!raf) raf = requestAnimationFrame(flush); };
+        const flush = () => { raf = 0; if (!alive || !cur || !dirty) return; const now = performance.now(); if (now - lastEmit < 33 && !document.hidden) { if (!raf) raf = requestAnimationFrame(flush); return; } dirty = false; lastEmit = now; cb(Object.assign({}, cur)); };
+        const kick = () => { dirty = true; if (document.hidden) flush(); else if (!raf) flush(); };
         const open = () => {
           if (!alive) return;
           const s0 = binSym(sym).toLowerCase();
@@ -1661,7 +1661,7 @@
       raf = 0; if (!alive) return;
       const now = performance.now();
       while (q.length && q[0].due <= now) apply(q.shift());
-      if (dirty && (now - lastEmit >= 40 || !q.length)) emit();
+      if (dirty && (now - lastEmit >= 33 || !q.length)) emit();
       if (q.length || dirty) raf = requestAnimationFrame(pump);
     };
     return {
@@ -1677,16 +1677,16 @@
         if (document.hidden || q.length > 400) { // en segundo plano: sin animar
           while (q.length) apply(q.shift()); fresh.forEach(x => apply({ x })); tail.forEach(apply); if (dirty) emit(); return;
         }
-        const now = performance.now(), start = Math.max(now, qEnd), span = fresh.length ? fresh[fresh.length - 1][0] - fresh[0][0] : 0;
-        /* cada tanda ocupa el tiempo que suele pasar hasta la siguiente (las fuentes mandan a tandas: cada ~0,25–0,6 s, o cada
-           pocos segundos cuando Dukascopy va a rachas): la vela no para ni se queda atrás. Con retraso acumulado, en la mitad. */
+        const now = performance.now(), start = Math.max(now, qEnd), span0 = fresh.length ? fresh[fresh.length - 1][0] - fresh[0][0] : 0, span = span0 < 6 ? 0 : span0; // una tanda de la fuente rápida entra entera
+        /* cada tanda se ve pasar en un cuarto de segundo como mucho: se aprecia el recorrido y el último precio sale enseguida
+           (hasta el 2-ene-2027 ocupaba todo el rato hasta la siguiente, y con las rachas de Dukascopy eran 3 segundos). */
         if (lastArr) ia = ia ? ia * 0.7 + (now - lastArr) * 0.3 : now - lastArr; lastArr = now;
-        const budget = Math.max(250, Math.min(3000, (ia || 600) * 0.9)), k = Math.min(1, (start - now > 600 ? budget * 0.5 : budget) / Math.max(1, span));
-        fresh.forEach(x => q.push({ x, due: start + (x[0] - fresh[0][0]) * k }));
+        const budget = Math.max(100, Math.min(250, (ia || 600) * 0.9)), k = Math.min(1, (start - now > 600 ? budget * 0.5 : budget) / Math.max(1, span));
+        fresh.forEach(x => q.push({ x, due: start + (span ? (x[0] - fresh[0][0]) * k : 0) }));
         const endDue = start + span * k;
         tail.forEach(it => { it.due = endDue; q.push(it); });
-        qEnd = endDue + 1;
-        if (!raf) raf = requestAnimationFrame(pump);
+        qEnd = span ? endDue + 1 : endDue;
+        if (!raf) { if (now - lastEmit >= 16) pump(); else raf = requestAnimationFrame(pump); } // sin esperar a la siguiente imagen
       },
       /* las dos últimas velas de un sondeo: corrigen la anterior y completan la actual sin volver atrás en el tiempo */
       merge(bars, asof, flowing) {
@@ -1749,10 +1749,12 @@
       }
     };
   }
+  /* futuros con segundos: los que tienen su mercado de contado en Dukascopy (la misma lista que FUTPX en «velas») */
+  const FSEC = new Set("NQ MNQ ES MES YM MYM RTY M2K NKD GC MGC SI SIL PL PA HG CL MCL BZ NG 6E 6B 6A 6N 6C 6S 6J BTC MBT ETH MET KC CC SB CT OJ ZS".split(" ")), futSec = s => FSEC.has(String(s || "").toUpperCase().trim().replace(/1!$/, ""));
   const PXT = {}, PXN = { "USATECH.IDX": "el Nasdaq 100 de contado", "USA500.IDX": "el S&P 500 de contado", "USA30.IDX": "el Dow Jones de contado", "USSC2000.IDX": "el Russell 2000 de contado", "JPN.IDX": "el Nikkei de contado", XAU: "el oro de contado", XAG: "la plata de contado", "XPT.CMD": "el platino de contado", "XPD.CMD": "el paladio de contado", "COPPER.CMD": "el cobre de contado", "LIGHT.CMD": "el petróleo WTI de contado", "BRENT.CMD": "el Brent de contado", "GAS.CMD": "el gas natural de contado", EUR: "el euro-dólar", GBP: "la libra-dólar", AUD: "el dólar australiano", NZD: "el dólar neozelandés", USD: "el cambio de contado", BTC: "el bitcoin de contado", ETH: "el ether de contado" };
   function publico(invoke, digits, live) {
     let delayed = false, deep = false, flowAt = 0, fast = ""; // fast: de dónde llega el precio al instante (precios.js)
-    const V = window.TkVivo, canV = (sym, tf) => !!V && V.has(sym) && !isTR(tf) && !(isSec(tf) && /!$/.test(sym)) && (!/!$/.test(sym) || tf === "1d" || (TF_MS[tf] || 0) < 864e5), kOf = tf => t => barKey(t, tf);
+    const V = window.TkVivo, canV = (sym, tf) => !!V && V.has(sym) && !isTR(tf) && (!/!$/.test(sym) || tf === "1d" || (TF_MS[tf] || 0) < 864e5), kOf = tf => t => barKey(t, tf);
     const round = v => +(+v).toFixed(digits);
     const snap = {}; // mercado|marco → última vela de «velas» y hasta qué tick llega (asof)
     const p = {
@@ -1761,15 +1763,16 @@
       get fast() { return fast; },
       get label() { return fast ? "En vivo · " + fast : delayed ? "Precio público · con retraso" : p.live ? "Precio público · en vivo" : "Precio público"; }, get delayed() { return delayed; }, get deep() { return deep; },
       async bars(sym, tf, to, last) {
-        if ((isSec(tf) || isTR(tf)) && /!$/.test(sym)) throw new Error("no disponible: los futuros de la fuente pública no tienen ticks");
+        if ((isTR(tf) || (isSec(tf) && !futSec(sym))) && /!$/.test(sym)) throw new Error("no disponible: los futuros de la fuente pública no tienen ticks");
         const aP = !to && canV(sym, tf) ? Promise.race([V.anchor(sym, invoke, last ? 50000 : 8000), new Promise(z => setTimeout(z, last ? 6000 : 2500))]) : null; // a la vez que las velas, el nivel de la fuente rápida
         const { data, error } = await invoke("velas", { sym, tf, to: to ? Math.floor(to / 1000) - 1 : undefined, toMs: to && isTR(tf) ? to - 1 : undefined, last: last ? 1 : undefined });
         if (error || !data || data.error) throw new Error((data && data.error) || (error && error.message) || "sin datos");
         delayed = !!data.delayed; deep = !!data.deep; if (data.digits != null && window.TkMarkets) TkMarkets.learn(sym, data.digits);
-        if (data.proxy && !PXT[sym + "|" + tf]) { PXT[sym + "|" + tf] = 1; // futuro antiguo en minutos: se dice una vez de dónde salen las velas
+        const pk = sym + "|" + (isSec(tf) ? "s" : tf);
+        if (data.proxy && !PXT[pk]) { PXT[pk] = 1; // futuro antiguo en minutos, o en segundos: se dice una vez de dónde salen las velas
           const nm = PXN[String(data.proxy).split("/")[0]] || data.proxy;
-          try { window.toast && window.toast(`Velas antiguas de ${sym} en ${tf}: Yahoo no las guarda, así que salen de ${nm}, con el mismo movimiento y llevadas cada día al cierre del futuro.`); } catch (e) { /* nada */ } }
-        let bars = tidyBars(data.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })), tf, data.src !== "dukascopy");
+          try { window.toast && window.toast(isSec(tf) ? `${sym} en segundos: se calcula con ${nm}, con el mismo movimiento y llevado al precio del futuro. Puede variar un poco respecto al de la bolsa.` : `Velas antiguas de ${sym} en ${tf}: Yahoo no las guarda, así que salen de ${nm}, con el mismo movimiento y llevadas cada día al cierre del futuro.`); } catch (e) { /* nada */ } }
+        let bars = tidyBars(data.bars.map(b => ({ timestamp: b[0], open: round(b[1]), high: round(b[2]), low: round(b[3]), close: round(b[4]), volume: b[5] || 0 })), tf, data.src !== "dukascopy" && !(isSec(tf) && data.proxy));
         let asof = +data.asof || 0, full = false;
         if (aP) { // lo que falta hasta ahora mismo, con la fuente rápida
           await aP; const f = isSec(tf) ? null : V.fill(sym, bars.map(b => [b.timestamp, b.open, b.high, b.low, b.close, b.volume]), asof, kOf(tf), tf);
@@ -1826,7 +1829,7 @@
           list.forEach(x => { const v = round(x[1]); dayBar.close = v; dayBar.high = Math.max(dayBar.high, v); dayBar.low = Math.min(dayBar.low, v); }); cb(Object.assign({}, dayBar));
         }, on => {
           up = on; clearTimeout(lateT); slow(!on);
-          if (on) { if (isSec(tf)) fast = V.label(sym); if (!whole) now2(); } else { fast = ""; whole = isSec(tf); now2(); }
+          if (on) { if (isSec(tf)) fast = (V.calc(sym) ? "calculado con " : "") + V.label(sym); if (!whole) now2(); } else { fast = ""; whole = isSec(tf); now2(); }
         }) : null;
         if (!useV) slow(true); else lateT = setTimeout(() => { if (!up) slow(true); }, 5000);
         const poll = async () => {
@@ -2002,7 +2005,7 @@
     const curColor = () => st.color || pal().cob;
     function pickProv() {
       if (isExpr(st.sym)) return wd(spread(s => binSym(s) ? binance() : publico(opts.invoke, guessDigits(s), opts.ticks)));
-      if (opts.mt5 && opts.mt5.has(st.sym)) return wd(opts.mt5.provider(st.sym));
+      if (opts.mt5 && opts.mt5.has(st.sym) && (KEY === "main" || !(window.TkVivo && TkVivo.has(st.sym)))) return wd(opts.mt5.provider(st.sym));
       if (binSym(st.sym)) return wd(binance());
       return wd(publico(opts.invoke, digits(), opts.ticks));
     }
@@ -2074,12 +2077,12 @@
     }
     /* Movimiento suave de la vela en vivo: entre un precio y el siguiente, el cierre (y con él la mecha, la etiqueta y la
        línea del último precio) se desliza en lo que tarda en llegar el siguiente (de 60 a 260 ms), en vez de saltar.
-       Una vela nueva o una corrección de la anterior se pinta al momento. Se apaga en Ajustes → Símbolo. */
+       Una vela nueva o una corrección de la anterior se pinta al momento. Desde el 2-ene-2027 viene apagado, porque enseña cada precio hasta 0,26 s tarde; se enciende en Ajustes → Símbolo. */
     const GL = { cur: null, from: 0, hi: 0, lo: 0, to: null, t0: 0, dur: 0, raf: 0, cb: null, lastIn: 0, lastF: 0 };
     function glideStop(fin) { if (GL.raf) cancelAnimationFrame(GL.raf); GL.raf = 0; if (fin && GL.to && GL.cb) { GL.cur = Object.assign({}, GL.to); GL.cb(Object.assign({}, GL.to)); } GL.to = null; }
     function glide(bar, cb) {
       const now = performance.now(), gap = GL.lastIn ? now - GL.lastIn : 200; GL.lastIn = now;
-      if (CFG.smooth === false || document.hidden || !GL.cur || bar.timestamp !== GL.cur.timestamp || !isFinite(bar.close)) {
+      if (!CFG.glide || document.hidden || !GL.cur || bar.timestamp !== GL.cur.timestamp || !isFinite(bar.close)) {
         if (GL.cur && bar.timestamp > GL.cur.timestamp) glideStop(true); else glideStop(false);
         if (!GL.cur || bar.timestamp >= GL.cur.timestamp) GL.cur = Object.assign({}, bar);
         cb(bar); return;
@@ -2730,11 +2733,12 @@
     const tfGroupOf = k => { const kd = tfKind(k); if (kd !== "time") return kd; const p = tfParts(k); return !p ? "d" : p.u === "s" ? "s" : p.u === "m" ? "m" : p.u === "h" ? "h" : "d"; };
     function tfOff(k) {
       if (isTR(k) && R.on) return "Los ticks y los rangos no tienen hora fija: en la práctica usa segundos, minutos u horas.";
-      if ((isTR(k) || isSec(k)) && /!$/.test(st.sym)) return "Los futuros de la fuente pública no tienen ticks: sin segundos, ticks ni rangos.";
+      if (isTR(k) && /!$/.test(st.sym)) return "Los futuros de la fuente pública no tienen ticks: sin ticks ni rangos.";
+      if (isSec(k) && /!$/.test(st.sym) && !futSec(st.sym)) return "Este futuro no tiene velas de segundos en la fuente pública: usa 1 minuto o más.";
       return tfNoData(k);
     }
     function menuTf(btn) {
-      const shut = ls.get("tk-tfgrp", { tick: true, s: true, range: true }), mine = ls.get("tk-tfcustom", []); // ticks, segundos y rangos empiezan plegados
+      const shut = ls.get("tk-tfgrp2", { tick: true, range: true }), mine = ls.get("tk-tfcustom", []); // ticks y rangos empiezan plegados; los segundos, a la vista
       const row = ([k, l]) => { const no = tfOff(k); return `<div class="gx-mrow"><button type="button" class="gx-mi${no ? " off" : ""}" data-pick="${k}" aria-pressed="${k === st.tf}"${no ? ` aria-disabled="true" title="${esc(no)}"` : ""}><b style="min-width:42px">${TF_SHORT[k]}</b><span>${l}</span></button>${mine.includes(k) && k !== st.tf ? `<button type="button" class="gx-star gx-tfdel" data-tfdel="${k}" aria-label="Quitar ${esc(l)}" title="Quitar este marco">${icon("x", 13)}</button>` : ""}<button type="button" class="gx-star" data-tfstar="${k}" aria-pressed="${st.tfFav.includes(k)}" aria-label="Mostrar ${esc(l)} en la barra" title="Mostrar en la barra">${icon(st.tfFav.includes(k) ? "starOn" : "star", 15)}</button></div>`; };
       const grp = ([g, l]) => { const L = TFS.filter(t => tfGroupOf(t[0]) === g); if (!L.length) return ""; const open = !shut[g] || L.some(t => t[0] === st.tf);
         return `<button type="button" class="gx-tfg" data-tfg="${g}" aria-expanded="${open}">${l}${icon("chev", 13)}</button><div class="gx-tfgl"${open ? "" : " hidden"}>${L.map(row).join("")}</div>`; };
@@ -2748,7 +2752,7 @@
         const sb = e.target.closest("[data-tfstar]");
         if (sb) { e.stopPropagation(); const k = sb.dataset.tfstar, i = st.tfFav.indexOf(k); if (i >= 0) st.tfFav.splice(i, 1); else st.tfFav.push(k); ls.set("tk-tffav", st.tfFav); sb.setAttribute("aria-pressed", String(i < 0)); sb.innerHTML = icon(i < 0 ? "starOn" : "star", 15); renderTfq(); return; }
         const gb = e.target.closest("[data-tfg]");
-        if (gb) { e.stopPropagation(); const sh = ls.get("tk-tfgrp", { tick: true, s: true, range: true }), open = gb.getAttribute("aria-expanded") !== "true"; sh[gb.dataset.tfg] = !open; ls.set("tk-tfgrp", sh); gb.setAttribute("aria-expanded", String(open)); gb.nextElementSibling.hidden = !open; return; }
+        if (gb) { e.stopPropagation(); const sh = ls.get("tk-tfgrp2", { tick: true, range: true }), open = gb.getAttribute("aria-expanded") !== "true"; sh[gb.dataset.tfg] = !open; ls.set("tk-tfgrp2", sh); gb.setAttribute("aria-expanded", String(open)); gb.nextElementSibling.hidden = !open; return; }
         const db = e.target.closest("[data-tfdel]");
         if (db) { e.stopPropagation(); const k = db.dataset.tfdel; ls.set("tk-tfcustom", ls.get("tk-tfcustom", []).filter(x => x !== k)); st.tfFav = st.tfFav.filter(x => x !== k); ls.set("tk-tffav", st.tfFav); const i = TFS.findIndex(t => t[0] === k); if (i >= 0 && !ALL_TF_IN_USE(k)) TFS.splice(i, 1); renderTfq(); db.closest(".gx-mrow").remove(); return; }
         if (e.target.closest("[data-tfaddgo]")) { e.stopPropagation(); const box = POP.querySelector(".gx-tfadd"), n = Math.floor(+box.querySelector("input").value), u = box.querySelector("select").value;
@@ -3071,8 +3075,8 @@
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="wick" ${CFG.wick !== false ? "checked" : ""}> Mecha</span>${pair("wUp", CFG.up || upD, "wDown", CFG.down || dnD)}</label>
           <div class="gx-quick"><button type="button" class="gx-btn" data-q="tickora">Tickora</button><button type="button" class="gx-btn" data-q="clasica">Verde y rojo</button><button type="button" class="gx-btn" data-q="mono">Blanco y negro</button><button type="button" class="gx-btn" data-q="hueca">Huecas</button></div>
           ${chk("prevClose", "Colorear según el cierre anterior")}`, "alcista bajista huecas")}
-          ${card("Precio en vivo", `${chk("smooth", "Movimiento suave")}
-          ${desc("La vela se desliza de un precio al siguiente en vez de saltar. Los precios son los mismos.")}
+          ${card("Precio en vivo", `${chk("glide", "Movimiento suave")}
+          ${desc("La vela se desliza de un precio al siguiente en vez de saltar. Apagado va a la máxima velocidad; encendido, cada precio se ve hasta 0,3 segundos más tarde.")}
           ${sel("prec", [["auto", "Automáticos"], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map(n => [String(n), n === 0 ? "Sin decimales" : n + (n === 1 ? " decimal" : " decimales")])], "Decimales del precio")}`, "precision")}`,
         fondo: `${card("Fondo", `<label class="gx-srow"><span class="gx-sl">Color</span><span class="gx-spair">${selI("bgMode", [["solid", "Liso"], ["grad", "Degradado"]])}${col("bg", p.card.length === 7 ? p.card : (DARK ? "#16161d" : "#ffffff"))}${CFG.bgMode === "grad" ? col("bg2", DARK ? "#1d2333" : "#e9edf6") : ""}</span></label>
           ${chk("ethBg", "Otro color con la bolsa cerrada", col("ethCol", CDK() ? "#2a3045" : "#dfe4ee"))}

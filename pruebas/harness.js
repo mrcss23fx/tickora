@@ -29,7 +29,7 @@ const JWT = b64({ alg: "HS256", typ: "JWT" }) + "." + b64({ sub: USER.id, exp: n
 const SESSION = { access_token: JWT, token_type: "bearer", expires_in: 86400, expires_at: now + 86400, refresh_token: "r1", user: USER };
 
 const TFMS = { "1m": 6e4, "3m": 18e4, "5m": 3e5, "15m": 9e5, "30m": 18e5, "45m": 27e5, "1h": 36e5, "2h": 72e5, "4h": 144e5, "1d": 864e5, "1w": 6048e5 };
-const BASE = { EURUSD: [1.0842, 5], GBPUSD: [1.2715, 5], USDJPY: [151.32, 3], XAUUSD: [2651.4, 2], NAS100: [20915, 1], US500: [5960, 1], BTCUSD: [96500, 1], GER40: [19310, 1] };
+const BASE = { EURUSD: [1.0842, 5], GBPUSD: [1.2715, 5], USDJPY: [151.32, 3], XAUUSD: [2651.4, 2], NAS100: [20915, 1], US500: [5960, 1], BTCUSD: [96500, 1], GER40: [19310, 1], "MNQ1!": [21000, 2] };
 function rnd(seed) { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 function bars(sym, tf, toSec, n) {
   const ms = TFMS[tf] || 3e5, [p0, dg] = BASE[sym] || [1.1, 5];
@@ -121,8 +121,8 @@ async function open({ mobile = false, hash = "#analizar", root = "http://localho
       if (b.catalog) return r.fulfill({ json: { v: 1, t: Date.now(), list: CATALOG } });
       if (b.quotes) { const q = {}; b.quotes.forEach((s, i) => { const bb = bars(s, "1d", null, 2); const l = bb[bb.length - 1]; q[s] = { last: l[4], chg: ((i * 37) % 9 - 4) / 3, t: Date.now(), digits: /\./.test(s) ? 2 : 5 }; }); return r.fulfill({ json: { q } }); }
       const dg = /\.[A-Z]{2}$/.test(b.sym || "") ? 2 : undefined;
-      if (/!$/.test(b.sym || "") && /^(\d+(s|T|R)|ticks)$/.test(b.tf || "")) return r.fulfill({ status: 400, json: { error: "Mercado o marco no disponible: los futuros de la fuente pública no tienen ticks" } });
-      const fine = fineBars(b); if (fine) return r.fulfill({ json: fine });
+      if (/!$/.test(b.sym || "") && /^(\d+(T|R)|ticks)$/.test(b.tf || "")) return r.fulfill({ status: 400, json: { error: "Mercado o marco no disponible: los futuros de la fuente pública no tienen ticks" } });
+      const fine = fineBars(b); if (fine) return r.fulfill({ json: /!$/.test(b.sym || "") ? Object.assign(fine, { digits: undefined, src: "dukascopy-futuro", proxy: "USATECH.IDX/USD" }) : fine });
       return r.fulfill({ json: { bars: bars(b.sym || "EURUSD", b.tf || "5m", b.to, b.last ? 3 : 1000), more: !b.last, delayed: false, deep: true, digits: dg } });
     }
     if (p.startsWith("/functions/v1/")) return r.fulfill({ json: {} });
