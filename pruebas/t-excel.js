@@ -24,7 +24,7 @@ const libro = ext => { const wb = X.utils.book_new(); X.utils.book_append_sheet(
   await page.waitForSelector('[data-rpx="xlsx"],[data-rpx="xls"]', { timeout: 8000, state: "attached" });
   const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 15000 }), page.evaluate(() => document.querySelector('[data-rpx^="xls"]').click())]);
   const f = path.join(dir, "bajada.xlsx"); await dl.saveAs(f); const t = X.utils.sheet_to_json(X.read(fs.readFileSync(f)).Sheets.Operaciones, { header: 1 });
-  ok(/^tickora-backtesting-.*\.xlsx$/.test(dl.suggestedFilename()) && t.length > 1 && t[0][1] === "Entrada", "descarga el Excel del backtesting con sus operaciones", [dl.suggestedFilename(), t.length, t[0]]);
+  ok(/^tickstride-backtesting-.*\.xlsx$/.test(dl.suggestedFilename()) && t.length > 1 && t[0][1] === "Entrada", "descarga el Excel del backtesting con sus operaciones", [dl.suggestedFilename(), t.length, t[0]]);
   ok(!csp.length, "el navegador no bloquea nada", csp);
   const er = errors.filter(e => !/favicon|ERR_|Failed to load|WebSocket|503/.test(e)); ok(!er.length, "sin errores", er.slice(0, 3));
   console.log(fail ? "HAY FALLOS" : "TODO BIEN"); await browser.close(); process.exit(fail ? 1 : 0);

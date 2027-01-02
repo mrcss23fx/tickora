@@ -13,7 +13,7 @@ const MOB = process.env.MOB === "1";
   await page.evaluate(s => { const w = document.querySelector(s); w.querySelector("[data-acct-open]").click(); }, sw); await page.waitForTimeout(400);
   const menu = await page.evaluate(s => [...document.querySelector(s).querySelectorAll(".acm-g, .acm-o b")].map(e => e.textContent.trim()), sw);
   console.log("   menú:", menu.join(" | "));
-  ok(menu.includes("De verdad") && menu.includes("Práctica en Tickora"), "el selector tiene «De verdad» y «Práctica en Tickora»");
+  ok(menu.includes("De verdad") && menu.includes("Práctica en Tickstride"), "el selector tiene «De verdad» y «Práctica en Tickstride»");
   ok(["FTMO 100k", "Demo MetaQuotes", "Práctica en directo", "FTMO 2-Step 10K", "Estrategia TJR", "Backtesting"].every(n => menu.includes(n)), "salen las 2 de verdad, la práctica, los 2 retos y el backtesting");
   await page.screenshot({ path: "cu-sel-" + (MOB ? "m" : "d") + ".png" });
   // elegir la práctica en directo
@@ -47,7 +47,7 @@ const MOB = process.env.MOB === "1";
   // página Cuentas
   await go("#cuentas");
   const pg = await page.evaluate(() => ({ h2: [...document.querySelectorAll("h2.h2b")].map(e => e.textContent), cards: document.querySelectorAll(".acc2").length, prac: document.querySelectorAll(".acc2.prac").length }));
-  ok(pg.h2.includes("De verdad") && pg.h2.includes("Práctica en Tickora") && pg.prac === 4 && pg.cards === 6, "Cuentas: «De verdad» (2) y «Práctica en Tickora» (4) " + JSON.stringify(pg));
+  ok(pg.h2.includes("De verdad") && pg.h2.includes("Práctica en Tickstride") && pg.prac === 4 && pg.cards === 6, "Cuentas: «De verdad» (2) y «Práctica en Tickstride» (4) " + JSON.stringify(pg));
   await page.screenshot({ path: "cu-pagina-" + (MOB ? "m" : "d") + ".png", fullPage: true });
   await page.click("#acctAdd"); await page.waitForTimeout(400);
   const ch = await page.evaluate(() => [...document.querySelectorAll(".anew-o b")].map(e => e.textContent));

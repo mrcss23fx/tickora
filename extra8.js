@@ -20,7 +20,7 @@
     ["semaforo", "Semáforo en rojo", () => "Día delicado o has dicho que quieres recuperar"]
   ];
   const MODES = [
-    [0, "Apagado", "Tickora no hace nada en tu MetaTrader."],
+    [0, "Apagado", "Tickstride no hace nada en tu MetaTrader."],
     [1, "Solo avisarme", "Sale un aviso grande en MT5 y una alerta si abres una operación. Puedes operar igual."],
     [2, "Cerrar la operación", "Si abres una operación con el candado cerrado, se cierra al momento (te cuesta el spread). Las órdenes pendientes nuevas se borran."],
     [3, "No dejar usar MT5", "Además de cerrar la operación, cierra MetaTrader en tu ordenador; si lo vuelves a abrir, se vuelve a cerrar. En el servidor de MetaQuotes nunca se cierra: sigue vigilando."]
@@ -146,25 +146,25 @@
     const c = cfg(), p = plan(), now = Date.now(), b = S.bridge || (S.bridges || [])[0], ver = parseFloat(((b || {}).last_info || {}).version || "0");
     const pv = preview(), pend = c.next, hOk = X2 && X2.healthOk && X2.healthOk(), one = oneRAcct();
     if (evs === null) loadEvents();
-    const mt5Note = !b ? `<div class="cd-warn">Aún no has conectado MetaTrader 5. El candado funciona con el programa de Tickora en tu MT5 (más abajo, «Conectar MetaTrader 5»).</div>`
+    const mt5Note = !b ? `<div class="cd-warn">Aún no has conectado MetaTrader 5. El candado funciona con el programa de Tickstride en tu MT5 (más abajo, «Conectar MetaTrader 5»).</div>`
       : ver < 2 ? `<div class="cd-warn">Tu programa de MT5 es la versión ${esc(String(ver || "antigua"))}. Instala la <b>2.0</b> (más abajo, «Conectar MetaTrader 5») para que el candado funcione.</div>` : "";
     const offNow = c.offFrom && c.offUntil > now;
     return `<div class="card stack cd" style="gap:14px" id="candado">
       <div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap"><div><div class="cd-eye">Tu compromiso, en frío</div><h3 style="margin:2px 0 0">Tu candado en MetaTrader</h3></div>
         ${pv ? `<span class="cd-state ${pv[0]}">${pv[0] === "on" ? "Cerrado" : pv[0] === "off" ? "Quitado hoy" : "Abierto"} · ${esc(pv[1])}</span>` : ""}</div>
-      <div class="small muted">Cuando se cumple una de tus normas, el programa de Tickora en tu MT5 actúa como elijas. El candado nunca abre operaciones.</div>
+      <div class="small muted">Cuando se cumple una de tus normas, el programa de Tickstride en tu MT5 actúa como elijas. El candado nunca abre operaciones.</div>
       ${mt5Note}
       <div class="cd-modes" role="radiogroup" aria-label="Qué hace el candado">${MODES.map(([k, l, d]) => `<button type="button" role="radio" class="cd-mode${c.mode === k ? " on" : ""}" data-cdmode="${k}" aria-checked="${c.mode === k}"><b>${l}</b><small>${d}</small></button>`).join("")}</div>
       ${c.mode ? `<div><div class="cd-sub">Cuándo se cierra el candado</div>
-        ${RULES.map(([k, l, d]) => { const dis = (k === "chequeo" || k === "semaforo") && !hOk, lim = k === "limite" && !one; return `<label class="cd-rule${dis ? " dis" : ""}"><span><b>${l}</b><small>${dis ? "Necesita el chequeo diario activado (Ajustes › Permisos)" : lim ? "Tickora aún no sabe tu saldo: añade tu cuenta o conecta MT5" : d(p, c)}</small></span><input type="checkbox" class="cd-sw" data-cdrule="${k}" ${c.r[k] ? "checked" : ""} ${dis ? "disabled" : ""}></label>`; }).join("")}
+        ${RULES.map(([k, l, d]) => { const dis = (k === "chequeo" || k === "semaforo") && !hOk, lim = k === "limite" && !one; return `<label class="cd-rule${dis ? " dis" : ""}"><span><b>${l}</b><small>${dis ? "Necesita el chequeo diario activado (Ajustes › Permisos)" : lim ? "Tickstride aún no sabe tu saldo: añade tu cuenta o conecta MT5" : d(p, c)}</small></span><input type="checkbox" class="cd-sw" data-cdrule="${k}" ${c.r[k] ? "checked" : ""} ${dis ? "disabled" : ""}></label>`; }).join("")}
         <div class="row" style="gap:16px;flex-wrap:wrap;margin-top:10px"><label class="small">Pausa tras dos pérdidas <select data-cdnum="dosMin">${[10, 15, 30, 60].map(v => `<option value="${v}" ${c.dosMin === v ? "selected" : ""}>${v} min</option>`).join("")}</select></label>
           <label class="small">Margen en noticias <select data-cdnum="newsMin">${[5, 10, 15, 30].map(v => `<option value="${v}" ${c.newsMin === v ? "selected" : ""}>${v} min</option>`).join("")}</select></label></div></div>` : ""}
       ${pend ? `<div class="cd-pend">Desde mañana: ${esc(MODES.find(m => m[0] === pend.mode)[1])}${Object.keys(DEF.r).filter(k => !!pend.r[k] !== !!c.r[k]).map(k => ` · ${pend.r[k] ? "con" : "sin"} «${RULES.find(x => x[0] === k)[1].toLowerCase()}»`).join("")}. Aflojar el candado nunca vale el mismo día. <button type="button" data-cdundo>Deshacer</button></div>` : ""}
-      ${proposals(c).filter(([k]) => !lsGet("tk-cdskip-" + k, "")).map(([k, t]) => `<div class="cd-prop"><span class="cd-tag">Tickora te lo propone</span><p>${esc(t)}</p><div class="row" style="gap:8px"><button type="button" class="btn sm" data-cdprop="${k}">Añadir esta norma</button><button type="button" class="btn ghost sm" data-cdskip="${k}">Ahora no</button></div></div>`).join("")}
+      ${proposals(c).filter(([k]) => !lsGet("tk-cdskip-" + k, "")).map(([k, t]) => `<div class="cd-prop"><span class="cd-tag">Tickstride te lo propone</span><p>${esc(t)}</p><div class="row" style="gap:8px"><button type="button" class="btn sm" data-cdprop="${k}">Añadir esta norma</button><button type="button" class="btn ghost sm" data-cdskip="${k}">Ahora no</button></div></div>`).join("")}
       ${c.mode ? `<div class="cd-off">${offNow ? (now < c.offFrom ? `Se quitará a las <b>${hm(c.offFrom)}</b> y volverá mañana. <button type="button" data-cdoffcancel>Mejor no</button>` : `Quitado hoy. Vuelve mañana. <button type="button" data-cdoffcancel>Volver a ponerlo ya</button>`)
         : `<details><summary>Quitarlo hoy</summary><p class="small muted">Escribe «${PHRASE}». Se quitará dentro de 10 minutos y volverá mañana. Queda anotado.</p><div class="row" style="gap:8px"><input type="text" data-cdphrase placeholder="${PHRASE}" aria-label="Frase para quitar el candado" autocomplete="off"><button type="button" class="btn ghost sm" data-cdoff>Quitar hoy</button></div></details>`}</div>` : ""}
       ${evs && evs.length ? `<div><div class="cd-sub">Lo que ha hecho tu candado</div>${evs.map(e => `<div class="cd-ev"><span>${new Date(e.ts).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span><b>${esc(KIND[e.kind] || e.kind)}${e.sym ? " · " + esc(e.sym) : ""}</b><small>${esc(WHY[e.reason] || "")}${e.cost != null && +e.cost ? " · " + (+e.cost).toFixed(2) : ""}</small></div>`).join("")}</div>` : ""}
-      <div class="small muted" style="border-top:1px solid var(--linea);padding-top:10px">Funciona mientras MetaTrader esté abierto con el programa de Tickora y «Trading algorítmico» activado (o en el servidor de MetaQuotes, que vigila las 24 horas, también lo que abras desde el móvil). Antes de usarlo en una cuenta de fondeo, mira que su normativa permita programas que cierran operaciones.</div></div>`;
+      <div class="small muted" style="border-top:1px solid var(--linea);padding-top:10px">Funciona mientras MetaTrader esté abierto con el programa de Tickstride y «Trading algorítmico» activado (o en el servidor de MetaQuotes, que vigila las 24 horas, también lo que abras desde el móvil). Antes de usarlo en una cuenta de fondeo, mira que su normativa permita programas que cierran operaciones.</div></div>`;
   }
   const V0 = V.ajustes;
   V.ajustes = {

@@ -55,7 +55,7 @@
       ${c.why ? `<div class="cn-why">«${esc(c.why)}»</div>` : ""}</div>
       ${answered ? `<div class="cn-rev">${ins ? `<b>${ins[0]}</b><p>${ins[1]}</p>` : `<b>Aún te estoy conociendo</b><p>Con cada situación sé un poco más de cómo operas.</p>`}</div>
       <div class="cn-tr" aria-label="Lo que tus respuestas dicen">${PTRIG.map(([k, l]) => `<div><span>${esc(l.replace(/ o .*$/, ""))}</span><i><u style="width:${Math.round(s[k] / mx * 100)}%"></u></i></div>`).join("")}</div>` : ""}
-      <p class="cn-note">Tu ficha es tuya: la puedes cambiar o borrar cuando quieras. Con tus operaciones reales, Tickora confirmará o cambiará lo que dicen tus respuestas.</p>`;
+      <p class="cn-note">Tu ficha es tuya: la puedes cambiar o borrar cuando quieras. Con tus operaciones reales, Tickstride confirmará o cambiará lo que dicen tus respuestas.</p>`;
   }
 
   function stepView(c) {
@@ -82,13 +82,13 @@
     const watch = c.trig.map(t => INS[t][2]).concat(c.exp === "empiezo" || c.exp === "6m" ? ["Te explicaré cada cosa la primera vez que la veas."] : []);
     return `<span class="cn-k">Listo</span><h2 class="cn-h">Esta es <em>tu ficha de trader</em></h2><p class="cn-p">Revísala. Si algo no encaja contigo, cámbialo: nadie te conoce mejor que tú.</p>
       <div class="cn-blk"><b>Lo que más te saca del plan</b><small>Lo he deducido de tus respuestas. Puedes marcar hasta tres.</small><div class="cn-chips">${PTRIG.map(([v, l]) => `<button type="button" class="dj-chip${c.trig.includes(v) ? " on" : ""}" data-cnt="${v}" aria-pressed="${c.trig.includes(v)}">${l}</button>`).join("")}</div></div>
-      ${watch.length ? `<div class="cn-blk"><b>Lo que Tickora vigilará contigo</b><ul class="cn-ul">${watch.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : `<div class="cn-blk"><b>Lo que Tickora vigilará contigo</b><p class="cn-p">Tus respuestas no muestran un punto débil claro. Lo descubriremos con tus operaciones.</p></div>`}
+      ${watch.length ? `<div class="cn-blk"><b>Lo que Tickstride vigilará contigo</b><ul class="cn-ul">${watch.map(w => `<li>${esc(w)}</li>`).join("")}</ul></div>` : `<div class="cn-blk"><b>Lo que Tickstride vigilará contigo</b><p class="cn-p">Tus respuestas no muestran un punto débil claro. Lo descubriremos con tus operaciones.</p></div>`}
       <div class="cn-nav"><button type="button" class="x-ch" data-cn="back">← Atrás</button><span></span><button type="button" class="x-ch pri" data-cn="save">Guardar mi ficha</button></div>`;
   }
 
   V.conocete = {
     view() {
-      if (!healthOk()) return `<div class="cn"><div class="xhead"><div><h1>Conócete</h1><div class="small muted">Antes de empezar</div></div></div><div class="dj-c" style="max-width:640px"><p class="ap-sm" style="margin:0">Para conocerte, Tickora tiene que guardar cómo reaccionas y cómo te sientes al operar. Es información personal: necesita tu permiso y solo la ves tú.</p><a class="x-ch pri" href="#ajustes" style="margin-top:14px;display:inline-flex">Activar en Ajustes</a></div></div>`;
+      if (!healthOk()) return `<div class="cn"><div class="xhead"><div><h1>Conócete</h1><div class="small muted">Antes de empezar</div></div></div><div class="dj-c" style="max-width:640px"><p class="ap-sm" style="margin:0">Para conocerte, Tickstride tiene que guardar cómo reaccionas y cómo te sientes al operar. Es información personal: necesita tu permiso y solo la ves tú.</p><a class="x-ch pri" href="#ajustes" style="margin-top:14px;display:inline-flex">Activar en Ajustes</a></div></div>`;
       if (!S.menteLoaded) { loadMente().then(() => { if (S.menteLoaded && window.tkOn("conocete")) { S.lastView = null; re(); } }); return `<div class="dj-c" aria-busy="true">Cargando…</div>`; }
       /* con la ficha hecha, las preguntas esperan plegadas hasta que quieras volver a responder */
       if (S.menteP && S.menteP.v === 2 && !S.cono && location.hash !== "#conocete") return `<div class="cn"><div class="xhead"><div><h1>¿Qué harías tú?</h1><div class="small muted">Seis situaciones reales y cuatro preguntas</div></div></div><div class="dj-c cn-done"><p class="ap-sm">Ya respondiste, y tu ficha está arriba. Si has cambiado, vuelve a responder: son 2 minutos.</p><a class="x-ch" href="#conocete">Volver a responder</a></div></div>`;

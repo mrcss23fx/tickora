@@ -14,7 +14,7 @@ const own = errs => errs.filter(x => !/^console:/.test(x));
 setRest({ "/rest/v1/trades": [{ id: "t1", user_id: "u", symbol: "EURUSD", side: "buy", status: "closed", open_time: "2026-12-22T09:00:00Z", close_time: "2026-12-22T10:00:00Z", r: 1, net: 50, open_price: 1.08, close_price: 1.09, sl: 1.07, volume: 0.1 }] });
 
 async function tarjeta() {
-  for (const [n, init, want] of [["iphone", ua(IPHONE), /Añadir a pantalla de inicio/], ["mac", ua(MAC), /Añadir al Dock/], ["android", ua(ANDROID, PROMPT), /Instalar Tickora/], ["instalada", ua(ANDROID, `const m0=window.matchMedia.bind(window);window.matchMedia=q=>/display-mode: standalone/.test(q)?{matches:true,addListener(){},addEventListener(){}}:m0(q);`), /Ya estás usando/]]) {
+  for (const [n, init, want] of [["iphone", ua(IPHONE), /Añadir a pantalla de inicio/], ["mac", ua(MAC), /Añadir al Dock/], ["android", ua(ANDROID, PROMPT), /Instalar Tickstride/], ["instalada", ua(ANDROID, `const m0=window.matchMedia.bind(window);window.matchMedia=q=>/display-mode: standalone/.test(q)?{matches:true,addListener(){},addEventListener(){}}:m0(q);`), /Ya estás usando/]]) {
     const { browser, page, errors } = await open({ mobile: n !== "mac", hash: "#ajustes", init });
     await page.waitForSelector("#instalar"); await page.waitForTimeout(3000);
     ok(want.test(await page.textContent("#instalar")), "tarjeta " + n);
@@ -44,11 +44,11 @@ async function sinConexion() {
   const m = await cdp.send("Page.getAppManifest"); ok(!m.errors.length && /icon-512-m/.test(m.data), "manifiesto sin errores");
   const ie = (await cdp.send("Page.getInstallabilityErrors")).installabilityErrors.map(x => x.errorId).filter(x => x !== "in-incognito"); ok(!ie.length, "instalable " + ie);
   for (const i of JSON.parse(m.data).icons) ok((await p.request.get(U + i.src)).ok(), "icono " + i.src);
-  ok(/Tickora/.test(await p.title()) && !/Sin conexión/.test(await p.title()), "con internet abre la app");
+  ok(/Tickstride/.test(await p.title()) && !/Sin conexión/.test(await p.title()), "con internet abre la app");
   srv.closeAllConnections(); await new Promise(r => srv.close(r));
   await p.goto(U + "?x=1#hoy", { waitUntil: "domcontentloaded" }); ok(/Sin conexión/.test(await p.title()), "sin internet sale su pantalla"); await shot(p, "sin-conexion");
   srv = make(); await new Promise(r => srv.listen(8124, r));
-  await Promise.all([p.waitForNavigation({ waitUntil: "domcontentloaded" }), p.click("#r")]); ok(await p.title() === "Tickora", "al volver internet abre la app");
+  await Promise.all([p.waitForNavigation({ waitUntil: "domcontentloaded" }), p.click("#r")]); ok(await p.title() === "Tickstride", "al volver internet abre la app");
   ok((await p.evaluate(async () => { const o = []; for (const k of await caches.keys()) o.push(...(await (await caches.open(k)).keys()).map(r => new URL(r.url).pathname)); return o.join(); })) === "/sin-conexion.html", "solo guarda esa pantalla");
   await b.close(); srv.closeAllConnections(); srv.close();
 }

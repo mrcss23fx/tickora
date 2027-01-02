@@ -230,12 +230,12 @@
       const body = () => {
         if (f.tab === "not") {
           const cp = ALR.caps || { email: false };
-          return `<label class="tvd-chk"><input type="checkbox" data-n="toast"${f.nt.toast ? " checked" : ""}><span>Ventana en Tickora</span></label>
+          return `<label class="tvd-chk"><input type="checkbox" data-n="toast"${f.nt.toast ? " checked" : ""}><span>Ventana en Tickstride</span></label>
             <label class="tvd-chk"><input type="checkbox" data-n="sound"${f.nt.sound ? " checked" : ""}><span>Sonido</span></label>
             <label class="tvd-chk"><input type="checkbox" data-n="push"${f.nt.push ? " checked" : ""}><span>Notificación en tus dispositivos</span></label>
-            <div class="tvd-note gal-in">${pushNote() || "Llega aunque tengas Tickora cerrado, en los dispositivos donde actives los avisos."}</div>
+            <div class="tvd-note gal-in">${pushNote() || "Llega aunque tengas Tickstride cerrado, en los dispositivos donde actives los avisos."}</div>
             <label class="tvd-chk"><input type="checkbox" data-n="email"${f.nt.email && cp.email ? " checked" : ""}${cp.email ? "" : " disabled"}><span>Correo a tu cuenta</span></label>
-            <div class="tvd-note gal-in">${cp.email ? `Como mucho 100 al día. <button type="button" class="gal-lnk" data-tmail>Mandar un correo de prueba</button> <span data-tmailr></span>` : "El correo aún no está activado en Tickora. Las demás formas de aviso funcionan."}</div>
+            <div class="tvd-note gal-in">${cp.email ? `Como mucho 100 al día. <button type="button" class="gal-lnk" data-tmail>Mandar un correo de prueba</button> <span data-tmailr></span>` : "El correo aún no está activado en Tickstride. Las demás formas de aviso funcionan."}</div>
             <label class="tvd-chk"><input type="checkbox" data-n="hook"${f.nt.hook ? " checked" : ""}><span>Webhook</span></label>
             ${f.nt.hook ? `<div class="gal-hook"><input class="tvd-num" data-n="webhook" inputmode="url" maxlength="500" placeholder="https://…" aria-label="Dirección del webhook" value="${esc(f.nt.webhook)}"><button type="button" class="gx-btn" data-thook>Probar</button></div><div class="tvd-note gal-in" data-thookr></div>` : ""}
             <div class="tvd-note">El webhook recibe un POST con el mensaje de la alerta; si el mensaje es JSON, va como JSON. Solo direcciones públicas, con los puertos 80 o 443, como en TradingView.</div>
@@ -355,7 +355,7 @@
           const q = edit ? A.sb.from("alerts").update(row).eq("id", edit.id) : A.sb.from("alerts").insert(row);
           const { error } = await q;
           if (error) { f.probe = `<p>No se pudo guardar: ${esc(error.message)}</p>`; b.disabled = false; keep(paint); return; }
-          X.closeModal(); X.hint(edit ? "Alerta guardada." : "Alerta creada. Se comprueba cada minuto en el servidor, aunque cierres Tickora."); setTimeout(() => X.hint(""), 3500);
+          X.closeModal(); X.hint(edit ? "Alerta guardada." : "Alerta creada. Se comprueba cada minuto en el servidor, aunque cierres Tickstride."); setTimeout(() => X.hint(""), 3500);
           loadAlerts(true); if (notify.push) window.tkPushOffer && window.tkPushOffer();
         }
       };
@@ -374,7 +374,7 @@
       const L = ALR.list || [], ev = ALR.ev || [], push = window.tkPushState ? window.tkPushState() : "";
       const rows = L.map(a => {
         const d = a.p1 && a.p1.d != null ? a.p1.d : dg(), N = a.notify || {}, list = a.syms && a.syms.length;
-        const via = ["Tickora", N.push !== false ? "notificación" : "", N.email ? "correo" : "", N.webhook ? "webhook" : ""].filter(Boolean).join(", ");
+        const via = ["Tickstride", N.push !== false ? "notificación" : "", N.email ? "correo" : "", N.webhook ? "webhook" : ""].filter(Boolean).join(", ");
         const exp = a.expires && Date.parse(a.expires) <= Date.now();
         const state = a.active ? "Activa" + (a.fired ? " · saltó " + a.fired + (a.fired === 1 ? " vez" : " veces") : "") : exp ? "Caducada" : a.fired && a.freq === "once" ? "Saltó " + when(a.last_fired) : "Parada";
         return `<tr><td><b>${esc(list ? "Lista (" + a.syms.length + ")" : a.sym)}</b></td><td class="gal-cd">${a.name ? `<b>${esc(a.name)}</b> · ` : ""}${esc(alertText(a, d))}${a.expires && !exp ? `<small class="gx-muted"> · hasta ${esc(when(a.expires))}</small>` : ""}</td><td>${esc(FR_TXT[a.freq] || "")}</td><td>${esc(via)}</td><td>${esc(state)}</td>

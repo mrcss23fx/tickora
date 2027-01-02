@@ -193,7 +193,7 @@
         <div class="dj-c"><span class="dj-k">Tu diario te dice</span><p class="dj-sp">${insight()}</p></div>
         <div class="dj-c"><span class="dj-k">Esta semana</span>${weekStrip()}<small class="dj-sm">Una línea o un toque ya cuenta. Volver es lo que importa.</small></div>
         <div class="dj-c dj-qt"><span class="dj-k">Frase del día</span><p class="dj-sp">${esc(quoteToday())}</p></div></aside></div>`;
-      return `<div class="stack dj" style="gap:18px"><div class="xhead"><div><h1>${tab === "semana" ? "Tu semana, <em>leída por ti</em>" : "Tu diario <em>de hoy</em>"}</h1><div class="small muted">${tab === "semana" ? "Lo que escribiste, junto, y una sola pregunta para la semana que viene" : "Tickora ya ha escrito lo que pasó. Tú solo añades el porqué · 2 minutos"}</div></div></div>${tabs}${body}</div>`;
+      return `<div class="stack dj" style="gap:18px"><div class="xhead"><div><h1>${tab === "semana" ? "Tu semana, <em>leída por ti</em>" : "Tu diario <em>de hoy</em>"}</h1><div class="small muted">${tab === "semana" ? "Lo que escribiste, junto, y una sola pregunta para la semana que viene" : "Tickstride ya ha escrito lo que pasó. Tú solo añades el porqué · 2 minutos"}</div></div></div>${tabs}${body}</div>`;
     },
     bind(r) {
       if (r && r.id) return DI0.bind(r);
@@ -313,7 +313,7 @@
     const L = recList(), C = chkList(), ed = S.recEdit;
     return `<div class="rc-g"><div class="rc-c"><div class="rc-h"><span class="dj-k">Tus recordatorios</span>${ed === "rec" ? "" : `<button type="button" class="x-ch" data-recedit="rec">Editar</button>`}</div>
         ${ed === "rec" ? `<div class="rc-ed">${L.map((x, i) => `<div class="rc-row"><input class="input" data-rct="${i}" value="${esc(x.t)}" maxlength="140"><select class="xsel" data-rcw="${i}">${REC_W.map(([k, l]) => `<option value="${k}" ${x.w === k ? "selected" : ""}>${l}</option>`).join("")}</select><button type="button" class="xib" data-rcdel="${i}" aria-label="Quitar">${I(IC.trash, 14)}</button></div>`).join("")}<div class="row" style="gap:8px"><button type="button" class="x-ch" data-rcadd>+ Añadir</button><button type="button" class="x-ch pri" data-rcsave>Guardar</button></div></div>`
-        : `<p class="rc-sub">Frases tuyas que Tickora te enseña en el momento justo.</p>${REC_W.map(([k, l]) => { const it = L.filter(x => x.w === k); return it.length ? `<div class="rc-w"><span>${l}</span>${it.map(x => `<p>«${esc(x.t)}»</p>`).join("")}</div>` : ""; }).join("")}`}</div>
+        : `<p class="rc-sub">Frases tuyas que Tickstride te enseña en el momento justo.</p>${REC_W.map(([k, l]) => { const it = L.filter(x => x.w === k); return it.length ? `<div class="rc-w"><span>${l}</span>${it.map(x => `<p>«${esc(x.t)}»</p>`).join("")}</div>` : ""; }).join("")}`}</div>
       <div class="rc-c"><div class="rc-h"><span class="dj-k">Antes de cada entrada</span>${ed === "chk" ? "" : `<button type="button" class="x-ch" data-recedit="chk">Editar</button>`}</div>
         ${ed === "chk" ? `<div class="rc-ed"><textarea class="input" id="chkTa" rows="7" maxlength="900">${esc(C.join("\n"))}</textarea><small class="dj-sm">Una pregunta por línea.</small><div class="row" style="gap:8px"><button type="button" class="x-ch pri" data-chksave>Guardar</button><button type="button" class="x-ch" data-recedit="">Cancelar</button></div></div>`
         : `<p class="rc-sub">Te las pregunta el Gráfico antes de entrar.</p><ol class="rc-ck">${C.map(c => `<li>${esc(c)}</li>`).join("")}</ol>`}</div>

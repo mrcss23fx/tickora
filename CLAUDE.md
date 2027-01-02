@@ -1,5 +1,7 @@
 # Tickora: guía para Claude
 
+**La app se llama Tickstride** desde enero de 2027 (lo eligió el dueño el 2-ene-2027). En todo lo que ve la gente va «Tickstride». «Tickora» queda solo en el repositorio, los comentarios, esta guía, el programa de MetaTrader y los nombres internos (`tk-`, `tickora-hoja:`).
+
 Tickora es un diario de trading en español centrado en la psicología y la disciplina («Disciplina antes que dinero»).
 Es una app web estática servida por GitHub Pages desde este repositorio (https://mrcss23fx.github.io/tickora/), con Supabase detrás.
 

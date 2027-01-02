@@ -11,8 +11,8 @@
   let on = null;
   async function state() { if (!can()) return "no"; try { const r = await navigator.serviceWorker.getRegistration("./"); const s = r && await r.pushManager.getSubscription(); on = !!s && Notification.permission === "granted"; } catch (e) { on = false; } return on; }
   window.tkPushState = () => {
-    if (ios()) return `<span class="gx-muted" style="font-size:12px">En iPhone: añade Tickora a la pantalla de inicio (Compartir › Añadir a inicio) para recibir avisos con la app cerrada.</span>`;
-    if (!can()) return `<span class="gx-muted" style="font-size:12px">Este navegador no admite avisos con la web cerrada; los verás aquí al abrir Tickora.</span>`;
+    if (ios()) return `<span class="gx-muted" style="font-size:12px">En iPhone: añade Tickstride a la pantalla de inicio (Compartir › Añadir a inicio) para recibir avisos con la app cerrada.</span>`;
+    if (!can()) return `<span class="gx-muted" style="font-size:12px">Este navegador no admite avisos con la web cerrada; los verás aquí al abrir Tickstride.</span>`;
     if (on === null) { state().then(() => { (window.TkChart && TkChart.all || []).forEach(c => c.hk && c.hk.repaint && c.hk.repaint()); }); return ""; }
     return on ? `<span class="gx-muted" style="font-size:12px">Avisos activados en este dispositivo.</span>` : Notification.permission === "denied" ? `<span class="gx-muted" style="font-size:12px">Tienes los avisos bloqueados en este navegador: actívalos en los permisos del sitio.</span>` : `<button type="button" class="gx-btn" data-push>Avisarme en este dispositivo</button>`;
   };
@@ -26,7 +26,7 @@
       on = true; toast("Listo: te avisaré en este dispositivo"); return true;
     } catch (e) { toast("No se pudieron activar los avisos: " + (e.message || e)); return false; }
   };
-  window.tkPushOffer = () => { if (on === false && can() && !ios() && Notification.permission === "default" && !sessionStorage.getItem("tk-pushask")) { sessionStorage.setItem("tk-pushask", "1"); setTimeout(async () => { if (await tkConfirm("¿Quieres que te avise en este dispositivo cuando salte la alerta, aunque Tickora esté cerrada?", { ok: "Sí, avísame", cancel: "Ahora no" })) window.tkPushOn(); }, 300); } };
+  window.tkPushOffer = () => { if (on === false && can() && !ios() && Notification.permission === "default" && !sessionStorage.getItem("tk-pushask")) { sessionStorage.setItem("tk-pushask", "1"); setTimeout(async () => { if (await tkConfirm("¿Quieres que te avise en este dispositivo cuando salte la alerta, aunque Tickstride esté cerrada?", { ok: "Sí, avísame", cancel: "Ahora no" })) window.tkPushOn(); }, 300); } };
   /* aviso que se queda hasta cerrarlo (Ajustes del gráfico › Alertas › «Ocultar automáticamente los avisos» apagado) */
   function sticky(t) {
     let box = document.querySelector(".tk-sticky"); if (!box) { box = document.createElement("div"); box.className = "tk-sticky"; box.setAttribute("role", "status"); document.body.appendChild(box); }

@@ -202,7 +202,7 @@
     q("[data-hynv]").forEach(a => a.addEventListener("click", () => lsSet("tk-nv2", todayKey())));
     q("[data-pcommit]").forEach(b => b.addEventListener("click", () => setTimeout(rep, 30))); // el compromiso lo guarda bindWidgets
     const hq = root.querySelector("#hxq"), was = X2.mDone((S.mente || {})[todayKey()]); if (hq) hq.addEventListener("click", () => setTimeout(() => { if (X2.mDone((S.mente || {})[todayKey()]) !== was) rep(); }, 260));
-    on("[data-hyname]", async () => { const n = await tkAsk({ title: "Tu nombre", label: "¿Cómo quieres que te llame Tickora?", value: S.name || "", okTxt: "Guardar" }); if (!n) return; S.name = n; S.user.user_metadata = Object.assign({}, S.user.user_metadata, { name: n }); re(); await sb.auth.updateUser({ data: { name: n } }); });
+    on("[data-hyname]", async () => { const n = await tkAsk({ title: "Tu nombre", label: "¿Cómo quieres que te llame Tickstride?", value: S.name || "", okTxt: "Guardar" }); if (!n) return; S.name = n; S.user.user_metadata = Object.assign({}, S.user.user_metadata, { name: n }); re(); await sb.auth.updateUser({ data: { name: n } }); });
     /* tu cierre: lo que escribes no se pierde aunque la página se repinte antes de guardar */
     const draft = (id, v) => { S.hyC = S.hyC || {}; S.hyC[k] = Object.assign({}, S.hyC[k], { [id]: v }); };
     q("[data-hyc]").forEach(t => { t.oninput = () => draft(t.dataset.hyc, t.value); });

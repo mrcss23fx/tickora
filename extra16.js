@@ -19,12 +19,12 @@
     ? [`Toca <b>Compartir</b> <span class="ap-sh">${SHARE}</span> en el navegador.`, "Baja y elige <b>Añadir a pantalla de inicio</b>.", "Toca <b>Añadir</b>. La primera vez tendrás que iniciar sesión otra vez."]
     : MACSAFARI ? ["Arriba, en el menú de Safari, abre <b>Archivo</b>.", "Elige <b>Añadir al Dock</b> y pulsa <b>Añadir</b>."]
     : ANDROID ? ["Abre el menú del navegador (los tres puntos).", "Toca <b>Instalar aplicación</b> o <b>Añadir a pantalla de inicio</b>."]
-    : ["Abre Tickora en <b>Chrome</b> o <b>Edge</b>.", "Pulsa el icono de instalar que sale a la derecha de la dirección."];
+    : ["Abre Tickstride en <b>Chrome</b> o <b>Edge</b>.", "Pulsa el icono de instalar que sale a la derecha de la dirección."];
   const list = () => `<ol class="ap-st">${steps().map(x => `<li><span>${x}</span></li>`).join("")}</ol>`;
   const body = () => installed()
-    ? `<div class="small muted">Ya estás usando Tickora como aplicación en este dispositivo.</div>`
-    : `<div class="small muted">Se abre desde su icono, a pantalla completa y sin la barra del navegador. Es la misma Tickora, con tus mismos datos, y se actualiza sola.</div>${ask ? `<button type="button" class="btn" data-apinst style="justify-self:start;align-self:flex-start">Instalar Tickora</button>` : list()}`;
-  const card = () => `<div class="card stack" style="gap:12px" id="instalar"><h2>Tickora como aplicación</h2>${body()}</div>`;
+    ? `<div class="small muted">Ya estás usando Tickstride como aplicación en este dispositivo.</div>`
+    : `<div class="small muted">Se abre desde su icono, a pantalla completa y sin la barra del navegador. Es la misma Tickstride, con tus mismos datos, y se actualiza sola.</div>${ask ? `<button type="button" class="btn" data-apinst style="justify-self:start;align-self:flex-start">Instalar Tickstride</button>` : list()}`;
+  const card = () => `<div class="card stack" style="gap:12px" id="instalar"><h2>Tickstride como aplicación</h2>${body()}</div>`;
   const repaint = () => { const c = document.getElementById("instalar"); if (c) c.outerHTML = card(); };
 
   async function install() {
@@ -39,7 +39,7 @@
     else if (e.target.closest("[data-apno]")) { close(); lsSet("tk-apinv", 1); }
   });
   window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); ask = e; repaint(); });
-  window.addEventListener("appinstalled", () => { ask = null; close(); repaint(); toast("Tickora ya está instalada"); });
+  window.addEventListener("appinstalled", () => { ask = null; close(); repaint(); toast("Tickstride ya está instalada"); });
 
   const V0 = V && V.ajustes;
   if (V) V.ajustes = {
@@ -52,7 +52,7 @@
     if (!(IOS || ANDROID) || installed() || lsGet("tk-apinv", 0) || document.querySelector(".ap-inv,.tk-upd")) return;
     if (!S.user || !S.loaded || !(S.allTrades || []).length || !/^#?(inicio)?$/.test(location.hash)) return;
     const b = document.createElement("div"); b.className = "ap-inv"; b.setAttribute("role", "status");
-    b.innerHTML = `<img src="icon-192.png" alt="" width="40" height="40"><span><b>Ten Tickora en tu pantalla</b><small>Se abre como una aplicación más.</small></span><button type="button" class="ok" data-apinst>${ask ? "Instalar" : "Ver cómo"}</button><button type="button" class="x" data-apno aria-label="Ahora no">×</button>`;
+    b.innerHTML = `<img src="icon-192.png" alt="" width="40" height="40"><span><b>Ten Tickstride en tu pantalla</b><small>Se abre como una aplicación más.</small></span><button type="button" class="ok" data-apinst>${ask ? "Instalar" : "Ver cómo"}</button><button type="button" class="x" data-apno aria-label="Ahora no">×</button>`;
     document.body.appendChild(b);
   }
   window.addEventListener("hashchange", () => { if (!/^#?(inicio)?$/.test(location.hash)) close(); });

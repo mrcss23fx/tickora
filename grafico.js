@@ -2898,7 +2898,7 @@
       const what = x => indTplList(x).map(y => IND_BY[y.n] ? IND_BY[y.n][1] : y.n).join(", ") + (x && (x.sym || x.tf) ? " · " + [x.sym, x.tf].filter(Boolean).join(" ") : "");
       openPop(btn, `<button type="button" class="gx-mi" data-pick="save">${icon("downloadI", 15)}<span>Guardar plantilla de indicadores…</span></button>
         <div class="gx-msep"></div><div class="gx-mh">Mis plantillas</div>${names.length ? names.map(n => `<div class="gx-mrow"><button type="button" class="gx-mi" data-pick="use:${esc(n)}"><span>${esc(n)}</span><small>${esc(what(T[n]))}</small></button><button type="button" class="gx-fav" data-tpldel="${esc(n)}" aria-label="Quitar la plantilla ${esc(n)}" title="Quitar">${icon("x", 14)}</button></div>`).join("") : `<div class="gx-msub">Aún no tienes plantillas: guarda los indicadores de ahora con un nombre.</div>`}
-        <div class="gx-mh">Plantillas de Tickora</div>${IND_PRESETS.map(([n, l], i) => `<button type="button" class="gx-mi" data-pick="pre:${i}"><span>${esc(n)}</span><small>${esc(what(l))}</small></button>`).join("")}`, async k => {
+        <div class="gx-mh">Plantillas de Tickstride</div>${IND_PRESETS.map(([n, l], i) => `<button type="button" class="gx-mi" data-pick="pre:${i}"><span>${esc(n)}</span><small>${esc(what(l))}</small></button>`).join("")}`, async k => {
         if (k === "save") {
           if (!act.length) { hint("Pon algún indicador en el gráfico para guardarlo como plantilla."); setTimeout(() => hint(""), 2600); return; }
           const r = window.tkAsk ? await window.tkAsk({ title: "Guardar plantilla de indicadores", label: "Nombre de la plantilla", exists: n => !!ls.get("tk-indtpl", {})[n], existsMsg: n => `Ya tienes una plantilla «${n}». ¿Quieres sustituirla?`, checks: [{ k: "sym", label: `Recordar el mercado (${st.sym})`, on: false }, { k: "tf", label: `Recordar el marco (${st.tf})`, on: false }] }) : null;
@@ -3097,7 +3097,7 @@
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="body" ${CFG.body !== false ? "checked" : ""}> Cuerpo</span>${pair("up", upD, "down", dnD)}</label>
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="border" ${CFG.border !== false ? "checked" : ""}> Bordes</span>${pair("bUp", CFG.up || upD, "bDown", CFG.down || dnD)}</label>
           <label class="gx-srow"><span class="gx-sl"><input type="checkbox" data-cfg="wick" ${CFG.wick !== false ? "checked" : ""}> Mecha</span>${pair("wUp", CFG.up || upD, "wDown", CFG.down || dnD)}</label>
-          <div class="gx-quick"><button type="button" class="gx-btn" data-q="tickora">Tickora</button><button type="button" class="gx-btn" data-q="clasica">Verde y rojo</button><button type="button" class="gx-btn" data-q="mono">Blanco y negro</button><button type="button" class="gx-btn" data-q="hueca">Huecas</button></div>
+          <div class="gx-quick"><button type="button" class="gx-btn" data-q="tickora">Tickstride</button><button type="button" class="gx-btn" data-q="clasica">Verde y rojo</button><button type="button" class="gx-btn" data-q="mono">Blanco y negro</button><button type="button" class="gx-btn" data-q="hueca">Huecas</button></div>
           ${chk("prevClose", "Colorear según el cierre anterior")}`, "alcista bajista huecas")}
           ${card("Precio en vivo", `${chk("glide", "Movimiento suave")}
           ${desc("La vela se desliza de un precio al siguiente en vez de saltar. Apagado va a la máxima velocidad; encendido, cada precio se ve hasta 0,3 segundos más tarde.")}
@@ -3167,7 +3167,7 @@
           ${chk("nwLine", "Marcar la hora exacta")}${desc("Una línea fina a la hora de la noticia (y un punto en la franja).")}
 `)}
           ${card("Avisos", `${sel("newsWarn", [["0", "No"], ["5", "5 minutos antes"], ["15", "15 minutos antes"], ["30", "30 minutos antes"], ["60", "1 hora antes"]], "Avisarme antes de una noticia fuerte")}
-          ${desc("El aviso sale aunque estés en otra parte de Tickora.")}`)}
+          ${desc("El aviso sale aunque estés en otra parte de Tickstride.")}`)}
           ${desc("Solo en marcos de menos de un día. Al pasar el cursor por una vela con noticia, la línea de estado dice cuál es, su previsión y el dato anterior.")}`; })(),
         alertas: `${card("Líneas en el gráfico", `${chk("showAlerts", "Mostrar las alertas", col("alertCol", CDK() ? "#5fd4c0" : "#0e8f7e"))}
           ${chk("alertActive", "Solo las activas")}${desc("Si lo quitas, también se ven en gris las que ya saltaron.")}`)}
@@ -3176,7 +3176,7 @@
           ${card("Al moverte", `${sel("navBtns", [["hover", "Al pasar el ratón"], ["always", "Siempre"], ["off", "Ocultos"]], "Botones de acercar, alejar y mover")}
           ${chk("zoomOut", "Poder alejar más el gráfico")}
           ${chk("keepLeft", "Al cambiar de marco, mantener el borde izquierdo")}${desc("Si no, se mantiene el centro de lo que estabas viendo.")}`, "navegacion")}
-          ${card("En el móvil", `${chk("landFull", "Al girarlo, gráfico a pantalla completa")}${desc("Se esconden los menús de Tickora. Al ponerlo en vertical, todo vuelve a su sitio.")}`, "horizontal")}`
+          ${card("En el móvil", `${chk("landFull", "Al girarlo, gráfico a pantalla completa")}${desc("Se esconden los menús de Tickstride. Al ponerlo en vertical, todo vuelve a su sitio.")}`, "horizontal")}`
       });
       const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""), T0 = TABS.find(t => t[0] === SETTAB);
       const panel = () => `<button type="button" class="gx-sback" data-sback>${icon("chevL", 17)}<span>Todos los ajustes</span></button><h4 class="gx-sttl">${T0[1]}</h4>${mk()[SETTAB]}<button type="button" class="gx-sreset" data-sreset>Dejar «${T0[1]}» como venía</button>`;
@@ -3274,7 +3274,7 @@
       const lines = [cols.map(c => q(c[0])).join(sep)];
       for (let i = 0; i < list.length; i++) lines.push(cols.map((c, k) => k === 0 ? q(when(list[i].timestamp)) : num(c[1][i])).join(sep));
       const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }), a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = `tickora-${st.sym.replace(/[^\w.!-]+/g, "_")}-${TF_SHORT[st.tf] || st.tf}-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.href = URL.createObjectURL(blob); a.download = `tickstride-${st.sym.replace(/[^\w.!-]+/g, "_")}-${TF_SHORT[st.tf] || st.tf}-${new Date().toISOString().slice(0, 10)}.csv`;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
       hint(`Exportadas ${list.length.toLocaleString("es-ES")} velas y ${cols.length - 1} columnas.`); setTimeout(() => hint(""), 2500);
     }
@@ -3282,7 +3282,7 @@
       try {
         if (HK.photo) await HK.photo(true);
         const url = ch.getConvertPictureUrl(true, "png", CFG.bg || pal().card);
-        const a = document.createElement("a"); a.href = url; a.download = `tickora-${st.sym}-${TF_SHORT[st.tf]}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.png`;
+        const a = document.createElement("a"); a.href = url; a.download = `tickstride-${st.sym}-${TF_SHORT[st.tf]}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "")}.png`;
         document.body.appendChild(a); a.click(); a.remove();
       } catch (e) { hint("No se pudo guardar la imagen."); setTimeout(() => hint(""), 2500); }
       if (HK.photo) HK.photo(false);

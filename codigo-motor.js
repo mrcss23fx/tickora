@@ -383,7 +383,7 @@
   };
   const HEAD = "title shorttitle overlay format precision scale max_bars_back timeframe timeframe_gaps explicit_plot_zorder max_lines_count max_labels_count max_boxes_count";
   const INP = { "input.int": "int", "input.float": "float", "input.bool": "bool", "input.string": "text", "input.text_area": "text", "input.source": "src", "input.color": "color", "input.timeframe": "text", "input.session": "text", "input.symbol": "text", "input.time": "int", "input.price": "float" };
-  const NOPE = { "plotcandle": "Todavía no se pueden pintar velas propias (plotcandle).", "plotbar": "Todavía no se pueden pintar barras propias (plotbar).", "plotarrow": "Todavía no se puede usar plotarrow: usa plotshape.", strategy: "Esto es una estrategia, no un indicador. Tickora no ejecuta operaciones: cambia strategy(...) por indicator(...) y quita las líneas que empiezan por «strategy.».", library: "Esto es una biblioteca, no un indicador." };
+  const NOPE = { "plotcandle": "Todavía no se pueden pintar velas propias (plotcandle).", "plotbar": "Todavía no se pueden pintar barras propias (plotbar).", "plotarrow": "Todavía no se puede usar plotarrow: usa plotshape.", strategy: "Esto es una estrategia, no un indicador. Tickstride no ejecuta operaciones: cambia strategy(...) por indicator(...) y quita las líneas que empiezan por «strategy.».", library: "Esto es una biblioteca, no un indicador." };
   const slug = s => String(s || "").normalize("NFD").replace(/[^\w ]/g, "").trim().replace(/\s+/g, "_").toLowerCase().slice(0, 32);
 
   /* ======================= convertir el código en pasos ======================= */
