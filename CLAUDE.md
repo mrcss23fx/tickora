@@ -85,6 +85,10 @@ Es una app web estática servida por GitHub Pages desde este repositorio (https:
   - Los futuros son un cálculo a partir del contado y se dice («calculado con»): el precio oficial al instante es de pago. No lo presentes como el de la bolsa.
   - Sin fuente rápida: IBEX, CAC, Euro Stoxx, DXY, VIX, dólar neozelandés y divisas raras, acciones europeas, café, cacao… Antes de añadir una, mide su diferencia con 1.000 velas de 1 minuto.
   - La función `alertas` usa el mismo motor (`fresh` en `nucleo.ts`). El analizador no.
+- **Indicadores con código** (31-dic-2026): cada persona escribe o pega los suyos en Pine Script (Indicadores › Con código).
+  - `codigo-motor.js` (solo cuentas, `tests/codigo.test.js`): lee el código y lo calcula vela a vela. **Nunca uses `eval` ni `Function`, ni le des acceso a nada de fuera**: el código solo llega a las funciones de las tablas `F`, `BV`, `BS` y `OUT`. Una función nueva se añade ahí; lo que recuerde se guarda por vela (`put`, `prev`). Tiene topes de tiempo, memoria y tamaño.
+  - `codigo.js`: lo convierte en un indicador normal (`TkInd.addSpec`), pinta fondos, cajas, líneas y etiquetas, y lleva la ventana (`.cod-`), los ejemplos y las instrucciones para una IA. Se guardan en `docs` (col `indcode`) y en `tk-indcod`; son privados.
+  - Aún no: estrategias, otros mercados, tablas, `type`, `import` ni alertas (el servidor no los calcula: `S.code` los deja fuera de alertas y del analizador). Los ejemplos son propios: no metas código de otras personas. Prueba: `pruebas/t-codigo.js`.
 - `retos.js`: motor de retos de fondeo (`tests/retos.test.js`). `indicadores.js`, `mercados.js`, `reglas.js`, `alertas.js`, `analizador.js`.
 - `mt5/`: programa puente `Tickora.mq5` (2.21) e instaladores.
 - `supabase/functions/velas/servidor.ts`: velas públicas (Dukascopy y Yahoo).

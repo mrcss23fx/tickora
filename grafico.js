@@ -1380,6 +1380,8 @@
     tkEwWXYXZ: "<path d=\"M1.5 4l3 7 3-3 3 6 3-3 3 4 2.5-2\"/>",
     tkCyclic: "<path d=\"M3 3v14M8 3v14M13 3v14M18 3v14\" stroke-opacity=\".9\"/><circle cx=\"3\" cy=\"10\" r=\"1.6\" fill=\"var(--card,#fff)\"/><circle cx=\"8\" cy=\"10\" r=\"1.6\" fill=\"var(--card,#fff)\"/>",
     tkTimeCycles: "<path d=\"M2 15a4 4 0 0 1 8 0 4 4 0 0 1 8 0\"/><path d=\"M2 17h16\" stroke-opacity=\".4\"/>",
+    tkInfo: "<circle cx=\"10\" cy=\"10\" r=\"7.2\"/><path d=\"M10 6.2v4.6M10 13.6v.1\"/>",
+    tkCode: "<path d=\"M7 6l-4 4 4 4M13 6l4 4-4 4M11.2 4.5l-2.4 11\"/>",
     tkSine: "<path d=\"M1.5 10c2-6 4-6 6 0s4 6 6 0 3.5-5 5-3\"/>",
     tkLong: "<rect x=\"3\" y=\"3\" width=\"14\" height=\"7\" rx=\"1\" fill=\"currentColor\" fill-opacity=\".14\"/><rect x=\"3\" y=\"10\" width=\"14\" height=\"7\" rx=\"1\"/><path d=\"M10 13.6V5.8M7.6 8.2L10 5.8l2.4 2.4\"/>",
     tkShort: "<rect x=\"3\" y=\"3\" width=\"14\" height=\"7\" rx=\"1\"/><rect x=\"3\" y=\"10\" width=\"14\" height=\"7\" rx=\"1\" fill=\"currentColor\" fill-opacity=\".14\"/><path d=\"M10 6.4v7.8M7.6 11.8l2.4 2.4 2.4-2.4\"/>",
@@ -2698,8 +2700,8 @@
       POP.onclick = e => { const fv = e.target.closest("[data-fav]"); if (fv) { const on = toggleFav(fv.dataset.fav); fv.setAttribute("aria-pressed", String(on)); fv.innerHTML = icon(on ? "starOn" : "star", 15); return; } const b = e.target.closest("[data-pick]"); if (b) { onPick(b.dataset.pick); closePop(); } };
     }
     function closePop() { POP.hidden = true; POP.innerHTML = ""; delete POP.dataset.kind; delete POP.dataset.grp; }
-    function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg"); DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
-    function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg"); }
+    function openModal(html, bind) { DLG.onclick = null; DLG.onchange = null; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg", "cod-dlg"); DLG.innerHTML = html; MOD.hidden = false; bind && bind(); const f = DLG.querySelector("input,button"); f && f.focus(); }
+    function closeModal() { MOD.hidden = true; DLG.innerHTML = ""; DLG.oninput = null; DLG.classList.remove("gxi-dlg", "gal-dlg", "cod-dlg"); }
     function typeIcon(t) { return { vcandle: "vcandles", kagi: "kagi", pnf: "pnf", hlc: "hlcArea", renko: "renkoI", footprint: "footprint" }[t] || (t === "candle_stroke" || t === "candle_up_stroke" ? "candlesH" : t === "ohlc" || t === "hl" || t === "cols" || t === "lbreak" ? "bars" : ["area", "line", "linemk", "step", "base"].includes(t) ? "area" : "candles"); }
     st.tfFav = ls.get("tk-tffav", []); // como TradingView: solo el marco actual; los que marques con la estrella salen al lado
     /* en backtesting con el precio público, los marcos pequeños solo existen para fechas recientes */
@@ -2922,7 +2924,7 @@
        el indicador (nombre, para qué sirve y su abreviatura), con la estrella para guardarlo en favoritos. Pulsar una
        fila lo añade y la ventana sigue abierta (se puede añadir el mismo varias veces). El buscador busca en todos;
        ↑ ↓ e Intro también funcionan. En el móvil, los tipos pasan a una fila de botones encima de la lista. */
-    const IND_ICON = { Favoritos: "star", "En el gráfico": "candles", Todos: "fx", Tendencia: "segment", Osciladores: "tkSine", Volatilidad: "tkPriceRange", Volumen: "bars", Niveles: "fibonacciLine" };
+    const IND_ICON = { "Con código": "tkCode", Favoritos: "star", "En el gráfico": "candles", Todos: "fx", Tendencia: "segment", Osciladores: "tkSine", Volatilidad: "tkPriceRange", Volumen: "bars", Niveles: "fibonacciLine" };
     let IND_TAB = "Todos";
     function modalInd(tab, onRef) {
       if (tab) IND_TAB = tab;
@@ -2933,11 +2935,12 @@
       const favs = () => (Array.isArray(CFG.indFav) ? CFG.indFav : []).filter(k => IND_BY[k]);
       let q = "", hi = -1, msgT = 0;
       const count = tb => tb === "Favoritos" ? favs().length : tb === "En el gráfico" ? activeInd().length : tb === "Todos" ? IND.length : IND.filter(m => m[3] === tb).length;
-      const side = () => `<div class="gxi-sh">Lo tuyo</div>${["Favoritos", "En el gráfico"].map(sideBtn).join("")}<div class="gxi-sh">Indicadores técnicos</div>${["Todos"].concat(CATS).map(sideBtn).join("")}`;
+      const side = () => `<div class="gxi-sh">Lo tuyo</div>${["Favoritos", "En el gráfico"].concat(COD() ? ["Con código"] : []).map(sideBtn).join("")}<div class="gxi-sh">Indicadores técnicos</div>${["Todos"].concat(CATS).map(sideBtn).join("")}`;
       const sideBtn = tb => `<button type="button" class="gxi-sb" data-tab="${esc(tb)}" aria-current="${!q && tb === IND_TAB}">${icon(IND_ICON[tb] || "fx", 16)}<span>${esc(tb)}</span><i>${count(tb) || ""}</i></button>`;
+      const COD = () => window.TkCode || null; // indicadores con código del usuario (codigo.js)
       const onCount = n => activeInd().filter(x => x.n === n).length;
       const row = m => { const f = favs().includes(m[0]), k = onCount(m[0]);
-        return `<div class="gxi-row${k ? " on" : ""}"><button type="button" class="gxi-add" data-add="${m[0]}" title="Añadir al gráfico"><span class="gxi-t"><b>${esc(m[2])}</b><small>${esc(m[6])}</small></span>${k ? `<span class="gxi-on" title="${k === 1 ? "Ya está en el gráfico" : `Está ${k} veces en el gráfico`}">${icon("check", 13)}${k > 1 ? k : ""}</span>` : ""}<span class="gxi-code">${esc(m[1])}</span></button>
+        return `<div class="gxi-row${k ? " on" : ""}"><button type="button" class="gxi-add" data-add="${m[0]}" title="Añadir al gráfico"><span class="gxi-t"><b>${esc(m[2])}</b><small>${esc(m[6])}</small></span>${k ? `<span class="gxi-on" title="${k === 1 ? "Ya está en el gráfico" : `Está ${k} veces en el gráfico`}">${icon("check", 13)}${k > 1 ? k : ""}</span>` : ""}${m[1] === m[2] ? "" : `<span class="gxi-code">${esc(m[1])}</span>`}</button>${m[3] === "Con código" ? `<button type="button" class="gxi-ib" data-cod="${esc(m[0])}" title="Ver y cambiar el código" aria-label="Ver y cambiar el código de ${esc(m[2])}">${icon("tkCode", 16)}</button>` : ""}
           <button type="button" class="gxi-star" data-fav="${m[0]}" aria-pressed="${f}" aria-label="${f ? "Quitar de favoritos" : "Añadir a favoritos"}" title="${f ? "Quitar de favoritos" : "Añadir a favoritos"}">${icon(f ? "starOn" : "star", 16)}</button></div>`; };
       const mine = () => { const act = activeInd(); return act.length ? act.map((x, i) => { const m = IND_BY[x.n]; if (!m) return ""; const tv = TV(x.n), lab = tv ? (TkInd.label(x) || "").replace(m[1], "").trim() : "";
           return `<div class="gxi-row gxi-mine"><span class="gxi-t"><b>${esc(m[2])}</b><small>${esc(m[1])}${lab ? " · " + esc(lab) : ""}</small></span>
@@ -2952,7 +2955,8 @@
       };
       const list = () => {
         if (!q && IND_TAB === "En el gráfico") return `<div class="gxi-lh">En el gráfico</div>${mine()}`;
-        const L = items();
+        const L = items(), nw = !q && IND_TAB === "Con código" && COD();
+        if (nw) return `<button type="button" class="cod-new" data-cod="">${icon("tkCode", 20)}<span><b>Nuevo indicador con código</b><small>Escríbelo o pega uno en Pine Script, el lenguaje de TradingView</small></span></button>${L.length ? `<div class="gxi-lh">Tus indicadores · ${L.length}</div>${L.map(row).join("")}` : `<div class="gxi-empty"><b>Aún no has creado ninguno</b><span>Dentro tienes ejemplos y una forma de hacerlo sin saber programar.</span></div>`}`;
         const head = q ? `Resultados · ${L.length}` : IND_TAB === "Todos" ? `Todos los indicadores · ${L.length}` : `${IND_TAB} · ${L.length}`;
         if (!L.length) return `<div class="gxi-lh">${esc(head)}</div><div class="gxi-empty">${q ? `<b>Ningún indicador con «${esc(q)}»</b><span>Prueba con su abreviatura (RSI, MACD, EMA…) o con lo que mide.</span>` : `<b>Aún no tienes favoritos</b><span>Pulsa la estrella de un indicador y saldrá aquí.</span>`}</div>`;
         return `<div class="gxi-lh">${esc(head)}</div>${L.map(row).join("")}`;
@@ -2983,7 +2987,8 @@
           else if (e.key === "Enter") { e.preventDefault(); const R = [...L.querySelectorAll(".gxi-add")], b = R[hi >= 0 ? hi : 0]; if (b && (q || hi >= 0)) add(b.dataset.add); }
         };
         DLG.onclick = e => {
-          const t = e.target.closest("[data-tab],[data-add],[data-del],[data-deli],[data-close],[data-iset],[data-fav]"); if (!t) return;
+          const t = e.target.closest("[data-cod],[data-tab],[data-add],[data-del],[data-deli],[data-close],[data-iset],[data-fav]"); if (!t) return;
+          if (t.dataset.cod != null) { closeModal(); COD().edit(me.X, t.dataset.cod); return; }
           if (t.dataset.fav) { const f = favs(), k = t.dataset.fav, on = f.includes(k); CFG.indFav = on ? f.filter(x => x !== k) : f.concat(k); cfgSave(); paint(true); say(on ? "Quitado de favoritos." : "Guardado en favoritos."); return; }
           if (t.dataset.deli != null) { const a = activeInd(); a.splice(+t.dataset.deli, 1); saveInd(a); paint(true); return; }
           if (t.dataset.iset != null && HK.indDialog) { closeModal(); HK.indDialog(+t.dataset.iset); return; }
