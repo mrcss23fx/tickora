@@ -2590,7 +2590,7 @@ window.tkRoute=route;window.tkOn=k=>route().view===(OLD_PAGES[k]?OLD_PAGES[k][0]
 function render(){
   if(!SB_OK){$app.innerHTML=`<div class="auth"><div class="card authcard">Falta configurar la conexión (config.js).</div></div>`;return}
   if(!S.user){$app.innerHTML=viewAuth();bindAuth();return}
-  if(!S.loaded){$app.innerHTML=`<div class="auth"><div class="muted">Cargando Tickora…</div></div>`;return}
+  if(!S.loaded||document.readyState==="loading"){$app.innerHTML=`<div class="auth"><div class="muted">Cargando Tickora…</div></div>`;return}
   if(!(S.consents.adult&&S.consents.risk&&S.consents.privacy)){$app.innerHTML=viewConsent();bindConsent();return}
   const r=route(), key=r.view+(r.id||""), ae=document.activeElement;
   if(S.lastView===key&&ae&&ae.closest&&ae.closest("#main")&&ae.matches("input,textarea,select,[contenteditable]"))return; // no borrar lo que estás escribiendo
@@ -2835,6 +2835,7 @@ if(SB_OK){
   sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>onSession(session,event),0)});
   sb.auth.getSession().then(({data})=>onSession(data.session,"INIT"));
 }else render();
+document.addEventListener("DOMContentLoaded",()=>{if(S.user&&S.loaded){S.lastView=null;render()}}); // si tus datos llegan antes que los últimos archivos, se espera: si no, salía la página antigua
 /* Lotes de la herramienta de posición: cuánto vale 1 lote entre dos precios, en la divisa de tu cuenta.
    Con MT5 conectado usa los datos del bróker (tamaño y valor del tick); si no, el contrato habitual de cada mercado
    (divisas 100 000, oro 100 onzas, plata 5000, petróleo 1000 barriles, índices y cripto 1) y el cambio del día. */

@@ -6,7 +6,7 @@ ErrorDocument 404 "No existe esta página."
 RewriteEngine On
 # Lo que no es la web no se enseña (pruebas, servidor, apuntes y la carpeta de git). .well-known la usa el certificado.
 RewriteRule (^|/)\.(?!well-known(/|$)) - [R=404,L]
-RewriteRule ^(tests|pruebas|supabase|node_modules)(/|$) - [R=404,L,NC]
+RewriteRule ^(tests|pruebas|herramientas|supabase|node_modules)(/|$) - [R=404,L,NC]
 RewriteRule \.(md|sql|patch|log)$ - [R=404,L,NC]
 # Siempre con candado y sin «www».
 RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
