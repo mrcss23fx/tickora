@@ -21,6 +21,16 @@
     const tail = x => names.some(n => { const z = norm(x.s), t = z.slice(n.length); return z.startsWith(n) && t.length <= 4 && !/^\d/.test(t); });
     return one(L.filter(x => tail(x) && near(x)));
   }
+  /* Al revés: cómo se llama en Tickora un mercado de tu bróker («US100.cash» → NAS100, «EURUSD.r» → EURUSD, «MNQH7» → MNQ1!).
+     known(s): si Tickora tiene ese mercado. Si no lo reconoce, se queda como viene */
+  function mktOf(sym, known) {
+    const s = String(sym || "").toUpperCase().trim(), k = norm(s), has = known || (() => false); if (!k || /!$/.test(s) || has(s)) return s;
+    const fu = /^([A-Z0-9]{2,4}?)[FGHJKMNQUVXZ]\d{1,2}$/.exec(k); if (fu && has(fu[1] + "1!")) return fu[1] + "1!";
+    const ex = SAME.find(g => g.includes(k)); if (ex) return ex[0];
+    const tail = n => n.length >= 4 && k.startsWith(n) && k.length - n.length <= 4 && !/^\d/.test(k.slice(n.length)), g = SAME.find(x => x.some(tail)); if (g) return g[0];
+    for (let n = Math.max(3, k.length - 4); n < k.length; n++) { const a = k.slice(0, n), b = k.slice(n); if (n >= 6 && !/^\d/.test(b) && has(a)) return a; }
+    return s;
+  }
   /* dinero que se gana o se pierde de un precio a otro */
   const cash = (info, from, to, lots) => info && +info.ts > 0 && +info.tv > 0 && isFinite(from) && isFinite(to) && lots > 0 ? Math.abs(from - to) / info.ts * info.tv * lots : null;
   /* el lote que se puede pedir: redondeado hacia abajo al paso del bróker; 0 si no llega al mínimo */
@@ -53,6 +63,6 @@
     });
     return { list: out, changed: ch };
   }
-  G.TkOperar = { mergePos, symFor, cash, step, half, tfNear, limits, WATCH: ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"], DIARY: ["1m", "3m", "5m", "15m", "30m", "45m", "1h", "2h", "4h", "1d", "1w"] };
+  G.TkOperar = { mergePos, symFor, mktOf, cash, step, half, tfNear, limits, WATCH: ["1m", "5m", "15m", "30m", "1h", "4h", "1d", "1w"], DIARY: ["1m", "3m", "5m", "15m", "30m", "45m", "1h", "2h", "4h", "1d", "1w"] };
   if (typeof module !== "undefined") module.exports = G.TkOperar;
 })(typeof window !== "undefined" ? window : globalThis);

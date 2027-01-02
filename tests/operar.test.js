@@ -41,3 +41,8 @@ test("avisa antes de pasar la pérdida máxima de la cuenta", () => {
   assert.equal(f({ bal: 90000, net: 0, risk: 1 }).left, 0); assert.equal(O.limits({ bal: 1000, risk: 900 }), null, "sin límites puestos no dice nada");
   assert.equal(O.limits({ bal: 9900, net: -100, one: 50, day: 2, dayU: "R", risk: 50 }).k, "day", "también en R");
 });
+test("el nombre del bróker, dicho como en Tickora", () => {
+  const K = ["EURUSD", "XAUUSD", "NAS100", "MNQ1!", "ES1!", "NVDA.US", "GBPJPY"], f = s => O.mktOf(s, x => K.includes(x));
+  assert.equal(f("EURUSD"), "EURUSD"); assert.equal(f("EURUSD.r"), "EURUSD"); assert.equal(f("GBPJPYm"), "GBPJPY"); assert.equal(f("US100.cash"), "NAS100"); assert.equal(f("USTEC"), "NAS100");
+  assert.equal(f("GOLD"), "XAUUSD"); assert.equal(f("XAUUSD.pro"), "XAUUSD"); assert.equal(f("MNQH7"), "MNQ1!"); assert.equal(f("ESZ26"), "ES1!"); assert.equal(f("NVDA.US"), "NVDA.US"); assert.equal(f("US500"), "US500"); assert.equal(f("RAROUSD"), "RAROUSD");
+});

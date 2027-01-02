@@ -973,7 +973,7 @@
         };
         ctx.save();
         const A = window.TKAPP, flatS = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), me2 = flatS(st.sym);
-        const same = s2 => { const f = flatS(s2); if (!f) return false; if (f === me2 || f.startsWith(me2) || me2.startsWith(f)) return true; try { return window.TkMarkets && TkMarkets.info(s2).s === st.sym; } catch (e) { return false; } };
+        const same = s2 => { const f = flatS(s2); if (!f) return false; if (f === me2 || f.startsWith(me2) || me2.startsWith(f)) return true; try { return (!!window.TkMarkets && TkMarkets.info(s2).s === st.sym) || (!!window.TkOperar && TkOperar.mktOf(s2) === st.sym); } catch (e) { return false; } };
         if (!X.R.on && A && A.S && Array.isArray(A.S.trades)) A.S.trades.forEach(t => {
           if (!same(t.symbol)) return; const buy = /buy|compra/i.test(t.side || t.type || "");
           mk(new Date(t.open_time).getTime(), t.open_price, buy, true, (buy ? "Compra " : "Venta ") + nf(+t.open_price, d), true);

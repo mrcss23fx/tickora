@@ -4592,3 +4592,8 @@ html[data-theme="light"] .nt-pop{background:#fff;color:#17171a;border-color:rgba
 .en-f{display:flex;gap:8px}.en-f label{flex:1;min-width:0;display:grid;gap:4px;color:var(--esu);font-weight:500}.en-f input{width:100%;min-width:0;box-sizing:border-box;height:36px;padding:0 10px;border:1px solid var(--eln);border-radius:9px;background:none;color:var(--etx);font:500 16px Inter,system-ui,sans-serif}
 .en-pop p{margin:0;color:var(--esu);font-weight:500}
 .tkgrid:is([data-k="6"],[data-k="8"],[data-k="3v"],[data-k="9"],[data-k="12"],[data-k="16"]) :is(.en-lay,.en-card){display:none}
+
+/* la foto de cada operación, en tu gráfico (foto.js) */
+.fo-im{position:relative;display:grid;place-items:center;aspect-ratio:25/14;border-radius:12px;overflow:hidden;border:1px solid var(--linea);background:var(--sub)}.fo-im img{display:block;width:100%;height:100%;object-fit:cover}.fo-w{font-size:13px;color:var(--suave)}
+.fo-b{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px 14px}.fo-b[hidden]{display:none}.fo-sp{flex:1}.fo-b .link{display:inline-flex;align-items:center;gap:6px;min-height:36px}
+@media (max-width:520px){.fo-b{justify-content:flex-start}.fo-im{aspect-ratio:25/23}.fo-sp{flex:0 0 100%;height:0;margin-top:-8px}}
